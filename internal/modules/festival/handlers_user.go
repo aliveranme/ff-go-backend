@@ -3,7 +3,9 @@ package festival
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
+	"strings"
 )
 
 // userInfoAliases 把客户端存档里的属性字段名补齐成两侧都能读的别名。
@@ -246,4 +248,34 @@ func (s *Service) answerSet(ctx context.Context, c *call) (any, error) {
 	return map[string]any{
 		"num": 0, "status": st.Answer.Status, "pass_num": st.Answer.Pass, "msg": "",
 	}, nil
+}
+
+// handleTestDeleteAnswerData 实现官方 AnswerSystemController 测试路由。
+func (m *Module) handleTestDeleteAnswerData(w http.ResponseWriter, r *http.Request) {
+	if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+		http.NotFound(w, r)
+		return
+	}
+	m.invoke(w, r, func(c *call) (any, error) {
+		activityID := c.text("activity_id", "")
+		if activityID == "" {
+			return nil, fail("参数错误")
+		}
+		return m.service.answerDeleteTest(c.request.Context(), c)
+	})
+}
+
+func (s *Service) answerDeleteTest(ctx context.Context, c *call) (any, error) {
+	unlock := s.lock(c.account, c.userID)
+	defer unlock()
+	_, st, err := s.load(ctx, c.account, c.userID)
+	if err != nil {
+		return nil, err
+	}
+	st.Answer.Status = 0
+	st.Answer.Pass = 0
+	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
+		return nil, err
+	}
+	return map[string]any{"msg": ""}, nil
 }

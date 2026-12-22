@@ -174,6 +174,7 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/get_shop_info", m.handleShopInfo},
 		{"POST /api/v5/get_answer_status", m.handleAnswerStatus},
 		{"POST /api/v5/set_answer_status", m.handleAnswerSet},
+		{"POST /api/v5/test_delete_answer_data", m.handleTestDeleteAnswerData},
 		{"GET /api/v5/del_activity_cache", m.handleDelActivityCache},
 		{"GET /api/v5/get_jhsanyou_list", m.handleJHSanyouList},
 		{"POST /api/v5/vote_to_jhsanyou", m.handleJHSanyouVote},
