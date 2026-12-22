@@ -23,6 +23,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/cron"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
+	"aliveranme.io/ff-go-backend/internal/modules/diagnostics"
 	"aliveranme.io/ff-go-backend/internal/modules/dreamworld"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/festival"
@@ -218,6 +219,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		archiveMod,
 		socialMod,
 		homelandMod,
+		diagnostics.New(log),
 		dailyMod,
 		gmMod,
 		mapShopMod,
