@@ -48,12 +48,13 @@ const (
 //   - 创作/改良卷轴的选中状态由 inherit_skin 的 _inheritskin.propActive 维护,
 //     本模块只读取加成并在一次创作后清除。
 type Service struct {
-	roles   *roledata.Service
-	ledger  *wallet.Ledger
-	content *Catalog
-	log     *slog.Logger
-	now     func() time.Time
-	random  Random
+	roles      *roledata.Service
+	ledger     *wallet.Ledger
+	content    *Catalog
+	log        *slog.Logger
+	now        func() time.Time
+	random     Random
+	production bool
 }
 
 // Option 配置领域服务 (测试用时钟/随机源)。
@@ -66,6 +67,11 @@ func WithClock(now func() time.Time) Option {
 			s.now = now
 		}
 	}
+}
+
+// WithProduction 设置生产环境; 测试路由只对 uuid 含 fzjhtest 的账号开放。
+func WithProduction(production bool) Option {
+	return func(s *Service) { s.production = production }
 }
 
 // WithRandom 替换随机源。

@@ -137,7 +137,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing challengemap: %w", err)
 	}
-	selfskillMod, err := selfskill.New(roleData, walletMod.Ledger(), dataVer, proto, log)
+	selfskillMod, err := selfskill.New(roleData, walletMod.Ledger(), dataVer, proto, log, selfskill.WithProduction(cfg.IsProduction()))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing selfskill: %w", err)
 	}

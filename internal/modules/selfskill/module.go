@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -24,14 +25,15 @@ const (
 	pathLearn      = "POST /api/v5/learn_book"
 	pathDelete     = "POST /api/v5/delete_book"
 
-	pathColors       = "GET /api/v5/get_zhaoColors"
-	pathUnlockColor  = "POST /api/v5/unlock_zhaoColor"
-	pathDscs         = "POST /api/v5/get_zhaoDscs"
-	pathUnlockSeries = "POST /api/v5/unlock_zhaoDsc_xiLie"
-	pathAffixs       = "GET /api/v5/get_skillName_affixs"
-	pathUnlockAffix  = "POST /api/v5/unlock_skillName_affixs"
-	pathRate         = "POST /api/v5/get_successRate"
-	pathSetAttr      = "POST /api/v5/set_zhao_attr"
+	pathColors           = "GET /api/v5/get_zhaoColors"
+	pathUnlockColor      = "POST /api/v5/unlock_zhaoColor"
+	pathDscs             = "POST /api/v5/get_zhaoDscs"
+	pathUnlockSeries     = "POST /api/v5/unlock_zhaoDsc_xiLie"
+	pathAffixs           = "GET /api/v5/get_skillName_affixs"
+	pathUnlockAffix      = "POST /api/v5/unlock_skillName_affixs"
+	pathRate             = "POST /api/v5/get_successRate"
+	pathSetAttr          = "POST /api/v5/set_zhao_attr"
+	pathTestAddZhaoTrait = "POST /api/v5/test_add_zhaoTrait"
 )
 
 // Module 实现自创武学的 13 条官方 HTTP 契约。
@@ -117,6 +119,15 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathSetAttr, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		return m.service.SetZhaoAttr(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}))
+	mux.HandleFunc(pathTestAddZhaoTrait, func(w http.ResponseWriter, r *http.Request) {
+		if m.service.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+			http.NotFound(w, r)
+			return
+		}
+		m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
+			return m.service.TestAddZhaoTrait(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
+		})(w, r)
+	})
 }
 
 // OfficialPatterns 告知 fallback 这些端点已实现。
@@ -135,6 +146,7 @@ func (m *Module) OfficialPatterns() []string {
 		pathUnlockAffix,
 		pathRate,
 		pathSetAttr,
+		pathTestAddZhaoTrait,
 	}
 }
 

@@ -85,8 +85,8 @@ func TestOfficialPatterns(t *testing.T) {
 	}
 	env := newTestEnv(t)
 	patterns := env.module.OfficialPatterns()
-	if len(patterns) != 13 {
-		t.Fatalf("patterns = %d, want 13", len(patterns))
+	if len(patterns) != 14 {
+		t.Fatalf("patterns = %d, want 14", len(patterns))
 	}
 	seen := map[string]bool{}
 	for _, pattern := range patterns {
