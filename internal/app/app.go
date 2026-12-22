@@ -26,6 +26,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/shop"
+	"aliveranme.io/ff-go-backend/internal/modules/social"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
 	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -102,6 +103,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 
 	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
+	socialMod := social.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
@@ -111,6 +113,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		savesMod,
 		accountMod,
 		archiveMod,
+		socialMod,
 		economyMod,
 		shopMod,
 		fistMod,
