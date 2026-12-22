@@ -113,6 +113,7 @@ type dailyUse struct {
 	Chat float64 `json:"chat"`
 	Give int64   `json:"give"`
 	Bw   int64   `json:"bw"`
+	Zhao int64   `json:"zhao"`
 }
 
 type candidateList struct {
@@ -190,6 +191,7 @@ type state struct {
 	HomeNames  []string                        `json:"home_names"`
 	Address    map[string]int64                `json:"address_next"`
 	MidSeq     int64                           `json:"mid_seq"`
+	MapList    map[string][]map[string]any     `json:"map_list"`
 	Log        []string                        `json:"log"`
 
 	raw map[string]any
@@ -213,6 +215,7 @@ func newState() *state {
 		Store:     newHouseStore(),
 		HomeNames: []string{},
 		Address:   map[string]int64{},
+		MapList:   map[string][]map[string]any{},
 		Log:       []string{},
 	}
 }
@@ -298,6 +301,9 @@ func (s *state) normalize() {
 	}
 	if s.Address == nil {
 		s.Address = map[string]int64{}
+	}
+	if s.MapList == nil {
+		s.MapList = map[string][]map[string]any{}
 	}
 	if s.Ver <= 0 {
 		s.Ver = 1

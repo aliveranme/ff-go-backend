@@ -78,6 +78,13 @@ func defaultRoleDoc() map[string]any {
 
 func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 	t.Helper()
+	return newTestEnvWith(t, doc, false)
+}
+
+// newTestEnvWith builds the module with the official is_production() flag so
+// the test backdoor guard can be exercised.
+func newTestEnvWith(t *testing.T, doc map[string]any, production bool) *testEnv {
+	t.Helper()
 	if doc == nil {
 		doc = defaultRoleDoc()
 	}
@@ -104,7 +111,7 @@ func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 	roles := roledata.New(savesMod.Store())
 	counter := dataver.New(0)
 	economySvc := economy.NewService(roles, walletMod.Ledger())
-	mod := New(roles, economySvc, walletMod.Ledger(), counter, proto, log)
+	mod := New(roles, economySvc, walletMod.Ledger(), counter, proto, log, WithProduction(production))
 
 	sources := []database.Source{
 		{Name: savesMod.Name(), FS: savesMod.Migrations()},
@@ -139,6 +146,19 @@ func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 	return env
 }
 
+func (e *testEnv) seedAccount(t *testing.T, account string, doc map[string]any) {
+	t.Helper()
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("encoding seed document: %v", err)
+	}
+	if err := e.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: account, UserID: testUserID, SlotIndex: 1, Document: raw,
+	}); err != nil {
+		t.Fatalf("PutRoleSave() error = %v", err)
+	}
+}
+
 func (e *testEnv) seed(t *testing.T, doc map[string]any) {
 	t.Helper()
 	raw, err := json.Marshal(doc)
@@ -153,6 +173,17 @@ func (e *testEnv) seed(t *testing.T, doc map[string]any) {
 }
 
 func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) map[string]any {
+	t.Helper()
+	out, status := e.callAs(t, method, path, body, testAccount)
+	if out == nil {
+		t.Fatalf("%s %s: status = %d, want an encrypted business response", method, path, status)
+	}
+	return out
+}
+
+// callAs sends the request with a chosen uuid header and also returns the HTTP
+// status, so tests can assert the plain 404 the guard writes.
+func (e *testEnv) callAs(t *testing.T, method, path string, body map[string]any, account string) (map[string]any, int) {
 	t.Helper()
 	plain := []byte("{}")
 	if body != nil {
@@ -170,7 +201,7 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 	if err != nil {
 		t.Fatalf("creating request: %v", err)
 	}
-	req.Header.Set("uuid", testAccount)
+	req.Header.Set("uuid", account)
 	req.Header.Set("userid", strconv.FormatInt(testUserID, 10))
 	resp, err := e.server.Client().Do(req)
 	if err != nil {
@@ -185,6 +216,9 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 	if err != nil {
 		t.Fatalf("reading response: %v", err)
 	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, resp.StatusCode
+	}
 	decrypted, err := e.proto.DecryptBusiness(raw)
 	if err != nil {
 		t.Fatalf("decrypting response (%s): %v", raw, err)
@@ -193,7 +227,7 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 	if err := json.Unmarshal(decrypted, &out); err != nil {
 		t.Fatalf("decoding response (%s): %v", decrypted, err)
 	}
-	return out
+	return out, resp.StatusCode
 }
 
 func mustData(t *testing.T, response map[string]any) map[string]any {

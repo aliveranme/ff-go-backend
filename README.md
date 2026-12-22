@@ -38,7 +38,7 @@ flowchart LR
 | `activity` | 夺宝/藏经阁/宝库/丹青/日常/商店/消耗计划 40 条 | 状态 `_activity` |
 | `festival` | 登录/抽奖/返利/周年/七夕/龙舟/年兽/月卡 72 条 | 状态 `_festivalState` + 内嵌快照 |
 | `social` | 礼物/亲密度/声望/分组/心愿/七夕 + 师门建设 29 条 | 状态 `_social`/`_teacherBuild` |
-| `homeland` | 家具/房间/事务/地皮/房契商店/位置/门客/雇佣 45 条 | 状态 `_homeland`，已按官方 PHP 校正 |
+| `homeland` | 家具/房间/事务/地皮/赵页/房契商店/位置/门客/雇佣 54 条 | 状态 `_homeland`，已按官方 PHP 校正 |
 | `miscextra` | 榜单/雅士/门派支援/收益日志/累充/挑战任务/商人事件 15 条 | 官方控制器语义，状态 `_miscextra` |
 | `dailymisc` | 日常/引导/考试/签到奖励/龙舟/香囊 41 条 | 状态 `_dailyMiscState`，按官方校准 |
 | `gm` | 货币/续卷/招式/天赋页/充值/任务/自创武学 51 条 | 官方测试路由守卫，生产默认拒绝 |
@@ -52,6 +52,7 @@ flowchart LR
 | `challengemap` | 挑战副本/奇遇 8 条 | 官方状态机，角色档 |
 | `biwu` | 论剑榜单/战报/报名/战斗/观战 17 条 | 官方 FightController2 规则 |
 | `groupfight` | 组队战入房/战斗/增益/积分/奖励/晋级 11 条 | 官方 GroupFightController 规则 |
+| `worldmap` | 用户地图/房间/副本/房产/地皮/家园开关 9 条 | 官方 MapController，状态 `_map` |
 | `dreamworld` | 梦境/南柯 13 条 | 官方 DreamController，角色档 |
 | `savetransfer` | 存档导出/导入/列表/删除 4 条 | 本地扩展，SQLite 快照 zip |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
@@ -117,6 +118,7 @@ internal/
 │   ├── challengemap/          挑战副本/奇遇
 │   ├── biwu/                  论剑/比武
 │   ├── groupfight/            组队战
+│   ├── worldmap/              世界地图
 │   ├── dreamworld/            梦境/南柯
 │   ├── savetransfer/          存档备份
 │   ├── social/               社交/师门建设

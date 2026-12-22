@@ -1,8 +1,9 @@
-// Package homeland implements the 45 client-facing homeland endpoints: 42
+// Package homeland implements the 54 client-facing homeland endpoints: 42
 // ported from fz_api/homeland_furniture.py (15), homeland_land.py (14),
-// homeland_life.py (1) and homeland_person.py (12), plus the three 房契商店
+// homeland_life.py (1) and homeland_person.py (12), the three 房契商店
 // endpoints of the PHP HomeStoreController (get_house_store_list,
-// buy_homeland, rename_home).
+// buy_homeland, rename_home), and nine HomelandController routes (zhao
+// practice pages, room/person counts, map-list cache, test backdoors).
 //
 // # Routes
 //
@@ -66,6 +67,18 @@
 //	POST /api/v5/buy_homeland
 //	POST /api/v5/rename_home
 //
+// Zhao practice / room counts / map list / test backdoors (9):
+//
+//	POST /api/v5/forget_zhao_page
+//	POST /api/v5/get_all_numrsper
+//	POST /api/v5/get_zhao_practiceInfo
+//	POST /api/v5/gift_zhao_page
+//	GET  /api/v5/test_add_loyal
+//	GET  /api/v5/test_inherit_affair
+//	GET  /api/v5/test_inherit_yinpiao
+//	POST /api/v5/update_maplist
+//	POST /api/v5/zhao_practice
+//
 // # House store endpoints
 //
 // Calibrated against HomeStoreController and HomeHouseStoreBase; the table
@@ -77,6 +90,32 @@
 //	| POST /api/v5/get_house_store_list | HomeStoreController::getHouseStoreList, HomeHouseStoreBase::{getHomeStoreList,getHouseList,getNowReduceYuanbao,resetReduceYuanbao} | npcId required, is_refresh default N / Y only; three weighted offers plus the yangzhou001 default deed; offers cached per day; a refresh charges 50, 60, … capped at 150 yuanbao and regenerates the offers; returns list/isBuy/point/costYb/removeYb | TestHouseStoreList | 房屋打折活动 absent, so no discount/cost scaling; offers are drawn from the whole 152-row deed table with a role+npc+generation+day seed instead of `ORDER BY RAND() LIMIT 50`; the surplus check uses the synthetic address pool, not tbl_homeland_location |
 //	| POST /api/v5/buy_homeland | HomeStoreController::buyHomeland, HomeHouseStoreBase::{isSellHouse,buyHome}, Map::generateShift* | fqId+npcId required; deed and 户型 must exist; the deed must be on sale for that npc (yangzhou001 always); isChangeName N/D guard; charges the deed cost in yinpiao; unbound purchase allocates the next address mark, bound purchase keeps the plot location; a rebuy keeps mid/name/isbind, moves furniture to the new door, reassigns servants and deletes affair_id 1; returns location/mid/remove_point/mark | TestBuyHomeland, TestBuyHomelandRejections, TestBuyHomelandRequiresRoleName, TestBuyHomelandRebuy | 房屋打折活动 absent; the 开挂 (kaigua) flag and tbl_houses isdeleted/state columns are not modelled; jobLimit is approximated by one servant per room; dirMark/rotateTime use the shipped house layout instead; the address pool is synthetic |
 //	| POST /api/v5/rename_home | HomeStoreController::renameHome, Map::updateUserName | new_name 1–5 characters, numeric mid, point >= 0; ownership required; the first rename is free (isChangeName N), later renames charge point yuanbao (isChangeName Y) and return remove_point; a used name is rejected | TestRenameHome | Name::isForbid and the 4399 word filter are absent; a global duplicate check is impossible without a cross-role name index, so only names registered for this role are rejected; the bound-map Redis cache refresh is skipped |
+//
+// # Zhao practice / room counts / map list / test backdoors
+//
+// Calibrated against HomelandController, Employee (addDailyLoyal,
+// getPeiLianConfig/getPeiLianTimes/addPeiLianTimes), Affair
+// (getRomPersonNum/inheritAffair), Map (setMapList/inheritMapListCache/
+// delAllMapListCache) and YinpiaoStore::inheritYinpiao.
+//
+//	| endpoint | official method | rule | test | gap |
+//	| --- | --- | --- | --- | --- |
+//	| POST /api/v5/get_zhao_practiceInfo | HomelandController::getZhaoPracticeInfo, Employee::getPeiLianConfig/getPeiLianTimes | npcId/mid/currencyVersion required (参数异常); person must exist in mid (仆人不存在) and have a peilian job (参数异常); the fidelity level of defaultZhongCheng selects trainServant.lua {number,maxTimes,unlock}; returns practice_day_num, practice_max_num=maxTimes, curr_num=凝神丹 and max_num=9999 | TestZhaoPracticePages | ningshendan is the role-document currency (the same value `CurrencyFactory` reads), and currencyVersion is echoed from the role's own field instead of a currency-version object; trainServant is embedded because the admin option peilian_config is not in the repo |
+//	| POST /api/v5/zhao_practice | HomelandController::zhaoPractice, Employee::getPeiLianTimes/addPeiLianTimes | npcId/mid/zhaoId/type(1,2)/price(>=0)/currencyVersion required; peilian checks as above; zhaoId must already be in extra.zhaoIdList (该特殊招式你还未习得！); refuses at maxTimes (今日就到此为止…); type 2 needs unlock=1 (忠诚度等级不足…) and spends price 凝神丹 (数量不足/扣除失败); returns practice_day_num and curr_num, plus currencyVersion when something was spent | TestZhaoPracticePages | the daily counter is a date-bucketed _homeland.daily[date].zhao entry (role document) instead of the Redis fzjh:peilian:<uid> hash, so it survives a save/restart with the same reset semantics; no game log table |
+//	| POST /api/v5/gift_zhao_page | HomelandController::giftZhaoPage | npcId/zhaoId/mid required; person and peilian checks; an already-learned zhao is rejected (该招式陪练已经学习过了); extra.zhaoIdList is initialised, zhaoLearnNum defaults to the list length, the zhao is appended and both are persisted only when len(list) < trainServant.number (该陪练目前的忠诚度有限…) | TestZhaoPracticePages | like the official controller this endpoint does not touch the item bag; the client removes the 残页 locally, so no item or money ledger is written |
+//	| POST /api/v5/forget_zhao_page | HomelandController::forgetZhaoPage, homeServant.lua deleteCostYuanbao | npcId/zhaoId/mid required; person/peilian checks; zhaoId must be learned (你的陪练没有学习该招式); config must exist; charges 2300 yuanbao through wallet.Ledger after an explicit balance check (元宝不足), then removes the zhao, sets zhaoLearnNum to the remaining count and returns yuanbao_num | TestZhaoPracticePages | the 元宝计划 (YuanbaoPlan) hook and add_game_log have no counterpart; a wallet debit failure is refunded by updateWithCost instead of leaving the official half-deducted state |
+//	| POST /api/v5/get_all_numrsper | HomelandController::getAllRoomPerson, Affair::getRomPersonNum | mid required (invalid param), actionType defaults to 3; 1 returns {rnum} from the effective house layout, 2 returns {pnum} from the servants assigned to mid, anything else returns both; an unknown mid yields zero counts | TestAllRoomPersonCounts | tbl_map_room/tbl_room_person are not SQL tables here; room rows come from the fq layout with transformed rooms applied and person rows from _homeland.employees |
+//	| POST /api/v5/update_maplist | HomelandController::upMaplist, Map::{setMapList,getMapList,delAllMapListCache,inheritMapListCache} | type 1 rebuilds the fbId cache from the role's home and returns the rows, 2 returns the cached rows, 3 returns [-1] when the cache exists and [-2] when it does not, 4 clears fb10/fb15/fb20/fb25 and returns no data, 5 rebuilds the current home's row and returns 操作成功; fbId defaults to fb10 | TestUpdateMapList | the official fzjh:home:maplist:<fbId> Redis hash is global, while a role-document server can only cache the requesting role's home row; the row carries mid/uid/name/desc/entryRoom/dpRoomId/dpId, with dpRoomId left empty until the save stores it |
+//	| GET /api/v5/test_add_loyal | routes.php → HomelandController::addDailyLoyal (method absent from the shipped controller), Employee::addDailyLoyal/updateAttrAndLoyal(type 1) | applies the daily fixed loyalty to every servant: each elapsed calendar day adds speedZhongCheng capped at 4000, rolls traits on a fidelity level-up, writes last_add_date=today and returns the updated rows; a replay the same day changes nothing | TestBackdoorInheritanceAndLoyalty | the shipped controller has no addDailyLoyal method (the route would fatal); this implements the Employee method the route names; a missing last_add_date starts today instead of treating null as epoch; the 月卡 +4 manager bonus is not modelled |
+//	| GET /api/v5/test_inherit_affair | HomelandController::testInheritAffair, Affair::inheritAffair | rewrites affair uid/from_id 1006→2333 for the requesting role and returns success | TestBackdoorInheritanceAndLoyalty | the official statement also moves tbl_map_user, tbl_user_land and tbl_homeland_options; those rows already belong to this role's homes in the role document, so only the affair owner/sender ids can move |
+//	| GET /api/v5/test_inherit_yinpiao | HomelandController::testInheritYinpiao, YinpiaoStore::inheritYinpiao | no-op success | TestBackdoorInheritanceAndLoyalty | exchange_yinpiao lives in the economy domain, which keeps its own counters; the role's yinpiao balance is part of the role save, so homeland has nothing to rename and no money is created |
+//
+// The three GET backdoors sit behind the official routes.php test-block gate:
+// in production only requests whose uuid header contains "fzjhtest" pass,
+// every other caller receives the plain 404 of an unregistered route. The
+// composition root should pass WithProduction(cfg.IsProduction()) like the gm
+// module; without it the module defaults to the official non-production
+// behaviour (open).
 //
 // # Skipped paths
 //
@@ -284,4 +323,20 @@
 //   - Employee room-type capacity (HomelandBase jobLimit) is approximated by
 //     the house layout and one-occupant-per-room assignment rather than the
 //     official per-room-type limit table.
+//   - The 陪练 daily counter is _homeland.daily[date].zhao instead of the Redis
+//     fzjh:peilian:<uid> hash, and the update_maplist cache only holds the
+//     requesting role's home row because the official fzjh:home:maplist:<fbId>
+//     hash is global. Both keep the official request/response shapes and
+//     midnight reset.
+//   - test_add_loyal implements the Employee method its route names; the
+//     shipped HomelandController has no addDailyLoyal method, so the official
+//     route itself would fatal. test_inherit_affair can only move affair
+//     owner/sender ids, and test_inherit_yinpiao is a no-op, because the maps,
+//     lands and exchange counters of the official statements belong to other
+//     domains or to the role save itself.
+//   - The three test backdoors are wrapped in the official test-block guard,
+//     but app.go constructs this module without WithProduction, so a
+//     production composition root must pass it (like the gm module) to get the
+//     fzjhtest-only behaviour; the default is the official non-production
+//     pass-through.
 package homeland

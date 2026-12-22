@@ -45,6 +45,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/system"
 	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
+	"aliveranme.io/ff-go-backend/internal/modules/worldmap"
 	"aliveranme.io/ff-go-backend/internal/modules/zhenpinge"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
@@ -152,9 +153,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 
 	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
 	socialMod := social.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
-	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, homeland.WithProduction(cfg.IsProduction()))
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
+	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
 	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing groupfight: %w", err)
@@ -183,6 +185,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		gmMod,
 		mapShopMod,
 		groupFightMod,
+		worldMapMod,
 		miscExtraMod,
 		economyMod,
 		shopMod,

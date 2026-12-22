@@ -611,8 +611,8 @@ func TestInsufficientFundsAndNotFound(t *testing.T) {
 func TestOfficialPatternsAreRegistered(t *testing.T) {
 	env := newTestEnv(t, nil)
 	patterns := env.module.OfficialPatterns()
-	if len(patterns) != 45 {
-		t.Fatalf("OfficialPatterns() = %d, want 45", len(patterns))
+	if len(patterns) != 54 {
+		t.Fatalf("OfficialPatterns() = %d, want 54", len(patterns))
 	}
 	seen := map[string]struct{}{}
 	for _, pattern := range patterns {

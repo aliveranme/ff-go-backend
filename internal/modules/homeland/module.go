@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
@@ -68,21 +69,51 @@ const (
 	pathGuaikeReward     = "/api/v5/get_guaike_reward"
 	pathGMListEmployees  = "/api/v5/gm_list_employees"   // extension
 	pathGMSetTrait       = "/api/v5/gm_set_person_trait" // extension
+
+	pathForgetZhaoPage   = "/api/v5/forget_zhao_page"
+	pathAllRoomPerson    = "/api/v5/get_all_numrsper"
+	pathZhaoPracticeInfo = "/api/v5/get_zhao_practiceInfo"
+	pathGiftZhaoPage     = "/api/v5/gift_zhao_page"
+	pathZhaoPractice     = "/api/v5/zhao_practice"
+	pathUpdateMapList    = "/api/v5/update_maplist"
+
+	pathTestAddLoyal       = "/api/v5/test_add_loyal"
+	pathTestInheritAffair  = "/api/v5/test_inherit_affair"
+	pathTestInheritYinpiao = "/api/v5/test_inherit_yinpiao"
 )
 
 // Module implements the homeland HTTP contract.
 type Module struct {
-	service *Service
-	resp    officialapi.Responder
-	proto   *protocol.Store
-	log     *slog.Logger
+	service    *Service
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	log        *slog.Logger
+	production bool
+}
+
+// Option adjusts module behaviour.
+type Option func(*options)
+
+type options struct {
+	production bool
+}
+
+// WithProduction injects the official is_production() flag. When true the
+// three test backdoors only answer requests whose uuid header contains
+// "fzjhtest"; otherwise they 404 like the unregistered official routes.
+func WithProduction(production bool) Option {
+	return func(o *options) { o.production = production }
 }
 
 // New builds the module. Homestead state lives in the role document; no SQL
 // handle is needed. proto nil keeps the service alive without routes.
-func New(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Ledger, counter *dataver.Counter, proto *protocol.Store, log *slog.Logger) *Module {
+func New(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Ledger, counter *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	if log == nil {
 		log = slog.Default()
+	}
+	cfg := options{}
+	for _, opt := range opts {
+		opt(&cfg)
 	}
 	content, err := loadContent()
 	if err != nil {
@@ -93,10 +124,28 @@ func New(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Le
 		panic("homeland: constructing service: " + err.Error())
 	}
 	return &Module{
-		service: service,
-		resp:    officialapi.NewResponder(proto, log),
-		proto:   proto,
-		log:     log,
+		service:    service,
+		resp:       officialapi.NewResponder(proto, log),
+		proto:      proto,
+		log:        log,
+		production: cfg.production,
+	}
+}
+
+// guard repeats the official routes.php test-block condition:
+//
+//	if (!is_production() || strpos($req->getHeaderLine('uuid'), "fzjhtest") !== false)
+//
+// Non-production requests pass. In production only accounts whose uuid header
+// contains "fzjhtest" pass; everyone else gets the same plain 404 as a route
+// the official server never registered.
+func (m *Module) guard(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+			http.NotFound(w, r)
+			return
+		}
+		next(w, r)
 	}
 }
 
@@ -171,6 +220,17 @@ func (m *Module) routes() []route {
 		{http.MethodPost, pathGuaikeReward, m.handleGuaikeReward},
 		{http.MethodPost, pathGMListEmployees, m.handleGMListEmployees},
 		{http.MethodPost, pathGMSetTrait, m.handleGMSetPersonTrait},
+
+		{http.MethodPost, pathForgetZhaoPage, m.handleForgetZhaoPage},
+		{http.MethodPost, pathAllRoomPerson, m.handleAllRoomPerson},
+		{http.MethodPost, pathZhaoPracticeInfo, m.handleZhaoPracticeInfo},
+		{http.MethodPost, pathGiftZhaoPage, m.handleGiftZhaoPage},
+		{http.MethodPost, pathZhaoPractice, m.handleZhaoPractice},
+		{http.MethodPost, pathUpdateMapList, m.handleUpdateMapList},
+
+		{http.MethodGet, pathTestAddLoyal, m.guard(m.handleTestAddLoyal)},
+		{http.MethodGet, pathTestInheritAffair, m.guard(m.handleTestInheritAffair)},
+		{http.MethodGet, pathTestInheritYinpiao, m.guard(m.handleTestInheritYinpiao)},
 	}
 }
 
@@ -807,5 +867,118 @@ func (m *Module) handleGMSetPersonTrait(w http.ResponseWriter, r *http.Request) 
 	data, err := m.service.GMSetPersonTrait(r.Context(), account, user,
 		stringParam(body, "mid"), stringParam(body, "objId", "rwId"), slot,
 		stringParam(body, "traitId", "trait_id"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleForgetZhaoPage(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.ForgetZhaoPage(r.Context(), account, user,
+		stringParam(body, "npcId"), stringParam(body, "zhaoId"), stringParam(body, "mid"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleAllRoomPerson(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	actionType, present, convErr := intParam(body, "actionType")
+	if convErr != nil || !present {
+		actionType = 3
+	}
+	account, user := m.account(r)
+	data, err := m.service.GetAllRoomPerson(r.Context(), account, user,
+		stringParam(body, "mid"), actionType)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleZhaoPracticeInfo(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	currencyVersion, _, _ := intParam(body, "currencyVersion")
+	account, user := m.account(r)
+	data, err := m.service.GetZhaoPracticeInfo(r.Context(), account, user,
+		stringParam(body, "npcId"), stringParam(body, "mid"), currencyVersion)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleGiftZhaoPage(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.GiftZhaoPage(r.Context(), account, user,
+		stringParam(body, "npcId"), stringParam(body, "zhaoId"), stringParam(body, "mid"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleZhaoPractice(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	typ, _, typeErr := intParam(body, "type")
+	if typeErr != nil {
+		typ = -1
+	}
+	price, present, priceErr := intParam(body, "price")
+	if priceErr != nil || !present {
+		price = -1
+	}
+	currencyVersion, _, _ := intParam(body, "currencyVersion")
+	account, user := m.account(r)
+	data, err := m.service.ZhaoPractice(r.Context(), account, user,
+		stringParam(body, "npcId"), stringParam(body, "mid"), stringParam(body, "zhaoId"),
+		typ, price, currencyVersion)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleUpdateMapList(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	typ, present, convErr := intParam(body, "type")
+	if convErr != nil || !present {
+		typ = 1
+	}
+	fbID := stringParam(body, "fbId")
+	if fbID == "" {
+		fbID = "fb10"
+	}
+	account, user := m.account(r)
+	data, err := m.service.UpdateMapList(r.Context(), account, user, typ, fbID,
+		stringParam(body, "new_userid"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleTestAddLoyal(w http.ResponseWriter, r *http.Request) {
+	account, user := m.account(r)
+	data, err := m.service.AddDailyLoyal(r.Context(), account, user)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleTestInheritAffair(w http.ResponseWriter, r *http.Request) {
+	account, user := m.account(r)
+	data, err := m.service.InheritAffair(r.Context(), account, user)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleTestInheritYinpiao(w http.ResponseWriter, r *http.Request) {
+	account, user := m.account(r)
+	data, err := m.service.InheritYinpiao(r.Context(), account, user)
 	m.respond(w, r, data, err)
 }
