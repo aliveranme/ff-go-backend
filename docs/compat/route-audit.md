@@ -9,15 +9,16 @@
 
 | 项 | 数量 |
 | --- | ---: |
-| Go 模块注册模式 | 740 |
+| Go 模块注册模式 | 802 |
 | 官方 method+pattern | 769（764 个名称） |
-| 官方已实现 | 702 |
-| 官方缺口 | 62 |
+| 官方已实现 | 764 |
+| 官方缺口 | 0 |
 | 私有/扩展模式 | 38 |
 | 跨包重复模式 | **0** |
 
 - 官方模式全部由 `internal/officialapi/routes_gen.go` 持有；业务模块只注册自己实现的子集。
-- 未实现官方路由由 `officialapi.InstallAll` 的 fallback 统一返回 `errcode=1, implemented=false`。
+- 官方 769 个 method+pattern（764 个名称）已全部有 Go 路由。
+- 仍有 20 个 Python-only 端点未实现，逐条判定见 `docs/compat/python-only-disposition.md`。
 - `POST /api/v5/upload_user_file_3|4|5[/{flag}[/{cheat}]]` 由 `saves` 用前缀辅助函数展开注册，
   扫描器只看到前缀字符串，属于预期。
 
