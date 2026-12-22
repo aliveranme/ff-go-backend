@@ -11,6 +11,8 @@ import (
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/account"
+	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
+	"aliveranme.io/ff-go-backend/internal/modules/archive"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
@@ -75,6 +77,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	roleData := roledata.New(savesMod.Store())
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
+	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
+	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
@@ -83,8 +87,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		walletMod,
 		savesMod,
 		accountMod,
+		archiveMod,
 		economyMod,
 		mailboxMod,
+		anniversaryMod,
 		telemetry.New(proto, log),
 	}
 	if proto != nil {

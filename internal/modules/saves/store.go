@@ -101,10 +101,21 @@ func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
 			 ORDER BY active DESC LIMIT 1`,
 			save.AccountID, roleID, save.UserID,
 		).Scan(&slot)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		switch {
+		case err == nil:
+			save.SlotIndex = slot
+		case errors.Is(err, sql.ErrNoRows):
+			free, freeErr := s.firstFreeSlot(ctx, save.AccountID)
+			if freeErr != nil {
+				return freeErr
+			}
+			if free == 0 {
+				return fmt.Errorf("saves: no free slot for account %s", save.AccountID)
+			}
+			save.SlotIndex = free
+		default:
 			return fmt.Errorf("saves: resolving slot: %w", err)
 		}
-		save.SlotIndex = slot
 	}
 	if save.SlotIndex <= 0 {
 		save.SlotIndex = 1
@@ -415,6 +426,33 @@ func documentUserID(doc any) int64 {
 	default:
 		return 0
 	}
+}
+
+func (s *Store) firstFreeSlot(ctx context.Context, accountID string) (int, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT slot_index FROM account_slots WHERE account_id = ?`, accountID,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("saves: listing account slots: %w", err)
+	}
+	defer rows.Close()
+	used := make(map[int]bool, 5)
+	for rows.Next() {
+		var slot int
+		if err := rows.Scan(&slot); err != nil {
+			return 0, fmt.Errorf("saves: scanning slot: %w", err)
+		}
+		used[slot] = true
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("saves: iterating slots: %w", err)
+	}
+	for slot := 1; slot <= 5; slot++ {
+		if !used[slot] {
+			return slot, nil
+		}
+	}
+	return 0, nil
 }
 
 func roleIDFor(userID int64) string {
