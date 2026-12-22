@@ -1,0 +1,810 @@
+{
+ "activities": [
+  {
+   "id": 1,
+   "activityId": "trainingtask",
+   "name": "限时历练",
+   "detailTime": "长期开放",
+   "detailDesc": [
+    "完成任务获得历练分，累积历练分领取奖励。",
+    "历练分越高奖励越好。"
+   ],
+   "refreshMoney": 100,
+   "taskTimes": 3,
+   "levelId": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "start": "",
+   "end": ""
+  },
+  {
+   "id": 2,
+   "activityId": "trainingtask1",
+   "name": "限时历练",
+   "detailTime": "长期开放",
+   "detailDesc": [
+    "完成任务获得历练分，累积历练分领取奖励。",
+    "历练分越高奖励越好。"
+   ],
+   "refreshMoney": 100,
+   "taskTimes": 3,
+   "levelId": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "start": "",
+   "end": ""
+  }
+ ],
+ "tasks": [
+  {
+   "id": 1,
+   "tasktype": "yiwen",
+   "name": "完成一次江湖轶闻",
+   "desc": "成功进入江湖轶闻内的任意副本。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 2,
+   "tasktype": "tiaoxi",
+   "name": "完成一次调息",
+   "desc": "进入经脉，并点击调息一次。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 3,
+   "tasktype": "chuangmen",
+   "name": "完成一次闯门切磋",
+   "desc": "进入其他玩家家园内，对管家成功发起闯门切磋，不论成败。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 4,
+   "tasktype": "dream",
+   "name": "完成一次梦境",
+   "desc": "成功进入梦境。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 5,
+   "tasktype": "jina",
+   "name": "完成一次缉拿恶徒",
+   "desc": "进入历练后，成功完成一次缉拿恶徒。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 6,
+   "tasktype": "feizei",
+   "name": "完成一次飞贼横行",
+   "desc": "进入历练后，成功完成一次飞贼横行。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 7,
+   "tasktype": "nanyang",
+   "name": "完成一次南阳匪乱",
+   "desc": "进入历练后，成功完成一次南阳匪乱。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 8,
+   "tasktype": "gusi",
+   "name": "完成一次古寺失窃",
+   "desc": "进入历练后，成功完成一次古寺失窃。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 9,
+   "tasktype": "songxin",
+   "name": "完成一次江湖送信",
+   "desc": "进入历练后，成功完成一次江湖送信。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 10,
+   "tasktype": "guaji",
+   "name": "成功领取挂机任务收益",
+   "desc": "停止挂机任务后，成功领取一次挂机收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 11,
+   "tasktype": "smketou",
+   "name": "向师傅磕头三次",
+   "desc": "在师门内向师傅磕头三次",
+   "cnumber": 3,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 12,
+   "tasktype": "smjyshuaxin",
+   "name": "刷新一次门派残页交易",
+   "desc": "在师门内成功刷新一次门派残页交易",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 13,
+   "tasktype": "paihangbang",
+   "name": "查看一次排行榜",
+   "desc": "在主界面成功进入排行榜界面一次。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 14,
+   "tasktype": "meirijifen",
+   "name": "每日任务达到60积分",
+   "desc": "获得60分每日任务积分。",
+   "cnumber": 60,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 15,
+   "tasktype": "qjduantixiuxing",
+   "name": "完成一次锻体修行任务",
+   "desc": "进入拳脚系统，本日内成功领取一次锻体修行收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 16,
+   "tasktype": "qjjiqiaoxiuxing",
+   "name": "完成一次技巧修行任务",
+   "desc": "进入拳脚系统，本日内成功领取一次技巧修行收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 17,
+   "tasktype": "ymchongmai",
+   "name": "完成一次隐脉冲脉",
+   "desc": "进入隐脉系统，本日内成功完成一次冲脉即算完成任务",
+   "cnumber": 1,
+   "needpoints": 3,
+   "weight": 15,
+   "starttime": "20261126",
+   "endtime": "20261211"
+  },
+  {
+   "id": 18,
+   "tasktype": "yiwen",
+   "name": "完成一次江湖轶闻",
+   "desc": "成功进入江湖轶闻内的任意副本。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 19,
+   "tasktype": "tiaoxi",
+   "name": "完成一次调息",
+   "desc": "进入经脉，并点击调息一次。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 20,
+   "tasktype": "chuangmen",
+   "name": "完成一次闯门切磋",
+   "desc": "进入其他玩家家园内，对管家成功发起闯门切磋，不论成败。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 21,
+   "tasktype": "dream",
+   "name": "完成一次梦境",
+   "desc": "成功进入梦境。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 22,
+   "tasktype": "jina",
+   "name": "完成一次缉拿恶徒",
+   "desc": "进入历练后，成功完成一次缉拿恶徒。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 23,
+   "tasktype": "feizei",
+   "name": "完成一次飞贼横行",
+   "desc": "进入历练后，成功完成一次飞贼横行。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 24,
+   "tasktype": "nanyang",
+   "name": "完成一次南阳匪乱",
+   "desc": "进入历练后，成功完成一次南阳匪乱。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 25,
+   "tasktype": "gusi",
+   "name": "完成一次古寺失窃",
+   "desc": "进入历练后，成功完成一次古寺失窃。",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 26,
+   "tasktype": "songxin",
+   "name": "完成一次江湖送信",
+   "desc": "进入历练后，成功完成一次江湖送信。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 27,
+   "tasktype": "guaji",
+   "name": "成功领取挂机任务收益",
+   "desc": "停止挂机任务后，成功领取一次挂机收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 28,
+   "tasktype": "smketou",
+   "name": "向师傅磕头三次",
+   "desc": "在师门内向师傅磕头三次",
+   "cnumber": 3,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 29,
+   "tasktype": "smjyshuaxin",
+   "name": "刷新一次门派残页交易",
+   "desc": "在师门内成功刷新一次门派残页交易",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 30,
+   "tasktype": "paihangbang",
+   "name": "查看一次排行榜",
+   "desc": "在主界面成功进入排行榜界面一次。",
+   "cnumber": 1,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 31,
+   "tasktype": "meirijifen",
+   "name": "每日任务达到60积分",
+   "desc": "获得60分每日任务积分。",
+   "cnumber": 60,
+   "needpoints": 1,
+   "weight": 77,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 32,
+   "tasktype": "qjduantixiuxing",
+   "name": "完成一次锻体修行任务",
+   "desc": "进入拳脚系统，本日内成功领取一次锻体修行收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 33,
+   "tasktype": "qjjiqiaoxiuxing",
+   "name": "完成一次技巧修行任务",
+   "desc": "进入拳脚系统，本日内成功领取一次技巧修行收益即算完成任务",
+   "cnumber": 1,
+   "needpoints": 2,
+   "weight": 49,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  },
+  {
+   "id": 34,
+   "tasktype": "ymchongmai",
+   "name": "完成一次隐脉冲脉",
+   "desc": "进入隐脉系统，本日内成功完成一次冲脉即算完成任务",
+   "cnumber": 1,
+   "needpoints": 3,
+   "weight": 15,
+   "starttime": "20260730",
+   "endtime": "20260814"
+  }
+ ],
+ "tiers": [
+  {
+   "id": 1,
+   "needpoints": 5,
+   "giftIds": [
+    1000
+   ]
+  },
+  {
+   "id": 2,
+   "needpoints": 11,
+   "giftIds": [
+    1001,
+    1005
+   ]
+  },
+  {
+   "id": 3,
+   "needpoints": 16,
+   "giftIds": [
+    1002
+   ]
+  },
+  {
+   "id": 4,
+   "needpoints": 27,
+   "giftIds": [
+    1003,
+    1006
+   ]
+  },
+  {
+   "id": 5,
+   "needpoints": 36,
+   "giftIds": [
+    1004,
+    1007
+   ]
+  },
+  {
+   "id": 6,
+   "needpoints": 5,
+   "giftIds": [
+    2005
+   ]
+  },
+  {
+   "id": 7,
+   "needpoints": 11,
+   "giftIds": [
+    2006,
+    2007
+   ]
+  },
+  {
+   "id": 8,
+   "needpoints": 16,
+   "giftIds": [
+    2008
+   ]
+  },
+  {
+   "id": 9,
+   "needpoints": 27,
+   "giftIds": [
+    2009,
+    2010
+   ]
+  },
+  {
+   "id": 10,
+   "needpoints": 36,
+   "giftIds": [
+    2011,
+    2012
+   ]
+  },
+  {
+   "id": 11,
+   "needpoints": 63,
+   "giftIds": [
+    1008
+   ]
+  },
+  {
+   "id": 12,
+   "needpoints": 54,
+   "giftIds": [
+    1009
+   ]
+  }
+ ],
+ "gifts": {
+  "1000": [
+   [
+    "400002",
+    50
+   ],
+   [
+    "400005",
+    100
+   ]
+  ],
+  "1001": [
+   [
+    "400002",
+    100
+   ],
+   [
+    "300005",
+    2
+   ],
+   [
+    "400039",
+    4
+   ]
+  ],
+  "1002": [
+   [
+    "400002",
+    150
+   ],
+   [
+    "400005",
+    200
+   ]
+  ],
+  "1003": [
+   [
+    "400031",
+    2
+   ],
+   [
+    "300005",
+    5
+   ],
+   [
+    "400039",
+    6
+   ]
+  ],
+  "1004": [
+   [
+    "400031",
+    3
+   ],
+   [
+    "400017",
+    500
+   ],
+   [
+    "400039",
+    10
+   ]
+  ],
+  "1005": [
+   [
+    "400002",
+    100
+   ],
+   [
+    "300005",
+    2
+   ],
+   [
+    "400053",
+    40
+   ]
+  ],
+  "1006": [
+   [
+    "400031",
+    2
+   ],
+   [
+    "300005",
+    5
+   ],
+   [
+    "400053",
+    60
+   ]
+  ],
+  "1007": [
+   [
+    "400031",
+    3
+   ],
+   [
+    "400017",
+    500
+   ],
+   [
+    "400053",
+    100
+   ]
+  ],
+  "1008": [
+   [
+    "500007",
+    2
+   ],
+   [
+    "400017",
+    700
+   ],
+   [
+    "400053",
+    1000
+   ]
+  ],
+  "1009": [
+   [
+    "500007",
+    1
+   ],
+   [
+    "400017",
+    700
+   ],
+   [
+    "400053",
+    500
+   ]
+  ],
+  "2000": [
+   [
+    "400002",
+    50
+   ],
+   [
+    "400005",
+    100
+   ]
+  ],
+  "2001": [
+   [
+    "400002",
+    100
+   ],
+   [
+    "300005",
+    2
+   ]
+  ],
+  "2002": [
+   [
+    "400002",
+    150
+   ],
+   [
+    "400005",
+    200
+   ]
+  ],
+  "2003": [
+   [
+    "400007",
+    2
+   ],
+   [
+    "300005",
+    2
+   ]
+  ],
+  "2004": [
+   [
+    "400007",
+    2
+   ],
+   [
+    "400017",
+    200
+   ]
+  ],
+  "2005": [
+   [
+    "400034",
+    50
+   ],
+   [
+    "500007",
+    1
+   ],
+   [
+    "400005",
+    100
+   ]
+  ],
+  "2006": [
+   [
+    "400034",
+    100
+   ],
+   [
+    "300005",
+    6
+   ],
+   [
+    "400039",
+    4
+   ]
+  ],
+  "2007": [
+   [
+    "400034",
+    100
+   ],
+   [
+    "300005",
+    6
+   ],
+   [
+    "400053",
+    40
+   ]
+  ],
+  "2008": [
+   [
+    "400034",
+    150
+   ],
+   [
+    "500007",
+    2
+   ],
+   [
+    "400005",
+    200
+   ]
+  ],
+  "2009": [
+   [
+    "400034",
+    200
+   ],
+   [
+    "300005",
+    8
+   ],
+   [
+    "400039",
+    6
+   ]
+  ],
+  "2010": [
+   [
+    "400034",
+    200
+   ],
+   [
+    "300005",
+    8
+   ],
+   [
+    "400053",
+    60
+   ]
+  ],
+  "2011": [
+   [
+    "400034",
+    300
+   ],
+   [
+    "500007",
+    5
+   ],
+   [
+    "400039",
+    10
+   ]
+  ],
+  "2012": [
+   [
+    "400034",
+    300
+   ],
+   [
+    "500007",
+    5
+   ],
+   [
+    "400053",
+    100
+   ]
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "400002": {
+  "itemId": "ningshendan",
+  "name": "凝神丹",
+  "icon": "Image/UI/StoreUI/zhuzi.png",
+  "itype": 10
+ },
+ "400005": {
+  "itemId": "yinpiao",
+  "name": "银票",
+  "icon": "Image/UI/StoreUI/yinpiao1.png",
+  "itype": 10
+ },
+ "300005": {
+  "itemId": "xinggongsan",
+  "name": "行功散",
+  "icon": "Image/UI/StoreUI/shenlishan.png",
+  "itype": 1
+ },
+ "400039": {
+  "itemId": "ygpill",
+  "name": "养真丹",
+  "icon": "Image/UI/StoreUI/dabuwan.png",
+  "itype": 4
+ },
+ "400031": {
+  "itemId": "spcl",
+  "name": "饰品材料",
+  "icon": "Image/UI/StoreUI/xuefan1.png",
+  "itype": 4
+ },
+ "400017": {
+  "itemId": "yxjianghuling1",
+  "name": "江湖令",
+  "icon": "Image/UI/StoreUI/lingpai2.png",
+  "itype": 5
+ },
+ "400053": {
+  "itemId": "canyechoice2",
+  "name": "登临武意",
+  "icon": "Image/UI/StoreUI/duzhi1.png",
+  "itype": 10
+ },
+ "500007": {
+  "itemId": "sanren8",
+  "name": "散人顶级残页",
+  "icon": "Image/UI/StoreUI/canye.png",
+  "itype": 1
+ },
+ "400007": {
+  "itemId": "zongheng",
+  "name": "雪矾",
+  "icon": "Image/UI/StoreUI/xuefan1.png",
+  "itype": 10
+ },
+ "400034": {
+  "itemId": "yuanbao",
+  "name": "元宝",
+  "icon": "Image/UI/SignInUI/yuanbao-7.png",
+  "itype": 10
+ }
+}
