@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
+	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
 // Module 负责引导、密钥交换、时间/token 与更新闸门。
@@ -28,6 +28,20 @@ func (m *Module) Name() string { return "gameapi" }
 func (m *Module) Migrations() fs.FS { return nil }
 
 // Register 实现 module.Module。
+// OfficialPatterns 返回本模块已实现的官方路由，供 officialapi.InstallAll 跳过 fallback。
+func (m *Module) OfficialPatterns() []string {
+	return []string{
+		"GET /api/service/get_game_config",
+		"POST /api/service/exchange_publickey",
+		"POST /api/service_android/get_version_info",
+		"GET /api/service_android/get_uuid",
+		"POST /api/service_android/update_uuid",
+		"GET /api/v5/get_time",
+		"GET /api/v5/get_token",
+		"GET /api/v5/get_partition_list2",
+	}
+}
+
 func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/service/get_game_config", m.handleGameConfig)
 	mux.HandleFunc("POST /api/service/exchange_publickey", m.handleExchange)

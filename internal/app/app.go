@@ -9,16 +9,17 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/aliveranme/ff-go-backend/internal/module"
-	"github.com/aliveranme/ff-go-backend/internal/modules/gameapi"
-	"github.com/aliveranme/ff-go-backend/internal/modules/players"
-	"github.com/aliveranme/ff-go-backend/internal/modules/saves"
-	"github.com/aliveranme/ff-go-backend/internal/modules/system"
-	"github.com/aliveranme/ff-go-backend/internal/modules/wallet"
-	"github.com/aliveranme/ff-go-backend/internal/platform/config"
-	"github.com/aliveranme/ff-go-backend/internal/platform/database"
-	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
-	"github.com/aliveranme/ff-go-backend/internal/platform/web"
+	"aliveranme.io/ff-go-backend/internal/module"
+	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
+	"aliveranme.io/ff-go-backend/internal/modules/players"
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/system"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
+	"aliveranme.io/ff-go-backend/internal/officialapi"
+	"aliveranme.io/ff-go-backend/internal/platform/config"
+	"aliveranme.io/ff-go-backend/internal/platform/database"
+	"aliveranme.io/ff-go-backend/internal/platform/protocol"
+	"aliveranme.io/ff-go-backend/internal/platform/web"
 )
 
 // App 持有进程级资源与最终 HTTP handler。
@@ -90,6 +91,16 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	for _, mod := range modules {
 		mod.Register(mux)
 	}
+
+	skip := make(map[string]struct{})
+	for _, mod := range modules {
+		if provider, ok := mod.(interface{ OfficialPatterns() []string }); ok {
+			for _, pattern := range provider.OfficialPatterns() {
+				skip[pattern] = struct{}{}
+			}
+		}
+	}
+	officialapi.InstallAll(mux, skip, proto, log)
 
 	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger()}, nil
 }

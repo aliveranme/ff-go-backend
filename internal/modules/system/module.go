@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/web"
-	"github.com/aliveranme/ff-go-backend/internal/version"
+	"aliveranme.io/ff-go-backend/internal/platform/web"
+	"aliveranme.io/ff-go-backend/internal/version"
 )
 
 const readyTimeout = 2 * time.Second

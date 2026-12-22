@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
+	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
 //go:embed migrations/*.sql
@@ -43,6 +43,16 @@ func (m *Module) Migrations() fs.FS {
 }
 
 // Register 实现 module.Module。
+// OfficialPatterns 返回本模块已实现的官方路由，供 officialapi.InstallAll 跳过 fallback。
+func (m *Module) OfficialPatterns() []string {
+	var out []string
+	for _, kind := range []string{"3", "4", "5"} {
+		base := "/api/v5/upload_user_file_" + kind
+		out = append(out, "POST "+base, "POST "+base+"/{flag}", "POST "+base+"/{flag}/{cheat}")
+	}
+	return append(out, "GET /api/v5/download_user_file_2")
+}
+
 func (m *Module) Register(mux *http.ServeMux) {
 	if m.proto == nil {
 		return

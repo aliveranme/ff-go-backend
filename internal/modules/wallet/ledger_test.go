@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/database"
+	"aliveranme.io/ff-go-backend/internal/platform/database"
 )
 
 func newTestLedger(t *testing.T) *Ledger {

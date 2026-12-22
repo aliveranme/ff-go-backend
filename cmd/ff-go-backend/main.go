@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/aliveranme/ff-go-backend/internal/app"
-	"github.com/aliveranme/ff-go-backend/internal/platform/config"
-	"github.com/aliveranme/ff-go-backend/internal/platform/logging"
-	"github.com/aliveranme/ff-go-backend/internal/version"
+	"aliveranme.io/ff-go-backend/internal/app"
+	"aliveranme.io/ff-go-backend/internal/platform/config"
+	"aliveranme.io/ff-go-backend/internal/platform/logging"
+	"aliveranme.io/ff-go-backend/internal/version"
 )
 
 func main() {

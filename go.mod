@@ -1,4 +1,4 @@
-module github.com/aliveranme/ff-go-backend
+module aliveranme.io/ff-go-backend
 
 go 1.27.5
 

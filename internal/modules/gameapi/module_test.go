@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
+	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
 var (

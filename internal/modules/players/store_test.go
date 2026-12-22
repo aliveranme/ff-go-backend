@@ -10,7 +10,7 @@ import (
 
 	"uuid"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/database"
+	"aliveranme.io/ff-go-backend/internal/platform/database"
 )
 
 func newTestStore(t *testing.T) *Store {

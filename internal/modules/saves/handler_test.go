@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/database"
-	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
+	"aliveranme.io/ff-go-backend/internal/platform/database"
+	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
 func newTestStore(t *testing.T) *Store {

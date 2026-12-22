@@ -1,0 +1,211 @@
+# 官方接口清单 · 单机 Python · Go 覆盖对比
+
+- 官方唯一 method+path: **769**
+- 官方端点名: **764**
+- 单机 Python 端点名: **700**
+- Go 已注册端点名: **17**
+
+| 指标 | 数量 |
+| --- | ---: |
+| 官方端点 | 764 |
+| 官方 + Python 均有 | 647 |
+| 官方有、Python 无 | 117 |
+| 官方有、Go 已注册 | 9 |
+
+## 官方有、单机 Python 无
+
+- `apple_pay`
+- `buy_buff`
+- `buy_goods_2`
+- `buy_luckybox`
+- `buy_mask_piece`
+- `check_apple_pay_message`
+- `check_cdn`
+- `check_connect`
+- `check_not_finished_message`
+- `check_update`
+- `chongzhi`
+- `choose_promotion`
+- `chuancheng_devote`
+- `clean_voucher_record`
+- `clear_canben_list`
+- `clear_devote_point`
+- `create_daily_order`
+- `cron_add_jiubuff`
+- `cron_gen_group_reward`
+- `crontab_clear_board`
+- `crontab_gen_menpai_reward`
+- `crontab_recycle_lands`
+- `crontab_refresh_activity`
+- `deal_reward`
+- `del_money_ceiling`
+- `dl_notify`
+- `dream_world_log`
+- `dream_world_reward`
+- `fight`
+- `fight_process`
+- `generate_update_files`
+- `get_account_state`
+- `get_client_data_by_id`
+- `get_cp_task_data`
+- `get_exshop_info`
+- `get_fight_msg`
+- `get_fight_times`
+- `get_game_config`
+- `get_game_product_info`
+- `get_game_user_info`
+- `get_group_reward_list`
+- `get_lucky_point`
+- `get_md5_list`
+- `get_micro_all_board`
+- `get_micro_single_board`
+- `get_pay_result`
+- `get_publickey_2`
+- `get_rank_list_2`
+- `get_rank_list_3`
+- `get_roomsort`
+- `get_store_list_2`
+- `get_store_list_3`
+- `get_task_list`
+- `get_uuid`
+- `get_version_info`
+- `get_voucher_prize`
+- `get_wx_order_info`
+- `get_xianshilibao_gift_list`
+- `get_zfb_order_info`
+- `inherit_rollback`
+- `init_production_festival_data`
+- `join_fight`
+- `join_room`
+- `message`
+- `new_real_auth`
+- `new_real_query`
+- `open4399_notify`
+- `point_exchange`
+- `query_home_switch`
+- `record_notify`
+- `redis_mysql_cache`
+- `refresh_group_reward`
+- `report_ads_info`
+- `report_fight_result`
+- `report_real_loginout`
+- `server_check`
+- `testAes`
+- `test_add_loyal`
+- `test_add_member`
+- `test_add_zhaoTrait`
+- `test_api`
+- `test_currency_clear`
+- `test_del_member`
+- `test_delete_answer_data`
+- `test_delete_my_point`
+- `test_dream_treasurebox`
+- `test_gen_all_point`
+- `test_health`
+- `test_inherit_affair`
+- `test_inherit_yinpiao`
+- `test_inter_coupon`
+- `test_newdaily_award`
+- `test_remove_jiaju`
+- `test_response`
+- `test_shuji_points`
+- `test_warning_receipt`
+- `updatePlanUserData`
+- `update_game_version`
+- `update_maplist`
+- `update_order_state`
+- `update_uuid`
+- `update_voucher`
+- `upload_attr_log`
+- `upload_error_msg_2`
+- `upload_fight_result`
+- `upload_pay_log`
+- `upload_receipt`
+- `use_shop_goods_2`
+- `verify_publickey`
+- `verify_publickey_2`
+- `verify_user`
+- `verify_user_2`
+- `view_account_info`
+- `weixin_notify`
+- `xs_check_login`
+- `yyh_notify`
+- `zhifubao_notify`
+
+## 单机 Python 有、官方无
+
+- `addSingleRecord`（server_endpoints）
+- `add_currency_by_type`（server_endpoints）
+- `buy_huashan_goods`（server_endpoints）
+- `can_get_duanwu_reward`（server_endpoints）
+- `challengemap_abort_entry`（server_endpoints）
+- `check_email_white`（server_endpoints）
+- `createFistInfo`（server_endpoints）
+- `del_all_data`（server_endpoints）
+- `delete_user_point_rank`（server_endpoints）
+- `festival`（server_endpoints）
+- `finishFistTask`（server_endpoints）
+- `fist`（server_endpoints）
+- `getFistFootInFo`（server_endpoints）
+- `getFistTasks`（server_endpoints）
+- `get_fight_yuanbao`（server_endpoints）
+- `get_hangUp_task_info`（server_endpoints）
+- `get_land_info_by_dp`（server_endpoints）
+- `get_lottery_treasure_exchange_shop`（server_endpoints）
+- `gm_fist_all`（server_endpoints）
+- `gm_forge_all`（server_endpoints）
+- `gm_list_employees`（server_endpoints）
+- `gm_meridian_all`（server_endpoints）
+- `gm_set_person_trait`（server_endpoints）
+- `gm_shenbing_all`（server_endpoints）
+- `gm_shenbing_edit`（server_endpoints）
+- `gm_shenbing_limit`（server_endpoints）
+- `gm_shenbing_weight`（server_endpoints）
+- `gm_xinshen_max`（server_endpoints）
+- `login`（server_endpoints）
+- `lottery_treasure_exchange_goods`（server_endpoints）
+- `make_weapon`（server_endpoints）
+- `remove_yuanbao`（server_endpoints）
+- `roll_back_exchange`（server_endpoints）
+- `save_delete`（server_endpoints）
+- `save_export`（server_endpoints）
+- `save_import`（server_endpoints）
+- `save_import_list`（server_endpoints）
+- `speedUpFistTask`（server_endpoints）
+- `speed_up_teacher_task`（server_endpoints）
+- `startFistTask`（server_endpoints）
+- `stopFistTask`（server_endpoints）
+- `store_list`（server_endpoints）
+- `test_fill_selfskill_zhaos`（server_endpoints）
+- `test_get_fist_task`（server_endpoints）
+- `test_max_selfskill_zhaos`（server_endpoints）
+- `test_reset_hang_task`（server_endpoints）
+- `test_set_selfskill_quality`（server_endpoints）
+- `test_unlock_all_selfskill_style`（server_endpoints）
+- `test_update_fist_task`（server_endpoints）
+- `test_yueka`（server_endpoints）
+- `updataFistFlag`（server_endpoints）
+- `upload_user_file_`（server_endpoints）
+- `use_fight_card`（server_endpoints）
+
+## Go 已注册端点
+
+- `POST `：manual/api/v5/upload_user_file_3, manual/api/v5/upload_user_file_3/{flag}, manual/api/v5/upload_user_file_3/{flag}/{cheat}, manual/api/v5/upload_user_file_4, manual/api/v5/upload_user_file_5
+- `checkUpdate`：GET /v1/checkUpdate
+- `download_user_file_2`：GET /api/v5/download_user_file_2
+- `exchange_publickey`：POST /api/service/exchange_publickey
+- `getMd5List`：GET /v1/getMd5List
+- `get_game_config`：GET /api/service/get_game_config
+- `get_partition_list2`：GET /api/v5/get_partition_list2
+- `get_time`：GET /api/v5/get_time
+- `get_token`：GET /api/v5/get_token
+- `get_uuid`：GET /api/service_android/get_uuid
+- `get_version_info`：POST /api/service_android/get_version_info
+- `healthz`：GET /healthz
+- `readyz`：GET /readyz
+- `updateFileList`：GET /v1/updateFileList
+- `update_uuid`：POST /api/service_android/update_uuid
+- `v1`：POST /api/v1/players, GET /api/v1/players, GET /api/v1/players/{id}
+- `version`：GET /version
+
+完整逐条矩阵见 `endpoint-matrix.csv`，机器可读清单见 `official-routes.json`。

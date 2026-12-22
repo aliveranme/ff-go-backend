@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/aliveranme/ff-go-backend/internal/platform/web"
+	"aliveranme.io/ff-go-backend/internal/platform/web"
 )
 
 type listResponse struct {
