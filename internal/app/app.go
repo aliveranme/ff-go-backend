@@ -72,6 +72,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		proto, err = protocol.New(protocol.Config{
 			Key:            cfg.Protocol.BootstrapKey,
 			IV:             cfg.Protocol.BootstrapIV,
+			BootstrapMagic: cfg.Protocol.BootstrapMagic,
+			ClientKey:      cfg.Protocol.ClientKey,
+			SessionKey:     cfg.Protocol.SessionKey,
+			PrivateUUID:    cfg.Protocol.PrivateUUID,
 			BackendHost:    cfg.Protocol.BackendHost,
 			SocketHost:     cfg.Protocol.SocketHost,
 			SessionKeyFile: cfg.Protocol.SessionKeyFile,

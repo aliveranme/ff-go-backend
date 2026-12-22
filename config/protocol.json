@@ -1,0 +1,10 @@
+{
+  "magic": "JHHU02",
+  "key": "cbIhHHuYQIJ1JkwlLupIvNIvdQDfNxSF",
+  "iv": "PcIQIZifRalhZ88n",
+  "client_key": "eb42cb65f5a811030770ca7e4a5b7e6f",
+  "session_key": "52100396d57d106c434bbfec3893adc8",
+  "private_uuid": "",
+  "backend_host": "http://127.0.0.1:7901/",
+  "socket_host": "127.0.0.1:7901"
+}

@@ -17,14 +17,20 @@ const (
 	DefaultSessionMagic   = "FZJH03"
 )
 
-// Config 是协议层配置。Key/IV 是客户端 native 层固定的 JHHU02 密钥材料，
-// 必须由部署方注入（不写入仓库）。
+// Config 是协议层配置。Key/IV 是客户端 native 层固定的启动密钥材料，
+// 可由本地配置文件提供，环境变量覆盖。
 type Config struct {
 	Key []byte
 	IV  []byte
 
 	BootstrapMagic string
 	SessionMagic   string
+
+	// ClientKey/SessionKey/PrivateUUID 非空时直接使用，不再生成；
+	// 用于复现官方 exchange_publickey 密钥表。
+	ClientKey   []byte
+	SessionKey  []byte
+	PrivateUUID string
 
 	BackendHost string
 	SocketHost  string
@@ -55,6 +61,15 @@ func New(cfg Config) (*Store, error) {
 	if len(cfg.IV) != 16 {
 		return nil, fmt.Errorf("protocol: bootstrap IV must be 16 bytes, got %d", len(cfg.IV))
 	}
+	if len(cfg.ClientKey) != 0 && len(cfg.ClientKey) != 32 {
+		return nil, fmt.Errorf("protocol: client key must be 32 bytes, got %d", len(cfg.ClientKey))
+	}
+	if len(cfg.SessionKey) != 0 && len(cfg.SessionKey) != 32 {
+		return nil, fmt.Errorf("protocol: session key must be 32 bytes, got %d", len(cfg.SessionKey))
+	}
+	if cfg.PrivateUUID != "" && !validUUID(cfg.PrivateUUID) {
+		return nil, fmt.Errorf("protocol: private uuid must be 32 characters")
+	}
 	if cfg.BootstrapMagic == "" {
 		cfg.BootstrapMagic = DefaultBootstrapMagic
 	}
@@ -71,29 +86,39 @@ func New(cfg Config) (*Store, error) {
 		cfg.SocketHost = "127.0.0.1:7901"
 	}
 
-	sessionKey, err := loadOrCreate(cfg.SessionKeyFile, validKey, func() ([]byte, error) {
-		return []byte(randomHex(16)), nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("protocol: session key: %w", err)
+	var err error
+	sessionKey := cfg.SessionKey
+	if len(sessionKey) == 0 {
+		sessionKey, err = loadOrCreate(cfg.SessionKeyFile, validKey, func() ([]byte, error) {
+			return []byte(randomHex(16)), nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("protocol: session key: %w", err)
+		}
 	}
-	clientKey, err := loadOrCreate(cfg.ClientKeyFile, validKey, func() ([]byte, error) {
-		return []byte(randomHex(16)), nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("protocol: client key: %w", err)
+	clientKey := cfg.ClientKey
+	if len(clientKey) == 0 {
+		clientKey, err = loadOrCreate(cfg.ClientKeyFile, validKey, func() ([]byte, error) {
+			return []byte(randomHex(16)), nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("protocol: client key: %w", err)
+		}
 	}
 	token, err := loadOrCreateString(cfg.TokenFile, validToken, 32)
 	if err != nil {
 		return nil, fmt.Errorf("protocol: token: %w", err)
 	}
-	privateUUID, err := loadOrCreate(cfg.UUIDFile, func(b []byte) bool { return validUUID(string(b)) }, func() ([]byte, error) {
-		return []byte(randomHex(16)), nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("protocol: private uuid: %w", err)
+	privateID := cfg.PrivateUUID
+	if privateID == "" {
+		privateUUID, loadErr := loadOrCreate(cfg.UUIDFile, func(b []byte) bool { return validUUID(string(b)) }, func() ([]byte, error) {
+			return []byte(randomHex(16)), nil
+		})
+		if loadErr != nil {
+			return nil, fmt.Errorf("protocol: private uuid: %w", loadErr)
+		}
+		privateID = string(privateUUID)
 	}
-	privateID := string(privateUUID)
 
 	return &Store{
 		cfg:        cfg,

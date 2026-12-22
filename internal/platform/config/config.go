@@ -3,6 +3,8 @@ package config
 
 import (
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -26,13 +28,17 @@ const (
 )
 
 // ProtocolConfig 是官方客户端协议所需的密钥与地址。
-// 密钥由部署方注入，不写入仓库。
+// 密钥优先从本地 JSON 配置读取，环境变量可覆盖。
 type ProtocolConfig struct {
-	Enabled      bool
-	BootstrapKey []byte
-	BootstrapIV  []byte
-	BackendHost  string
-	SocketHost   string
+	Enabled        bool
+	BootstrapMagic string
+	BootstrapKey   []byte
+	BootstrapIV    []byte
+	ClientKey      []byte
+	SessionKey     []byte
+	PrivateUUID    string
+	BackendHost    string
+	SocketHost     string
 
 	SessionKeyFile string
 	ClientKeyFile  string
@@ -95,36 +101,107 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
+type protocolFile struct {
+	Magic       string `json:"magic"`
+	Key         string `json:"key"`
+	IV          string `json:"iv"`
+	ClientKey   string `json:"client_key"`
+	SessionKey  string `json:"session_key"`
+	PrivateUUID string `json:"private_uuid"`
+	BackendHost string `json:"backend_host"`
+	SocketHost  string `json:"socket_host"`
+}
+
 func loadProtocol(dataDir string) (ProtocolConfig, error) {
-	keyHex := getString("FF_BOOTSTRAP_KEY_HEX", "")
-	ivHex := getString("FF_BOOTSTRAP_IV_HEX", "")
-	if keyHex == "" && ivHex == "" {
-		return ProtocolConfig{}, nil
-	}
-	if keyHex == "" || ivHex == "" {
-		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 与 FF_BOOTSTRAP_IV_HEX 必须同时设置")
+	fileCfg, err := readProtocolFile(getString("FF_PROTOCOL_CONFIG", filepath.Join("config", "protocol.json")))
+	if err != nil {
+		return ProtocolConfig{}, err
 	}
 
-	key, err := hex.DecodeString(keyHex)
-	if err != nil || len(key) != 32 {
-		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 必须是 32 字节 hex")
+	key := []byte(fileCfg.Key)
+	iv := []byte(fileCfg.IV)
+	if keyHex := getString("FF_BOOTSTRAP_KEY_HEX", ""); keyHex != "" || getString("FF_BOOTSTRAP_IV_HEX", "") != "" {
+		ivHex := getString("FF_BOOTSTRAP_IV_HEX", "")
+		if keyHex == "" || ivHex == "" {
+			return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 与 FF_BOOTSTRAP_IV_HEX 必须同时设置")
+		}
+		decodedKey, err := hex.DecodeString(keyHex)
+		if err != nil || len(decodedKey) != 32 {
+			return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 必须是 32 字节 hex")
+		}
+		decodedIV, err := hex.DecodeString(ivHex)
+		if err != nil || len(decodedIV) != 16 {
+			return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_IV_HEX 必须是 16 字节 hex")
+		}
+		key, iv = decodedKey, decodedIV
 	}
-	iv, err := hex.DecodeString(ivHex)
-	if err != nil || len(iv) != 16 {
-		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_IV_HEX 必须是 16 字节 hex")
+	if len(key) == 0 && len(iv) == 0 {
+		return ProtocolConfig{}, nil
+	}
+	if len(key) != 32 || len(iv) != 16 {
+		return ProtocolConfig{}, fmt.Errorf("config: 协议 key/iv 必须为 32/16 字节")
+	}
+
+	magic := getString("FF_PROTOCOL_MAGIC", fileCfg.Magic)
+	if magic == "" {
+		magic = "JHHU02"
+	}
+	if len(magic) != 6 {
+		return ProtocolConfig{}, fmt.Errorf("config: 协议 magic 必须为 6 字符")
+	}
+
+	clientKey := []byte(getString("FF_CLIENT_KEY", fileCfg.ClientKey))
+	sessionKey := []byte(getString("FF_SESSION_KEY", fileCfg.SessionKey))
+	if len(clientKey) != 0 && len(clientKey) != 32 {
+		return ProtocolConfig{}, fmt.Errorf("config: client_key 必须是 32 字符")
+	}
+	if len(sessionKey) != 0 && len(sessionKey) != 32 {
+		return ProtocolConfig{}, fmt.Errorf("config: session_key 必须是 32 字符")
+	}
+	privateUUID := getString("FF_PRIVATE_UUID", fileCfg.PrivateUUID)
+	if privateUUID != "" && len(privateUUID) != 32 {
+		return ProtocolConfig{}, fmt.Errorf("config: private_uuid 必须是 32 字符")
 	}
 
 	return ProtocolConfig{
 		Enabled:        true,
+		BootstrapMagic: magic,
 		BootstrapKey:   key,
 		BootstrapIV:    iv,
-		BackendHost:    getString("FF_BACKEND_HOST", "http://127.0.0.1:7901/"),
-		SocketHost:     getString("FF_SOCKET_HOST", "127.0.0.1:7901"),
+		ClientKey:      clientKey,
+		SessionKey:     sessionKey,
+		PrivateUUID:    privateUUID,
+		BackendHost:    getString("FF_BACKEND_HOST", firstNonEmpty(fileCfg.BackendHost, "http://127.0.0.1:7901/")),
+		SocketHost:     getString("FF_SOCKET_HOST", firstNonEmpty(fileCfg.SocketHost, "127.0.0.1:7901")),
 		SessionKeyFile: filepath.Join(dataDir, "session_key.txt"),
 		ClientKeyFile:  filepath.Join(dataDir, "client_key.txt"),
 		TokenFile:      filepath.Join(dataDir, "session_token.txt"),
 		UUIDFile:       filepath.Join(dataDir, "private_uuid.txt"),
 	}, nil
+}
+
+func readProtocolFile(path string) (protocolFile, error) {
+	var cfg protocolFile
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, fmt.Errorf("config: 读取协议配置 %s: %w", path, err)
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return cfg, fmt.Errorf("config: 解析协议配置 %s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func getString(key, fallback string) string {

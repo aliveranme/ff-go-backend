@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -134,5 +135,47 @@ func TestLoadProtocolRejectsPartialKey(t *testing.T) {
 	t.Setenv("FF_BOOTSTRAP_KEY_HEX", strings.Repeat("ab", 32))
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() = nil error, want error for partial protocol config")
+	}
+}
+
+func TestLoadProtocolFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "protocol.json")
+	content := `{
+		"magic": "MJJH01",
+		"key": "0123456789abcdef0123456789abcdef",
+		"iv": "0123456789abcdef",
+		"client_key": "abcdef0123456789abcdef0123456789",
+		"session_key": "fedcba9876543210fedcba9876543210",
+		"private_uuid": "00112233445566778899aabbccddeeff",
+		"backend_host": "https://api.aliveranme.io/",
+		"socket_host": "socket.aliveranme.io:9529"
+	}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"FF_PROTOCOL_MAGIC", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX", "FF_CLIENT_KEY", "FF_SESSION_KEY", "FF_PRIVATE_UUID", "FF_BACKEND_HOST", "FF_SOCKET_HOST"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_PROTOCOL_CONFIG", path)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Protocol.Enabled || cfg.Protocol.BootstrapMagic != "MJJH01" {
+		t.Fatalf("protocol = %+v", cfg.Protocol)
+	}
+	if string(cfg.Protocol.BootstrapKey) != "0123456789abcdef0123456789abcdef" || string(cfg.Protocol.BootstrapIV) != "0123456789abcdef" {
+		t.Fatalf("key/iv mismatch")
+	}
+	if cfg.Protocol.BackendHost != "https://api.aliveranme.io/" || cfg.Protocol.SocketHost != "socket.aliveranme.io:9529" {
+		t.Fatalf("hosts = %q %q", cfg.Protocol.BackendHost, cfg.Protocol.SocketHost)
+	}
+	if string(cfg.Protocol.ClientKey) != "abcdef0123456789abcdef0123456789" || string(cfg.Protocol.SessionKey) != "fedcba9876543210fedcba9876543210" {
+		t.Fatalf("static keys mismatch")
+	}
+	if cfg.Protocol.PrivateUUID != "00112233445566778899aabbccddeeff" {
+		t.Fatalf("uuid = %q", cfg.Protocol.PrivateUUID)
 	}
 }

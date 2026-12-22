@@ -119,15 +119,12 @@ internal/
 mise install     # 安装固定版本 Go 1.27.5
 ```
 
-官方协议需要客户端 native 层的 JHHU02 密钥材料。**密钥不入库**，通过环境变量注入（hex，密钥 64 个十六进制字符、IV 32 个）：
+协议密钥放在本地 JSON 配置 `config/protocol.json`（已入库，仅适用于私有部署；泄露需立即轮换）。
+环境变量可覆盖配置文件。默认配置已包含当前客户端使用的 JHHU02 启动密钥、FZJH02/FZJH03 密钥与本地域名：
 
 ```bash
-export FF_BOOTSTRAP_KEY_HEX=<64 hex chars>
-export FF_BOOTSTRAP_IV_HEX=<32 hex chars>
-export FF_HTTP_ADDR=127.0.0.1:7901     # 客户端引导指向 7901 时使用
-export FF_DATA_DIR=./data
-
 mise run run
+# 等价于：FF_HTTP_ADDR=:8080，数据目录 ./data，协议配置 config/protocol.json
 ```
 
 启动后：
@@ -140,11 +137,11 @@ curl -s http://127.0.0.1:7901/api/service/get_game_config
 curl -s http://127.0.0.1:7901/healthz
 ```
 
-`FF_BOOTSTRAP_KEY_HEX` / `FF_BOOTSTRAP_IV_HEX` 缺省时协议路由不会注册，普通健康检查与示例模块仍可用；真实客户端联调必须提供。
+协议配置缺失或 key/iv 为空时，协议路由不会注册，普通健康检查与示例模块仍可用；真实客户端联调必须提供。环境变量优先于 `config/protocol.json`。
 
 ## 配置
 
-全部通过环境变量注入，参考 `.env.example`：
+配置文件 `config/protocol.json` + 环境变量覆盖。参考 `.env.example`：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -154,8 +151,13 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_SHUTDOWN_TIMEOUT` | `10s` | 优雅退出等待上限 |
 | `FF_DATA_DIR` | `./data` | 数据目录（SQLite、会话密钥、token、设备 ID） |
 | `FF_DB_PATH` | `$FF_DATA_DIR/game.db` | SQLite 文件路径 |
-| `FF_BOOTSTRAP_KEY_HEX` | 空 | 客户端 native 层 JHHU02 密钥（32 字节 hex） |
-| `FF_BOOTSTRAP_IV_HEX` | 空 | JHHU02 IV（16 字节 hex） |
+| `FF_PROTOCOL_CONFIG` | `config/protocol.json` | 协议密钥/域名本地配置 |
+| `FF_PROTOCOL_MAGIC` | 配置值 | 启动容器 magic（默认 JHHU02） |
+| `FF_BOOTSTRAP_KEY_HEX` | 配置值 | 覆盖启动密钥（32 字节 hex） |
+| `FF_BOOTSTRAP_IV_HEX` | 配置值 | 覆盖启动 IV（16 字节 hex） |
+| `FF_CLIENT_KEY` | 配置值 | 覆盖 FZJH02/FXXF03 client key（32 字符） |
+| `FF_SESSION_KEY` | 配置值 | 覆盖 FZJH03 会话 key（32 字符） |
+| `FF_PRIVATE_UUID` | 配置值 | 覆盖本地设备 UUID（32 字符） |
 | `FF_BACKEND_HOST` | `http://127.0.0.1:7901/` | 下发给客户端的业务/更新 host |
 | `FF_SOCKET_HOST` | `127.0.0.1:7901` | 下发给客户端的 socket host |
 
@@ -212,7 +214,7 @@ file bin/android/ff-go-backend
 adb push bin/android/ff-go-backend /data/local/tmp/ff-go-backend
 adb shell chmod +x /data/local/tmp/ff-go-backend
 adb shell "FF_DATA_DIR=/data/local/tmp/ff-data FF_HTTP_ADDR=127.0.0.1:7901 \
-  FF_BOOTSTRAP_KEY_HEX=... FF_BOOTSTRAP_IV_HEX=... /data/local/tmp/ff-go-backend"
+  FF_PROTOCOL_CONFIG=/data/local/tmp/config/protocol.json /data/local/tmp/ff-go-backend"
 
 # 需要从宿主机访问时
 adb forward tcp:7901 tcp:7901
@@ -256,4 +258,4 @@ Go 版本由 `mise.toml`、`mise.lock`（7 平台校验和）与 `go.mod` 三重
   未实现业务返回显式 `errcode=1, implemented=false`，不伪装成功。
 - 已接行为：启动握手、更新闸门、存档上传/下载、5 槽、备份包、钱包账本。
 - 未接：`create_account`、`get_game_user_info_2`、`getWebConfig` 与登录后的 600+ 业务接口；当前未实现路由返回 404，不做宽容假成功。
-- 真实 JHHU02 密钥材料不写入仓库；联调时从审计仓库/客户端提取后通过环境变量注入。
+- 协议密钥集中在 `config/protocol.json`（私有仓库入库）；环境变量可覆盖；对外分发 APK/仓库前必须轮换或剥离。
