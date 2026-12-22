@@ -21,6 +21,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/channels"
 	"aliveranme.io/ff-go-backend/internal/modules/common"
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
+	"aliveranme.io/ff-go-backend/internal/modules/cron"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
 	"aliveranme.io/ff-go-backend/internal/modules/dreamworld"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
@@ -249,6 +250,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		advertise.New(db, log),
 		anniversaryMod,
 		miscMod,
+		cron.New(log),
 		contentfillMod,
 		inheritskinMod,
 		saveTransferMod,
