@@ -32,6 +32,8 @@ flowchart LR
 | `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
 | `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
 | `economy` | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、币种查看/增减 | 复用 `role_saves` + `wallet_transactions` |
+| `archive` | 5 槽列表/切档/登录/设备登录/分区/清理 共 21 条 | `archive_*` + 复用 `accounts/account_roles/account_slots` |
+| `anniversary` | 十载共此约：信息/单领/全领 | 状态在角色档，奖励表内置 |
 | `mailbox` | 邮件列表/已读/领取/全领/删除，领取幂等 | `mailbox_state`、`mailbox_messages` |
 | `telemetry` | 官方 6 个日志/统计上报接口 | 无 |
 | `roledata` | 角色档加载/原子更新、币种/物品基础操作、按角色串行化 | 复用 `role_saves` |
@@ -52,7 +54,7 @@ flowchart LR
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 38 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 62 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
@@ -67,6 +69,8 @@ internal/
 │   ├── officialapi/          官方 769 条路由表 + Registry + Responder
 │   ├── gameapi/              官方启动/握手/更新契约
 │   ├── account/              账号/角色/登录数据/WebConfig
+│   ├── archive/              5 槽切档/登录/设备与分区
+│   ├── anniversary/          十载共此约登录奖励
 │   ├── economy/              币种/物品基础接口
 │   ├── mailbox/              邮件与附件领取
 │   ├── telemetry/            官方日志/统计上报
