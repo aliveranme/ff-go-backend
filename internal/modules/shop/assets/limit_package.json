@@ -1,0 +1,592 @@
+{
+ "_captured_at_utc": "2026-10-20T22:27:03Z",
+ "_source": "fz_official_capture (protocol-probe)",
+ "packages": {
+  "libao1441": {
+   "id": 1545,
+   "total_price": 1000,
+   "price": 588,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "兵器武学录",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shujuan6.png",
+     "number": 1,
+     "itemId": "2021bingqicanpian1"
+    },
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 5,
+     "itemId": "xinggongsan"
+    },
+    {
+     "name": "潜能丹",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/qiannengdan.png",
+     "number": 5,
+     "itemId": "qiannengdan"
+    },
+    {
+     "name": "RED醉梦生NOR",
+     "price": 500,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 2,
+     "itemId": "jiu106"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1442": {
+   "id": 1546,
+   "total_price": 410,
+   "price": 588,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "拳脚武学录",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shujuan5.png",
+     "number": 1,
+     "itemId": "2021quanjiaocanpian1"
+    },
+    {
+     "name": "静心丸",
+     "price": 50,
+     "imagePath": "Image/UI/StoreUI/jingxinwan.png",
+     "number": 5,
+     "itemId": "jingxinwan"
+    },
+    {
+     "name": "流云甘露",
+     "price": 80,
+     "imagePath": "Image/UI/StoreUI/liuyunganlu.png",
+     "number": 2,
+     "itemId": "liuyunganlu"
+    },
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 5,
+     "itemId": "xinggongsan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1443": {
+   "id": 1547,
+   "total_price": 30,
+   "price": 488,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "门派顶级残页",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/canye.png",
+     "number": 1,
+     "itemId": "menpaicanye4"
+    },
+    {
+     "name": "HIR散人顶级残页NOR",
+     "price": 10,
+     "imagePath": "Image/UI/StoreUI/canye.png",
+     "number": 1,
+     "itemId": "sanren8"
+    },
+    {
+     "name": "门派高级残页",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/canye.png",
+     "number": 2,
+     "itemId": "menpaicanye3"
+    },
+    {
+     "name": "HIY散人高级残页NOR",
+     "price": 10,
+     "imagePath": "Image/UI/StoreUI/canye.png",
+     "number": 2,
+     "itemId": "sanren7"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1444": {
+   "id": 1548,
+   "total_price": 1000,
+   "price": 388,
+   "limit_num": 20,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "兵器武学秘籍",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shuxiang.png",
+     "number": 2,
+     "itemId": "21bqwuxuemiji"
+    },
+    {
+     "name": "RED醉梦生NOR",
+     "price": 500,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 2,
+     "itemId": "jiu106"
+    },
+    {
+     "name": "HIY三才丹NOR",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/sancaidan.png",
+     "number": 1,
+     "itemId": "sancaidan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1445": {
+   "id": 1549,
+   "total_price": 1000,
+   "price": 388,
+   "limit_num": 20,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "拳脚武学秘籍",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shuxiang.png",
+     "number": 2,
+     "itemId": "21qjwuxuemiji"
+    },
+    {
+     "name": "RED醉梦生NOR",
+     "price": 500,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 2,
+     "itemId": "jiu106"
+    },
+    {
+     "name": "HIY三才丹NOR",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/sancaidan.png",
+     "number": 1,
+     "itemId": "sancaidan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1446": {
+   "id": 1550,
+   "total_price": 1000,
+   "price": 388,
+   "limit_num": 20,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "轻内武学秘籍",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shuxiang.png",
+     "number": 2,
+     "itemId": "21qnwuxuemiji"
+    },
+    {
+     "name": "RED醉梦生NOR",
+     "price": 500,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 2,
+     "itemId": "jiu106"
+    },
+    {
+     "name": "HIY三才丹NOR",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/sancaidan.png",
+     "number": 1,
+     "itemId": "sancaidan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1447": {
+   "id": 1551,
+   "total_price": 0,
+   "price": 258,
+   "limit_num": 10,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "HIR武林轶闻录NOR",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/miji.png",
+     "number": 1,
+     "itemId": "wulinyiwenlu"
+    },
+    {
+     "name": "门派顶级残页",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/canye.png",
+     "number": 1,
+     "itemId": "menpaicanye4"
+    },
+    {
+     "name": "潜能丹",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/qiannengdan.png",
+     "number": 2,
+     "itemId": "qiannengdan"
+    },
+    {
+     "name": "新秀锦囊",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/jinnang1.png",
+     "number": 1,
+     "itemId": "xinxiujinnang"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1448": {
+   "id": 1552,
+   "total_price": 100,
+   "price": 158,
+   "limit_num": 31,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "静心丸",
+     "price": 50,
+     "imagePath": "Image/UI/StoreUI/jingxinwan.png",
+     "number": 2,
+     "itemId": "jingxinwan"
+    },
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 2,
+     "itemId": "xinggongsan"
+    },
+    {
+     "name": "银票票据(200)",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/yinpiao1.png",
+     "number": 1,
+     "itemId": "homemoney200"
+    },
+    {
+     "name": "潜能丹",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/qiannengdan.png",
+     "number": 2,
+     "itemId": "qiannengdan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1449": {
+   "id": 1553,
+   "total_price": 400,
+   "price": 588,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "江湖轻功录",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/miji.png",
+     "number": 1,
+     "itemId": "2021qinggongcanpian1"
+    },
+    {
+     "name": "潜能丹",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/qiannengdan.png",
+     "number": 5,
+     "itemId": "qiannengdan"
+    },
+    {
+     "name": "流云甘露",
+     "price": 80,
+     "imagePath": "Image/UI/StoreUI/liuyunganlu.png",
+     "number": 5,
+     "itemId": "liuyunganlu"
+    },
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 5,
+     "itemId": "xinggongsan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1450": {
+   "id": 1554,
+   "total_price": 400,
+   "price": 588,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "江湖内功录",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/miji.png",
+     "number": 1,
+     "itemId": "2021neigongcanpian1"
+    },
+    {
+     "name": "潜能丹",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/qiannengdan.png",
+     "number": 5,
+     "itemId": "qiannengdan"
+    },
+    {
+     "name": "流云甘露",
+     "price": 80,
+     "imagePath": "Image/UI/StoreUI/liuyunganlu.png",
+     "number": 5,
+     "itemId": "liuyunganlu"
+    },
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 5,
+     "itemId": "xinggongsan"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1451": {
+   "id": 1555,
+   "total_price": 500050,
+   "price": 188,
+   "limit_num": 15,
+   "beyond": 500,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "艾香",
+     "price": 10,
+     "imagePath": "Image/UI/StoreUI/xiang.png",
+     "number": 5,
+     "itemId": "drxiang02"
+    },
+    {
+     "name": "沉香",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/xiang.png",
+     "number": 5,
+     "itemId": "drxiang04"
+    },
+    {
+     "name": "苏合香",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/xiang.png",
+     "number": 5,
+     "itemId": "drxiang03"
+    },
+    {
+     "name": "HIM特制檀香NOR",
+     "price": 100000,
+     "imagePath": "Image/UI/StoreUI/xiang.png",
+     "number": 5,
+     "itemId": "jingmai100"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1452": {
+   "id": 1556,
+   "total_price": 1,
+   "price": 100,
+   "limit_num": 155,
+   "beyond": 300,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "未知",
+     "price": 1,
+     "imagePath": "Image/UI/StoreUI/jinnang2.png",
+     "number": 1,
+     "itemId": "newfudai243"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1453": {
+   "id": 1557,
+   "total_price": 240,
+   "price": 200,
+   "limit_num": 62,
+   "beyond": 300,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "行功散",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/shenlishan.png",
+     "number": 3,
+     "itemId": "xinggongsan"
+    },
+    {
+     "name": "流云甘露",
+     "price": 80,
+     "imagePath": "Image/UI/StoreUI/liuyunganlu.png",
+     "number": 3,
+     "itemId": "liuyunganlu"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1454": {
+   "id": 1558,
+   "total_price": 1500,
+   "price": 400,
+   "limit_num": 31,
+   "beyond": 300,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "RED醉梦生NOR",
+     "price": 500,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 3,
+     "itemId": "jiu106"
+    },
+    {
+     "name": "清风醉",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 3,
+     "itemId": "jiu107"
+    },
+    {
+     "name": "十里香",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/juhuajiu100.png",
+     "number": 3,
+     "itemId": "jiu108"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1455": {
+   "id": 1559,
+   "total_price": 200,
+   "price": 200,
+   "limit_num": 31,
+   "beyond": 300,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "HIY经脉丹NOR",
+     "price": 10,
+     "imagePath": "Image/UI/StoreUI/dabuwan.png",
+     "number": 5,
+     "itemId": "jingmai103"
+    },
+    {
+     "name": "HIY真气丹NOR",
+     "price": 20,
+     "imagePath": "Image/UI/StoreUI/zhuzi.png",
+     "number": 5,
+     "itemId": "jingmai101"
+    },
+    {
+     "name": "HIC醒身丸NOR",
+     "price": 10,
+     "imagePath": "Image/UI/StoreUI/dabuwan.png",
+     "number": 5,
+     "itemId": "jingmai102"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  },
+  "libao1456": {
+   "id": 1560,
+   "total_price": 400350,
+   "price": 688,
+   "limit_num": 62,
+   "beyond": 300,
+   "begin_time": 1790784001,
+   "end_time": 1793462399,
+   "list": [
+    {
+     "name": "如意",
+     "price": 0,
+     "imagePath": "Image/UI/StoreUI/ruyi.png",
+     "number": 5,
+     "itemId": "cuilianruyi"
+    },
+    {
+     "name": "HIW一盒黄金",
+     "price": 200,
+     "imagePath": "Image/UI/StoreUI/yiheyuanbao.png",
+     "number": 1,
+     "itemId": "yidaigold2"
+    },
+    {
+     "name": "HIM无烟煤NOR",
+     "price": 80000,
+     "imagePath": "Image/UI/StoreUI/wuyanmei.png",
+     "number": 5,
+     "itemId": "duanzaoranliao3"
+    },
+    {
+     "name": "HIM融铁煤NOR",
+     "price": 30,
+     "imagePath": "Image/UI/StoreUI/wuyanmei.png",
+     "number": 5,
+     "itemId": "duanzaoranliao4"
+    }
+   ],
+   "special_reward_itemId": "",
+   "buy_times": 0
+  }
+ }
+}

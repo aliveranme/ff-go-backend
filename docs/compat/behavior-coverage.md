@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 62 条官方端点）
+## 已实现行为（约 117 条官方端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -13,6 +13,7 @@
 | 经济 | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、`view_currency_by_type`、`update_currency_by_type`、`add_currency_number`、`add_currency_by_type` | roledata 原子更新；yuanbao 账本双写；addType 幂等 |
 | 邮件 | `get_email_info`、`read_email`、`get_email_reward`、`get_email_rewards_list`、`delete_email`、`delete_processed_emails`、`get_all_email_rewards` | 专用邮件表；领取幂等/失败回滚 |
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
+| 商店 | 元宝商城/限时礼包/黑市/游商/NPC/声望/贡献点/门派功绩兑换/储物箱/历史 共 55 条 | 内嵌官方 store/limit/privilege/catalog 快照；购买单事务 + 收据幂等 |
 | 切档 | `get_archive_list`、`switch_archive/{switchTo}`、`login`、`login_device`、`logout_device`、`get_partition_list`、`switch_partition`、`partition_clear`、清理类 共 21 条 | 单事务切槽；archive_* 表；不复制角色档 |
 | 登录奖励 | `get_new_login_reward_Info`、`claim_all_new_login_reward`、`claim_single_new_login_reward` | 官方三张奖励表；循环/累计池；邮件/直发 |
 | 钱包 | 内部账本（无客户端独立端点） | 整数余额、持久流水、幂等键、账号/角色分桶 |
@@ -26,8 +27,7 @@
 | `misc_daily` | 41 | 日常/签到/次数 |
 | `activities` | 39 | 活动状态机 |
 | `misc_systems` | 36 | 系统杂项 |
-| `shop_store` | 30 | 商品表、货币、背包 |
-| `map_shop` | 27 | 地图商店 |
+| `map_shop` 剩余 | 14 | 家园/活动/考试/经脉依赖接口 |
 | `account_archive` | 27 | 5 槽/分区/设备登录 |
 | `fist_liangong` | 24 | 拳脚练功状态 |
 | `content_fill` | 23 | 内容表填充 |

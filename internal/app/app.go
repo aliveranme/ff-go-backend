@@ -19,6 +19,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/players"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/shop"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
 	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -76,6 +77,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log)
 	roleData := roledata.New(savesMod.Store())
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
+	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
 	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
@@ -89,6 +91,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		accountMod,
 		archiveMod,
 		economyMod,
+		shopMod,
 		mailboxMod,
 		anniversaryMod,
 		telemetry.New(proto, log),
