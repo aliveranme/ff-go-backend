@@ -121,6 +121,8 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v5/upload_attr_log", m.handleUploadAttrLog)
 	mux.HandleFunc("POST /api/v5/get_account_state", m.handleAccountState)
 	mux.HandleFunc("POST /api/v5/view_account_info", m.handleViewAccountInfo)
+	mux.HandleFunc("POST /api/v5/migrate_to_new_package", m.handleMigratePackage)
+	mux.HandleFunc("POST /api/v5/migrate_to_new_package2", m.handleMigratePackage)
 }
 
 // OfficialPatterns 告知官方路由 fallback 这些端点已实现。
@@ -143,5 +145,7 @@ func (m *Module) OfficialPatterns() []string {
 		"POST /api/v5/upload_attr_log",
 		"POST /api/v5/get_account_state",
 		"POST /api/v5/view_account_info",
+		"POST /api/v5/migrate_to_new_package",
+		"POST /api/v5/migrate_to_new_package2",
 	}
 }
