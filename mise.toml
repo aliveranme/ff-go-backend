@@ -27,8 +27,8 @@ description = "真实组合根 + 加密协议的官方路由接管测试"
 run = "go test -race ./internal/integration -count=1"
 
 [tasks.test-race]
-description = "带竞态检测运行测试 (需要 C 工具链)"
-run = "go test ./... -race -count=1"
+description = "带竞态检测运行测试 (需要 C 工具链; Windows 串行避免 TSan 内存峰值)"
+run = "go test -race -p 1 ./... -count=1"
 
 [tasks.vet]
 description = "go vet 静态检查"
