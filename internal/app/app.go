@@ -22,6 +22,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/gm"
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
+	"aliveranme.io/ff-go-backend/internal/modules/mapshop"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
 	"aliveranme.io/ff-go-backend/internal/modules/notice"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
@@ -114,6 +115,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
+	mapShopMod := mapshop.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
@@ -127,6 +129,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		homelandMod,
 		dailyMod,
 		gmMod,
+		mapShopMod,
 		economyMod,
 		shopMod,
 		fistMod,

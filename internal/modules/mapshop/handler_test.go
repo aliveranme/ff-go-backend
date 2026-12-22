@@ -1,0 +1,322 @@
+package mapshop
+
+import (
+	"net/http"
+	"testing"
+	"time"
+)
+
+func TestLandGiftPurchaseAndLimits(t *testing.T) {
+	env := newTestEnv(t, nil, 100)
+
+	first := mustData(t, env.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{
+		"gifTypt": 2, "objId": "1",
+	}))
+	if got := intAt(first, "zcd"); got != 50 {
+		t.Fatalf("zcd = %d, want 50", got)
+	}
+	if got := env.yuanbao(t); got != 50 {
+		t.Fatalf("yuanbao = %d, want 50 after the 50-yuanbao gift", got)
+	}
+
+	repeat := env.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{
+		"gifTypt": 2, "objId": "1",
+	})
+	code, message := mustFail(t, repeat)
+	if code != 1 || message != "今天您已添置了礼品" {
+		t.Fatalf("repeat = %d %q, want 1/今天您已添置了礼品", code, message)
+	}
+	if got := intAt(repeat, "num"); got != 5 {
+		t.Fatalf("repeat.num = %d, want 5", got)
+	}
+
+	insufficient := newTestEnv(t, nil, 0)
+	if code, _ := mustFail(t, insufficient.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{
+		"gifTypt": 2,
+	})); code != 1 {
+		t.Fatalf("insufficient errcode = %d, want 1", code)
+	}
+
+	exhaustedDoc := defaultRoleDoc()
+	exhaustedDoc[stateKey] = `{"land":{"gift_total":7}}`
+	exhausted := newTestEnv(t, exhaustedDoc, 100)
+	if code, message := mustFail(t, exhausted.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{
+		"gifTypt": 1,
+	})); code != 1 || message != "添置礼品次数已达上限" {
+		t.Fatalf("total limit = %d %q", code, message)
+	}
+}
+
+func TestEquinoxTimesCostAndRepeat(t *testing.T) {
+	env := newTestEnv(t, nil, 1000)
+
+	info := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_equinox_times", map[string]any{
+		"type": "sailongzhou",
+	}))
+	if got := intAt(info, "num"); got != 1 {
+		t.Fatalf("num = %d, want 1", got)
+	}
+	if got := intAt(info, "remove"); got != 100 {
+		t.Fatalf("remove = %d, want 100", got)
+	}
+
+	paid := mustData(t, env.call(t, http.MethodPost, "/api/v5/remove_equinox_point", map[string]any{
+		"type": "sailongzhou",
+	}))
+	if got := intAt(paid, "remove"); got != 100 {
+		t.Fatalf("paid remove = %d, want 100", got)
+	}
+	if got := env.yuanbao(t); got != 900 {
+		t.Fatalf("yuanbao = %d, want 900", got)
+	}
+	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/get_equinox_times", map[string]any{
+		"type": "sailongzhou",
+	})); code != 1 {
+		t.Fatalf("second paid attempt errcode = %d, want 1", code)
+	}
+
+	poor := newTestEnv(t, nil, 50)
+	if code, _ := mustFail(t, poor.call(t, http.MethodPost, "/api/v5/remove_equinox_point", map[string]any{
+		"type": "sailongzhou",
+	})); code != 1 {
+		t.Fatalf("insufficient errcode = %d, want 1", code)
+	}
+	if got := poor.yuanbao(t); got != 50 {
+		t.Fatalf("yuanbao = %d after a rejected run, want 50", got)
+	}
+}
+
+func TestCheckCanPlayBoatSevenDayCap(t *testing.T) {
+	env := newTestEnv(t, nil, 0)
+	mustData(t, env.call(t, http.MethodGet, "/api/v5/check_can_play_boat", nil))
+
+	cappedDoc := defaultRoleDoc()
+	cappedDoc[stateKey] = `{"boat":{"play_days":7,"last_play_day":"2026-12-21"}}`
+	capped := newTestEnv(t, cappedDoc, 0)
+	if code, message := mustFail(t, capped.call(t, http.MethodGet, "/api/v5/check_can_play_boat", nil)); code != 2 || message != "你已经参加了7天，不能再玩了" {
+		t.Fatalf("cap = %d %q", code, message)
+	}
+
+	todayDoc := defaultRoleDoc()
+	todayDoc[stateKey] = `{"boat":{"play_days":7,"last_play_day":"2026-12-22"}}`
+	today := newTestEnv(t, todayDoc, 0)
+	mustData(t, today.call(t, http.MethodGet, "/api/v5/check_can_play_boat", nil))
+}
+
+func TestRemoveConfigPointPriceTable(t *testing.T) {
+	env := newTestEnv(t, nil, 1000)
+
+	first := mustData(t, env.call(t, http.MethodPost, "/api/v5/remove_config_point", map[string]any{
+		"com_config": "JingMaiChongZhu", "quantity": 1,
+	}))
+	if got := intAt(first, "remove"); got != 0 {
+		t.Fatalf("first remove = %d, want 0", got)
+	}
+	second := mustData(t, env.call(t, http.MethodPost, "/api/v5/remove_config_point", map[string]any{
+		"com_config": "JingMaiChongZhu", "quantity": 1,
+	}))
+	if got := intAt(second, "remove"); got != 500 {
+		t.Fatalf("second remove = %d, want 500", got)
+	}
+	if got := env.yuanbao(t); got != 500 {
+		t.Fatalf("yuanbao = %d, want 500", got)
+	}
+
+	lantern := mustData(t, env.call(t, http.MethodPost, "/api/v5/remove_config_point", map[string]any{
+		"com_config": "LadderLantern", "quantity": 3,
+	}))
+	if got := intAt(lantern, "remove"); got != 30 {
+		t.Fatalf("lantern remove = %d, want 30", got)
+	}
+	if got := intAt(lantern, "num"); got != 3 {
+		t.Fatalf("lantern num = %d, want 3", got)
+	}
+}
+
+func TestRefreshFubenFreeThenPaidAndLimit(t *testing.T) {
+	env := newTestEnv(t, nil, 100)
+
+	first := mustData(t, env.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+		"map_list": []any{"fb41", "fb41"},
+	}))
+	if got := intAt(first, "remove_yuanbao"); got != 0 {
+		t.Fatalf("first reset cost = %d, want 0", got)
+	}
+	for i := 1; i < 5; i++ {
+		data := mustData(t, env.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+			"map_list": []any{"fb41"},
+		}))
+		if got := intAt(data, "remove_yuanbao"); got != 10 {
+			t.Fatalf("reset %d cost = %d, want 10", i, got)
+		}
+	}
+	if got := env.yuanbao(t); got != 60 {
+		t.Fatalf("yuanbao = %d, want 60", got)
+	}
+	if code, message := mustFail(t, env.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+		"map_list": []any{"fb41"},
+	})); code != 1 || message != "今日的重置副本机会已用完！" {
+		t.Fatalf("sixth reset = %d %q", code, message)
+	}
+
+	poor := newTestEnv(t, nil, 5)
+	mustData(t, poor.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+		"map_list": []any{"fb42"},
+	}))
+	if code, _ := mustFail(t, poor.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+		"map_list": []any{"fb42"},
+	})); code != 1 {
+		t.Fatalf("insufficient errcode = %d, want 1", code)
+	}
+}
+
+func TestExamUploadAndBoard(t *testing.T) {
+	env := newTestEnv(t, nil, 0)
+	env.now = time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local) // Wednesday
+
+	uploaded := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_exam_point", map[string]any{
+		"type": 1, "point": 80, "rightCount": 12, "time": 90, "skillExp": 5, "cheat": 0,
+	}))
+	if got := intAt(uploaded, "point"); got != 80 {
+		t.Fatalf("uploaded point = %d, want 80", got)
+	}
+
+	env.now = time.Date(2026, 12, 26, 10, 0, 0, 0, time.Local) // Saturday, board open
+	// Without the official ExamReward ranking job there is no flag yet, so the
+	// 殿试 gate follows the official _canExam answer.
+	if code, _ := mustFail(t, env.call(t, http.MethodGet, "/api/v5/check_whether_exam/2", nil)); code != 4 {
+		t.Fatalf("dian gate errcode = %d, want 4 before ranking", code)
+	}
+	board := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_exam_point/1", nil))
+	if got := intAt(board, "point"); got != 80 {
+		t.Fatalf("board point = %d, want 80", got)
+	}
+	if got := intAt(board, "rightCount"); got != 12 {
+		t.Fatalf("board rightCount = %d, want 12", got)
+	}
+	if got := intAt(board, "flag"); got != 0 {
+		t.Fatalf("board flag = %d, want 0 before ranking", got)
+	}
+
+	rankedDoc := defaultRoleDoc()
+	rankedDoc[stateKey] = `{"exam":{"records":{"1":{"week":"2026-12-21","point":80,"right_count":12,"flag":1}}}}`
+	ranked := newTestEnv(t, rankedDoc, 0)
+	ranked.now = env.now
+	eligible := mustData(t, ranked.call(t, http.MethodGet, "/api/v5/check_whether_exam/2", nil))
+	if got := intAt(eligible, "id"); got != examPaperID {
+		t.Fatalf("dian paper = %d, want %d", got, examPaperID)
+	}
+
+	// Saturday is not a 省试 exam day.
+	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/upload_exam_point", map[string]any{
+		"type": 1, "point": 80, "rightCount": 12, "time": 90, "skillExp": 5, "cheat": 0,
+	})); code != 4 {
+		t.Fatalf("out-of-window upload errcode = %d, want 4", code)
+	}
+}
+
+func TestDreamSkillsArray(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc[stateKey] = `{"dream":{"skills":["skillA","skillB"]}}`
+	env := newTestEnv(t, doc, 0)
+
+	rows := mustArray(t, env.call(t, http.MethodGet, "/api/v5/get_dream_reward_skill", nil))
+	if len(rows) != 2 || rows[0] != "skillA" || rows[1] != "skillB" {
+		t.Fatalf("dream skills = %v, want [skillA skillB]", rows)
+	}
+}
+
+func TestSeventhRewardUsesOfficialTableAndClaimsOnce(t *testing.T) {
+	doc := defaultRoleDoc()
+	wishes := make([]any, 0, 7)
+	for i := 1; i <= 7; i++ {
+		wishes = append(wishes, map[string]any{
+			"wish_type": "shimenxingwang", "value": 15, "total_wish": i,
+		})
+	}
+	doc[socialKey] = map[string]any{"wishes": wishes}
+	env := newTestEnv(t, doc, 0)
+
+	preview := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_seventh_reward/1", nil))
+	currency, ok := preview["currency"].(map[string]any)
+	if !ok {
+		t.Fatalf("preview.currency is %T, want object", preview["currency"])
+	}
+	if got := intAt(currency, "gongxiandian"); got != 10000 {
+		t.Fatalf("preview gongxiandian = %d, want 10000", got)
+	}
+
+	claim := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_seventh_reward/2", nil))
+	if first, _ := claim["first"].(bool); !first {
+		t.Fatalf("claim.first = %v, want true", claim["first"])
+	}
+	if got := env.role(t).Currency("gongxiandian"); got != 10000 {
+		t.Fatalf("gongxiandian = %d, want 10000", got)
+	}
+	again := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_seventh_reward/2", nil))
+	if first, _ := again["first"].(bool); first {
+		t.Fatalf("repeat claim.first = true, want false")
+	}
+	if got := env.role(t).Currency("gongxiandian"); got != 10000 {
+		t.Fatalf("gongxiandian = %d after repeat, want 10000", got)
+	}
+
+	empty := newTestEnv(t, nil, 0)
+	if code, _ := mustFail(t, empty.call(t, http.MethodGet, "/api/v5/get_seventh_reward/1", nil)); code != 1 {
+		t.Fatalf("no-wish errcode = %d, want 1", code)
+	}
+}
+
+func TestExtensionRoomChargesAndRejectsRepeats(t *testing.T) {
+	env := newTestEnv(t, nil, 0)
+	body := map[string]any{
+		"mid":    "1",
+		"point":  800,
+		"attr":   []any{map[string]any{"fjId": "r1", "desc": "新房"}},
+		"upload": []any{[]any{"a", "left", "b"}},
+	}
+
+	data := mustData(t, env.call(t, http.MethodPost, "/api/v5/extension_room", body))
+	if got := intAt(data, "remove_point"); got != 800 {
+		t.Fatalf("remove_point = %d, want 800", got)
+	}
+	if got := env.role(t).Currency("yinpiao"); got != 49200 {
+		t.Fatalf("yinpiao = %d, want 49200", got)
+	}
+	if code, message := mustFail(t, env.call(t, http.MethodPost, "/api/v5/extension_room", body)); code != 1 || message != "房间已存在" {
+		t.Fatalf("repeat = %d %q", code, message)
+	}
+	if got := env.role(t).Currency("yinpiao"); got != 49200 {
+		t.Fatalf("yinpiao after rejected repeat = %d, want 49200", got)
+	}
+}
+
+func TestUpdateDailyPointCaps(t *testing.T) {
+	env := newTestEnv(t, nil, 0)
+
+	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/0", map[string]any{
+		"point": 241,
+	})); code != 1 {
+		t.Fatalf("kite over cap errcode = %d, want 1", code)
+	}
+	mustData(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/0", map[string]any{
+		"point": 200,
+	}))
+	for range 10 {
+		mustData(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{
+			"point": 10,
+		}))
+	}
+	limit := mustData(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{
+		"point": 10,
+	}))
+	if got, _ := limit["msg"].(string); got != "已达今日答题上限" {
+		t.Fatalf("limit msg = %q", got)
+	}
+}
+
+func TestOfficialPatterns(t *testing.T) {
+	if got, want := len((&Module{}).OfficialPatterns()), 14; got != want {
+		t.Fatalf("OfficialPatterns() = %d routes, want %d", got, want)
+	}
+}

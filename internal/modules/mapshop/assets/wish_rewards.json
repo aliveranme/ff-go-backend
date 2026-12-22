@@ -1,0 +1,666 @@
+{
+ "caiyuanguangjin": {
+  "1,15": {
+   "shuxing": {
+    "money": 100000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": {
+    "money": 300000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": {
+    "money": 400000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": {
+    "money": 600000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": {
+    "money": 800000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": {
+    "money": 1200000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": {
+    "money": 2000000
+   },
+   "daoju": null,
+   "currency": null
+  }
+ },
+ "wugongyoucheng": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 2
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 3
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "jingxinwan": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "jingxinwan": 2
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "jingxinwan": 2
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "jingxinwan": 3
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "jingxinwan": 4
+   },
+   "currency": null
+  }
+ },
+ "huarongyuemao": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 2
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 3
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "xiyanshui": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "xiyanshui": 2
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "xiyanshui": 2
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "xiyanshui": 3
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "xiyanshui": 4
+   },
+   "currency": null
+  }
+ },
+ "jinglichongpei": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 2
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 3
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "tianxiangyulu1": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "tianxiangyulu1": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "tianxiangyulu1": 2
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "tianxiangyulu1": 4
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "liuyunganlu": 3
+   },
+   "currency": null
+  }
+ },
+ "juexuezhaoshi": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 1
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 2
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "menpaicanye1": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "menpaicanye2": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "menpaicanye1": 1,
+    "menpaicanye2": 1
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "menpaicanye2": 2
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "menpaicanye3": 1
+   },
+   "currency": null
+  }
+ },
+ "shangdenghaojiu": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 2
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "dundifu": 3
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "jiu108": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "jiu108": 2
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "jiu107": 1
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "jiu106": 1
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "jiu106": 1,
+    "jiu108": 1
+   },
+   "currency": null
+  }
+ },
+ "shenbingliqi": {
+  "1,15": {
+   "shuxing": {
+    "gold": 1000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": {
+    "gold": 3000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": {
+    "gold": 4000
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": {
+    "gold": 5000
+   },
+   "daoju": {
+    "cuilianlihe1": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": {
+    "gold": 6000
+   },
+   "daoju": {
+    "cuilianlihe1": 1
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": {
+    "gold": 8000
+   },
+   "daoju": {
+    "cuilianlihe1": 2
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": {
+    "gold": 10000
+   },
+   "daoju": {
+    "cuilianlihe1": 3
+   },
+   "currency": null
+  }
+ },
+ "meishijiayao": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 1
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 1,
+    "qixishiwu2": 1
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 2,
+    "qixishiwu2": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 3,
+    "qixishiwu2": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 3,
+    "qixishiwu2": 2
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 3,
+    "qixishiwu2": 3,
+    "qixishiwu3": 5
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "qixishiwu1": 5,
+    "qixishiwu2": 5,
+    "qixishiwu3": 10
+   },
+   "currency": null
+  }
+ },
+ "xuefuwuche": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji19": 1
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji11": 1,
+    "yeshushuji18": 1
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji23": 1,
+    "yeshushuji19": 1,
+    "yeshushuji26": 1,
+    "yeshushuji28": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji12": 1,
+    "yeshushuji8": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji12": 1,
+    "yeshushuji8": 1,
+    "yeshushuji20": 1
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji17": 1,
+    "yeshushuji24": 1,
+    "yeshushuji20": 1,
+    "yeshushuji18": 1
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "yeshushuji17": 1,
+    "yeshushuji24": 1,
+    "yeshushuji32": 1,
+    "yeshushuji30": 1,
+    "yeshushuji12": 1,
+    "yeshushuji38": 1,
+    "yeshushuji23": 1,
+    "yeshushuji18": 1
+   },
+   "currency": null
+  }
+ },
+ "shimenxingwang": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 500
+   }
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 1000
+   }
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 3000
+   }
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 8000
+   }
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 10000
+   }
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 15000
+   }
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": null,
+   "currency": {
+    "gongxiandian": 20000
+   }
+  }
+ },
+ "jianghumeiyu": {
+  "1,15": {
+   "shuxing": {
+    "weiwang": 3
+   },
+   "daoju": null,
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": {
+    "weiwang": 3
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 3
+   }
+  },
+  "41,60": {
+   "shuxing": {
+    "weiwang": 3
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 5
+   }
+  },
+  "61,80": {
+   "shuxing": {
+    "weiwang": 5
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 10
+   }
+  },
+  "81,120": {
+   "shuxing": {
+    "weiwang": 5
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 15
+   }
+  },
+  "121,139": {
+   "shuxing": {
+    "weiwang": 10
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 20
+   }
+  },
+  "140,1000000": {
+   "shuxing": {
+    "weiwang": 20
+   },
+   "daoju": null,
+   "currency": {
+    "meiyu": 30
+   }
+  }
+ },
+ "jingmaiyoucheng": {
+  "1,15": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai103": 1
+   },
+   "currency": null
+  },
+  "16,40": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai101": 2
+   },
+   "currency": null
+  },
+  "41,60": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai103": 1,
+    "jingmai101": 1
+   },
+   "currency": null
+  },
+  "61,80": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai103": 2,
+    "jingmai101": 1
+   },
+   "currency": null
+  },
+  "81,120": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai102": 1,
+    "jingmai101": 1
+   },
+   "currency": null
+  },
+  "121,139": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai105": 1,
+    "jingmai103": 1
+   },
+   "currency": null
+  },
+  "140,1000000": {
+   "shuxing": null,
+   "daoju": {
+    "jingmai100": 1,
+    "jingmai107": 1
+   },
+   "currency": null
+  }
+ }
+}
