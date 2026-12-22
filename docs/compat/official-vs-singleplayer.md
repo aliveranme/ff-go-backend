@@ -126,3 +126,16 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
    `domains.md`。
 5. **验收**：每个域的实现都要有官方/Python 请求-响应夹具或真实客户端抓包比对；
    路由表数量、处理器覆盖率、未实现端点清单要随代码更新。
+
+
+## 官方 PHP 与客户端响应形状的硬约束
+
+- 客户端 `BaseHttp:createGetResponseFunction` 固定把 `responseData.data` 交给业务回调，因此
+  `data` 必须是客户端读取的结构。官方部分旧接口（如 `GroupController:getUserIntimacy`）把
+  `intimacy` 放在顶层，移植时需以客户端契约为准，统一放进 `data`。
+- 官方 GM/测试路由有守卫：`!is_production() || uuid 以 fzjhtest 开头`；Go 侧 `gm` 域必须复现
+  该守卫，生产环境默认拒绝。
+- 官方日常点数/奖励以 Redis + MySQL 实现；单机侧落 SQLite/角色档，但保留官方 errcode、
+  每日上限、领取幂等与 board 排序口径。
+- 官方 `Response::success()` 只有 `errcode=0`，客户端会把缺失的 `data` 当 `{}`；需要结构化
+  数据的接口必须显式给 `data`，不能依赖隐式空对象。
