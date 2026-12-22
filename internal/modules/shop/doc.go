@@ -65,7 +65,7 @@
 //	POST /api/v5/get_sect_exchangeStore       POST /api/v5/buy_sect_exchangeGoods
 //	GET  /api/v5/get_storage_box/{npc_id}     POST /api/v5/buy_storage_box
 //	POST /api/v5/get_ckitems_list
-//	GET  /api/v5/get_mask_list         POST /api/v5/refresh_mask_list | buy_mask_piece_2
+//	GET  /api/v5/get_mask_list         POST /api/v5/refresh_mask_list | buy_mask_piece | buy_mask_piece_2
 //	GET  /api/v5/get_npc_list                 GET /api/v5/add_npc_record/{npc_id}
 //	GET  /api/v5/get_history_weapon           POST /api/v5/throw_weapon/{type}[/{index}]
 //	POST /api/v5/add_currency

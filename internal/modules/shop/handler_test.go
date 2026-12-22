@@ -554,3 +554,23 @@ func TestAllRoutesSmoke(t *testing.T) {
 		}
 	}
 }
+
+func TestMaskLegacyBuyAlias(t *testing.T) {
+	env := newTestEnv(t)
+	shelf := mustData(t, env.call(t, "GET", pathMaskList, nil))
+	keys, _ := shelf["list"].([]any)
+	if len(keys) == 0 {
+		t.Fatal("mask shelf is empty")
+	}
+	itemID, _ := keys[0].(string)
+	before := env.roleCurrency(t, "meiyu")
+	mustData(t, env.call(t, "POST", pathBuyMaskPiece1, map[string]any{
+		"id": itemID, "order_id": "legacy-1",
+	}))
+	if got := env.roleCurrency(t, "meiyu"); got != before-env.content.priceOf(itemID, ShopMask) {
+		t.Fatalf("meiyu = %d, want %d", got, before-env.content.priceOf(itemID, ShopMask))
+	}
+	if got := env.roleItems(t, itemID); got != 1 {
+		t.Fatalf("owned %s = %d, want 1", itemID, got)
+	}
+}

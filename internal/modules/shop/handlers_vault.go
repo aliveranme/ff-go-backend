@@ -396,6 +396,15 @@ func (m *Module) handleMaskRefresh(w http.ResponseWriter, r *http.Request) {
 
 // handleBuyMaskPiece 用江湖美誉买一件面具材料 (buy_mask_piece_2)。
 func (m *Module) handleBuyMaskPiece(w http.ResponseWriter, r *http.Request) {
+	m.buyMaskPiece(w, r, "buy_mask_piece_2")
+}
+
+// handleBuyMaskPieceLegacy 是官方旧客户端的 buy_mask_piece 别名。
+func (m *Module) handleBuyMaskPieceLegacy(w http.ResponseWriter, r *http.Request) {
+	m.buyMaskPiece(w, r, "buy_mask_piece")
+}
+
+func (m *Module) buyMaskPiece(w http.ResponseWriter, r *http.Request, endpoint string) {
 	body, err := m.decodeBody(r)
 	if err != nil {
 		m.fail(w, r, err)
@@ -415,8 +424,8 @@ func (m *Module) handleBuyMaskPiece(w http.ResponseWriter, r *http.Request) {
 	price := m.service.content.priceOf(item.ItemID, ShopMask)
 	spec := m.service.maskSpec()
 	result, err := m.service.purchase(r.Context(), accountID, userID, purchaseRequest{
-		Endpoint:   "buy_mask_piece_2",
-		RequestKey: requestKey(accountID, userID, "buy_mask_piece_2", body),
+		Endpoint:   endpoint,
+		RequestKey: requestKey(accountID, userID, endpoint, body),
 		ItemID:     item.ItemID,
 		Charges:    []charge{{Currency: "meiyu", Amount: price}},
 		Grants:     []grant{{ItemID: item.ItemID, Count: 1}},

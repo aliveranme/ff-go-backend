@@ -67,18 +67,19 @@ const (
 	pathSectExchange   = "/api/v5/get_sect_exchangeStore"
 	pathBuySectGoods   = "/api/v5/buy_sect_exchangeGoods"
 
-	pathStorageBox   = "/api/v5/get_storage_box/{npc_id}"
-	pathBuyStorage   = "/api/v5/buy_storage_box"
-	pathCkitems      = "/api/v5/get_ckitems_list"
-	pathMaskList     = "/api/v5/get_mask_list"
-	pathMaskRefresh  = "/api/v5/refresh_mask_list"
-	pathBuyMaskPiece = "/api/v5/buy_mask_piece_2"
-	pathNPCList      = "/api/v5/get_npc_list"
-	pathAddNPCRecord = "/api/v5/add_npc_record/{npc_id}"
-	pathHistoryWeap  = "/api/v5/get_history_weapon"
-	pathThrowWeapon  = "/api/v5/throw_weapon/{type}"
-	pathThrowWeaponI = "/api/v5/throw_weapon/{type}/{index}"
-	pathAddCurrency  = "/api/v5/add_currency"
+	pathStorageBox    = "/api/v5/get_storage_box/{npc_id}"
+	pathBuyStorage    = "/api/v5/buy_storage_box"
+	pathCkitems       = "/api/v5/get_ckitems_list"
+	pathMaskList      = "/api/v5/get_mask_list"
+	pathMaskRefresh   = "/api/v5/refresh_mask_list"
+	pathBuyMaskPiece  = "/api/v5/buy_mask_piece_2"
+	pathBuyMaskPiece1 = "/api/v5/buy_mask_piece"
+	pathNPCList       = "/api/v5/get_npc_list"
+	pathAddNPCRecord  = "/api/v5/add_npc_record/{npc_id}"
+	pathHistoryWeap   = "/api/v5/get_history_weapon"
+	pathThrowWeapon   = "/api/v5/throw_weapon/{type}"
+	pathThrowWeaponI  = "/api/v5/throw_weapon/{type}/{index}"
+	pathAddCurrency   = "/api/v5/add_currency"
 )
 
 //go:embed migrations/*.sql
@@ -210,6 +211,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathMaskList, m.handleMaskList)
 	mux.HandleFunc("POST "+pathMaskRefresh, m.handleMaskRefresh)
 	mux.HandleFunc("POST "+pathBuyMaskPiece, m.handleBuyMaskPiece)
+	mux.HandleFunc("POST "+pathBuyMaskPiece1, m.handleBuyMaskPieceLegacy)
 	mux.HandleFunc("GET "+pathNPCList, m.handleNPCList)
 	mux.HandleFunc("GET "+pathAddNPCRecord, m.handleAddNPCRecord)
 	mux.HandleFunc("GET "+pathHistoryWeap, m.handleHistoryWeapon)
@@ -273,6 +275,7 @@ func (m *Module) OfficialPatterns() []string {
 		"GET " + pathMaskList,
 		"POST " + pathMaskRefresh,
 		"POST " + pathBuyMaskPiece,
+		"POST " + pathBuyMaskPiece1,
 		"GET " + pathNPCList,
 		"GET " + pathAddNPCRecord,
 		"GET " + pathHistoryWeap,
