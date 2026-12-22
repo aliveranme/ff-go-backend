@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
@@ -14,11 +16,31 @@ import (
 type Module struct {
 	proto *protocol.Store
 	log   *slog.Logger
+
+	mu         sync.Mutex
+	exchanged  map[string]bool
+	handshakes map[string]*handshake
+}
+
+type handshake struct {
+	clientData string
+	target     string
+	sessionKey string
+	clientKey  string
+	tempKey    int
 }
 
 // New 构造握手模块。
 func New(proto *protocol.Store, log *slog.Logger) *Module {
-	return &Module{proto: proto, log: log}
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Module{
+		proto:      proto,
+		log:        log,
+		exchanged:  map[string]bool{},
+		handshakes: map[string]*handshake{},
+	}
 }
 
 // Name 实现 module.Module。
@@ -33,6 +55,9 @@ func (m *Module) OfficialPatterns() []string {
 	return []string{
 		"GET /api/service/get_game_config",
 		"POST /api/service/exchange_publickey",
+		"POST /api/service/get_publickey_2",
+		"POST /api/service/verify_publickey",
+		"POST /api/service/verify_publickey_2",
 		"POST /api/service_android/get_version_info",
 		"GET /api/service_android/get_uuid",
 		"POST /api/service_android/update_uuid",
@@ -45,6 +70,9 @@ func (m *Module) OfficialPatterns() []string {
 func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/service/get_game_config", m.handleGameConfig)
 	mux.HandleFunc("POST /api/service/exchange_publickey", m.handleExchange)
+	mux.HandleFunc("POST /api/service/get_publickey_2", m.handleGetPublicKey2)
+	mux.HandleFunc("POST /api/service/verify_publickey", m.handleVerifyPublicKey)
+	mux.HandleFunc("POST /api/service/verify_publickey_2", m.handleVerifyPublicKey2)
 	mux.HandleFunc("POST /api/service_android/get_version_info", m.handleVersionInfo)
 	mux.HandleFunc("GET /api/service_android/get_uuid", m.handleGetUUID)
 	mux.HandleFunc("POST /api/service_android/update_uuid", m.handleUpdateUUID)
@@ -66,7 +94,7 @@ func (m *Module) handleGameConfig(w http.ResponseWriter, _ *http.Request) {
 	m.writeRaw(w, body)
 }
 
-func (m *Module) handleExchange(w http.ResponseWriter, _ *http.Request) {
+func (m *Module) handleExchange(w http.ResponseWriter, r *http.Request) {
 	body, err := m.proto.ExchangePublicKey()
 	if err != nil {
 		m.log.Error("encoding public key exchange", "err", err)
@@ -74,6 +102,11 @@ func (m *Module) handleExchange(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	m.writeRaw(w, body)
+	if uuid := strings.TrimSpace(r.Header.Get("uuid")); uuid != "" {
+		m.mu.Lock()
+		m.exchanged[uuid] = true
+		m.mu.Unlock()
+	}
 }
 
 func (m *Module) handleVersionInfo(w http.ResponseWriter, _ *http.Request) {
