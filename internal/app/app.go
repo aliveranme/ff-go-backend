@@ -18,6 +18,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
+	"aliveranme.io/ff-go-backend/internal/modules/notice"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -107,6 +108,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		fistMod,
 		meridianMod,
 		recycleMod,
+		notice.New(proto, log),
 		mailboxMod,
 		anniversaryMod,
 		telemetry.New(proto, log),
