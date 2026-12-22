@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 176 条官方端点）
+## 已实现行为（约 290 条官方端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -13,6 +13,9 @@
 | 经济 | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、`view_currency_by_type`、`update_currency_by_type`、`add_currency_number`、`add_currency_by_type` | roledata 原子更新；yuanbao 账本双写；addType 幂等 |
 | 邮件 | `get_email_info`、`read_email`、`get_email_reward`、`get_email_rewards_list`、`delete_email`、`delete_processed_emails`、`get_all_email_rewards` | 专用邮件表；领取幂等/失败回滚 |
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
+| 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
+| 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
+| 公告 | `get_history_notice`、`get_help_document` | aliveranme.io CDN 公告/空帮助 |
 | 拳脚/练功 | `create_fist_info`、`getFistFootInFo`、拳脚任务、天赋页、心身、技巧心得、练功体力 等 29 条 | 状态在角色档 `_fist`；技巧/心身/任务原子结算；带 dataVer |
 | 经脉/顿悟 | 隐脉/通脉/破境/引导/修炼/练功/顿悟 28 条 | 状态在角色档 `_meridian`/`_insight`；内嵌经脉/顿悟快照；带 dataVer |
 | 回收 | `get_recycle_activity_info`、`recycle_items` | 画影楼回收面具换纵横 |
@@ -25,10 +28,8 @@
 
 | 域 | 端点数 | 依赖 |
 | --- | ---: | --- |
-| `action_festival` | 81 | 活动状态、内容表、邮件/物品 |
 | `gm_test` | 51 | GM 调试接口 |
 | `misc_daily` | 41 | 日常/签到/次数 |
-| `activities` | 39 | 活动状态机 |
 | `misc_systems` | 36 | 系统杂项 |
 | `map_shop` 剩余 | 14 | 家园/活动/考试/经脉依赖接口 |
 | `account_archive` | 27 | 5 槽/分区/设备登录 |

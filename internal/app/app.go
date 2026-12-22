@@ -11,9 +11,11 @@ import (
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/account"
+	"aliveranme.io/ff-go-backend/internal/modules/activity"
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
+	"aliveranme.io/ff-go-backend/internal/modules/festival"
 	"aliveranme.io/ff-go-backend/internal/modules/fist"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
@@ -90,9 +92,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		return nil, fmt.Errorf("app: initializing fist: %w", err)
 	}
 	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
+	festivalMod := festival.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
+	activityMod, err := activity.New(roleData, walletMod.Ledger(), mailboxMod.Service(), proto, dataVer, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing activity: %w", err)
+	}
+
 	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
@@ -107,6 +115,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		shopMod,
 		fistMod,
 		meridianMod,
+		festivalMod,
+		activityMod,
 		recycleMod,
 		notice.New(proto, log),
 		mailboxMod,
