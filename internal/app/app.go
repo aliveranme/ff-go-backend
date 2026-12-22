@@ -32,6 +32,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
 	"aliveranme.io/ff-go-backend/internal/modules/inheritskin"
 	"aliveranme.io/ff-go-backend/internal/modules/intelligence"
+	"aliveranme.io/ff-go-backend/internal/modules/lucky"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/mapshop"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
@@ -167,6 +168,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
+	luckyMod := lucky.New(roleData, economyMod.Service(), dataVer, proto, log, lucky.WithProduction(cfg.IsProduction()))
 	commonMod, err := common.New(roleData, dataVer, walletMod.Ledger(), proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing common: %w", err)
@@ -220,6 +222,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		taskSystemMod,
 		hangUpMod,
 		intelligenceMod,
+		luckyMod,
 		commonMod,
 		worldMapMod,
 		miscExtraMod,

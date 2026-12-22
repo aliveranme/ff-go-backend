@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 737 条官方/客户端端点）
+## 已实现行为（约 740 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
 | GM/测试 | 七夕计数时间回拨 1 条 | 官方 CountController 测试路由；生产门禁；无管理库按官方空结果成功 |
 | 签到 | 签到列表/领奖/历史补领 3 条 | 官方 SignController；_dailyMiscState；补签元宝、trans_id 幂等 |
+| 好运来 | 买宝箱/清理保底/幸运点 3 条 | 官方 LuckyDrawController；角色档 _lucky；生产门禁 |
 | 春节/端午 | 春节列表/状态/现世礼包/端午测试入口 5 条 | 官方 SpringFestival/Duanwu；_festivalState；测试门禁 |
 | 兑换码 | get_voucher_prize/清理记录 3 条 | 官方 VoucherController；共享 _festivalState.voucher；生产门禁 |
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
