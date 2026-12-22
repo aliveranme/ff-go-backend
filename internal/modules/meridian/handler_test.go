@@ -85,6 +85,12 @@ func TestVesselStartFinishCancel(t *testing.T) {
 		t.Fatalf("activated = %v, want 101 in minditem1", state.Activated)
 	}
 
+	// Retrying the finish after a lost response is not an error.
+	retry := mustData(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
+	if got := dataInt(t, retry, "version"); got != 2 {
+		t.Fatalf("retry version = %d, want 2", got)
+	}
+
 	// 102 requires 101, which is now activated.
 	mustData(t, env.call(t, http.MethodPost, pathStartVessel, map[string]any{"id": "102"}))
 	cancel := mustData(t, env.call(t, http.MethodPost, pathCancelVessel, map[string]any{"id": "102"}))
@@ -185,6 +191,17 @@ func TestBreakThroughFlow(t *testing.T) {
 		t.Fatalf("new chart activation = %v, want empty", state.Activated["minditem2"])
 	}
 
+	// Retrying the finish after a lost response returns the same version.
+	breakRetry := mustData(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem1"}))
+	if got := dataInt(t, breakRetry, "version"); got != 2 {
+		t.Fatalf("break retry version = %d, want 2", got)
+	}
+	// Official requires id; an id-less retry must not silently succeed.
+	mustFail(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{}))
+
+	// A retry must name the chart that was just finished, not the next chart.
+	mustFail(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem2"}))
+
 	// Chart 1 is no longer current.
 	mustFail(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 
@@ -195,6 +212,66 @@ func TestBreakThroughFlow(t *testing.T) {
 	if env.hidden(t).BreakThrough.Active {
 		t.Fatal("break slot still active after cancel")
 	}
+}
+
+func TestAccelerateBreakThrough(t *testing.T) {
+	env := newTestEnv(t, nil)
+	mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
+	data := mustData(t, env.call(t, http.MethodPost, pathAccelerateBreak, map[string]any{
+		"id": "minditem1", "cost": 2,
+	}))
+	if got := dataInt(t, data, "cost"); got != 2 {
+		t.Fatalf("cost = %d, want 2", got)
+	}
+	if got := dataInt(t, data, "count"); got != 3 {
+		t.Fatalf("count = %d, want 3", got)
+	}
+	state := env.hidden(t)
+	if remaining := state.BreakThrough.FinishTime - env.now.Unix(); remaining != 50280-2*speedUpSeconds {
+		t.Fatalf("remaining = %d, want %d", remaining, 50280-2*speedUpSeconds)
+	}
+	// cost 0 is an honest no-op and must not bump the version.
+	before := env.hidden(t).Version
+	noop := mustData(t, env.call(t, http.MethodPost, pathAccelerateBreak, map[string]any{
+		"id": "minditem1", "cost": 0,
+	}))
+	if got := dataInt(t, noop, "cost"); got != 0 {
+		t.Fatalf("noop cost = %d, want 0", got)
+	}
+	if got := dataInt(t, noop, "version"); got != before {
+		t.Fatalf("noop version = %d, want %d", got, before)
+	}
+
+	// Requesting more than the balance only charges what is available and
+	// never moves finish_time past now.
+	over := mustData(t, env.call(t, http.MethodPost, pathAccelerateBreak, map[string]any{
+		"id": "minditem1", "cost": 999,
+	}))
+	if got := dataInt(t, over, "cost"); got != 3 {
+		t.Fatalf("over cost = %d, want 3 (remaining balance)", got)
+	}
+	if got := env.hidden(t); got.BreakThrough.FinishTime-env.now.Unix() != 50280-5*speedUpSeconds {
+		t.Fatalf("remaining = %d, want %d", got.BreakThrough.FinishTime-env.now.Unix(), 50280-5*speedUpSeconds)
+	}
+
+	// Mismatched chart id is rejected.
+	mustFail(t, env.call(t, http.MethodPost, pathAccelerateBreak, map[string]any{
+		"id": "minditem2", "cost": 1,
+	}))
+}
+
+// TestVesselRetryScopedToCurrentChart 保证旧玄脉图的已完成穴位不会被当成
+// 当前冲穴的重试, 否则跨破境后的错误请求会被静默吞掉。
+func TestVesselRetryScopedToCurrentChart(t *testing.T) {
+	env := newTestEnv(t, nil)
+	mustData(t, env.call(t, http.MethodPost, pathStartVessel, map[string]any{"id": "101"}))
+	mustData(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
+	mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
+	mustData(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem1"}))
+	if got := env.hidden(t).ChartID; got != "minditem2" {
+		t.Fatalf("chartId = %q, want minditem2", got)
+	}
+	mustFail(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
 }
 
 func TestBreakThroughStartIsIdempotent(t *testing.T) {

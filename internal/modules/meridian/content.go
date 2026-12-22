@@ -40,9 +40,8 @@ func (c *Cost) UnmarshalJSON(data []byte) error {
 
 // Groove is one socket of a meridian chart, in activation order.
 type Groove struct {
-	ID    string     `json:"id"`
-	Pre   [][]string `json:"pre"`
-	index int
+	ID  string     `json:"id"`
+	Pre [][]string `json:"pre"`
 }
 
 // Chart is one 玄脉图 row (MeridianMapConfig.lua["玄脉图"]).

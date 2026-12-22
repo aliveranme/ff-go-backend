@@ -88,6 +88,16 @@
 //   - Repeating start_thoroughfare_vessel / start_break_through_realm for the
 //     event that is already running is treated as a lost-response retry and
 //     does not charge again.
+//   - Repeating finish_thoroughfare_vessel / finish_break_through_realm after
+//     a lost response is accepted only when the same target is already
+//     completed (vessel retries are scoped to the current chart); the response
+//     reports the current version without charging or bumping it again.
+//   - accelerate_* with cost 0 is an honest no-op; a cost above the remaining
+//     time or pill balance is capped and only the used amount is charged.
+//   - The client's `version` field is treated as an opaque replay token, not an
+//     optimistic lock: role writes are already serialized and every mutation
+//     returns the authoritative version. A stale version therefore cannot
+//     overwrite newer progress, but it is not rejected outright.
 //   - A client save upload replaces the whole role document, so it must keep
 //     the server-owned _meridian / _insight keys (same caveat as other modules
 //     that store state in the role document). Without them, hidden-meridian

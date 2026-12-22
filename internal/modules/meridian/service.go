@@ -347,6 +347,13 @@ func (s *Service) FinishVessel(ctx context.Context, accountID string, userID int
 			target = current.Acupoint.ID
 		}
 		if !current.Acupoint.Active {
+			// A retry of a finish whose response was lost: the acupoint is
+			// already activated, so report the current version honestly.
+			if chartID, ok := s.content.ChartOf(target); ok && chartID == current.ChartID &&
+				containsString(current.Activated[chartID], target) {
+				response = map[string]any{"version": current.Version}
+				return nil
+			}
 			return fail("当前没有进行中的冲穴")
 		}
 		if target == "" || target != current.Acupoint.ID {
@@ -574,15 +581,21 @@ func (s *Service) StartBreakThrough(ctx context.Context, accountID string, userI
 func (s *Service) FinishBreakThrough(ctx context.Context, accountID string, userID int64, chartID string) (map[string]any, error) {
 	var response map[string]any
 	err := s.updateHidden(ctx, accountID, userID, func(_ *roledata.Role, current *hiddenState) error {
-		if !current.BreakThrough.Active {
-			return fail("当前没有进行中的破境")
-		}
 		target := chartID
 		if target == "" {
 			target = current.BreakThrough.ID
 		}
 		if target == "" {
 			target = current.ChartID
+		}
+		if !current.BreakThrough.Active {
+			// A retry of a finish whose response was lost: the chart already
+			// advanced and 余炁 points at it.
+			if current.YuQiChart != "" && target == current.YuQiChart {
+				response = map[string]any{"version": current.Version}
+				return nil
+			}
+			return fail("当前没有进行中的破境")
 		}
 		if target != current.BreakThrough.ID {
 			return fail("破境目标不匹配")
