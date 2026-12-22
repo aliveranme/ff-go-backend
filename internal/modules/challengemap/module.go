@@ -26,6 +26,7 @@ const (
 	pathAward          = "POST /api/v5/challengemap_award"
 	pathIsCustoms      = "POST /api/v5/challengemap_is_customs"
 	pathReenter        = "GET /api/v5/reenter_challengemap"
+	pathUnfinished     = "GET /api/v5/challengemap_unfinished"
 
 	// pathAbortEntry 是 fz_api/challenge_map.py 的私服补丁入口, 官方
 	// routes.php 没有该端点; 路径按单机 Python 的端点名注册。
@@ -122,6 +123,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathReenter, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
 		return m.service.Reenter(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}))
+	mux.HandleFunc(pathUnfinished, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.Unfinished(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	}))
 
 	// 私服补丁入口: 不计入 OfficialPatterns, 避免把官方路由表覆盖率算高。
 	mux.HandleFunc(pathAbortEntry, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
@@ -139,6 +143,7 @@ func (m *Module) OfficialPatterns() []string {
 		pathAward,
 		pathIsCustoms,
 		pathReenter,
+		pathUnfinished,
 	}
 }
 

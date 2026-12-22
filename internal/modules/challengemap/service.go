@@ -413,6 +413,41 @@ func (s *Service) IsCustoms(ctx context.Context, accountID string, userID int64,
 	return map[string]any{}, nil
 }
 
+// Unfinished 实现官方 GET /api/v5/challengemap_unfinished。
+// status: 0=无未完成副本, 1=有未完成, 2=限时活动图已过期。
+func (s *Service) Unfinished(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	_, st, err := s.load(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	status := int64(0)
+	if st.CurrentMap != "" && st.Attempt.Charged {
+		status = 1
+		if def, ok := s.content.Map(st.CurrentMap); ok && def.Type == 2 {
+			if start, end, ok := parseActivityWindow(def); ok {
+				now := s.now()
+				if now.Before(start) || now.After(end) {
+					status = 2
+				}
+			}
+		}
+	}
+	return map[string]any{"status": status}, nil
+}
+
+func parseActivityWindow(def *mapDef) (time.Time, time.Time, bool) {
+	const layout = "2006-01-02 15:04:05"
+	start, err := time.ParseInLocation(layout, def.StartTime, time.Local)
+	if err != nil {
+		return time.Time{}, time.Time{}, false
+	}
+	end, err := time.ParseInLocation(layout, def.EndTime, time.Local)
+	if err != nil {
+		return time.Time{}, time.Time{}, false
+	}
+	return start, end, true
+}
+
 // AbortEntry 实现补丁端点 POST /api/v5/challengemap_abort_entry。
 //
 // 只回滚"confirm 扣过轶闻、但客户端入场失败"的本次消耗。正常战斗失败/

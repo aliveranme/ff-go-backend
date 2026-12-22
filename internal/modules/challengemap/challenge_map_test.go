@@ -286,3 +286,18 @@ func TestFestivalMapDailyLimit(t *testing.T) {
 	}
 	failOf(t, env.enter("hdfb101"), "已达到本日最大调查次数，进入失败")
 }
+
+func TestUnfinishedStatus(t *testing.T) {
+	env := newTestEnv(t)
+	env.seedAnecdote(90, 90, "")
+	empty := dataOf(t, env.call("GET", "/api/v5/challengemap_unfinished", nil))
+	if got := number(empty["status"]); got != 0 {
+		t.Fatalf("unfinished before enter = %d, want 0", got)
+	}
+	env.enter("tzfb0101")
+	env.confirm("tzfb0101", nil)
+	active := dataOf(t, env.call("GET", "/api/v5/challengemap_unfinished", nil))
+	if got := number(active["status"]); got != 1 {
+		t.Fatalf("unfinished after enter = %d, want 1", got)
+	}
+}
