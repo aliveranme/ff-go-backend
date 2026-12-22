@@ -26,6 +26,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
+	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 	"aliveranme.io/ff-go-backend/internal/platform/web"
 )
@@ -36,6 +37,7 @@ type App struct {
 	handler  http.Handler
 	ledger   *wallet.Ledger
 	roleData *roledata.Service
+	dataVer  *dataver.Counter
 }
 
 // New 打开 SQLite、执行所有模块的迁移并挂载路由。
@@ -76,6 +78,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	savesMod := saves.New(db, proto, log)
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log)
 	roleData := roledata.New(savesMod.Store())
+	dataVer := dataver.New(1)
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
 	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
@@ -126,7 +129,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	officialapi.InstallAll(mux, skip, proto, log)
 
-	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger(), roleData: roleData}, nil
+	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger(), roleData: roleData, dataVer: dataVer}, nil
 }
 
 // Handler 返回挂好中间件的 HTTP handler。
@@ -137,6 +140,9 @@ func (a *App) Wallet() *wallet.Ledger { return a.ledger }
 
 // RoleData 返回角色档服务（供后续经济/活动/家园模块注入）。
 func (a *App) RoleData() *roledata.Service { return a.roleData }
+
+// DataVer 返回行为版本计数器。
+func (a *App) DataVer() *dataver.Counter { return a.dataVer }
 
 // Close 释放数据库连接。
 func (a *App) Close() error { return closeDB(a.db) }
