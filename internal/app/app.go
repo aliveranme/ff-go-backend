@@ -10,10 +10,14 @@ import (
 	"net/http"
 
 	"github.com/aliveranme/ff-go-backend/internal/module"
+	"github.com/aliveranme/ff-go-backend/internal/modules/gameapi"
 	"github.com/aliveranme/ff-go-backend/internal/modules/players"
+	"github.com/aliveranme/ff-go-backend/internal/modules/saves"
 	"github.com/aliveranme/ff-go-backend/internal/modules/system"
+	"github.com/aliveranme/ff-go-backend/internal/modules/wallet"
 	"github.com/aliveranme/ff-go-backend/internal/platform/config"
 	"github.com/aliveranme/ff-go-backend/internal/platform/database"
+	"github.com/aliveranme/ff-go-backend/internal/platform/protocol"
 	"github.com/aliveranme/ff-go-backend/internal/platform/web"
 )
 
@@ -21,6 +25,7 @@ import (
 type App struct {
 	db      *sql.DB
 	handler http.Handler
+	ledger  *wallet.Ledger
 }
 
 // New 打开 SQLite、执行所有模块的迁移并挂载路由。
@@ -40,10 +45,34 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		return nil, err
 	}
 
+	var proto *protocol.Store
+	if cfg.Protocol.Enabled {
+		proto, err = protocol.New(protocol.Config{
+			Key:            cfg.Protocol.BootstrapKey,
+			IV:             cfg.Protocol.BootstrapIV,
+			BackendHost:    cfg.Protocol.BackendHost,
+			SocketHost:     cfg.Protocol.SocketHost,
+			SessionKeyFile: cfg.Protocol.SessionKeyFile,
+			ClientKeyFile:  cfg.Protocol.ClientKeyFile,
+			TokenFile:      cfg.Protocol.TokenFile,
+			UUIDFile:       cfg.Protocol.UUIDFile,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("app: initializing protocol: %w", err)
+		}
+	}
+
+	walletMod := wallet.New(db)
+
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
 		system.New(db, log),
 		players.New(db, log),
+		walletMod,
+		saves.New(db, proto, log),
+	}
+	if proto != nil {
+		modules = append(modules, gameapi.New(proto, log))
 	}
 
 	sources := make([]database.Source, 0, len(modules))
@@ -62,11 +91,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		mod.Register(mux)
 	}
 
-	return &App{db: db, handler: web.NewHandler(log, mux)}, nil
+	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger()}, nil
 }
 
 // Handler 返回挂好中间件的 HTTP handler。
 func (a *App) Handler() http.Handler { return a.handler }
+
+// Wallet 返回钱包账本（供后续商店/活动模块注入）。
+func (a *App) Wallet() *wallet.Ledger { return a.ledger }
 
 // Close 释放数据库连接。
 func (a *App) Close() error { return closeDB(a.db) }

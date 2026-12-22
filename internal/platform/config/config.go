@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"os"
@@ -24,6 +25,21 @@ const (
 	defaultShutdown = 10 * time.Second
 )
 
+// ProtocolConfig 是官方客户端协议所需的密钥与地址。
+// 密钥由部署方注入，不写入仓库。
+type ProtocolConfig struct {
+	Enabled      bool
+	BootstrapKey []byte
+	BootstrapIV  []byte
+	BackendHost  string
+	SocketHost   string
+
+	SessionKeyFile string
+	ClientKeyFile  string
+	TokenFile      string
+	UUIDFile       string
+}
+
 // Config 是服务的全部运行配置。
 type Config struct {
 	Env             string
@@ -32,6 +48,7 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	DataDir         string
 	DBPath          string
+	Protocol        ProtocolConfig
 }
 
 // IsProduction 报告当前是否为生产环境。
@@ -69,7 +86,45 @@ func Load() (Config, error) {
 	}
 
 	cfg.DBPath = getString("FF_DB_PATH", filepath.Join(cfg.DataDir, defaultDBName))
+
+	protocolCfg, err := loadProtocol(cfg.DataDir)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Protocol = protocolCfg
 	return cfg, nil
+}
+
+func loadProtocol(dataDir string) (ProtocolConfig, error) {
+	keyHex := getString("FF_BOOTSTRAP_KEY_HEX", "")
+	ivHex := getString("FF_BOOTSTRAP_IV_HEX", "")
+	if keyHex == "" && ivHex == "" {
+		return ProtocolConfig{}, nil
+	}
+	if keyHex == "" || ivHex == "" {
+		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 与 FF_BOOTSTRAP_IV_HEX 必须同时设置")
+	}
+
+	key, err := hex.DecodeString(keyHex)
+	if err != nil || len(key) != 32 {
+		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_KEY_HEX 必须是 32 字节 hex")
+	}
+	iv, err := hex.DecodeString(ivHex)
+	if err != nil || len(iv) != 16 {
+		return ProtocolConfig{}, fmt.Errorf("config: FF_BOOTSTRAP_IV_HEX 必须是 16 字节 hex")
+	}
+
+	return ProtocolConfig{
+		Enabled:        true,
+		BootstrapKey:   key,
+		BootstrapIV:    iv,
+		BackendHost:    getString("FF_BACKEND_HOST", "http://127.0.0.1:7901/"),
+		SocketHost:     getString("FF_SOCKET_HOST", "127.0.0.1:7901"),
+		SessionKeyFile: filepath.Join(dataDir, "session_key.txt"),
+		ClientKeyFile:  filepath.Join(dataDir, "client_key.txt"),
+		TokenFile:      filepath.Join(dataDir, "session_token.txt"),
+		UUIDFile:       filepath.Join(dataDir, "private_uuid.txt"),
+	}, nil
 }
 
 func getString(key, fallback string) string {

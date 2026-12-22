@@ -1,39 +1,54 @@
 # ff-go-backend
 
-面向 **Android 单机游戏**的本地服务器后端:**Go + SQLite + 模块化单体**,编译为单个静态二进制,直接运行在游戏所在设备上。
+面向 **Android 单机游戏**的本地服务器后端：**Go + SQLite + 模块化单体**，编译为单个静态二进制，直接运行在游戏所在设备上。
 
-替代原 Python + 内嵌 CPython 的实现:没有解释器、没有 cgo、没有外部运行时依赖,不受 Android 系统 Python/ABI 差异影响。存档就是一个 SQLite 文件,整个服务就是一个可执行文件。
+当前阶段的目标是 **先完整兼容官方客户端接口**，再考虑单机本地化改动。协议、存档与钱包的实现均以官方 PHP 后台源码和客户端契约（`main-reverse/ARCHIVE/...`）为参照：
+
+- 已实现：启动引导、密钥交换、时间/token、更新闸门、存档上传/下载、5 槽存档、v1/v2 备份包、钱包账本。
+- 尚未实现：`create_account`、登录后的 600+ 业务接口；未实现路由默认 404，绝不伪造成功。
+
+替代原 Python + 内嵌 CPython 的实现：没有解释器、没有 cgo、没有外部运行时依赖，不受 Android 系统 Python/ABI 差异影响。存档与账本都在一个 SQLite 文件里，整个服务就是一个可执行文件。
 
 ## 架构
 
 ```mermaid
 flowchart LR
-  Client["Android 游戏客户端"] -->|HTTP JSON| Web["platform/web<br/>request-id · 访问日志 · panic 恢复"]
+  Client["官方 Android 客户端"] -->|JHHU02/FZJH03 容器| Web["platform/web<br/>request-id · 访问日志 · panic 恢复"]
+  Web --> GameAPI["modules/gameapi<br/>引导 · 握手 · 时间/token · 更新闸门"]
+  Web --> Saves["modules/saves<br/>upload/download · 5 槽 · v1/v2 备份"]
   Web --> Sys["modules/system<br/>healthz / readyz / version"]
-  Web --> Players["modules/players<br/>玩家档案"]
-  Players --> Store["players.Store<br/>database/sql"]
-  Sys --> DB[("SQLite<br/>data/game.db")]
-  Store --> DB
+  Saves --> DB[("SQLite<br/>data/game.db")]
+  GameAPI --> Proto["platform/protocol<br/>AES-CBC · 签名 · 会话密钥"]
+  Saves --> Proto
+  Saves --> Wallet["modules/wallet<br/>账本 · 幂等 · 账号/角色分桶"]
+  Wallet --> DB
 ```
 
-模块化单体:一个进程、一个数据库,按业务纵切片拆模块。每个模块实现 `internal/module.Module`(`Name` / `Migrations` / `Register`),由组合根 `internal/app` 统一装配;模块自带的 SQL 迁移在启动时执行。
+模块化单体：一个进程、一个数据库，按业务纵切片拆模块。每个模块实现 `internal/module.Module`（`Name` / `Migrations` / `Register`），由组合根 `internal/app` 统一装配；模块自带的 SQL 迁移在启动时执行。
 
 | 模块 | 职责 | 表 |
 | --- | --- | --- |
+| `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
+| `saves` | `upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换、5 槽、备份包 | `role_saves`、`account_slots`、`primery_keys`、`save_quarantine`、`save_archives`、`save_archive_files` |
+| `wallet` | 唯一钱包账本、整数余额、持久流水、幂等键、旧 `wallet.json` 导入 | `wallets`、`wallet_transactions` |
 | `system` | 健康检查、就绪检查、构建信息 | 无 |
-| `players` | 玩家档案创建、查询、列表(示例纵切片) | `players` |
+| `players` | 本地示例模块（非官方契约），仅用于演示模块结构 | `players` |
 
 ## 目录结构
 
 ```
-cmd/ff-go-backend/            入口: 配置、日志、HTTP server、优雅退出
+cmd/ff-go-backend/            入口：配置、日志、HTTP server、优雅退出
 internal/
-├── app/                      组合根: 打开 DB → 执行迁移 → 注册模块 → 套中间件
+├── app/                      组合根：打开 DB → 执行迁移 → 注册模块 → 套中间件
 ├── module/                   模块契约
 ├── modules/
+│   ├── gameapi/              官方启动/握手/更新契约
+│   ├── saves/                官方存档上传下载 + 5 槽 + 备份包
+│   ├── wallet/               钱包账本
 │   ├── system/               健康检查与版本
-│   └── players/              示例业务模块(handler/service/store/migrations)
+│   └── players/              本地示例模块
 ├── platform/
+│   ├── protocol/             容器加解密、响应签名、会话密钥持久化
 │   ├── config/               环境变量配置
 │   ├── database/             SQLite 连接 + 迁移执行器
 │   ├── logging/              slog 构造
@@ -45,72 +60,108 @@ internal/
 
 ```bash
 mise install     # 安装固定版本 Go 1.27.5
-mise run run     # 默认监听 :8080, 数据库 ./data/game.db
-
-# 另开终端
-curl -s -X POST http://127.0.0.1:8080/api/v1/players \
-  -H 'Content-Type: application/json' -d '{"name":"Alice"}'
-curl -s http://127.0.0.1:8080/api/v1/players
 ```
 
-首次启动会自动创建 `data/`、建库并执行所有模块的迁移,可重复启动。
+官方协议需要客户端 native 层的 JHHU02 密钥材料。**密钥不入库**，通过环境变量注入（hex，密钥 64 个十六进制字符、IV 32 个）：
+
+```bash
+export FF_BOOTSTRAP_KEY_HEX=<64 hex chars>
+export FF_BOOTSTRAP_IV_HEX=<32 hex chars>
+export FF_HTTP_ADDR=127.0.0.1:7901     # 客户端引导指向 7901 时使用
+export FF_DATA_DIR=./data
+
+mise run run
+```
+
+启动后：
+
+```bash
+# 引导应答是 JHHU02 容器；客户端会解出 serverList/updateList/socketList
+curl -s http://127.0.0.1:7901/api/service/get_game_config
+
+# 健康检查（普通 JSON）
+curl -s http://127.0.0.1:7901/healthz
+```
+
+`FF_BOOTSTRAP_KEY_HEX` / `FF_BOOTSTRAP_IV_HEX` 缺省时协议路由不会注册，普通健康检查与示例模块仍可用；真实客户端联调必须提供。
 
 ## 配置
 
-全部通过环境变量注入,参考 `.env.example`:
+全部通过环境变量注入，参考 `.env.example`：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `FF_ENV` | `dev` | 运行环境:`dev` / `staging` / `prod`;`prod` 输出 JSON 日志 |
-| `FF_HTTP_ADDR` | `:8080` | HTTP 监听地址;只在本机使用时建议 `127.0.0.1:8080` |
+| `FF_ENV` | `dev` | `dev` / `staging` / `prod`；`prod` 输出 JSON 日志 |
+| `FF_HTTP_ADDR` | `:8080` | HTTP 监听地址；官方客户端接管时通常是 `127.0.0.1:7901` |
 | `FF_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `FF_SHUTDOWN_TIMEOUT` | `10s` | 优雅退出等待上限 |
-| `FF_DATA_DIR` | `./data` | 游戏数据目录(Android 上指向应用私有目录) |
-| `FF_DB_PATH` | `$FF_DATA_DIR/game.db` | SQLite 文件路径,可单独覆盖 |
+| `FF_DATA_DIR` | `./data` | 数据目录（SQLite、会话密钥、token、设备 ID） |
+| `FF_DB_PATH` | `$FF_DATA_DIR/game.db` | SQLite 文件路径 |
+| `FF_BOOTSTRAP_KEY_HEX` | 空 | 客户端 native 层 JHHU02 密钥（32 字节 hex） |
+| `FF_BOOTSTRAP_IV_HEX` | 空 | JHHU02 IV（16 字节 hex） |
+| `FF_BACKEND_HOST` | `http://127.0.0.1:7901/` | 下发给客户端的业务/更新 host |
+| `FF_SOCKET_HOST` | `127.0.0.1:7901` | 下发给客户端的 socket host |
 
-## HTTP API
+## 协议与官方契约
 
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/healthz` | 存活探针 |
-| GET | `/readyz` | 就绪探针(检查 SQLite) |
-| GET | `/version` | 构建信息(版本、commit、Go 版本) |
-| POST | `/api/v1/players` | 创建玩家 `{"name":"Alice"}` → `201` |
-| GET | `/api/v1/players/{id}` | 按 UUID 查询玩家 |
-| GET | `/api/v1/players?limit=&offset=` | 分页列表,默认 20,上限 100 |
+| 方法 | 路径 | 容器 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/service/get_game_config` | JHHU02 | 三层嵌套：`{errcode,data:"<渠道分键 JSON>"}` |
+| POST | `/api/service/exchange_publickey` | JHHU02 | 下发 `FZJH02`（client key）、`FZJH03`（会话 key + IV）、`FXXF03` |
+| POST | `/api/service_android/get_version_info` | JHHU02 | `versionCode=1,isOpen=no`，阻止客户端走官方更新 |
+| GET | `/api/service_android/get_uuid` | JHHU02 | 签发本地 32 位设备 UUID |
+| POST | `/api/service_android/update_uuid` | JHHU02 | 确认并落盘 |
+| GET | `/v1/checkUpdate` | JHHU02 | `errcode=1`（官方同义） |
+| GET | `/v1/getMd5List` | JHHU02 | `errcode=5`，跳过全量 MD5 校验 |
+| GET | `/api/v5/get_time` | FZJH03 | 服务器秒级时间 |
+| GET | `/api/v5/get_token` | FZJH03 | 32 位 token，后续响应签名使用 |
+| GET | `/api/v5/get_partition_list2` | FZJH03 | 分区列表 |
+| POST | `/api/v5/upload_user_file_3/{flag}/{cheat}` | FZJH03 | 仅接受 `cheat=3`；`_4/_5` 只隔离不覆盖活档 |
+| GET | `/api/v5/download_user_file_2` | FZJH03 | `data` 是二层密文，解出角色数组；注入轮换后的 `primeryKey` |
 
-错误统一为:
+响应签名：除 `get_time/get_token/report_cheat/getWebConfig` 外，`/api/v5/*` 响应带 `time/nonce/signature`，`signature = md5(time&nonce&body&token)`。签名是对 **加密后的响应体** 计算，客户端逐字节校验。
 
-```json
-{"error":{"code":"name_taken","message":"该昵称已被使用"}}
-```
+SQLite 侧保持官方语义：
 
-所有响应带 `X-Request-Id`(透传上游同名请求头,否则自动生成),并输出结构化访问日志。
+- `primeryKey` 每次上传/下载轮换；下载时写入角色对象。
+- 角色档按 `(account_id, userid)` 保存，槽位表保留 1..5 槽与 active 标记。
+- `upload_user_file_4/5` 原文进 `save_quarantine`，绝不覆盖活档。
+- v1/v2 备份包校验 manifest、路径、大小、SHA-256；拒绝 zip slip、未登记条目和重复路径。
+
+## 钱包
+
+`wallet` 是内部账本（客户端没有独立钱包接口），后续商店/活动/奖励统一走它：
+
+- 账号级币种：`yuanbao`；其余币种按 `role_id` 分桶。
+- `Credit` / `Debit` 在一个 SQLite 事务内完成余额与流水写入。
+- 每个业务操作必须带 `IdempotencyKey`；重复请求返回原结果，不同参数复用同一 key 会报冲突。
+- 余额永不为负；币值上限 `1e12`；未知币种拒绝。
+- `ImportLegacy` 可导入 `wallet.json`（schema v2：`currencies` + `roles`）。
+- `Snapshot` 供角色档投影/对账使用。
 
 ## 数据库与迁移
 
-- 迁移文件放在模块内 `migrations/NNNN_*.sql`,通过 `//go:embed` 编译进二进制,部署时无需额外文件。
-- 启动时按 `模块名/文件名` 排序执行,已应用的版本记录在 `schema_migrations`,因此可重复启动。
-- 只追加新迁移文件,不要修改已应用的 SQL。
-- 删除 `$FF_DATA_DIR` 即重置全部存档。
+- 迁移文件放在模块内 `migrations/NNNN_*.sql`，通过 `//go:embed` 编译进二进制。
+- 启动时按 `模块名/文件名` 排序执行，已应用的版本记录在 `schema_migrations`，可重复启动。
+- 只追加新迁移文件，不要修改已应用的 SQL。
+- 删除 `$FF_DATA_DIR` 即重置全部存档与账本。
 
 ## 部署到 Android
 
 ```bash
-mise run build:android        # GOOS=linux GOARCH=arm64 CGO_ENABLED=0, 静态二进制
+mise run build:android        # GOOS=linux GOARCH=arm64 CGO_ENABLED=0，静态二进制
 file bin/android/ff-go-backend
 
 adb push bin/android/ff-go-backend /data/local/tmp/ff-go-backend
 adb shell chmod +x /data/local/tmp/ff-go-backend
-adb shell "FF_DATA_DIR=/data/local/tmp/ff-data FF_HTTP_ADDR=127.0.0.1:8080 /data/local/tmp/ff-go-backend"
+adb shell "FF_DATA_DIR=/data/local/tmp/ff-data FF_HTTP_ADDR=127.0.0.1:7901 \
+  FF_BOOTSTRAP_KEY_HEX=... FF_BOOTSTRAP_IV_HEX=... /data/local/tmp/ff-go-backend"
 
 # 需要从宿主机访问时
-adb forward tcp:8080 tcp:8080
+adb forward tcp:7901 tcp:7901
 ```
 
-Android 内核可直接执行该 ARM64 静态二进制(普通 shell 或应用内 `exec` 均可);若要随 APK 分发,可放入 `lib/<abi>/` 作为原生库释放后执行。
-
-SQLite 驱动使用纯 Go 的 `modernc.org/sqlite`,因此交叉编译不需要 NDK/cgo。
+Android 内核可直接执行该 ARM64 静态二进制；若要随 APK 分发，可放入 `lib/<abi>/` 作为原生库释放后执行。SQLite 驱动使用纯 Go 的 `modernc.org/sqlite`，交叉编译不需要 NDK/cgo。
 
 ## mise 任务
 
@@ -121,22 +172,29 @@ SQLite 驱动使用纯 Go 的 `modernc.org/sqlite`,因此交叉编译不需要 N
 | `mise run run` | 本地运行 |
 | `mise run test` / `test-race` | 单元测试 / 竞态检测 |
 | `mise run vet` / `fmt` / `tidy` | 静态检查 / 格式化 / 依赖整理 |
-| `mise run check` | 提交前检查: vet + test |
+| `mise run check` | 提交前检查：vet + test |
 | `mise run clean` | 清理 `bin/` |
 
-Go 版本由 `mise.toml`、`mise.lock`(7 平台校验和)与 `go.mod` 三重固定为 1.27.5。
+Go 版本由 `mise.toml`、`mise.lock`（7 平台校验和）与 `go.mod` 三重固定为 1.27.5。
 
 ## 新增业务模块
 
-1. 复制 `internal/modules/players` 为 `internal/modules/<name>`,去掉不用的代码。
-2. 实现 `Name() string`、`Migrations() fs.FS`(无表返回 `nil`)、`Register(*http.ServeMux)`。
+1. 复制 `internal/modules/players` 为 `internal/modules/<name>`，去掉不用的代码。
+2. 实现 `Name() string`、`Migrations() fs.FS`（无表返回 `nil`）、`Register(*http.ServeMux)`。
 3. 在 `internal/app/app.go` 的 `modules` 列表里注册一次。
-4. 迁移文件命名为 `0001_*.sql`,版本前缀会自动使用模块名,避免冲突。
-5. 在 `internal/app/app_test.go` 里补一条端到端用例。
+4. 迁移文件命名为 `0001_*.sql`，版本前缀会自动使用模块名，避免冲突。
+5. 新模块需要钱包时注入 `wallet.Ledger`；需要协议时注入 `*protocol.Store`。
 
 ## 设计取舍
 
-- **不用 ORM**:SQL 显式可见,便于调试与索引优化。
-- **单写连接**:SQLite 只允许一个写者,WAL + `busy_timeout` 下由连接池排队,避免 `SQLITE_BUSY`。
-- **UUID 与毫秒时间戳**:ID 用标准库 `uuid`,时间统一存 UTC 毫秒整数,跨时区稳定、可直接排序。
-- **无鉴权**:默认只服务本机回环地址;若要对局域网开放,需自行加 token 校验中间件。
+- **官方契约优先**：响应字段、容器、签名、错误码先对齐官方；单机化改动必须单独标注。
+- **不用 ORM**：SQL 显式可见，便于调试与索引优化。
+- **单写连接**：SQLite 只允许一个写者，WAL + `busy_timeout` 下由连接池排队，避免 `SQLITE_BUSY`。
+- **UUID 与毫秒时间戳**：ID 用标准库 `uuid`，时间统一存 UTC 毫秒整数。
+- **无鉴权**：默认只服务本机回环地址；若要对局域网开放，需自行加 token 校验中间件。
+
+## 兼容性边界
+
+- 已接：启动握手、更新闸门、存档上传/下载、5 槽、备份包、钱包账本。
+- 未接：`create_account`、`get_game_user_info_2`、`getWebConfig` 与登录后的 600+ 业务接口；当前未实现路由返回 404，不做宽容假成功。
+- 真实 JHHU02 密钥材料不写入仓库；联调时从审计仓库/客户端提取后通过环境变量注入。

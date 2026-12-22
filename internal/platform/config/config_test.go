@@ -3,12 +3,13 @@ package config
 import (
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestLoadDefaults(t *testing.T) {
-	for _, key := range []string{"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT", "FF_DATA_DIR", "FF_DB_PATH"} {
+	for _, key := range configEnvKeys() {
 		t.Setenv(key, "")
 	}
 
@@ -85,7 +86,7 @@ func TestLoadInvalid(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, key := range []string{"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT", "FF_DATA_DIR", "FF_DB_PATH"} {
+			for _, key := range configEnvKeys() {
 				t.Setenv(key, "")
 			}
 			t.Setenv(tt.key, tt.value)
@@ -94,5 +95,44 @@ func TestLoadInvalid(t *testing.T) {
 				t.Fatalf("Load() = nil error, want error for %s=%q", tt.key, tt.value)
 			}
 		})
+	}
+}
+
+func configEnvKeys() []string {
+	return []string{
+		"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT",
+		"FF_DATA_DIR", "FF_DB_PATH", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX",
+		"FF_BACKEND_HOST", "FF_SOCKET_HOST",
+	}
+}
+
+func TestLoadProtocolConfig(t *testing.T) {
+	key := strings.Repeat("ab", 32)
+	iv := strings.Repeat("cd", 16)
+	t.Setenv("FF_BOOTSTRAP_KEY_HEX", key)
+	t.Setenv("FF_BOOTSTRAP_IV_HEX", iv)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Protocol.Enabled {
+		t.Fatal("Protocol.Enabled = false, want true")
+	}
+	if len(cfg.Protocol.BootstrapKey) != 32 || len(cfg.Protocol.BootstrapIV) != 16 {
+		t.Fatalf("unexpected key/iv lengths: %d/%d", len(cfg.Protocol.BootstrapKey), len(cfg.Protocol.BootstrapIV))
+	}
+	if cfg.Protocol.BackendHost != "http://127.0.0.1:7901/" {
+		t.Errorf("BackendHost = %q", cfg.Protocol.BackendHost)
+	}
+	if cfg.Protocol.SessionKeyFile == "" {
+		t.Error("SessionKeyFile is empty")
+	}
+}
+
+func TestLoadProtocolRejectsPartialKey(t *testing.T) {
+	t.Setenv("FF_BOOTSTRAP_KEY_HEX", strings.Repeat("ab", 32))
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() = nil error, want error for partial protocol config")
 	}
 }
