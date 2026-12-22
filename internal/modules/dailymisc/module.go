@@ -22,14 +22,15 @@ import (
 // Module 承接 fz_api/misc_daily.py 的散件域: 每日点/每日奖励、分级引导、
 // 科举与登录奖励、门派红包、端午龙舟、香囊/夺宝兑换、晋升材料与埋点记录。
 type Module struct {
-	roles   *roledata.Service
-	economy *economy.Service
-	ledger  *wallet.Ledger
-	counter *dataver.Counter
-	resp    officialapi.Responder
-	proto   *protocol.Store
-	log     *slog.Logger
-	now     func() time.Time
+	roles      *roledata.Service
+	economy    *economy.Service
+	ledger     *wallet.Ledger
+	counter    *dataver.Counter
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	log        *slog.Logger
+	now        func() time.Time
+	production bool
 }
 
 // New 构造散件域模块; proto 为空时不挂路由 (不伪造成功)。
@@ -40,6 +41,7 @@ func New(
 	counter *dataver.Counter,
 	proto *protocol.Store,
 	log *slog.Logger,
+	opts ...Option,
 ) *Module {
 	if log == nil {
 		log = slog.Default()
@@ -47,7 +49,7 @@ func New(
 	if counter == nil {
 		counter = dataver.New(1)
 	}
-	return &Module{
+	m := &Module{
 		roles:   roles,
 		economy: economySvc,
 		ledger:  ledger,
@@ -57,6 +59,18 @@ func New(
 		log:     log,
 		now:     time.Now,
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// Option 调整模块运行参数。
+type Option func(*Module)
+
+// WithProduction 设置生产环境; 测试路由只对 uuid 含 fzjhtest 的账号开放。
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
 }
 
 // Name 实现 module.Module。
@@ -84,6 +98,8 @@ func (m *Module) endpoints() []endpoint {
 		{"GET /api/v5/get_daily_reward_list", m.handleDailyRewardList},
 		{"GET /api/v5/roll_daily_reward", m.handleDailyRollback},
 		{"GET /api/v5/get_daily_Notice", m.handleDailyNotice},
+		{"POST /api/v5/get_growth_info", m.handleGrowthInfo},
+		{"POST /api/v5/test_newdaily_award", m.handleTestNewDailyAward},
 
 		// 科举 / 登录 / 通用奖励 / 门派红包
 		{"POST /api/v5/get_exam_reward", m.handleExamReward},

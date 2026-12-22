@@ -8,6 +8,8 @@
 //
 //	GET  /api/v5/get_daily_point
 //	GET  /api/v5/get_daily_board
+//	POST /api/v5/get_growth_info          (homeland/lunjian 成长条件)
+//	POST /api/v5/test_newdaily_award      (测试路由, 生产需 uuid 含 fzjhtest)
 //	GET  /api/v5/get_daily_Notice
 //	GET  /api/v5/get_daily_reward_list
 //	POST /api/v5/get_daily_reward

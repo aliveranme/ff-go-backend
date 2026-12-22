@@ -166,7 +166,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
 	socialMod := social.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, homeland.WithProduction(cfg.IsProduction()))
-	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, dailymisc.WithProduction(cfg.IsProduction()))
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
 	luckyMod := lucky.New(roleData, economyMod.Service(), dataVer, proto, log, lucky.WithProduction(cfg.IsProduction()))
