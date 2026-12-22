@@ -264,8 +264,23 @@ func (m *Module) fail(w http.ResponseWriter, r *http.Request, err error) {
 		m.resp.Error(w, r, 1, "货币不足")
 	case errors.Is(err, wallet.ErrUnknownCurrency):
 		m.resp.Error(w, r, 1, "货币未注册或写入失败")
+	case errors.Is(err, ErrUnusableItem):
+		m.resp.Error(w, r, 1, "物品无法使用")
+	case errors.Is(err, ErrWarehouseFull):
+		m.resp.Error(w, r, 1, "仓库已满")
+	case errors.Is(err, ErrWarehouseDuplicate):
+		m.resp.Error(w, r, 1, "同种衣服只能收藏一件")
+	case errors.Is(err, ErrWarehouseShort):
+		m.resp.Error(w, r, 1, "仓库里没有这么多")
+	case errors.Is(err, ErrBagMaxLevel):
+		m.resp.Error(w, r, 1, "已达最高等级")
+	case errors.Is(err, ErrExchangeLimit):
+		m.resp.Error(w, r, 1, "数量超出上限")
 	case errors.Is(err, ErrInvalidRequest), errors.Is(err, roledata.ErrInvalidKey):
 		m.resp.Error(w, r, 1, "参数错误")
+	case errors.Is(err, ErrConfig):
+		m.log.Error("economy content unavailable", "path", r.URL.Path, "err", err)
+		m.resp.Error(w, r, 3, "服务器内部错误")
 	default:
 		m.log.Error("economy request failed", "path", r.URL.Path, "err", err)
 		m.resp.Error(w, r, 3, "服务器内部错误")

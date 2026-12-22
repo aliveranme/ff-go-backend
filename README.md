@@ -31,7 +31,7 @@ flowchart LR
 | `officialapi` | 官方 769 条路由表、Registry、统一 `Responder`、未实现端点显式 fallback | 无 |
 | `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
 | `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
-| `economy` | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、币种查看/增减 | 复用 `role_saves` + `wallet_transactions` |
+| `economy` | 物品/货币 19 条：计数/映射/缓存、币种、useItem、商品使用、背包升级、仓库存取、兑换 | 复用 `role_saves` + `wallet_transactions` |
 | `shop` | 商城/黑市/游商/NPC/门派兑换/储物箱/历史 共 55 条 | `shop_purchases` + 内嵌官方货架快照 |
 | `fist` | 拳脚任务/天赋页/心身/技巧心得/练功体力 29 条 | 状态在角色档 `_fist` |
 | `meridian` | 隐脉/通脉/破境/引导/修炼/顿悟 28 条 | 状态在角色档 `_meridian`/`_insight` |
@@ -79,7 +79,7 @@ flowchart LR
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 612 条官方/客户端行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 623 条官方/客户端行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 

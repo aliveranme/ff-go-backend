@@ -39,4 +39,39 @@
 //   - Python 对 addItemCount/count 缺失时兜底成 minditem1, 对 add_currency_number
 //     的负数扣款失败仍回 errcode 0。这里按官方契约收紧: 缺 itemId/count 回
 //     errcode 1; 扣款不足一律回 errcode 1。
+//
+// # 物品使用 / 兑换 / 背包 / 仓库 (11 个端点)
+//
+// 状态取舍:
+//
+//   - 背包/仓库/神兵上限档位、仓库存货、仓库入库幂等凭据、银票兑换幂等凭据
+//     都存在角色档的 _economy 字段 (一个带类型的 JSON 对象, 由 econState 编码)。
+//     仓库内容用 map[string]int64, 幂等凭据用 map[string]ack。
+//   - 扩容档位表内嵌在 assets/*.json, 原样取自客户端
+//     others/{bagUpgrade,wareHouseUpgrade,godweaponCarry,godweaponhold}.lua;
+//     计价货币由表的 currency 字段决定 (背包/仓库=碎银, 神兵两档=元宝)。
+//   - 心神回复道具的效果写 _fist.xsCurr (与拳脚模块同一份权威心神值),
+//     上限仍由拳脚模块读取时按 maxMindUpgrade 表夹紧。
+//   - 所有会改档的端点都在同一个 roledata.Update 里递增 dataVer;
+//     只有 check_goods_valid / get_server_resource_count 是只读的。
+//
+// 端点对照 (official = 官方 routes.php/Controller; local = 客户端直连的
+// Python-only 扩展):
+//
+//	端点                               | 官方 Controller/method            | 实现的规则                                                                 | 测试                                      | 已知缺口
+//	-----------------------------------|------------------------------------|----------------------------------------------------------------------------|-------------------------------------------|------------------------------------------
+//	POST useItem                       | ItemController:useItem             | 校验 dataVer/codeVer; 只接受登记过效果的心神回复道具; 扣 count 件, 心神 +effect*count; dataVer+1 | TestUseItemEncrypted                      | 其它物品类型由客户端本地结算, 未登记即失败
+//	GET use_shop_goods/{itemId}        | StoreController:usingGoods         | 只支持 guanfugongwen (改名卡): 扣 1 件, 角色名改为无名氏; 其它 id 回 illegal action | TestUseShopGoodsEncrypted                 | 未写 tbl_rename_log / isChangeName
+//	POST check_goods_valid             | StoreController:checkGoodsValid    | 只读; data 为数组 [{itemId,number}]; 未登记 id 回 errcode -1                    | TestCheckGoodsValidEncrypted              | 未持久化限时特权到期时间, number 只反映背包存量
+//	POST get_server_resource_count     | CommonController:getServerResourceCount | 每条请求都回 {id,type,count}; type 5/10 读货币 (yuanbao 走钱包), 其余读物品 | TestServerResourceCountEncrypted          | 无
+//	POST special_item_exchange         | DailyNewActivityController:specialItemExchange | 只接受客户端 mapConditionAndResult 表里的确定性配方 (tianjiling001/002); 整单原子扣材料/发目标; 单条≤9999 | TestSpecialItemExchangeEncrypted | 配方表只含客户端表里出现的 4 条, 其余兑换按官方「非法」失败
+//	POST consume_special_props         | DailyNewActivityController:consumeSpecialProps | 礼盒→续卷确定性配方 (breakThroughItems); 扣 n 发 n; currencyVersion+1 | TestConsumeSpecialPropsEncrypted          | 只登记三个续卷礼盒
+//	POST upgrade_user_bag              | UserController:UpgradeUserBag      | type 1/2/3/5 各自档位表; 以存档格数反查当前档; 不高于当前只回信息; 碎银/元宝扣费 | TestUpgradeUserBagEncrypted               | 只写服务端档位, 不改客户端 weight 属性 (客户端升级后自行回写)
+//	POST beput_ckitems                 | CkitemsController:beputCkitems     | 校验 ckname/ver/itemId/total; 仓库容量与藏衣阁单件限制; onlyid+nonce 幂等回放 | TestWarehouseFlowEncrypted, TestWarehouseCapacityEncrypted | 无商品键别名 (itemId 原样存取)
+//	POST outgoing_ckitems              | CkitemsController:outgoingCkitems   | 校验 ckname/ver; 校验仓库存量后回角色物品账; 旧 ver 重放失败                 | TestWarehouseFlowEncrypted                | 同上
+//	POST del_ckitems                   | CkitemsController:delCkitems        | 校验 ckname; 清空内容/详情/幂等凭据并推进 ver                                 | TestWarehouseFlowEncrypted                | 无
+//	POST exchange_yinpiao              | HomelandController:exchangeYinpiao  | 元宝→银票 10:1 (number≤0 用弹窗默认, 单次≤100 万元宝); 票据兑换真扣票据; 带 nonce 幂等 | TestExchangeYinpiaoEncrypted | 票据兑换不校验票据来源 (只认 itemId 存量)
+//
+// Python-only 扩展说明: 以上 11 个端点都在官方 routes.php 里, 没有纯 Python
+// 路由; 行为差异只在效果表/别名表这些内容数据上, 已逐条列在上面。
 package economy

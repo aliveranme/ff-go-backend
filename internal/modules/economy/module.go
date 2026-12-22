@@ -23,6 +23,19 @@ const (
 	pathUpdateCurrency      = "/api/v5/update_currency_by_type"
 	pathAddCurrencyByType   = "/api/v5/add_currency_by_type"
 	pathAddCurrencyNumber   = "/api/v5/add_currency_number"
+
+	// 客户端使用/兑换/背包/仓库路由 (官方 routes.php + Python 同名端点)。
+	pathUseItem             = "/api/v5/useItem"
+	pathUseShopGoods        = "/api/v5/use_shop_goods/{itemId}"
+	pathCheckGoodsValid     = "/api/v5/check_goods_valid"
+	pathServerResourceCount = "/api/v5/get_server_resource_count"
+	pathSpecialItemExchange = "/api/v5/special_item_exchange"
+	pathConsumeSpecialProps = "/api/v5/consume_special_props"
+	pathUpgradeUserBag      = "/api/v5/upgrade_user_bag"
+	pathBeputCkitems        = "/api/v5/beput_ckitems"
+	pathOutgoingCkitems     = "/api/v5/outgoing_ckitems"
+	pathDelCkitems          = "/api/v5/del_ckitems"
+	pathExchangeYinpiao     = "/api/v5/exchange_yinpiao"
 )
 
 // Module 实现物品/货币子集的官方 HTTP 契约。
@@ -67,6 +80,17 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathUpdateCurrency, m.handleUpdateCurrency)
 	mux.HandleFunc("POST "+pathAddCurrencyByType, m.handleAddCurrencyByType)
 	mux.HandleFunc("POST "+pathAddCurrencyNumber, m.handleAddCurrencyNumber)
+	mux.HandleFunc("POST "+pathUseItem, m.handleUseItem)
+	mux.HandleFunc("GET "+pathUseShopGoods, m.handleUseShopGoods)
+	mux.HandleFunc("POST "+pathCheckGoodsValid, m.handleCheckGoodsValid)
+	mux.HandleFunc("POST "+pathServerResourceCount, m.handleServerResourceCount)
+	mux.HandleFunc("POST "+pathSpecialItemExchange, m.handleSpecialItemExchange)
+	mux.HandleFunc("POST "+pathConsumeSpecialProps, m.handleConsumeSpecialProps)
+	mux.HandleFunc("POST "+pathUpgradeUserBag, m.handleUpgradeUserBag)
+	mux.HandleFunc("POST "+pathBeputCkitems, m.handleBeputCkitems)
+	mux.HandleFunc("POST "+pathOutgoingCkitems, m.handleOutgoingCkitems)
+	mux.HandleFunc("POST "+pathDelCkitems, m.handleDelCkitems)
+	mux.HandleFunc("POST "+pathExchangeYinpiao, m.handleExchangeYinpiao)
 }
 
 // OfficialPatterns 返回本模块已实现的官方路由, 供 officialapi.InstallAll 跳过 fallback。
@@ -80,6 +104,17 @@ func (m *Module) OfficialPatterns() []string {
 		"POST " + pathUpdateCurrency,
 		"POST " + pathAddCurrencyByType,
 		"POST " + pathAddCurrencyNumber,
+		"POST " + pathUseItem,
+		"GET " + pathUseShopGoods,
+		"POST " + pathCheckGoodsValid,
+		"POST " + pathServerResourceCount,
+		"POST " + pathSpecialItemExchange,
+		"POST " + pathConsumeSpecialProps,
+		"POST " + pathUpgradeUserBag,
+		"POST " + pathBeputCkitems,
+		"POST " + pathOutgoingCkitems,
+		"POST " + pathDelCkitems,
+		"POST " + pathExchangeYinpiao,
 	}
 }
 
