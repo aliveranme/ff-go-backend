@@ -62,6 +62,7 @@
 //	-----------------------------------|------------------------------------|----------------------------------------------------------------------------|-------------------------------------------|------------------------------------------
 //	POST useItem                       | ItemController:useItem             | 校验 dataVer/codeVer; 只接受登记过效果的心神回复道具; 扣 count 件, 心神 +effect*count; dataVer+1 | TestUseItemEncrypted                      | 其它物品类型由客户端本地结算, 未登记即失败
 //	GET use_shop_goods/{itemId}        | StoreController:usingGoods         | 只支持 guanfugongwen (改名卡): 扣 1 件, 角色名改为无名氏; 其它 id 回 illegal action | TestUseShopGoodsEncrypted                 | 未写 tbl_rename_log / isChangeName
+//	GET use_shop_goods_2/{itemId}      | StoreController:usingGoods2        | 官方旧客户端别名, 复用 usingGoods 语义 | TestUseShopGoods2Encrypted | 回包附带 itemId/count/dataVer
 //	POST check_goods_valid             | StoreController:checkGoodsValid    | 只读; data 为数组 [{itemId,number}]; 未登记 id 回 errcode -1                    | TestCheckGoodsValidEncrypted              | 未持久化限时特权到期时间, number 只反映背包存量
 //	POST get_server_resource_count     | CommonController:getServerResourceCount | 每条请求都回 {id,type,count}; type 5/10 读货币 (yuanbao 走钱包), 其余读物品 | TestServerResourceCountEncrypted          | 无
 //	POST special_item_exchange         | DailyNewActivityController:specialItemExchange | 只接受客户端 mapConditionAndResult 表里的确定性配方 (tianjiling001/002); 整单原子扣材料/发目标; 单条≤9999 | TestSpecialItemExchangeEncrypted | 配方表只含客户端表里出现的 4 条, 其余兑换按官方「非法」失败

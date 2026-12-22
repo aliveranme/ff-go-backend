@@ -27,6 +27,7 @@ const (
 	// 客户端使用/兑换/背包/仓库路由 (官方 routes.php + Python 同名端点)。
 	pathUseItem             = "/api/v5/useItem"
 	pathUseShopGoods        = "/api/v5/use_shop_goods/{itemId}"
+	pathUseShopGoods2       = "/api/v5/use_shop_goods_2/{itemId}"
 	pathCheckGoodsValid     = "/api/v5/check_goods_valid"
 	pathServerResourceCount = "/api/v5/get_server_resource_count"
 	pathSpecialItemExchange = "/api/v5/special_item_exchange"
@@ -82,6 +83,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathAddCurrencyNumber, m.handleAddCurrencyNumber)
 	mux.HandleFunc("POST "+pathUseItem, m.handleUseItem)
 	mux.HandleFunc("GET "+pathUseShopGoods, m.handleUseShopGoods)
+	mux.HandleFunc("GET "+pathUseShopGoods2, m.handleUseShopGoods)
 	mux.HandleFunc("POST "+pathCheckGoodsValid, m.handleCheckGoodsValid)
 	mux.HandleFunc("POST "+pathServerResourceCount, m.handleServerResourceCount)
 	mux.HandleFunc("POST "+pathSpecialItemExchange, m.handleSpecialItemExchange)
@@ -106,6 +108,7 @@ func (m *Module) OfficialPatterns() []string {
 		"POST " + pathAddCurrencyNumber,
 		"POST " + pathUseItem,
 		"GET " + pathUseShopGoods,
+		"GET " + pathUseShopGoods2,
 		"POST " + pathCheckGoodsValid,
 		"POST " + pathServerResourceCount,
 		"POST " + pathSpecialItemExchange,
