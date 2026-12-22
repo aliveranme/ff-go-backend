@@ -18,10 +18,11 @@ import (
 
 // Module 实现社交/家族/七夕/实名与师门建设域的官方 HTTP 契约。
 type Module struct {
-	service *Service
-	resp    officialapi.Responder
-	proto   *protocol.Store
-	log     *slog.Logger
+	service    *Service
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	log        *slog.Logger
+	production bool
 }
 
 // New 构造社交模块; proto 为空时只保留服务, 不挂路由。
@@ -32,6 +33,7 @@ func New(
 	counter *dataver.Counter,
 	proto *protocol.Store,
 	log *slog.Logger,
+	opts ...Option,
 ) *Module {
 	if log == nil {
 		log = slog.Default()
@@ -45,12 +47,24 @@ func New(
 	if err != nil {
 		panic("social: " + err.Error())
 	}
-	return &Module{
+	m := &Module{
 		service: service,
 		resp:    officialapi.NewResponder(proto, log),
 		proto:   proto,
 		log:     log,
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// Option 调整模块运行参数。
+type Option func(*Module)
+
+// WithProduction 设置生产环境; 测试路由只对 uuid 含 fzjhtest 的账号开放。
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
 }
 
 // Name 实现 module.Module。
@@ -90,6 +104,8 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/add_qixi_record", m.handleAddQixi},
 		{"GET /api/v5/get_qixi_record", m.handleQixiRecords},
 		{"GET /api/v5/get_cp_task_data", m.handleCPTaskData},
+		{"POST /api/v5/test_add_member", m.handleTestAddMember},
+		{"POST /api/v5/test_del_member", m.handleTestDelMember},
 		// 实名认证 (安全桩)。
 		{"POST /api/v5/realname_auth", m.handleRealnameAuth},
 		{"POST /api/v5/realname_send", m.handleRealnameSend},

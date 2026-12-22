@@ -72,16 +72,17 @@ type groupMember struct {
 
 // socialState 是角色档里的社交账。
 type socialState struct {
-	Intimacy    map[string]int64      `json:"intimacy"`
-	SentGiftDay map[string]string     `json:"sentGiftDay"`
-	GiftsIn     map[string][]giftItem `json:"giftsIn"`
-	PrestigeDay string                `json:"prestigeDay"`
-	PrestigeGot int64                 `json:"prestigeGot"`
-	Wishes      []wishRecord          `json:"wishes"`
-	Qixi        [][]qixiRecord        `json:"qixi"`
-	Realname    *realnameRecord       `json:"realname"`
-	Group       []groupMember         `json:"group"`
-	GroupFamily string                `json:"groupFamily"`
+	Intimacy    map[string]int64         `json:"intimacy"`
+	SentGiftDay map[string]string        `json:"sentGiftDay"`
+	GiftsIn     map[string][]giftItem    `json:"giftsIn"`
+	PrestigeDay string                   `json:"prestigeDay"`
+	PrestigeGot int64                    `json:"prestigeGot"`
+	Wishes      []wishRecord             `json:"wishes"`
+	Qixi        [][]qixiRecord           `json:"qixi"`
+	Realname    *realnameRecord          `json:"realname"`
+	Group       []groupMember            `json:"group"`
+	GroupFamily string                   `json:"groupFamily"`
+	Groups      map[string][]groupMember `json:"groups"`
 }
 
 // normalize 补齐 nil 容器, 让后续写路径不用处处判空。
@@ -103,6 +104,9 @@ func (s *socialState) normalize() {
 	}
 	if s.Group == nil {
 		s.Group = []groupMember{}
+	}
+	if s.Groups == nil {
+		s.Groups = map[string][]groupMember{}
 	}
 }
 

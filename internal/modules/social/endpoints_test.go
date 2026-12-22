@@ -12,8 +12,8 @@ import (
 func TestEndpointsMatchOfficialRoutes(t *testing.T) {
 	env := newTestEnv(t, nil)
 	patterns := env.module.OfficialPatterns()
-	if len(patterns) != 30 {
-		t.Fatalf("registered patterns = %d, want 30 (%v)", len(patterns), patterns)
+	if len(patterns) != 32 {
+		t.Fatalf("registered patterns = %d, want 32 (%v)", len(patterns), patterns)
 	}
 
 	for _, pattern := range patterns {
