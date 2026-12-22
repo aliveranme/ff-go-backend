@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -174,6 +175,10 @@ func TestAllOfficialRoutesTakeOver(t *testing.T) {
 				failures++
 				continue
 			}
+			if len(raw) == 0 {
+				t.Errorf("%s %s: empty response", route.Method, pattern)
+				failures++
+			}
 			if isUnimplemented(h, raw) {
 				t.Errorf("%s %s: reached unimplemented fallback", route.Method, pattern)
 				failures++
@@ -213,9 +218,9 @@ func TestConcurrentEncryptedRequests(t *testing.T) {
 	const workers = 24
 	errs := make(chan string, workers)
 	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
+	for range workers {
 		wg.Add(1)
-		go func(index int) {
+		go func() {
 			defer wg.Done()
 			path := "/api/v5/get_hidden_meridian_info"
 			status, raw := h.do(http.MethodGet, path, nil, headers)
@@ -226,7 +231,7 @@ func TestConcurrentEncryptedRequests(t *testing.T) {
 			if isUnimplemented(h, raw) {
 				errs <- path + ": fallback"
 			}
-		}(i)
+		}()
 	}
 	wg.Wait()
 	close(errs)
@@ -255,5 +260,143 @@ func TestProductionCriticalPaths(t *testing.T) {
 	})
 	if status != http.StatusNotFound {
 		t.Fatalf("production GM status = %d, want 404", status)
+	}
+	// Internal maintenance routes stay closed without FF_COMMON_INTERNAL.
+	status, _ = h.do(http.MethodGet, "/api/service/redis_mysql_cache", nil, map[string]string{
+		"uuid": h.accountID, "userid": strconv.FormatInt(h.userID, 10),
+	})
+	if status != http.StatusNotFound {
+		t.Fatalf("production internal route status = %d, want 404", status)
+	}
+}
+
+func TestRegistryBaseline(t *testing.T) {
+	h := newHarness(t)
+	implemented, total := h.app.OfficialCoverage()
+	if total != 769 || implemented != 769 {
+		t.Fatalf("official coverage = %d/%d, want 769/769", implemented, total)
+	}
+	patterns := 0
+	for _, route := range officialapi.Routes {
+		patterns += len(route.Patterns)
+	}
+	if patterns != 778 {
+		t.Fatalf("official patterns = %d, want 778", patterns)
+	}
+}
+
+func TestMalformedEncryptedRequests(t *testing.T) {
+	h := newHarness(t)
+	headers := map[string]string{
+		"uuid": h.accountID, "userid": strconv.FormatInt(h.userID, 10),
+	}
+	wrongMagic, err := protocol.EncryptContainer([]byte(`{}`), "BADMAG", h.sessionKey, h.bootstrapIV)
+	if err != nil {
+		t.Fatalf("encrypt wrong magic: %v", err)
+	}
+	for name, body := range map[string][]byte{
+		"not-hex":       []byte("not-a-container"),
+		"wrong-magic":   wrongMagic,
+		"truncated-hex": []byte("fzjhs03"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			status, raw := h.do(http.MethodPost, "/api/v5/get_game_user_info_2", body, headers)
+			if status >= http.StatusInternalServerError {
+				t.Fatalf("malformed body caused %d: %.120s", status, raw)
+			}
+			if len(raw) == 0 {
+				t.Fatal("empty response")
+			}
+			if isUnimplemented(h, raw) {
+				t.Fatal("reached unimplemented fallback")
+			}
+		})
+	}
+}
+
+func TestConcurrentCrossAccountWrites(t *testing.T) {
+	h := newHarness(t)
+	const accounts = 8
+	users := make([]int64, 0, accounts)
+	accountIDs := make([]string, 0, accounts)
+	for i := range accounts {
+		account := strings.Repeat(string(rune('a'+i)), 32)
+		accountIDs = append(accountIDs, account)
+		if got := h.callPlain(http.MethodPost, "/api/v5/create_account", nil, account, -1); num(got["errcode"]) != 0 {
+			t.Fatalf("create_account %d = %v", i, got)
+		}
+		role := h.callPlain(http.MethodPost, "/api/v5/create_role", nil, account, 0)
+		data, _ := role["data"].(map[string]any)
+		userID := int64(num(data["userid"]))
+		if userID <= 0 {
+			t.Fatalf("create_role %d = %v", i, role)
+		}
+		users = append(users, userID)
+	}
+
+	var wg sync.WaitGroup
+	errs := make(chan string, accounts)
+	for i := range accounts {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			plain := []byte(`[{"userid":` + strconv.FormatInt(users[i], 10) + `,"name":"Concurrent"}]`)
+			encrypted, err := protocol.EncryptContainer(plain, protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+			if err != nil {
+				errs <- err.Error()
+				return
+			}
+			status, raw := h.do(http.MethodPost, "/api/v5/upload_user_file_3/3/3", encrypted, map[string]string{
+				"uuid": strings.Repeat(string(rune('a'+i)), 32), "userid": strconv.FormatInt(users[i], 10),
+			})
+			if status != http.StatusOK {
+				errs <- "status " + strconv.Itoa(status) + ": " + string(raw)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+	for i, account := range accountIDs {
+		download := h.callPlain(http.MethodGet, "/api/v5/download_user_file_2", nil, account, users[i])
+		if num(download["errcode"]) != 0 {
+			t.Fatalf("concurrent download %d = %v", i, download)
+		}
+		inner, _ := download["data"].(string)
+		plain, err := protocol.DecryptContainer([]byte(inner), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+		if err != nil || !bytes.Contains(plain, []byte("Concurrent")) {
+			t.Fatalf("concurrent save %d not persisted: %s, err=%v", i, plain, err)
+		}
+	}
+}
+
+func TestAccountIsolation(t *testing.T) {
+	h := newHarness(t)
+	second := strings.Repeat("b", 32)
+	if got := h.callPlain(http.MethodPost, "/api/v5/create_account", nil, second, -1); num(got["errcode"]) != 0 {
+		t.Fatalf("second create_account = %v", got)
+	}
+	role := h.callPlain(http.MethodPost, "/api/v5/create_role", nil, second, 0)
+	data, _ := role["data"].(map[string]any)
+	secondUser := int64(num(data["userid"]))
+	if secondUser <= 0 {
+		t.Fatalf("second create_role = %v", role)
+	}
+	doc := []byte(`[{"userid":` + strconv.FormatInt(secondUser, 10) + `,"name":"Second"}]`)
+	if got := h.callPlain(http.MethodPost, "/api/v5/upload_user_file_3/3/3", doc, second, secondUser); num(got["errcode"]) != 0 {
+		t.Fatalf("second save upload = %v", got)
+	}
+
+	// 第二账号不能借用第一账号的 userid 读取存档。
+	cross := h.callPlain(http.MethodGet, "/api/v5/download_user_file_2", nil, second, h.userID)
+	if num(cross["errcode"]) == 0 {
+		t.Fatalf("cross-account download accepted: %v", cross)
+	}
+	// 自己的存档仍可读。
+	own := h.callPlain(http.MethodGet, "/api/v5/download_user_file_2", nil, second, secondUser)
+	if num(own["errcode"]) != 0 {
+		t.Fatalf("second own download = %v", own)
 	}
 }
