@@ -14,6 +14,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/activity"
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
+	"aliveranme.io/ff-go-backend/internal/modules/biwu"
 	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
@@ -110,6 +111,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
 	festivalMod := festival.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
+	biwuMod, err := biwu.New(roleData, walletMod.Ledger(), dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing biwu: %w", err)
+	}
 	challengeMapMod, err := challengemap.New(roleData, economyMod.Service(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing challengemap: %w", err)
@@ -165,6 +170,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		recycleMod,
 		selfskillMod,
 		challengeMapMod,
+		biwuMod,
 		shenbingMod,
 		zhenpingeMod,
 		notice.New(proto, log),
