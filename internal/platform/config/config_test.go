@@ -179,3 +179,23 @@ func TestLoadProtocolFile(t *testing.T) {
 		t.Fatalf("uuid = %q", cfg.Protocol.PrivateUUID)
 	}
 }
+
+func TestRepositoryProtocolConfig(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "config", "protocol.json")
+	for _, key := range []string{"FF_PROTOCOL_MAGIC", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX", "FF_CLIENT_KEY", "FF_SESSION_KEY", "FF_PRIVATE_UUID", "FF_BACKEND_HOST", "FF_SOCKET_HOST"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_PROTOCOL_CONFIG", path)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Protocol.Enabled {
+		t.Fatal("repository config must enable protocol")
+	}
+	if len(cfg.Protocol.BootstrapKey) != 32 || len(cfg.Protocol.BootstrapIV) != 16 || len(cfg.Protocol.ClientKey) != 32 || len(cfg.Protocol.SessionKey) != 32 {
+		t.Fatalf("invalid key material: key=%d iv=%d client=%d session=%d",
+			len(cfg.Protocol.BootstrapKey), len(cfg.Protocol.BootstrapIV), len(cfg.Protocol.ClientKey), len(cfg.Protocol.SessionKey))
+	}
+}
