@@ -14,6 +14,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/activity"
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
+	"aliveranme.io/ff-go-backend/internal/modules/battle"
 	"aliveranme.io/ff-go-backend/internal/modules/biwu"
 	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
 	"aliveranme.io/ff-go-backend/internal/modules/common"
@@ -169,6 +170,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing intelligence: %w", err)
 	}
+	battleMod, err := battle.New(db, roleData, dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing battle: %w", err)
+	}
 	fightMod, err := fight.New(roleData, walletMod.Ledger(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing fight: %w", err)
@@ -206,6 +211,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		mapShopMod,
 		groupFightMod,
 		fightMod,
+		battleMod,
 		hangUpMod,
 		intelligenceMod,
 		commonMod,

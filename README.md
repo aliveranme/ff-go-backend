@@ -53,6 +53,7 @@ flowchart LR
 | `biwu` | 论剑榜单/战报/报名/战斗/观战 17 条 | 官方 FightController2 规则 |
 | `groupfight` | 组队战入房/战斗/增益/积分/奖励/晋级 11 条 | 官方 GroupFightController 规则 |
 | `fight` | 旧版比武战报/报名/战斗/上报 5 条 | 官方 FightController 规则 |
+| `battle` | 账号服 PVP 校验/战报上传 3 条 | 官方 BattleController 规则 |
 | `hanguptask` | 挂机任务开始/停止/雅士时间/异常 5 条 | 官方 HangUpTaskController 规则 |
 | `worldmap` | 用户地图/房间/副本/房产/地皮/家园开关 9 条 | 官方 MapController，状态 `_map` |
 | `intelligence` | 情报读取/上传/购买/技法/阅读 7 条 | 官方 IntelligenceSystemController，状态 `_intelligence` |
