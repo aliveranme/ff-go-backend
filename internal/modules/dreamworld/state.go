@@ -33,6 +33,14 @@ const (
 	dreamCoinsDailyLimit int64 = 5500
 	dreamYiYuDailyLimit  int64 = 300
 
+	// dreamLogLimit 防止客户端无限上报奖励流水撑大角色档;
+	// 官方 tbl_dream_record 是独立表, 本模块合并进 _dreamworld。
+	dreamLogLimit = 500
+
+	// 官方 DreamReward::dream_world_reward 每日次数: 普通 2 次, 月卡 3 次。
+	dreamRewardDailyLimit int64 = 2
+	dreamRewardYuekaLimit int64 = 3
+
 	// 商店一次跨期按官方每周一刷新; 周锚点只用于稳定递增 period。
 	periodAnchor = "2021-07-19" // 周一
 )
@@ -92,6 +100,26 @@ type dailyGrant struct {
 	DreamYiYu  int64  `json:"dream_yiyu,omitempty"`
 }
 
+// dreamLog 是官方 dream_world_log 写入 tbl_dream_record 的一行。
+//
+// 官方 getList 归一成 type/id/conditionType/conditionValue/attrRewards/
+// itemRewards 六列; 这里保留同样的语义并按角色档累积。
+type dreamLog struct {
+	Type        string `json:"type,omitempty"`
+	ID          string `json:"id,omitempty"`
+	ScoreType   int64  `json:"scoretype,omitempty"`
+	ScoreValue  int64  `json:"scorevalue,omitempty"`
+	AttrRewards any    `json:"attrreward,omitempty"`
+	ItemRewards any    `json:"itemreward,omitempty"`
+	At          int64  `json:"at,omitempty"`
+}
+
+// rewardTimes 记录官方 Redis 键 dream:reward:count<uid> 的当日领取次数。
+type rewardTimes struct {
+	Day   string `json:"day,omitempty"`
+	Count int64  `json:"count,omitempty"`
+}
+
 // state 是 _dreamworld 的完整结构。
 type state struct {
 	Version     int64                 `json:"version"`
@@ -109,16 +137,24 @@ type state struct {
 	Talents     map[string]int64 `json:"talents,omitempty"`
 	WakingPoint int64            `json:"waking_point,omitempty"`
 	MaxFloor    int64            `json:"max_floor,omitempty"`
+	// Logs 是 dream_world_log 的客户端奖励流水 (官方 tbl_dream_record)。
+	Logs []dreamLog `json:"logs,omitempty"`
+	// RewardTimes 是 dream_world_reward 的每日次数 (官方 Redis 计数)。
+	RewardTimes rewardTimes `json:"reward_times,omitempty"`
+	// SkillRewards 是 dream_world_reward 上报的武学奖励键
+	// (官方 DreamReward::setDreamReward)。
+	SkillRewards map[string]int64 `json:"skill_rewards,omitempty"`
 }
 
 func newState() *state {
 	return &state{
-		Version:     stateVersion,
-		Goods:       map[string]goodsUsage{},
-		Claims:      map[string]claim{},
-		Settlements: map[string]claim{},
-		OwnedSkills: map[string]int64{},
-		Talents:     map[string]int64{},
+		Version:      stateVersion,
+		Goods:        map[string]goodsUsage{},
+		Claims:       map[string]claim{},
+		Settlements:  map[string]claim{},
+		OwnedSkills:  map[string]int64{},
+		Talents:      map[string]int64{},
+		SkillRewards: map[string]int64{},
 	}
 }
 
@@ -170,6 +206,15 @@ func (st *state) normalize() {
 	}
 	if st.Talents == nil {
 		st.Talents = map[string]int64{}
+	}
+	if st.SkillRewards == nil {
+		st.SkillRewards = map[string]int64{}
+	}
+	if len(st.Logs) > dreamLogLimit {
+		st.Logs = append([]dreamLog(nil), st.Logs[len(st.Logs)-dreamLogLimit:]...)
+	}
+	if st.RewardTimes.Count < 0 {
+		st.RewardTimes.Count = 0
 	}
 	if st.Dream.Records == nil {
 		st.Dream.Records = map[string]int64{}

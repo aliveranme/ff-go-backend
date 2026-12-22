@@ -32,6 +32,7 @@ type testEnv struct {
 	server *httptest.Server
 	saves  *saves.Store
 	roles  *roledata.Service
+	ledger *wallet.Ledger
 	now    time.Time
 }
 
@@ -100,6 +101,7 @@ func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 		server: server,
 		saves:  savesModule.Store(),
 		roles:  roles,
+		ledger: walletModule.Ledger(),
 		now:    time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local),
 	}
 	env.module.now = func() time.Time { return env.now }

@@ -99,6 +99,42 @@ type challengeLeaveState struct {
 	At   int64 `json:"at"`
 }
 
+// signEntry 是一次成功签到 (官方 tbl_sign_data 一行)。
+type signEntry struct {
+	Season int64  `json:"season"`
+	Date   string `json:"date"`
+	Type   int64  `json:"type"`
+	Item   string `json:"item"`
+	Trans  string `json:"trans,omitempty"`
+	At     int64  `json:"at,omitempty"`
+}
+
+// signExtraPrize 是一条累计签到奖励 (官方 tbl_sign_extra_prize 一行)。
+type signExtraPrize struct {
+	PrizeID  int64  `json:"prize_id"`
+	IsGet    bool   `json:"is_get"`
+	Trans    string `json:"trans,omitempty"`
+	TryCount int64  `json:"try_count,omitempty"`
+	At       int64  `json:"at,omitempty"`
+}
+
+// signClaim 是 get_sign_prize 的 trans_id 幂等记录。
+type signClaim struct {
+	Season  int64  `json:"season"`
+	Date    string `json:"date"`
+	Item    string `json:"item"`
+	Payload string `json:"payload,omitempty"`
+	At      int64  `json:"at,omitempty"`
+}
+
+// signState 是签到域的完整账 (官方 tbl_sign / tbl_sign_data /
+// tbl_sign_extra_prize 三张表合并进 _dailyMiscState)。
+type signState struct {
+	Signed map[string]signEntry `json:"signed"`
+	Extra  []signExtraPrize     `json:"extra"`
+	Claims map[string]signClaim `json:"claims"`
+}
+
 type state struct {
 	Day              string                   `json:"day"`
 	Guide            guideState               `json:"guide"`
@@ -129,6 +165,7 @@ type state struct {
 	Roommate         []roommateState          `json:"roommate"`
 	Challenge        []challengeLeaveState    `json:"challenge_leave"`
 	MenpaiScore      map[string]int64         `json:"menpai_score"`
+	Sign             signState                `json:"sign"`
 }
 
 // loadState 从角色档读取状态; 缺失字段一律初始化, 调用方可直接写 map。
@@ -210,6 +247,12 @@ func initState(st *state) {
 	}
 	if st.MenpaiScore == nil {
 		st.MenpaiScore = map[string]int64{}
+	}
+	if st.Sign.Signed == nil {
+		st.Sign.Signed = map[string]signEntry{}
+	}
+	if st.Sign.Claims == nil {
+		st.Sign.Claims = map[string]signClaim{}
 	}
 }
 

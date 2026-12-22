@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
@@ -33,17 +34,36 @@ const (
 	pathFondComplete   = "POST /api/v5/fond_dreamworld_complete"
 	pathFondReward     = "POST /api/v5/get_fond_dream_reward"
 	pathWebReward      = "POST /api/v5/get_web_reward"
+	pathDreamLog       = "POST /api/v5/dream_world_log"
+	pathDreamReward    = "POST /api/v5/dream_world_reward"
+	pathTestTreasure   = "POST /api/v5/test_dream_treasurebox"
 )
+
+// bodyArrayKey 保存顶层为 JSON 数组的请求体 (dream_world_log 官方形状)。
+const bodyArrayKey = "_body"
+
+// Option 调整模块行为; 组合根不传时与官方 dev 环境一致。
+type Option func(*Module)
+
+// WithProduction 复刻官方 routes.php 测试块门禁:
+//
+//	if (!is_production() || strpos($req->getHeaderLine('uuid'), "fzjhtest") !== false)
+//
+// 生产环境只有 uuid 含 "fzjhtest" 的测试账号能访问 test_dream_treasurebox。
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
+}
 
 // Module 实现梦境/南柯域的官方 HTTP 契约。
 type Module struct {
-	service *Service
-	resp    officialapi.Responder
-	log     *slog.Logger
+	service    *Service
+	resp       officialapi.Responder
+	log        *slog.Logger
+	production bool
 }
 
 // New 构造梦境模块; proto 为空时只保留服务, 不挂路由。
-func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counter, proto *protocol.Store, log *slog.Logger) (*Module, error) {
+func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) (*Module, error) {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -55,11 +75,17 @@ func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counte
 	if err != nil {
 		return nil, err
 	}
-	return &Module{
+	module := &Module{
 		service: service,
 		resp:    officialapi.NewResponder(proto, log),
 		log:     log,
-	}, nil
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(module)
+		}
+	}
+	return module, nil
 }
 
 // Name 实现 module.Module。
@@ -115,6 +141,53 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathWebReward, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
 		return m.service.WebReward(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
 	}))
+	mux.HandleFunc(pathDreamLog, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.DreamLog(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
+	}))
+	mux.HandleFunc(pathDreamReward, m.rewardEndpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.DreamReward(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
+	}))
+	mux.HandleFunc(pathTestTreasure, m.testGuard(m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.TestTreasureBox(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
+	})))
+}
+
+// rewardEndpoint 复刻 DreamController::dreamWorldReward 的官方应答形状:
+// reward_data 在顶层 (不是 data.reward_data), 同时保留进程级 dataVer。
+func (m *Module) rewardEndpoint(fn func(*http.Request, map[string]any) (map[string]any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := m.decodeBody(r)
+		if err != nil {
+			m.fail(w, r, err)
+			return
+		}
+		data, err := fn(r, m.params(r, body))
+		if err != nil {
+			m.fail(w, r, err)
+			return
+		}
+		payload := map[string]any{
+			"errcode": 0,
+			"errmsg":  "",
+			"rand_t":  officialapi.RandT(),
+			"dataVer": m.service.versions.Next(),
+		}
+		if reward, exists := data["reward_data"]; exists {
+			payload["reward_data"] = reward
+		}
+		m.resp.Business(w, r, payload)
+	}
+}
+
+// testGuard 按官方测试块门禁保护调试端点。
+func (m *Module) testGuard(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+			http.NotFound(w, r)
+			return
+		}
+		next(w, r)
+	}
 }
 
 // OfficialPatterns 告知 fallback 这些官方端点已实现。
@@ -133,6 +206,9 @@ func (m *Module) OfficialPatterns() []string {
 		pathFondComplete,
 		pathFondReward,
 		pathWebReward,
+		pathDreamLog,
+		pathDreamReward,
+		pathTestTreasure,
 	}
 }
 
@@ -166,14 +242,21 @@ func (m *Module) decodeBody(r *http.Request) (map[string]any, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(plain))
 	decoder.UseNumber()
-	var body map[string]any
-	if err := decoder.Decode(&body); err != nil {
+	var decoded any
+	if err := decoder.Decode(&decoded); err != nil {
 		return nil, fail(codeBusiness, "请求 JSON 无效")
 	}
-	if body == nil {
-		body = map[string]any{}
+	switch typed := decoded.(type) {
+	case nil:
+		return map[string]any{}, nil
+	case map[string]any:
+		return typed, nil
+	case []any:
+		// dream_world_log 的官方请求体就是奖励数组; 其它端点仍按对象处理。
+		return map[string]any{bodyArrayKey: typed}, nil
+	default:
+		return nil, fail(codeBusiness, "请求 JSON 无效")
 	}
-	return body, nil
 }
 
 // params 合并 query 与 body; 本模块没有路径参数。

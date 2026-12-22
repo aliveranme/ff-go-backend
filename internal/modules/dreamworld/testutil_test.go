@@ -31,7 +31,7 @@ type testEnv struct {
 	now    time.Time
 }
 
-func newTestEnv(t *testing.T) *testEnv {
+func newTestEnv(t *testing.T, opts ...Option) *testEnv {
 	t.Helper()
 	db, err := database.Open(filepath.Join(t.TempDir(), "dreamworld.db"))
 	if err != nil {
@@ -61,7 +61,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, err := New(roles, economy.NewService(roles, ledger), dataver.New(1), proto, log)
+	module, err := New(roles, economy.NewService(roles, ledger), dataver.New(1), proto, log, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

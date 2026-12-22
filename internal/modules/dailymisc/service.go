@@ -161,6 +161,18 @@ func (m *Module) walletBalance(ctx context.Context, accountID string, userID int
 
 func roleBucket(userID int64) string { return strconv.FormatInt(userID, 10) }
 
+// walletEntry 组装一次账号元宝钱包流水。
+func walletEntry(c *call, key string, amount int64, reference string) wallet.Entry {
+	return wallet.Entry{
+		IdempotencyKey: key,
+		AccountID:      c.account,
+		RoleID:         roleBucket(c.userID),
+		Currency:       wallet.AccountCurrency,
+		Amount:         amount,
+		Reference:      reference,
+	}
+}
+
 // roleMenpai 读角色门派; 缺省为江湖浪人 (官方缺省口径)。
 func roleMenpai(role *roledata.Role) string {
 	for _, key := range []string{"menpai", "familyId", "sect"} {

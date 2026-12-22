@@ -1,4 +1,4 @@
-// Package dreamworld 实现官方「梦境闯荡 / 南柯一梦」域的 13 条接口。
+// Package dreamworld 实现官方「梦境闯荡 / 南柯一梦」域的 16 条接口。
 //
 // 官方实现: controller/DreamController.class.php +
 // modules/Dream/{DreamRole,DreamShop,NewDreamReward}.php。
@@ -23,11 +23,14 @@
 //	POST /api/v5/fond_dreamworld_complete
 //	POST /api/v5/get_fond_dream_reward
 //	POST /api/v5/get_web_reward
+//	POST /api/v5/dream_world_log
+//	POST /api/v5/dream_world_reward
+//	POST /api/v5/test_dream_treasurebox   (仅测试块, 生产门禁)
 //
 // 已由其它模块负责、因此本模块不注册: get_fond_dream_role (miscsystems)、
 // settle_overdue_dream (homeland)、settle_overdue_fond_dream (miscsystems)、
 // delete_fond_dream_role / submit_event_record / get_dream_reward_skill /
-// get_other_skills / study_other_skill / dream_world_reward / dream_world_log。
+// get_other_skills / study_other_skill。
 //
 // # 逐端点复核
 //
@@ -146,6 +149,34 @@
 //	  dream_reward_wxrule 门派-楼层权重表不在仓库, 改为把梦境人物已学武学
 //	  +1 品级 (客户端 skillType 30, 与 fz_api 的修正口径一致)。
 //
+//	POST /api/v5/dream_world_log
+//	  DreamController::dreamWorldLog → DreamReward::addRewardData
+//	  官方请求体本身就是奖励数组 (不是 {params:[...]}); 每项按 type/id/
+//	  conditionType/conditionValue/attrRewards/itemRewards 写入
+//	  tbl_dream_record, 只回 errcode 0。空数组/非数组回 errcode 1。
+//	  TestDreamRewardLogStoresRows
+//	  官方是独立表; 本模块按角色写进 _dreamworld.logs (上限 500 条, 超出
+//	  淘汰最旧), 不把官方表结构引入角色档。
+//
+//	POST /api/v5/dream_world_reward
+//	  DreamController::dreamWorldReward → DreamReward::receiveDreamReward
+//	  attrs 是 {币种:数量} (Reward::dealCurrencyReward 入账), skills 是武学
+//	  奖励键。官方按 Redis dream:reward:count<uid> 限制每日 2 次, 月卡 3 次;
+//	  超限回 errcode 1 "今日奖励次数已达到上限"; 成功回 reward_data=实际入账。
+//	  TestDreamRewardDailyLimitAndCurrency, TestDreamRewardYuekaAllowsThree
+//	  官方 Redis 计数在 23:59:59 过期; 本模块用 _dreamworld.reward_times
+//	  按本地日重置。attrs 为空或币种写入失败回 errcode 1 "奖励领取失败"。
+//
+//	POST /api/v5/test_dream_treasurebox
+//	  DreamController::testDreamTreasureBox → NewDreamReward::TestsetDreamTreasureBox
+//	  官方读后台 dream_reward_config/dream_reward_roles 的宝箱掉落组; 两张表
+//	  不在仓库。本实现按客户端 Rewards.lua 展开 rewardId, 每次尝试回
+//	  {rewardId:[0,1,展开桶]}; 非生产环境放行, 生产环境只有 uuid 含
+//	  "fzjhtest" 的测试账号可用 (与官方 routes.php 测试块同条件)。
+//	  TestTreasureBoxGateAndShape, TestTreasureBoxProductionGate
+//	  rewardId 不在 Rewards.lua 时回 errcode 1 "没有数据"; times 限制 1..100。
+//	  官方掉落概率/嵌套奖励组未建模, 明确不伪造概率。
+//
 // # 状态
 //
 // 角色档 "_dreamworld" (版本 1):
@@ -162,6 +193,9 @@
 //	daily         {day, dream_coins, dream_yiyu} 官方 addDreamCoins 每日上限
 //	owned_skills  已兑换武学 id → 1 (官方 tbl_dream_reward 等价)
 //	waking_point / max_floor  醒梦进度 (结算时同步角色档 wakingPoint/maxFloor)
+//	logs          dream_world_log 的奖励流水 (官方 tbl_dream_record)
+//	reward_times  {day,count} dream_world_reward 当日次数 (官方 Redis 计数)
+//	skill_rewards dream_world_reward 上报的武学奖励键 → 次数
 //
 // 最后两个顶层字段是给 festival 醒梦堂的集成镜像 (festival/handlers_spend.go
 // 先读角色档 wakingPoint/maxFloor), 不属于梦境存档本体。
@@ -174,6 +208,8 @@
 //     同 trans_id 回放原应答; 官方客户端不发 trans_id, 正常请求按一次事件处理。
 //   - 奖励里的 net_attrTab 7/10 通过角色档货币真正入账, 受官方每日上限约束;
 //     item1/item2 只回给客户端 (官方也不写服务端背包, 客户端/地图负责发物品)。
+//   - dream_world_log 按上报数组追加; dream_world_reward 按本地日限次,
+//     不做 trans_id 去重 (官方客户端不发), 超限/空 attrs 均不落账。
 //   - 每个成功应答都带进程级单调 dataVer (dataver.Counter)。
 //
 // # 与官方/Python 的已知差异
@@ -189,4 +225,8 @@
 //     中途退出无法续局; 修法需要两模块共享状态, 超出本包边界。
 //   - 官方楼层重试会重复 +floortimes、结算重试会回 errcode 1; 本模块按需求
 //     做幂等回放, 客户端体验一致 (不会重复发奖)。
+//   - test_dream_treasurebox 的 dream_reward_config/dream_reward_roles 掉率组
+//     不在仓库, 只按 Rewards.lua 回展开结果; 生产门禁按官方测试块条件实现。
+//     组合根可用 dreamworld.WithProduction(cfg.IsProduction()) 打开门禁,
+//     缺省按官方 dev 环境放行。
 package dreamworld

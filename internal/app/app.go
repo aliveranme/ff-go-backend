@@ -127,7 +127,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing biwu: %w", err)
 	}
-	dreamWorldMod, err := dreamworld.New(roleData, economyMod.Service(), dataVer, proto, log)
+	dreamWorldMod, err := dreamworld.New(roleData, economyMod.Service(), dataVer, proto, log, dreamworld.WithProduction(cfg.IsProduction()))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing dreamworld: %w", err)
 	}
