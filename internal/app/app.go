@@ -22,10 +22,12 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/dreamworld"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/festival"
+	"aliveranme.io/ff-go-backend/internal/modules/fight"
 	"aliveranme.io/ff-go-backend/internal/modules/fist"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/gm"
 	"aliveranme.io/ff-go-backend/internal/modules/groupfight"
+	"aliveranme.io/ff-go-backend/internal/modules/hanguptask"
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
 	"aliveranme.io/ff-go-backend/internal/modules/inheritskin"
 	"aliveranme.io/ff-go-backend/internal/modules/intelligence"
@@ -167,6 +169,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing intelligence: %w", err)
 	}
+	fightMod, err := fight.New(roleData, walletMod.Ledger(), dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing fight: %w", err)
+	}
+	hangUpMod, err := hanguptask.New(roleData, dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing hanguptask: %w", err)
+	}
 	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing groupfight: %w", err)
@@ -195,6 +205,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		gmMod,
 		mapShopMod,
 		groupFightMod,
+		fightMod,
+		hangUpMod,
 		intelligenceMod,
 		commonMod,
 		worldMapMod,
