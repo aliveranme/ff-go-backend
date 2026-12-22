@@ -36,6 +36,10 @@ const (
 	pathCKItemsList       = "/api/v5/get_ckitems_list_by_uid"
 	pathUploadClientData  = "/api/v5/upload_client_data"
 
+	pathHouseStoreList = "/api/v5/get_house_store_list"
+	pathBuyHomeland    = "/api/v5/buy_homeland"
+	pathRenameHome     = "/api/v5/rename_home"
+
 	pathLandStoreList      = "/api/v5/get_land_store_list"
 	pathBiddingLand        = "/api/v5/bidding_land"
 	pathGetBiddingLand     = "/api/v5/get_bidding_land"
@@ -136,6 +140,9 @@ func (m *Module) routes() []route {
 		{http.MethodPost, pathCKItemsList, m.handleCKItemsList},
 		{http.MethodPost, pathUploadClientData, m.handleUploadClientData},
 
+		{http.MethodPost, pathHouseStoreList, m.handleHouseStoreList},
+		{http.MethodPost, pathBuyHomeland, m.handleBuyHomeland},
+		{http.MethodPost, pathRenameHome, m.handleRenameHome},
 		{http.MethodPost, pathLandStoreList, m.handleLandStoreList},
 		{http.MethodPost, pathBiddingLand, m.handleBiddingLand},
 		{http.MethodPost, pathGetBiddingLand, m.handleGetBiddingLand},
@@ -448,6 +455,51 @@ func (m *Module) handleUploadClientData(w http.ResponseWriter, r *http.Request) 
 	}
 	account, user := m.account(r)
 	data, err := m.service.UploadClientData(r.Context(), account, user, stringParam(body, "type"), objectParam(body, "data"))
+	m.respond(w, r, data, err)
+}
+
+// ---------------------------------------------------------------- house store
+
+// handleHouseStoreList serves get_house_store_list. The official shop is the
+// 房契 (house deed) store, separate from the 地皮 store below.
+func (m *Module) handleHouseStoreList(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.HouseStoreList(r.Context(), account, user,
+		stringParam(body, "npcId"), stringParam(body, "is_refresh"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleBuyHomeland(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.BuyHomeland(r.Context(), account, user,
+		stringParam(body, "fqId"), stringParam(body, "npcId"))
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleRenameHome(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	point, _, err := intParam(body, "point")
+	if err != nil {
+		m.fail(w, r, failf(1, "参数错误"))
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.RenameHome(r.Context(), account, user,
+		stringParam(body, "new_name"), stringParam(body, "mid"), point)
 	m.respond(w, r, data, err)
 }
 

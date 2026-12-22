@@ -139,6 +139,8 @@ type Deed struct {
 	RoomID     string `json:"roomid"`
 	RoomList   string `json:"roomlist"`
 	TypeDSC    string `json:"typedsc"`
+	// RandomWeight is 房契模板.randomweight: the 房契商店 sampling weight.
+	RandomWeight int64 `json:"randomweight"`
 }
 
 // VillageRoom is one flag1 room of mapRoom/fb206..fb209.lua.

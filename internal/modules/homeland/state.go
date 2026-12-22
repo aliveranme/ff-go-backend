@@ -130,12 +130,33 @@ type guaikeDaily struct {
 	Menke int64 `json:"menke"`
 }
 
+// houseStore is the per-day 房契商店 cache of HomeHouseStoreBase: the offers
+// generated for each shop npc, the refresh generation, and the last yuanbao
+// refresh cost (reset at local midnight like the official Redis expiry).
+type houseStore struct {
+	Day   string              `json:"day"`
+	Gen   int64               `json:"gen"`
+	Cost  int64               `json:"cost"`
+	Lists map[string][]string `json:"lists"`
+}
+
+func newHouseStore() *houseStore {
+	return &houseStore{Lists: map[string][]string{}}
+}
+
+func (h *houseStore) normalize() {
+	if h.Lists == nil {
+		h.Lists = map[string][]string{}
+	}
+}
+
 // homeState is the per-home bookkeeping.
 type homeState struct {
 	Furniture      []furniture           `json:"furniture"`
 	Rooms          map[string]*roomState `json:"rooms"`
 	Affairs        []*affair             `json:"affairs"`
 	Special        []string              `json:"special"`
+	IsChangeName   string                `json:"is_change_name,omitempty"`
 	MapExtra       map[string]any        `json:"map_extra"`
 	Asks           map[string]*ask       `json:"asks"`
 	Paid           map[string]int64      `json:"paid"`
@@ -165,6 +186,10 @@ type state struct {
 	Daily      map[string]map[string]*dailyUse `json:"daily"`
 	Guaike     *guaikeDaily                    `json:"guaikeDaily,omitempty"`
 	Dream      map[string]any                  `json:"dream"`
+	Store      *houseStore                     `json:"store"`
+	HomeNames  []string                        `json:"home_names"`
+	Address    map[string]int64                `json:"address_next"`
+	MidSeq     int64                           `json:"mid_seq"`
 	Log        []string                        `json:"log"`
 
 	raw map[string]any
@@ -185,6 +210,9 @@ func newState() *state {
 		Employees: []map[string]any{},
 		Daily:     map[string]map[string]*dailyUse{},
 		Dream:     map[string]any{},
+		Store:     newHouseStore(),
+		HomeNames: []string{},
+		Address:   map[string]int64{},
 		Log:       []string{},
 	}
 }
@@ -260,6 +288,16 @@ func (s *state) normalize() {
 	}
 	if s.Dream == nil {
 		s.Dream = map[string]any{}
+	}
+	if s.Store == nil {
+		s.Store = newHouseStore()
+	}
+	s.Store.normalize()
+	if s.HomeNames == nil {
+		s.HomeNames = []string{}
+	}
+	if s.Address == nil {
+		s.Address = map[string]int64{}
 	}
 	if s.Ver <= 0 {
 		s.Ver = 1

@@ -1,6 +1,8 @@
-// Package homeland implements the 42 client-facing homeland endpoints ported
-// from fz_api/homeland_furniture.py (15), homeland_land.py (14),
-// homeland_life.py (1) and homeland_person.py (12).
+// Package homeland implements the 45 client-facing homeland endpoints: 42
+// ported from fz_api/homeland_furniture.py (15), homeland_land.py (14),
+// homeland_life.py (1) and homeland_person.py (12), plus the three 房契商店
+// endpoints of the PHP HomeStoreController (get_house_store_list,
+// buy_homeland, rename_home).
 //
 // # Routes
 //
@@ -58,18 +60,36 @@
 //	POST /api/v5/gm_list_employees           (extension, see below)
 //	POST /api/v5/gm_set_person_trait         (extension, see below)
 //
+// House store / deed purchase (3):
+//
+//	POST /api/v5/get_house_store_list
+//	POST /api/v5/buy_homeland
+//	POST /api/v5/rename_home
+//
+// # House store endpoints
+//
+// Calibrated against HomeStoreController and HomeHouseStoreBase; the table
+// records the official rule, the test and the remaining difference of each
+// endpoint.
+//
+//	| endpoint | official controller/method | implemented rule | test | gap |
+//	| --- | --- | --- | --- | --- |
+//	| POST /api/v5/get_house_store_list | HomeStoreController::getHouseStoreList, HomeHouseStoreBase::{getHomeStoreList,getHouseList,getNowReduceYuanbao,resetReduceYuanbao} | npcId required, is_refresh default N / Y only; three weighted offers plus the yangzhou001 default deed; offers cached per day; a refresh charges 50, 60, … capped at 150 yuanbao and regenerates the offers; returns list/isBuy/point/costYb/removeYb | TestHouseStoreList | 房屋打折活动 absent, so no discount/cost scaling; offers are drawn from the whole 152-row deed table with a role+npc+generation+day seed instead of `ORDER BY RAND() LIMIT 50`; the surplus check uses the synthetic address pool, not tbl_homeland_location |
+//	| POST /api/v5/buy_homeland | HomeStoreController::buyHomeland, HomeHouseStoreBase::{isSellHouse,buyHome}, Map::generateShift* | fqId+npcId required; deed and 户型 must exist; the deed must be on sale for that npc (yangzhou001 always); isChangeName N/D guard; charges the deed cost in yinpiao; unbound purchase allocates the next address mark, bound purchase keeps the plot location; a rebuy keeps mid/name/isbind, moves furniture to the new door, reassigns servants and deletes affair_id 1; returns location/mid/remove_point/mark | TestBuyHomeland, TestBuyHomelandRejections, TestBuyHomelandRequiresRoleName, TestBuyHomelandRebuy | 房屋打折活动 absent; the 开挂 (kaigua) flag and tbl_houses isdeleted/state columns are not modelled; jobLimit is approximated by one servant per room; dirMark/rotateTime use the shipped house layout instead; the address pool is synthetic |
+//	| POST /api/v5/rename_home | HomeStoreController::renameHome, Map::updateUserName | new_name 1–5 characters, numeric mid, point >= 0; ownership required; the first rename is free (isChangeName N), later renames charge point yuanbao (isChangeName Y) and return remove_point; a used name is rejected | TestRenameHome | Name::isForbid and the 4399 word filter are absent; a global duplicate check is impossible without a cross-role name index, so only names registered for this role are rejected; the bound-map Redis cache refresh is skipped |
+//
 // # Skipped paths
 //
 // None. Before this package the repository implemented no homeland route:
 // internal/modules/{account,activity,anniversary,archive,economy,festival,fist,
 // gameapi,mailbox,meridian,notice,players,recycle,saves,shop,system,telemetry}
-// were searched for every path above; no overlap was found. buy_homeland,
-// get_house_info, get_land_info, get_user_map, get_common_fuben and
-// get_homeland_cost arguments referenced by the Python modules are either out
-// of this ticket's scope (buy_homeland/get_house_info/get_land_info) or not
-// implemented anywhere in this repository (get_user_map/get_common_fuben).
-// get_homeland_cost is implemented here because it is one of the 14 land
-// endpoints in the contract.
+// were searched for every path above; no overlap was found. get_house_info,
+// get_land_info, get_user_map and get_common_fuben arguments referenced by
+// the Python modules are either out of this ticket's scope (get_house_info/
+// get_land_info) or not implemented anywhere in this repository
+// (get_user_map/get_common_fuben). get_homeland_cost is implemented here
+// because it is one of the 14 land endpoints in the contract; buy_homeland
+// was out of the Python port and is implemented here from HomeStoreController.
 //
 // # Extensions
 //
@@ -93,13 +113,18 @@
 //	      "furniture": [...], "rooms": {...}, "affairs": [...],
 //	      "special": [...], "map_extra": {...}, "asks": {...},
 //	      "paid": {...}, "furn_paid": {...}, "furn_builtin": {...},
-//	      "builtin_removed": {...}, "pr_update": {...}
+//	      "builtin_removed": {...}, "pr_update": {...},
+//	      "is_change_name": "N|Y"
 //	  }},
 //	  "bids": {"<userid>|<dpId>": {...}},
 //	  "on_land": {"dpId": "...", "location": "...", "moved_at": 0, "mid": "..."},
 //	  "owned": [...], "storage": {...}, "storage_seq": 0, "tax": {...},
 //	  "lists": {"<npcId>|<mid>": {...}}, "employees": [...],
-//	  "daily": {...}, "guaikeDaily": {...}, "log": [...]
+//	  "daily": {...}, "guaikeDaily": {...},
+//	  "store": {"day": "2006-01-02", "gen": 0, "cost": 0,
+//	            "lists": {"<npcId>": ["<fqId>", ...]}},
+//	  "home_names": [...], "address_next": {"<itype>": 0}, "mid_seq": 0,
+//	  "log": [...]
 //	}
 //
 // Unknown keys are preserved at the "_homeland", per-home and per-room levels
@@ -198,6 +223,15 @@
 //     differences for the bound plot; get_manage_payment uses the same
 //     calendar-day rule. get_location_max embeds the four-segment maximum
 //     address marks from the official tbl_homeland_location SQL data.
+//   - House store: get_house_store_list returns the default yangzhou001 deed
+//     plus three weighted offers cached for the day; a refresh charges
+//     50/60/…/150 yuanbao. buy_homeland checks the deed, the 户型 and the role
+//     name flag, charges the deed cost in yinpiao, allocates the next address
+//     mark (location = translateLocation(loc_mark) . loc_sort . "号"), applies
+//     the official rebuy shift of furniture/servants, deletes affair_id 1 and
+//     returns location/mid/remove_point/mark. rename_home is free on the first
+//     call (isChangeName N) and charges the client's point in yuanbao
+//     afterwards (isChangeName Y), returning remove_point.
 //
 // # Remaining differences / gaps
 //
@@ -216,6 +250,26 @@
 //     this server does not model.
 //   - get_location_max uses the static maximum marks from the shipped SQL;
 //     official selects the max state=1 row at runtime.
+//   - The 房契商店 address pool is synthetic: marks are allocated in ascending
+//     order from the four-segment HomelandBase::$location name table stored in
+//     _homeland.address_next, with four city letters per 地皮 itype. The
+//     official tbl_homeland_location rows, their surplus count and the
+//     putaway-on-failure step are not modelled.
+//   - The 房屋打折活动 (homeland_npc_discount) table is not part of the shipped
+//     content, so get_house_store_list never returns `discount` and buy_homeland
+//     never scales the deed cost (documented in the endpoint table).
+//   - rename_home cannot enforce the global name uniqueness of tbl_map_user
+//     plus the Redis home-name set: it only rejects names registered in the
+//     role's own _homeland.home_names. The official Name::isForbid word table
+//     is not embedded here either.
+//   - The game logs and the 元宝计划 bookkeeping of the official shop writes
+//     (houseshop_refresh_remove_yuanbao, home_buy_house, home_rename_house)
+//     are not emitted; the wallet ledger already records the yuanbao debits.
+//   - buy_homeland does not model tbl_houses.isdeleted/state (only "deed not
+//     found") and has no 开挂/kaigua account flag to reject. The official
+//     jobLimit per room type is approximated by one servant per room, and
+//     dirMark/rotateTime (getLocationRotateTime) are not stored because the
+//     room layouts already come from houses.json.
 //   - 求购 settlement is simplified to claim/refund state transitions; the
 //     official admitBusiness also pays the owner's outstanding land tax and
 //     moves the plot through the public address pool.
