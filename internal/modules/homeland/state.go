@@ -1,0 +1,687 @@
+package homeland
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+)
+
+// stateKey is the single role-document key this package owns. Everything else
+// in the role document (including other modules' keys) is left untouched.
+const stateKey = "_homeland"
+
+// furniture is one placed furniture instance persisted in the role document.
+type furniture struct {
+	FID     string         `json:"fid"`
+	JJID    string         `json:"jjId"`
+	FjID    string         `json:"fjId"`
+	IType   int64          `json:"itype"`
+	Extra   map[string]any `json:"extra"`
+	Paid    bool           `json:"paid"`
+	Builtin bool           `json:"builtin,omitempty"`
+}
+
+type roomState struct {
+	RoomType       string         `json:"roomType,omitempty"`
+	RoomID         string         `json:"roomid,omitempty"`
+	RoomName       string         `json:"roomname,omitempty"`
+	RoomDSC        string         `json:"roomdsc,omitempty"`
+	Desc           string         `json:"desc,omitempty"`
+	DSC            string         `json:"dsc,omitempty"`
+	FurnitureLimit int64          `json:"furniturelimit,omitempty"`
+	IsDeleted      string         `json:"isdeleted,omitempty"`
+	Attrs          map[string]any `json:"attrs,omitempty"`
+}
+
+// affair is one 房屋事务 row.
+type affair struct {
+	ID          int64          `json:"id"`
+	AffairID    int64          `json:"affair_id"`
+	BizType     int64          `json:"biz_type"`
+	FromID      string         `json:"from_id"`
+	AffairVal   map[string]any `json:"affair_val"`
+	ObjID       string         `json:"objId"`
+	UserID      string         `json:"userid,omitempty"`
+	IsRead      int64          `json:"is_read"`
+	IsHandle    int64          `json:"is_handle"`
+	IsLocal     int64          `json:"is_local"`
+	State       int64          `json:"state,omitempty"`
+	CreateTime  string         `json:"create_time"`
+	ExpiredTime string         `json:"expired_time,omitempty"`
+	ProcessType int64          `json:"process_type,omitempty"`
+}
+
+// ask is a buy request (求购) tracked separately from the affair mirror.
+type ask struct {
+	DPID       string `json:"dpId"`
+	Number     int64  `json:"number"`
+	Unit       string `json:"unit"`
+	Aid        int64  `json:"aid"`
+	FromID     string `json:"from_id"`
+	FromName   string `json:"from_name"`
+	Location   string `json:"location"`
+	Owner      string `json:"owner"`
+	CreateTime int64  `json:"create_time"`
+	Deadline   int64  `json:"deadline"`
+	State      int64  `json:"state"`
+	Settled    bool   `json:"settled"`
+}
+
+// bid is one land auction record keyed "<userid>|<dpId>".
+type bid struct {
+	DPID        string `json:"dpId"`
+	UID         string `json:"uid"`
+	TopUID      string `json:"top_uid"`
+	NpcID       string `json:"npcId,omitempty"`
+	Price       int64  `json:"price"`
+	HighPrice   int64  `json:"high_price"`
+	HighName    string `json:"high_name"`
+	BidState    int64  `json:"bid_state"`
+	Deadline    int64  `json:"deadline"`
+	ReturnPoint int64  `json:"return_point"`
+	SurplusTime int64  `json:"surplusTime,omitempty"`
+	Claimed     bool   `json:"claimed"`
+	ClaimTime   int64  `json:"claim_time,omitempty"`
+	DSC         string `json:"dsc"`
+}
+
+type onLand struct {
+	DPID     string `json:"dpId"`
+	Location string `json:"location"`
+	MovedAt  int64  `json:"moved_at"`
+	Mid      string `json:"mid"`
+}
+
+type storageItem struct {
+	WebID      string         `json:"web_id"`
+	ItemID     string         `json:"itemId"`
+	Total      int64          `json:"total"`
+	UpdateTime int64          `json:"update_time"`
+	Info       map[string]any `json:"info,omitempty"`
+}
+
+type taxState struct {
+	LastPay  int64 `json:"last_pay"`
+	Deadline int64 `json:"deadline,omitempty"`
+}
+
+type dailyUse struct {
+	Chat float64 `json:"chat"`
+	Give int64   `json:"give"`
+	Bw   int64   `json:"bw"`
+}
+
+type candidateList struct {
+	JobType string           `json:"jobType"`
+	Mid     string           `json:"mid"`
+	At      int64            `json:"at"`
+	Day     string           `json:"day"`
+	Paid    int64            `json:"paid"`
+	Cands   []map[string]any `json:"cands"`
+}
+
+type guaikeDaily struct {
+	Day   int64 `json:"day"`
+	Count int64 `json:"count"`
+	Menke int64 `json:"menke"`
+}
+
+// homeState is the per-home bookkeeping.
+type homeState struct {
+	Furniture      []furniture           `json:"furniture"`
+	Rooms          map[string]*roomState `json:"rooms"`
+	Affairs        []*affair             `json:"affairs"`
+	Special        []string              `json:"special"`
+	MapExtra       map[string]any        `json:"map_extra"`
+	Asks           map[string]*ask       `json:"asks"`
+	Paid           map[string]int64      `json:"paid"`
+	FurnPaid       map[string]bool       `json:"furn_paid"`
+	FurnBuiltin    map[string]bool       `json:"furn_builtin"`
+	BuiltinRemoved map[string]int64      `json:"builtin_removed"`
+	PrUpdate       map[string]string     `json:"pr_update"`
+
+	raw map[string]any
+}
+
+// state is all homestead state that lives in the role document.
+type state struct {
+	Ver        int64                           `json:"ver"`
+	Homes      map[string]*homeState           `json:"homes"`
+	Bids       map[string]*bid                 `json:"bids"`
+	Events     []map[string]any                `json:"events"`
+	OnLand     *onLand                         `json:"on_land"`
+	Owned      []string                        `json:"owned"`
+	Storage    map[string][]storageItem        `json:"storage"`
+	StorageSeq int64                           `json:"storage_seq"`
+	Tax        map[string]*taxState            `json:"tax"`
+	Lands      map[string]map[string]any       `json:"lands"`
+	Items      map[string]int64                `json:"items"`
+	Lists      map[string]*candidateList       `json:"lists"`
+	Employees  []map[string]any                `json:"employees"`
+	Daily      map[string]map[string]*dailyUse `json:"daily"`
+	Guaike     *guaikeDaily                    `json:"guaikeDaily,omitempty"`
+	Dream      map[string]any                  `json:"dream"`
+	Log        []string                        `json:"log"`
+
+	raw map[string]any
+}
+
+func newState() *state {
+	return &state{
+		Ver:       1,
+		Homes:     map[string]*homeState{},
+		Bids:      map[string]*bid{},
+		Events:    []map[string]any{},
+		Owned:     []string{},
+		Storage:   map[string][]storageItem{},
+		Tax:       map[string]*taxState{},
+		Lands:     map[string]map[string]any{},
+		Items:     map[string]int64{},
+		Lists:     map[string]*candidateList{},
+		Employees: []map[string]any{},
+		Daily:     map[string]map[string]*dailyUse{},
+		Dream:     map[string]any{},
+		Log:       []string{},
+	}
+}
+
+func newHome() *homeState {
+	return &homeState{
+		Furniture:      []furniture{},
+		Rooms:          map[string]*roomState{},
+		Affairs:        []*affair{},
+		Special:        []string{},
+		MapExtra:       map[string]any{},
+		Asks:           map[string]*ask{},
+		Paid:           map[string]int64{},
+		FurnPaid:       map[string]bool{},
+		FurnBuiltin:    map[string]bool{},
+		BuiltinRemoved: map[string]int64{},
+		PrUpdate:       map[string]string{},
+	}
+}
+
+// loadState decodes the homestead state from the role document, preserving
+// unknown keys so a future field is not dropped by this package.
+func loadState(role *roledata.Role) (*state, error) {
+	st := newState()
+	raw, _ := role.Doc[stateKey].(map[string]any)
+	if raw == nil {
+		return st, nil
+	}
+	st.raw = raw
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return nil, fmt.Errorf("homeland: encoding state: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	if err := decoder.Decode(st); err != nil {
+		return nil, fmt.Errorf("homeland: decoding state: %w", err)
+	}
+	st.normalize()
+	return st, nil
+}
+
+func (s *state) normalize() {
+	if s.Homes == nil {
+		s.Homes = map[string]*homeState{}
+	}
+	if s.Bids == nil {
+		s.Bids = map[string]*bid{}
+	}
+	if s.Events == nil {
+		s.Events = []map[string]any{}
+	}
+	if s.Owned == nil {
+		s.Owned = []string{}
+	}
+	if s.Storage == nil {
+		s.Storage = map[string][]storageItem{}
+	}
+	if s.Tax == nil {
+		s.Tax = map[string]*taxState{}
+	}
+	if s.Lands == nil {
+		s.Lands = map[string]map[string]any{}
+	}
+	if s.Items == nil {
+		s.Items = map[string]int64{}
+	}
+	if s.Lists == nil {
+		s.Lists = map[string]*candidateList{}
+	}
+	if s.Daily == nil {
+		s.Daily = map[string]map[string]*dailyUse{}
+	}
+	if s.Dream == nil {
+		s.Dream = map[string]any{}
+	}
+	if s.Ver <= 0 {
+		s.Ver = 1
+	}
+	for mid, home := range s.Homes {
+		if home == nil {
+			home = newHome()
+			s.Homes[mid] = home
+		}
+		home.normalize()
+	}
+	for key, list := range s.Lists {
+		if list == nil {
+			delete(s.Lists, key)
+			continue
+		}
+		if list.Cands == nil {
+			list.Cands = []map[string]any{}
+		}
+	}
+}
+
+func (h *homeState) normalize() {
+	if h.Furniture == nil {
+		h.Furniture = []furniture{}
+	}
+	if h.Rooms == nil {
+		h.Rooms = map[string]*roomState{}
+	}
+	if h.Affairs == nil {
+		h.Affairs = []*affair{}
+	}
+	if h.Special == nil {
+		h.Special = []string{}
+	}
+	if h.MapExtra == nil {
+		h.MapExtra = map[string]any{}
+	}
+	if h.Asks == nil {
+		h.Asks = map[string]*ask{}
+	}
+	if h.Paid == nil {
+		h.Paid = map[string]int64{}
+	}
+	if h.FurnPaid == nil {
+		h.FurnPaid = map[string]bool{}
+	}
+	if h.FurnBuiltin == nil {
+		h.FurnBuiltin = map[string]bool{}
+	}
+	if h.BuiltinRemoved == nil {
+		h.BuiltinRemoved = map[string]int64{}
+	}
+	if h.PrUpdate == nil {
+		h.PrUpdate = map[string]string{}
+	}
+	for rid, room := range h.Rooms {
+		if room == nil {
+			room = &roomState{}
+			h.Rooms[rid] = room
+		}
+		if room.Attrs == nil {
+			room.Attrs = map[string]any{}
+		}
+	}
+}
+
+// saveState writes the typed state back over the raw object, merging known
+// keys and keeping unknown ones at the state, home and room levels.
+func saveState(role *roledata.Role, st *state) error {
+	encoded, err := json.Marshal(st)
+	if err != nil {
+		return fmt.Errorf("homeland: encoding state: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	var typed map[string]any
+	if err := decoder.Decode(&typed); err != nil {
+		return fmt.Errorf("homeland: decoding state: %w", err)
+	}
+
+	raw := st.raw
+	if raw == nil {
+		raw = map[string]any{}
+	}
+	for key, value := range typed {
+		if key == "homes" {
+			continue
+		}
+		raw[key] = value
+	}
+
+	typedHomes, _ := typed["homes"].(map[string]any)
+	rawHomes, _ := raw["homes"].(map[string]any)
+	if rawHomes == nil || len(typedHomes) == 0 {
+		rawHomes = map[string]any{}
+	}
+	for mid, value := range typedHomes {
+		homeMap, _ := value.(map[string]any)
+		if homeMap == nil {
+			continue
+		}
+		existing, _ := rawHomes[mid].(map[string]any)
+		if existing == nil {
+			existing = map[string]any{}
+		}
+		mergeHome(existing, homeMap)
+		rawHomes[mid] = existing
+	}
+	raw["homes"] = rawHomes
+	role.Doc[stateKey] = raw
+	st.raw = raw
+	return nil
+}
+
+func mergeHome(dst, src map[string]any) {
+	srcRooms, hasRooms := src["rooms"].(map[string]any)
+	for key, value := range src {
+		if key == "rooms" {
+			continue
+		}
+		dst[key] = value
+	}
+	if !hasRooms {
+		return
+	}
+	rooms, _ := dst["rooms"].(map[string]any)
+	if len(srcRooms) == 0 {
+		rooms = map[string]any{}
+	} else if rooms == nil {
+		rooms = map[string]any{}
+	}
+	for rid, value := range srcRooms {
+		srcRoom, _ := value.(map[string]any)
+		if srcRoom == nil {
+			continue
+		}
+		existing, _ := rooms[rid].(map[string]any)
+		if existing == nil {
+			existing = map[string]any{}
+		}
+		for key, field := range srcRoom {
+			existing[key] = field
+		}
+		rooms[rid] = existing
+	}
+	dst["rooms"] = rooms
+}
+
+func (s *state) home(mid string) *homeState {
+	if s.Homes == nil {
+		s.Homes = map[string]*homeState{}
+	}
+	key := strings.TrimSpace(mid)
+	if key == "" {
+		key = "0"
+	}
+	home := s.Homes[key]
+	if home == nil {
+		home = newHome()
+		s.Homes[key] = home
+	}
+	home.normalize()
+	return home
+}
+
+func (s *state) bumpVer() int64 {
+	s.Ver++
+	if s.Ver <= 0 {
+		s.Ver = 1
+	}
+	return s.Ver
+}
+
+func (h *homeState) nextAffairID() int64 {
+	var maxID int64
+	for _, row := range h.Affairs {
+		if row != nil && row.ID > maxID {
+			maxID = row.ID
+		}
+	}
+	return maxID + 1
+}
+
+func (h *homeState) findFurniture(fid string) *furniture {
+	for i := range h.Furniture {
+		if h.Furniture[i].FID == fid {
+			return &h.Furniture[i]
+		}
+	}
+	return nil
+}
+
+func (h *homeState) furnitureIn(roomID string) []furniture {
+	out := make([]furniture, 0)
+	for _, row := range h.Furniture {
+		if row.FjID == roomID {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (h *homeState) removeFurniture(fid string) {
+	out := h.Furniture[:0]
+	for _, row := range h.Furniture {
+		if row.FID != fid {
+			out = append(out, row)
+		}
+	}
+	h.Furniture = out
+	delete(h.FurnPaid, fid)
+	delete(h.FurnBuiltin, fid)
+}
+
+func (h *homeState) nextFID() string {
+	used := map[string]struct{}{}
+	for _, row := range h.Furniture {
+		used[row.FID] = struct{}{}
+	}
+	for fid := range h.FurnPaid {
+		used[fid] = struct{}{}
+	}
+	for fid := range h.FurnBuiltin {
+		used[fid] = struct{}{}
+	}
+	for n := 1; ; n++ {
+		fid := strconv.Itoa(n)
+		if _, ok := used[fid]; !ok {
+			return fid
+		}
+	}
+}
+
+func (h *homeState) room(roomID string) *roomState {
+	if h.Rooms == nil {
+		h.Rooms = map[string]*roomState{}
+	}
+	room := h.Rooms[roomID]
+	if room == nil {
+		room = &roomState{Attrs: map[string]any{}}
+		h.Rooms[roomID] = room
+	}
+	if room.Attrs == nil {
+		room.Attrs = map[string]any{}
+	}
+	return room
+}
+
+func (h *homeState) deleted(roomID string) bool {
+	room := h.Rooms[roomID]
+	return room != nil && strings.EqualFold(room.IsDeleted, "Y")
+}
+
+func (s *state) findEmployee(rw string) map[string]any {
+	rw = strings.TrimSpace(rw)
+	if rw == "" {
+		return nil
+	}
+	for _, emp := range s.Employees {
+		if empString(emp, "rwId", "objId") == rw {
+			return emp
+		}
+	}
+	for _, emp := range s.Employees {
+		if empString(emp, "objId") == rw || empString(emp, "rwId") == rw {
+			return emp
+		}
+	}
+	for _, emp := range s.Employees {
+		extra, _ := emp["extra"].(map[string]any)
+		for _, key := range []string{"npcId", "hid", "mid", "fjId"} {
+			if empString(emp, key) == rw {
+				return emp
+			}
+			if extra != nil && valueString(extra[key]) == rw {
+				return emp
+			}
+		}
+	}
+	return nil
+}
+
+func (s *state) nextEmployeeIndex() int64 {
+	var maxIndex int64 = 1000
+	for _, emp := range s.Employees {
+		parts := strings.Split(empString(emp, "rwId"), "_")
+		if len(parts) < 2 {
+			continue
+		}
+		if n, err := strconv.ParseInt(parts[1], 10, 64); err == nil && n > maxIndex {
+			maxIndex = n
+		}
+	}
+	return maxIndex + 1
+}
+
+func (s *state) employeeByID(id string) map[string]any { return s.findEmployee(id) }
+
+func (s *state) employeesForMid(mid string) []map[string]any {
+	want := strings.TrimSpace(mid)
+	out := make([]map[string]any, 0, len(s.Employees))
+	for _, emp := range s.Employees {
+		em := empString(emp, "mid")
+		if want != "" && want != "0" && em != "" && em != want {
+			continue
+		}
+		out = append(out, emp)
+	}
+	return out
+}
+
+func empString(emp map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if text := valueString(emp[key]); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+func empInt(emp map[string]any, key string) int64 {
+	n, _ := toInt64(emp[key])
+	return n
+}
+
+func empBool(emp map[string]any, key string) bool {
+	value, ok := emp[key].(bool)
+	return ok && value
+}
+
+// valueString renders scalar values the way the client expects them.
+func valueString(value any) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return typed
+	case bool:
+		if typed {
+			return "1"
+		}
+		return "0"
+	case json.Number:
+		return typed.String()
+	case float64:
+		if typed == float64(int64(typed)) {
+			return strconv.FormatInt(int64(typed), 10)
+		}
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	case int:
+		return strconv.Itoa(typed)
+	case int64:
+		return strconv.FormatInt(typed, 10)
+	default:
+		return fmt.Sprint(typed)
+	}
+}
+
+func toInt64(value any) (int64, bool) {
+	switch typed := value.(type) {
+	case nil:
+		return 0, false
+	case json.Number:
+		if n, err := typed.Int64(); err == nil {
+			return n, true
+		}
+		if f, err := typed.Float64(); err == nil {
+			return int64(f), true
+		}
+	case float64:
+		return int64(typed), true
+	case float32:
+		return int64(typed), true
+	case int:
+		return int64(typed), true
+	case int64:
+		return typed, true
+	case int32:
+		return int64(typed), true
+	case string:
+		text := strings.TrimSpace(typed)
+		if text == "" {
+			return 0, false
+		}
+		if n, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return n, true
+		}
+		if f, err := strconv.ParseFloat(text, 64); err == nil {
+			return int64(f), true
+		}
+	case bool:
+		if typed {
+			return 1, true
+		}
+		return 0, false
+	}
+	return 0, false
+}
+
+func toFloat64(value any) (float64, bool) {
+	switch typed := value.(type) {
+	case nil:
+		return 0, false
+	case json.Number:
+		if f, err := typed.Float64(); err == nil {
+			return f, true
+		}
+	case float64:
+		return typed, true
+	case float32:
+		return float64(typed), true
+	case int:
+		return float64(typed), true
+	case int64:
+		return float64(typed), true
+	case string:
+		if f, err := strconv.ParseFloat(strings.TrimSpace(typed), 64); err == nil {
+			return f, true
+		}
+	}
+	return 0, false
+}
+
+func intNumber(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }
