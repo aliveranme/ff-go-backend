@@ -21,15 +21,11 @@ func TestGuardDeniesProductionWithoutFzjhtest(t *testing.T) {
 	response, status := env.callAs(t, http.MethodPost, pathTestCurrency, map[string]any{
 		"currencyId": "yuanbao", "num": 10,
 	}, "acct-prod")
-	if status != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", status)
+	if status != http.StatusNotFound {
+		t.Fatalf("status = %d, want official route-missing 404", status)
 	}
-	code, message := mustFail(t, response)
-	if code != 1 {
-		t.Fatalf("errcode = %d, want 1", code)
-	}
-	if message == "" {
-		t.Fatal("errmsg is empty")
+	if response != nil {
+		t.Fatalf("404 response = %v, want no invented business payload", response)
 	}
 	deniedBalance, err := env.ledger.Balance(t.Context(), "acct-prod", roleBucket(testUserID), "yuanbao")
 	if err != nil {
@@ -64,6 +60,9 @@ func TestCurrencyAddRemoveSetAndEdges(t *testing.T) {
 	if got := dataInt(t, data, "balance"); got != 500 {
 		t.Fatalf("balance = %d, want 500", got)
 	}
+	if got := dataInt(t, data, "num"); got != 500 {
+		t.Fatalf("official data.num = %d, want 500", got)
+	}
 	if got := dataInt(t, data, "dataVer"); got == 0 {
 		t.Fatal("dataVer must be non-zero")
 	}
@@ -85,19 +84,31 @@ func TestCurrencyAddRemoveSetAndEdges(t *testing.T) {
 		t.Fatalf("balance = %d, want 1000", got)
 	}
 
-	// Overflow spend must be rejected without touching the ledger.
-	response := env.call(t, http.MethodPost, pathTestCurrency, map[string]any{
+	// Official Currency::test ignores remove's false return: insufficient funds
+	// leave the ledger untouched but still return errcode=0 and current data.num.
+	data = mustData(t, env.call(t, http.MethodPost, pathTestCurrency, map[string]any{
 		"currencyId": "yuanbao", "num": 5000, "action": "remove",
-	})
-	if code, _ := mustFail(t, response); code != 1 {
-		t.Fatalf("errcode = %d, want 1", code)
+	}))
+	if got := dataInt(t, data, "num"); got != 1000 {
+		t.Fatalf("data.num after insufficient remove = %d, want 1000", got)
 	}
 	if got := env.balance(t, "yuanbao"); got != 1000 {
-		t.Fatalf("yuanbao = %d, want 1000 after failed spend", got)
+		t.Fatalf("yuanbao = %d, want 1000 after insufficient spend", got)
+	}
+
+	// Official add(abs(num)) treats a negative add as a positive addition.
+	data = mustData(t, env.call(t, http.MethodPost, pathTestCurrency, map[string]any{
+		"currencyId": "yuanbao", "num": -25, "action": "add",
+	}))
+	if got := dataInt(t, data, "num"); got != 1025 {
+		t.Fatalf("data.num after negative add = %d, want 1025", got)
+	}
+	if got := env.balance(t, "yuanbao"); got != 1025 {
+		t.Fatalf("yuanbao = %d, want 1025 after negative add", got)
 	}
 
 	// Unknown currency and unknown action are explicit failures, not silent 0.
-	response = env.call(t, http.MethodPost, pathTestCurrency, map[string]any{
+	response := env.call(t, http.MethodPost, pathTestCurrency, map[string]any{
 		"currencyId": "not-a-currency", "num": 1,
 	})
 	if code, _ := mustFail(t, response); code != 1 {

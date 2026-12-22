@@ -11,7 +11,7 @@
 //
 //   - 非生产环境: 放行。
 //   - 生产环境: 只有 uuid 请求头包含 "fzjhtest" 的测试账号才放行。
-//   - 拒绝时: HTTP 403 + 加密业务体 errcode=1 (见 guard.go)。
+//   - 拒绝时: 与官方未注册路由一致，返回 HTTP 404，不增加私有错误体。
 //
 // 组合根用 gm.WithProduction(cfg.IsProduction()) 把环境标志注入; 缺省按非生产
 // 处理, 与官方 is_production() 缺省 dev 的环境一致。生产环境若完全不想暴露

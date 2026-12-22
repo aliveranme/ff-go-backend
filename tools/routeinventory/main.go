@@ -8,11 +8,15 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -31,7 +35,6 @@ var (
 	pyList  = regexp.MustCompile(`(?s)ENDPOINTS\s*=\s*\[(.*?)\]`)
 	pyName  = regexp.MustCompile(`["']([A-Za-z0-9_]+)["']`)
 	pyBoot  = regexp.MustCompile(`["'](/api/(?:v5|service(?:_android|_ios)?|cron|process)/[A-Za-z0-9_]+)`)
-	goRoute = regexp.MustCompile(`HandleFunc\("([A-Z]+) ([^"]+)"`)
 )
 
 func main() {
@@ -200,33 +203,170 @@ func parsePython(dir string) (map[string][]string, error) {
 
 func parseGo(root string) (map[string][]string, error) {
 	out := map[string][]string{}
-	for _, pattern := range []string{
-		"POST /api/v5/upload_user_file_3", "POST /api/v5/upload_user_file_3/{flag}",
-		"POST /api/v5/upload_user_file_3/{flag}/{cheat}",
-		"POST /api/v5/upload_user_file_4", "POST /api/v5/upload_user_file_5",
-	} {
-		name := endpointName(pattern)
-		out[name] = appendUnique(out[name], "manual"+pattern[len("POST "):])
+	for _, kind := range []string{"3", "4", "5"} {
+		base := "/api/v5/upload_user_file_" + kind
+		for _, suffix := range []string{"", "/{flag}", "/{flag}/{cheat}"} {
+			pattern := "POST " + base + suffix
+			name := endpointName(base + suffix)
+			out[name] = appendUnique(out[name], pattern)
+		}
 	}
 	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || d.Name() == "doc.go" {
 			return nil
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		for _, m := range goRoute.FindAllSubmatch(data, -1) {
-			pattern := string(m[2])
-			name := endpointName(pattern)
-			out[name] = appendUnique(out[name], string(m[1])+" "+pattern)
+		for _, pattern := range parseGoPatterns(data) {
+			_, path, _ := strings.Cut(pattern, " ")
+			name := endpointName(path)
+			out[name] = appendUnique(out[name], pattern)
 		}
 		return nil
 	})
 	return out, err
+}
+
+// parseGoPatterns 用 Go AST 求值项目现有的路由写法：完整字面量、常量、
+// 任意长度的 + 拼接，以及 http.Method* 与 path 组成的 route 列表。注释不属于
+// AST 表达式，不会被误计为路由。
+func parseGoPatterns(data []byte) []string {
+	file, err := parser.ParseFile(token.NewFileSet(), "routes.go", data, 0)
+	if err != nil {
+		return nil
+	}
+
+	constants := map[string]string{}
+	for range 4 {
+		for _, declaration := range file.Decls {
+			general, ok := declaration.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range general.Specs {
+				values, ok := spec.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for i, name := range values.Names {
+					if i >= len(values.Values) {
+						continue
+					}
+					if value, ok := evalGoString(values.Values[i], constants); ok {
+						constants[name.Name] = value
+					}
+				}
+			}
+		}
+	}
+
+	var out []string
+	add := func(value string) {
+		method, path, ok := strings.Cut(value, " ")
+		if !ok || !isHTTPMethod(method) || !strings.HasPrefix(path, "/") {
+			return
+		}
+		out = appendUnique(out, value)
+	}
+	for _, value := range constants {
+		add(value)
+	}
+
+	stack := make([]ast.Node, 0, 32)
+	ast.Inspect(file, func(node ast.Node) bool {
+		if node == nil {
+			stack = stack[:len(stack)-1]
+			return true
+		}
+		stack = append(stack, node)
+		switch typed := node.(type) {
+		case *ast.BasicLit:
+			if typed.Kind == token.STRING {
+				if value, err := strconv.Unquote(typed.Value); err == nil {
+					add(value)
+				}
+			}
+		case *ast.BinaryExpr:
+			if typed.Op != token.ADD || nestedStringConcat(stack) {
+				return true
+			}
+			if value, ok := evalGoString(typed, constants); ok {
+				add(value)
+			}
+		case *ast.CompositeLit:
+			if len(typed.Elts) < 2 {
+				return true
+			}
+			first, firstOK := evalGoString(typed.Elts[0], constants)
+			if !firstOK {
+				return true
+			}
+			second, secondOK := evalGoString(typed.Elts[1], constants)
+			switch {
+			case secondOK && isHTTPMethod(first) && strings.HasPrefix(second, "/"):
+				add(first + " " + second)
+			default:
+				add(first)
+			}
+		}
+		return true
+	})
+	sort.Strings(out)
+	return out
+}
+
+func nestedStringConcat(stack []ast.Node) bool {
+	if len(stack) < 2 {
+		return false
+	}
+	parent, ok := stack[len(stack)-2].(*ast.BinaryExpr)
+	return ok && parent.Op == token.ADD
+}
+
+func evalGoString(expr ast.Expr, constants map[string]string) (string, bool) {
+	switch typed := expr.(type) {
+	case *ast.BasicLit:
+		if typed.Kind != token.STRING {
+			return "", false
+		}
+		value, err := strconv.Unquote(typed.Value)
+		return value, err == nil
+	case *ast.Ident:
+		value, ok := constants[typed.Name]
+		return value, ok
+	case *ast.ParenExpr:
+		return evalGoString(typed.X, constants)
+	case *ast.BinaryExpr:
+		if typed.Op != token.ADD {
+			return "", false
+		}
+		left, leftOK := evalGoString(typed.X, constants)
+		right, rightOK := evalGoString(typed.Y, constants)
+		return left + right, leftOK && rightOK
+	case *ast.SelectorExpr:
+		pkg, ok := typed.X.(*ast.Ident)
+		if !ok || pkg.Name != "http" || !strings.HasPrefix(typed.Sel.Name, "Method") {
+			return "", false
+		}
+		method := strings.ToUpper(strings.TrimPrefix(typed.Sel.Name, "Method"))
+		return method, isHTTPMethod(method)
+	default:
+		return "", false
+	}
+}
+
+func isHTTPMethod(method string) bool {
+	switch method {
+	case "GET", "POST", "PUT", "DELETE", "PATCH":
+		return true
+	default:
+		return false
+	}
 }
 
 func namesOfRoutes(routes []Route) map[string]Route {
@@ -356,6 +496,37 @@ func writeCSV(path string, routes []Route, py, goRoutes map[string][]string) err
 	return w.Error()
 }
 
+func coverageByRoute(routes []Route, goRoutes map[string][]string) (full, partial int) {
+	patterns := map[string]struct{}{}
+	for _, values := range goRoutes {
+		for _, value := range values {
+			method, path, ok := strings.Cut(value, " ")
+			if !ok || !isHTTPMethod(method) || !strings.HasPrefix(path, "/") {
+				continue
+			}
+			patterns[value] = struct{}{}
+		}
+	}
+	for _, route := range routes {
+		if len(route.Patterns) == 0 {
+			continue
+		}
+		hits := 0
+		for _, pattern := range route.Patterns {
+			if _, ok := patterns[route.Method+" "+pattern]; ok {
+				hits++
+			}
+		}
+		switch {
+		case hits == len(route.Patterns):
+			full++
+		case hits > 0:
+			partial++
+		}
+	}
+	return full, partial
+}
+
 func writeMarkdown(path string, routes []Route, py, goRoutes map[string][]string) error {
 	names := allNames(routes, py, goRoutes)
 	officialNames := map[string]struct{}{}
@@ -377,6 +548,7 @@ func writeMarkdown(path string, routes []Route, py, goRoutes map[string][]string
 			goCovered++
 		}
 	}
+	fullCoverage, partialCoverage := coverageByRoute(routes, goRoutes)
 
 	var b strings.Builder
 	b.WriteString("# 官方接口清单 · 单机 Python · Go 覆盖对比\n\n")
@@ -389,7 +561,9 @@ func writeMarkdown(path string, routes []Route, py, goRoutes map[string][]string
 	fmt.Fprintf(&b, "| 官方端点 | %d |\n", len(officialNames))
 	fmt.Fprintf(&b, "| 官方 + Python 均有 | %d |\n", both)
 	fmt.Fprintf(&b, "| 官方有、Python 无 | %d |\n", officialOnly)
-	fmt.Fprintf(&b, "| 官方有、Go 已注册 | %d |\n\n", goCovered)
+	fmt.Fprintf(&b, "| 官方端点名有 Go 记录 | %d |\n", goCovered)
+	fmt.Fprintf(&b, "| 官方 method+path 完整覆盖 | %d |\n", fullCoverage)
+	fmt.Fprintf(&b, "| 官方 method+path 部分覆盖 | %d |\n\n", partialCoverage)
 
 	b.WriteString("## 官方有、单机 Python 无\n\n")
 	for _, name := range names {

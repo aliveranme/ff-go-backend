@@ -2,10 +2,12 @@ package gm
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 // handleTestCurrency 实现 TestController::testCurrency:
@@ -36,22 +38,28 @@ func (m *Module) handleTestCurrency(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
 	balance, err := m.service.changeCurrency(r.Context(), account, userID, currency, action, num)
+	if action != "set" && errors.Is(err, wallet.ErrInsufficientFunds) {
+		// Official Currency::test ignores remove's false return and responds with
+		// errcode=0 plus the unchanged getMine() balance. Keep that wire behavior;
+		// the Python-only set extension retains explicit errors.
+		balance, err = m.service.balance(r.Context(), account, userID, currency)
+	}
 	if err != nil {
 		m.failErr(w, r, err)
 		return
 	}
 	version := m.service.nextDataVer()
 	m.ok(w, r, map[string]any{
+		"num":             balance, // Official Currency::test response field.
 		"currencyId":      currency,
-		"balance":         balance,
+		"balance":         balance, // Existing single-player client extension.
 		"currencyVersion": version,
 		"dataVer":         version,
 	})
 }
 
 // handleTestCurrencyClear 实现 TestController::testCurrencyClear。官方清的是
-// 货币测试日志/缓存, 本仓库钱包账本没有测试日志表, 因此只回成功, 不改任何余额
-// (doc.go 记录为 no-op)。
+// 货币测试日志/缓存, 本仓库钱包账本没有测试日志表, 因此只回成功, 不改任何余额。
 func (m *Module) handleTestCurrencyClear(w http.ResponseWriter, r *http.Request) {
 	if _, err := m.decodeBody(r); err != nil {
 		m.failErr(w, r, err)

@@ -237,6 +237,9 @@ func (e *testEnv) callAs(t *testing.T, method, path string, body map[string]any,
 	if err != nil {
 		t.Fatalf("reading response: %v", err)
 	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, resp.StatusCode
+	}
 	decrypted, err := e.proto.DecryptBusiness(raw)
 	if err != nil {
 		t.Fatalf("decrypting response (%s): %v", raw, err)

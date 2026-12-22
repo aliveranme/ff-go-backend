@@ -133,7 +133,8 @@ func (s *Service) balance(ctx context.Context, accountID string, userID int64, c
 func (s *Service) changeCurrency(ctx context.Context, accountID string, userID int64, currency string, action string, num int64) (int64, error) {
 	switch action {
 	case "", "add":
-		return s.credit(ctx, accountID, userID, currency, num, "gm")
+		// Official Currency::test calls add(abs(num)); a negative add is still an addition.
+		return s.credit(ctx, accountID, userID, currency, abs(num), "gm")
 	case "remove", "sub", "debit":
 		return s.debit(ctx, accountID, userID, currency, abs(num), "gm")
 	case "set":
