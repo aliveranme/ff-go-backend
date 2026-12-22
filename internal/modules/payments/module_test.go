@@ -174,6 +174,54 @@ func TestChongzhiWithPassword(t *testing.T) {
 	}
 }
 
+func TestAndroidOrderInfo(t *testing.T) {
+	_, _, server := newTestModule(t)
+	for _, path := range []string{"/api/service_android/get_wx_order_info", "/api/service_android/get_zfb_order_info"} {
+		if resp := post(t, server, path, `{}`); intOf(resp["errcode"]) != 1 {
+			t.Fatalf("%s missing key = %v", path, resp)
+		}
+		resp := post(t, server, path, `{"key":"com.mkjump.mud.product1"}`)
+		if intOf(resp["errcode"]) != 1 || !strings.Contains(resp["errmsg"].(string), "支付服务未配置") {
+			t.Fatalf("%s configured = %v", path, resp)
+		}
+	}
+}
+
+func TestAndroidNotifiesRecordFailure(t *testing.T) {
+	_, db, server := newTestModule(t)
+	wxXML := `<xml><out_trade_no><![CDATA[wx-order-1]]></out_trade_no></xml>`
+	resp, err := server.Client().Post(server.URL+"/api/service_android/weixin_notify", "application/xml", strings.NewReader(wxXML))
+	if err != nil {
+		t.Fatalf("POST weixin_notify: %v", err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if !strings.Contains(string(raw), "FAIL") {
+		t.Fatalf("weixin_notify = %q", raw)
+	}
+
+	form := "out_trade_no=zfb-order-1&total_amount=6.00"
+	resp, err = server.Client().Post(server.URL+"/api/service_android/zhifubao_notify", "application/x-www-form-urlencoded", strings.NewReader(form))
+	if err != nil {
+		t.Fatalf("POST zhifubao_notify: %v", err)
+	}
+	raw, _ = io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if strings.TrimSpace(string(raw)) != "failure" {
+		t.Fatalf("zhifubao_notify = %q", raw)
+	}
+
+	for kind, order := range map[string]string{"weixin_notify": "wx-order-1", "zhifubao_notify": "zfb-order-1"} {
+		var count int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM payment_events WHERE kind = ? AND order_id = ?`, kind, order).Scan(&count); err != nil {
+			t.Fatalf("query %s: %v", kind, err)
+		}
+		if count != 1 {
+			t.Fatalf("%s rows = %d, want 1", kind, count)
+		}
+	}
+}
+
 func intOf(value any) int64 {
 	if number, ok := value.(float64); ok {
 		return int64(number)
