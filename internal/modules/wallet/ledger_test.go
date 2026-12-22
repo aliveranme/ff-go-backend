@@ -2,7 +2,9 @@ package wallet
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"aliveranme.io/ff-go-backend/internal/platform/database"
@@ -162,5 +164,69 @@ func TestImportLegacyWallet(t *testing.T) {
 	}
 	if len(history) != 2 {
 		t.Fatalf("history length = %d, want 2", len(history))
+	}
+}
+
+func TestConcurrentSameIdempotencyKey(t *testing.T) {
+	ledger := newTestLedger(t)
+	const workers = 10
+
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for range workers {
+		wg.Go(func() {
+			_, err := ledger.Credit(t.Context(), Entry{
+				IdempotencyKey: "quest:concurrent", AccountID: "acc", RoleID: "role",
+				Currency: "money", Amount: 100,
+			})
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent Credit() error = %v", err)
+		}
+	}
+
+	balance, err := ledger.Balance(t.Context(), "acc", "role", "money")
+	if err != nil {
+		t.Fatalf("Balance() error = %v", err)
+	}
+	if balance != 100 {
+		t.Fatalf("balance = %d, want 100 (idempotent single effect)", balance)
+	}
+}
+
+func TestConcurrentDistinctKeysApplyAll(t *testing.T) {
+	ledger := newTestLedger(t)
+	const workers = 10
+
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := range workers {
+		wg.Go(func() {
+			_, err := ledger.Credit(t.Context(), Entry{
+				IdempotencyKey: fmt.Sprintf("quest:%d", i), AccountID: "acc", RoleID: "role",
+				Currency: "money", Amount: 1,
+			})
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent Credit() error = %v", err)
+		}
+	}
+
+	balance, err := ledger.Balance(t.Context(), "acc", "role", "money")
+	if err != nil {
+		t.Fatalf("Balance() error = %v", err)
+	}
+	if balance != workers {
+		t.Fatalf("balance = %d, want %d", balance, workers)
 	}
 }
