@@ -11,7 +11,7 @@
 | 官方 + Python 均有 | 637 |
 | 官方有、Python 无 | 127 |
 | 官方端点名有 Go 记录 | 764 |
-| 官方 method+path 完整覆盖 | 755 |
+| 官方 method+path 完整覆盖 | 769 |
 | 官方 method+path 部分覆盖 | 0 |
 
 ## 官方有、单机 Python 无
@@ -301,15 +301,15 @@
 - `check_whether_exam`：GET /api/v5/check_whether_exam/{type}
 - `chongzhi`：POST /api/service/chongzhi
 - `choose_promotion`：GET /api/v5/choose_promotion
-- `chuancheng_devote`：POST /api/v5/chuancheng_devote
+- `chuancheng_devote`：GET /api/v5/chuancheng_devote, POST /api/v5/chuancheng_devote
 - `claim_all_new_login_reward`：POST /api/v5/claim_all_new_login_reward
 - `claim_single_new_login_reward`：POST /api/v5/claim_single_new_login_reward
 - `clean_test_festival_data`：POST /api/v5/clean_test_festival_data
 - `clean_voucher_record`：GET /api/v5/clean_voucher_record, POST /api/v5/clean_voucher_record
 - `clean_voucher_record_2`：GET /api/v5/clean_voucher_record_2, POST /api/v5/clean_voucher_record_2
 - `clear_api_data`：POST /api/v5/clear_api_data
-- `clear_canben_list`：POST /api/v5/clear_canben_list
-- `clear_devote_point`：POST /api/v5/clear_devote_point
+- `clear_canben_list`：GET /api/v5/clear_canben_list, POST /api/v5/clear_canben_list
+- `clear_devote_point`：GET /api/v5/clear_devote_point, POST /api/v5/clear_devote_point
 - `clear_my_shop_record`：POST /api/v5/clear_my_shop_record
 - `collect_spring_data`：POST /api/v5/collect_spring_data
 - `complete_book`：POST /api/v5/complete_book
@@ -327,8 +327,8 @@
 - `cron_add_jiubuff`：GET /api/v5/cron_add_jiubuff
 - `cron_gen_group_reward`：GET /api/v5/cron_gen_group_reward
 - `crontab_clear_board`：GET /api/cron/crontab_clear_board
-- `crontab_count_zhengji`：GET /api/v5/crontab_count_zhengji
-- `crontab_gen_exam_reward`：GET /api/v5/crontab_gen_exam_reward/{type}
+- `crontab_count_zhengji`：GET /api/cron/crontab_count_zhengji, GET /api/v5/crontab_count_zhengji
+- `crontab_gen_exam_reward`：GET /api/cron/crontab_gen_exam_reward/{type}, GET /api/v5/crontab_gen_exam_reward/{type}
 - `crontab_gen_menpai_reward`：GET /api/cron/crontab_gen_menpai_reward
 - `crontab_recycle_lands`：GET /api/cron/crontab_recycle_lands
 - `crontab_refresh_activity`：GET /api/cron/crontab_refresh_activity
@@ -355,7 +355,7 @@
 - `delete_user_point_rank`：GET /api/v5/delete_user_point_rank
 - `delete_youxia_upgradeCondition`：GET /api/v5/delete_youxia_upgradeCondition, POST /api/v5/delete_youxia_upgradeCondition
 - `detection_goods`：POST /api/v5/detection_goods
-- `dl_notify`：POST /api/service_android/dl_notify
+- `dl_notify`：GET /api/service_android/dl_notify, GET /api/service_android/dl_notify/{args...}
 - `do_lottery`：POST /api/v5/do_lottery
 - `do_mingren_lottery`：GET /api/v5/do_mingren_lottery/{times}
 - `do_mingwu_lottery`：GET /api/v5/do_mingwu_lottery/{times}
@@ -384,7 +384,7 @@
 - `expedite_fist_task`：POST /api/v5/expedite_fist_task
 - `expel_nian`：POST /api/v5/expel_nian
 - `extension_room`：POST /api/v5/extension_room
-- `fight`：POST /api/v5/fight
+- `fight`：POST /api/v5/fight, POST /api/v5/fight/{type}
 - `fight2`：POST /api/v5/fight2/{type}
 - `fight_process`：POST /api/v5/fight_process
 - `find_roommate`：POST /api/v5/find_roommate
@@ -569,7 +569,7 @@
 - `get_newdaily_lists`：POST /api/v5/get_newdaily_lists
 - `get_npc_list`：GET /api/v5/get_npc_list
 - `get_npc_store_list`：GET /api/v5/get_npc_store_list/{npc_id}
-- `get_order_id`：POST /api/v5/get_order_id/{type_id}
+- `get_order_id`：POST /api/service_ios/get_order_id, POST /api/v5/get_order_id/{type_id}
 - `get_other_skills`：POST /api/v5/get_other_skills
 - `get_out_fight_stage`：GET /api/v5/get_out_fight_stage
 - `get_partition_list`：GET /api/v5/get_partition_list
@@ -634,7 +634,7 @@
 - `get_talent_info`：POST /api/v5/get_talent_info
 - `get_talent_page_count`：POST /api/v5/get_talent_page_count
 - `get_task_info`：POST /api/v5/get_task_info
-- `get_task_list`：POST /api/v5/get_task_list
+- `get_task_list`：GET /api/v5/get_task_list, POST /api/v5/get_task_list
 - `get_teacherBuild_donateInfo`：POST /api/v5/get_teacherBuild_donateInfo
 - `get_teacherBuild_info`：POST /api/v5/get_teacherBuild_info
 - `get_teacherBuild_items`：POST /api/v5/get_teacherBuild_items
@@ -745,7 +745,7 @@
 - `move_home_land`：POST /api/v5/move_home_land
 - `new_real_auth`：POST /api/v5/new_real_auth
 - `new_real_query`：POST /api/v5/new_real_query
-- `open4399_notify`：POST /api/service_android/open4399_notify
+- `open4399_notify`：GET /api/service_android/open4399_notify, GET /api/service_android/open4399_notify/{args...}
 - `outgoing_ckitems`：POST /api/v5/outgoing_ckitems
 - `partition_clear`：GET /api/v5/partition_clear
 - `personal_boat_msg`：POST /api/v5/personal_boat_msg
@@ -769,7 +769,7 @@
 - `receive_spring_new_reward`：GET /api/v5/receive_spring_new_reward/{day}
 - `receive_yuanbao_plan_gift`：POST /api/v5/receive_yuanbao_plan_gift
 - `record_click_task`：POST /api/v5/record_click_task
-- `record_notify`：GET /api/v5/record_notify
+- `record_notify`：GET /api/service_android/record_notify, GET /api/v5/record_notify
 - `record_skill`：POST /api/v5/record_skill
 - `record_wished_data`：POST /api/v5/record_wished_data
 - `recoverXinShenValue`：POST /api/v5/recoverXinShenValue
@@ -789,7 +789,7 @@
 - `remove_yuanbao`：GET /api/v5/remove_yuanbao/{num}/{trans_id}
 - `rename_home`：POST /api/v5/rename_home
 - `replace_technique_feature`：POST /api/v5/replace_technique_feature
-- `report_ads_info`：POST /api/v5/report_ads_info
+- `report_ads_info`：POST /api/service_android/report_ads_info, POST /api/v5/report_ads_info
 - `report_cheat`：POST /api/v5/report_cheat
 - `report_fight_result`：POST /api/v5/report_fight_result
 - `report_fight_result2`：POST /api/v5/report_fight_result2
@@ -821,7 +821,7 @@
 - `set_fistFootShop_dailyCost`：POST /api/v5/set_fistFootShop_dailyCost
 - `set_login_yuandan_reward`：POST /api/v5/set_login_yuandan_reward
 - `set_product_mark`：POST /api/v5/set_product_mark
-- `set_sole_title`：GET /api/v5/set_sole_title
+- `set_sole_title`：GET /api/cron/set_sole_title, GET /api/v5/set_sole_title
 - `set_zhao_attr`：POST /api/v5/set_zhao_attr
 - `settle_overdue_dream`：POST /api/v5/settle_overdue_dream
 - `settle_overdue_fond_dream`：POST /api/v5/settle_overdue_fond_dream
@@ -996,7 +996,7 @@
 - `xiuLianFinish`：POST /api/v5/xiuLianFinish
 - `xiuLianStart`：POST /api/v5/xiuLianStart
 - `xiuLianUseXingGongSan`：POST /api/v5/xiuLianUseXingGongSan
-- `xs_check_login`：POST /api/v5/xs_check_login
+- `xs_check_login`：POST /api/service_android/xs_check_login, POST /api/v5/xs_check_login
 - `youxia_upgrade_condition`：POST /api/v5/youxia_upgrade_condition
 - `yyh_notify`：POST /api/service_android/yyh_notify
 - `zhao_practice`：POST /api/v5/zhao_practice

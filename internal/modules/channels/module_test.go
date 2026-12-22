@@ -20,26 +20,39 @@ func newTestServer(t *testing.T) *httptest.Server {
 
 func TestChannelNotificationsFailClosed(t *testing.T) {
 	server := newTestServer(t)
-	for _, path := range []string{
-		"/api/service_android/dl_notify",
-		"/api/service_android/open4399_notify",
-		"/api/service_android/yyh_notify",
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/service_android/dl_notify"},
+		{http.MethodGet, "/api/service_android/open4399_notify"},
+		{http.MethodPost, "/api/service_android/yyh_notify"},
 	} {
-		resp, err := server.Client().Post(server.URL+path+"?point=x&sign=y", "application/json", strings.NewReader(`{}`))
+		resp, err := server.Client().Do(mustRequest(t, tc.method, server.URL+tc.path+"?point=x&sign=y", strings.NewReader(`{}`)))
 		if err != nil {
-			t.Fatalf("POST %s: %v", path, err)
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
 		}
 		raw, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if strings.TrimSpace(string(raw)) != "1" {
-			t.Fatalf("%s = %q, want 1", path, raw)
+			t.Fatalf("%s = %q, want 1", tc.path, raw)
 		}
 	}
 }
 
+func mustRequest(t *testing.T, method, url string, body io.Reader) *http.Request {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return req
+}
+
 func TestXSLoginAndClientData(t *testing.T) {
 	server := newTestServer(t)
-	resp, err := server.Client().Post(server.URL+"/api/v5/xs_check_login", "application/json", strings.NewReader(`{}`))
+	resp, err := server.Client().Post(server.URL+"/api/service_android/xs_check_login", "application/json", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatalf("xs_check_login: %v", err)
 	}

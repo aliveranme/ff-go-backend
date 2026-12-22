@@ -17,8 +17,10 @@ import (
 var migrationsFS embed.FS
 
 const (
-	pathRecordNotify = "GET /api/v5/record_notify"
-	pathReportAds    = "POST /api/v5/report_ads_info"
+	pathRecordNotify   = "GET /api/service_android/record_notify"
+	pathReportAds      = "POST /api/service_android/report_ads_info"
+	pathRecordNotifyV5 = "GET /api/v5/record_notify"
+	pathReportAdsV5    = "POST /api/v5/report_ads_info"
 
 	maxBodyBytes = 64 << 10
 	maxTextField = 512
@@ -59,7 +61,9 @@ func (m *Module) Migrations() fs.FS {
 // record_notify/report_ads_info 放在 pass_check_api 免签名单里。
 func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathRecordNotify, m.handleRecordNotify)
+	mux.HandleFunc(pathRecordNotifyV5, m.handleRecordNotify)
 	mux.HandleFunc(pathReportAds, m.handleReportAds)
+	mux.HandleFunc(pathReportAdsV5, m.handleReportAds)
 }
 
 // OfficialPatterns 实现 module.Module。

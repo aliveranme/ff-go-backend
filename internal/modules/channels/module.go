@@ -14,12 +14,15 @@ import (
 )
 
 const (
-	pathDLNotify     = "POST /api/service_android/dl_notify"
-	path4399Notify   = "POST /api/service_android/open4399_notify"
-	pathYYHNotify    = "POST /api/service_android/yyh_notify"
-	pathXSLogin      = "POST /api/v5/xs_check_login"
-	pathMD5List      = "GET /api/service/get_md5_list"
-	pathClientDataID = "POST /api/v5/get_client_data_by_id"
+	pathDLNotify       = "GET /api/service_android/dl_notify"
+	pathDLNotifyArgs   = "GET /api/service_android/dl_notify/{args...}"
+	path4399Notify     = "GET /api/service_android/open4399_notify"
+	path4399NotifyArgs = "GET /api/service_android/open4399_notify/{args...}"
+	pathYYHNotify      = "POST /api/service_android/yyh_notify"
+	pathXSLogin        = "POST /api/service_android/xs_check_login"
+	pathXSLoginV5      = "POST /api/v5/xs_check_login"
+	pathMD5List        = "GET /api/service/get_md5_list"
+	pathClientDataID   = "POST /api/v5/get_client_data_by_id"
 )
 
 // Module 处理渠道回调与客户端静态数据查询。
@@ -42,16 +45,22 @@ func (m *Module) Migrations() fs.FS { return nil }
 // Register 实现 module.Module。
 func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathDLNotify, m.handleNotify("dl"))
+	mux.HandleFunc(pathDLNotifyArgs, m.handleNotify("dl"))
 	mux.HandleFunc(path4399Notify, m.handleNotify("4399"))
+	mux.HandleFunc(path4399NotifyArgs, m.handleNotify("4399"))
 	mux.HandleFunc(pathYYHNotify, m.handleNotify("yyh"))
 	mux.HandleFunc(pathXSLogin, m.handleXSLogin)
+	mux.HandleFunc(pathXSLoginV5, m.handleXSLogin)
 	mux.HandleFunc(pathMD5List, m.handleMD5List)
 	mux.HandleFunc(pathClientDataID, m.handleClientDataByID)
 }
 
 // OfficialPatterns 实现 module.Module。
 func (m *Module) OfficialPatterns() []string {
-	return []string{pathDLNotify, path4399Notify, pathYYHNotify, pathXSLogin, pathMD5List, pathClientDataID}
+	return []string{
+		pathDLNotify, path4399Notify, pathYYHNotify, pathXSLogin,
+		pathMD5List, pathClientDataID,
+	}
 }
 
 func (m *Module) handleNotify(channel string) http.HandlerFunc {

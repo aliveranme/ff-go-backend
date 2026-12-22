@@ -15,14 +15,15 @@ import (
 )
 
 // 官方路由 (routes.php:806-834, FightController 旧版) 与客户端
-// HttpManager.lua:584-649 的旧方法。官方 /fight/{type} 的类型改由
-// 请求体 type 传入, 其余路径保持一致。
+// HttpManager.lua:584-649 的旧方法。同时注册 /fight 与官方
+// /fight/{type}; 后者从路径取出 type 写入参数。
 const (
-	pathMessages = "GET /api/v5/get_fight_msg"
-	pathTimes    = "GET /api/v5/get_fight_times"
-	pathJoin     = "POST /api/v5/join_fight"
-	pathFight    = "POST /api/v5/fight"
-	pathReport   = "POST /api/v5/report_fight_result"
+	pathMessages   = "GET /api/v5/get_fight_msg"
+	pathTimes      = "GET /api/v5/get_fight_times"
+	pathJoin       = "POST /api/v5/join_fight"
+	pathFight      = "POST /api/v5/fight"
+	pathFightTyped = "POST /api/v5/fight/{type}"
+	pathReport     = "POST /api/v5/report_fight_result"
 )
 
 var officialPatterns = []string{
@@ -30,6 +31,7 @@ var officialPatterns = []string{
 	pathTimes,
 	pathJoin,
 	pathFight,
+	pathFightTyped,
 	pathReport,
 }
 
@@ -90,9 +92,11 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathJoin, m.endpoint(func(r *http.Request, _ map[string]any) (any, error) {
 		return m.service.Join(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}, true))
-	mux.HandleFunc(pathFight, m.endpoint(func(r *http.Request, p map[string]any) (any, error) {
+	fight := m.endpoint(func(r *http.Request, p map[string]any) (any, error) {
 		return m.service.Fight(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), intParam(p, "type"), p)
-	}, true))
+	}, true)
+	mux.HandleFunc(pathFight, fight)
+	mux.HandleFunc(pathFightTyped, fight)
 	mux.HandleFunc(pathReport, m.endpoint(func(r *http.Request, p map[string]any) (any, error) {
 		return m.service.Report(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}, true))

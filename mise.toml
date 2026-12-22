@@ -22,6 +22,10 @@ run = "go run ./cmd/ff-go-backend"
 description = "运行全部单元测试"
 run = "go test ./... -count=1"
 
+[tasks."test:takeover"]
+description = "真实组合根 + 加密协议的官方路由接管测试"
+run = "go test -race ./internal/integration -count=1"
+
 [tasks.test-race]
 description = "带竞态检测运行测试 (需要 C 工具链)"
 run = "go test ./... -race -count=1"
@@ -40,7 +44,7 @@ run = "go mod tidy"
 
 [tasks.check]
 description = "提交前检查: vet + test"
-depends = ["vet", "test"]
+depends = ["vet", "test", "test:takeover"]
 
 [tasks.clean]
 description = "清理构建产物"

@@ -76,10 +76,6 @@ func (m *Module) handleClearCanben(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if _, err := m.decodeBody(r); err != nil {
-		m.fail(w, r, err)
-		return
-	}
 	accountID, userID := officialapi.AccountID(r), officialapi.UserID(r)
 	if err := m.service.roles.Update(r.Context(), accountID, userID, func(role *roledata.Role) error {
 		root, _ := role.Doc[stateKey].(map[string]any)
@@ -103,10 +99,6 @@ func (m *Module) handleClearCanben(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleClearDevotePoint(w http.ResponseWriter, r *http.Request) {
 	if !m.devoteTestAllowed(r) {
 		http.NotFound(w, r)
-		return
-	}
-	if _, err := m.decodeBody(r); err != nil {
-		m.fail(w, r, err)
 		return
 	}
 	accountID, userID := officialapi.AccountID(r), officialapi.UserID(r)

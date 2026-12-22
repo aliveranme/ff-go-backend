@@ -21,6 +21,9 @@ const (
 	pathRefresh       = "GET /api/cron/crontab_refresh_activity"
 	pathUpdateVoucher = "GET /api/cron/update_voucher/{type}/{voucher}"
 	pathInherit       = "GET /api/cron/inherit_rollback"
+	pathCountZhengji  = "GET /api/cron/crontab_count_zhengji"
+	pathGenExamReward = "GET /api/cron/crontab_gen_exam_reward/{type}"
+	pathSoleTitle     = "GET /api/cron/set_sole_title"
 )
 
 // Module 提供定时任务入口。
@@ -56,11 +59,22 @@ func (m *Module) Register(mux *http.ServeMux) {
 		}
 		return 3, "用户存档存在"
 	}))
+	mux.HandleFunc(pathCountZhengji, m.handle("count_zhengji", func(*http.Request) (int, string) { return 0, "" }))
+	mux.HandleFunc(pathGenExamReward, m.handle("gen_exam_reward", func(r *http.Request) (int, string) {
+		if strings.TrimSpace(r.PathValue("type")) == "" {
+			return 1, "请求的参数为空"
+		}
+		return 0, ""
+	}))
+	mux.HandleFunc(pathSoleTitle, m.handle("set_sole_title", func(*http.Request) (int, string) { return 0, "" }))
 }
 
 // OfficialPatterns 实现 module.Module。
 func (m *Module) OfficialPatterns() []string {
-	return []string{pathClearBoard, pathMenpaiReward, pathRecycleLands, pathRefresh, pathUpdateVoucher, pathInherit}
+	return []string{
+		pathClearBoard, pathMenpaiReward, pathRecycleLands, pathRefresh,
+		pathUpdateVoucher, pathInherit, pathCountZhengji, pathGenExamReward, pathSoleTitle,
+	}
 }
 
 func (m *Module) handle(name string, fn func(*http.Request) (int, string)) http.HandlerFunc {

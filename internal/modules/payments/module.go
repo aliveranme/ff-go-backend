@@ -26,6 +26,7 @@ const (
 	pathUploadReceipt  = "POST /api/service_ios/upload_receipt"
 	pathUploadPayLog   = "POST /api/service_ios/upload_pay_log"
 	pathWarningReceipt = "POST /api/v5/test_warning_receipt"
+	pathIOSOrderID     = "POST /api/service_ios/get_order_id"
 
 	maxBody = 1 << 20
 	maxRows = 5000
@@ -86,6 +87,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathUploadReceipt, m.handleUploadReceipt)
 	mux.HandleFunc(pathUploadPayLog, m.handleUploadPayLog)
 	mux.HandleFunc(pathWarningReceipt, m.handleWarningReceipt)
+	mux.HandleFunc(pathIOSOrderID, m.handleIOSOrderID)
 	mux.HandleFunc(pathCheckApplePay, m.handleCheckApplePay)
 	mux.HandleFunc(pathCheckNotFinished, m.handleCheckNotFinished)
 	mux.HandleFunc(pathChongzhi, m.handleChongzhi)
@@ -102,7 +104,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 func (m *Module) OfficialPatterns() []string {
 	return []string{
 		pathApplePay, pathUpdateOrder, pathUpdateOrderAlt,
-		pathUploadReceipt, pathUploadPayLog, pathWarningReceipt,
+		pathUploadReceipt, pathUploadPayLog, pathWarningReceipt, pathIOSOrderID,
 		pathCheckApplePay, pathCheckNotFinished, pathChongzhi, pathMessage,
 		pathUpdateVersion, pathUpdateVersionAny,
 		pathWxOrderInfo, pathWxNotify, pathZfbOrder, pathZfbNotify,

@@ -267,8 +267,9 @@ Android 内核可直接执行该 ARM64 静态二进制；若要随 APK 分发，
 | `mise run build:android` | 交叉编译 Android/arm64 到 `bin/android/` |
 | `mise run run` | 本地运行 |
 | `mise run test` / `test-race` | 单元测试 / 竞态检测 |
+| `mise run test:takeover` | 真实组合根 + 加密协议的官方路由接管测试 |
 | `mise run vet` / `fmt` / `tidy` | 静态检查 / 格式化 / 依赖整理 |
-| `mise run check` | 提交前检查：vet + test |
+| `mise run check` | 提交前检查：vet + test + takeover |
 | `mise run clean` | 清理 `bin/` |
 
 Go 版本由 `mise.toml`、`mise.lock`（7 平台校验和）与 `go.mod` 三重固定为 1.27.5。

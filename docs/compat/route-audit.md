@@ -17,6 +17,9 @@
 | 跨包重复模式 | **0** |
 
 - 官方模式全部由 `internal/officialapi/routes_gen.go` 持有；业务模块只注册自己实现的子集。
+- 本表按**路径**统计，不能发现 method 抄错。`internal/app.App.OfficialCoverage` 改为按 method+pattern 判定；`internal/integration` 已逐条请求 769 条路由的 778 个 pattern，全部 HTTP 200 且无 fallback。
+- 接管证据与残余依赖见 `docs/compat/takeover-audit.md`。
+- 本轮据此修正 14 条方法/路径错配（渠道通知、广告上报、Devote 测试路由、fight/get_task_list 别名、cron 维护任务等）。
 - 官方 769 个 method+pattern（764 个名称）已全部有 Go 路由。
 - 仍有 20 个 Python-only 端点未实现，逐条判定见 `docs/compat/python-only-disposition.md`。
 - `POST /api/v5/upload_user_file_3|4|5[/{flag}[/{cheat}]]` 由 `saves` 用前缀辅助函数展开注册，

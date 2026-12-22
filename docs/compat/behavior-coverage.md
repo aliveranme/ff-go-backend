@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 802 条官方/客户端端点）
+## 已实现行为（约 806 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -22,7 +22,7 @@
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
 | 师门贡献测试 | 传承贡献/清残本/清请安 3 条 | 官方 DevoteController 测试路由；生产 uuid 门禁 |
 | 诊断/测试 | testAes/coupon/商品/支付结果/server_check/test_api/health/test_response/书集积分/错误上报/节日初始化 11 条 | 官方散落闭包；无数据源明确失败，健康检查可用 |
-| 定时任务 | clear_board/gen_menpai_reward/recycle_lands/refresh_activity/update_voucher/inherit_rollback 6 条 | 官方 CrontabController；本服无全局榜/跨服地皮，安全任务 no-op，回滚不伪造 |
+| 定时任务 | clear_board/gen_menpai_reward/recycle_lands/refresh_activity/update_voucher/inherit_rollback/count_zhengji/gen_exam_reward/set_sole_title 9 条 | 官方 CrontabController；本服无全局榜/跨服地皮，安全任务 no-op，回滚不伪造 |
 | 渠道/客户端数据 | DL/4399/YYH 通知、xs_check_login、get_md5_list、get_client_data_by_id 6 条 | 官方渠道控制器；无商户密钥/热更/客户端数据时明确失败，不伪造到账 |
 | 更新检查 | check_cdn/check_connect/check_update/generate_update_files 4 条 | 官方 Update/CheckUpdate；无热更包返回 newest/未配置；测试路由门禁 |
 | 分区迁移 | migrate_to_new_package/2 2 条 | 官方 PartitionController；本服无 email 主键，参数校验后按官方“邮箱不存在”失败 |
@@ -30,7 +30,7 @@
 | 账号状态 | get_account_state/view_account_info 2 条 | 官方路由指向的 LoginController 方法缺失; 本服返回账号/角色元数据 |
 | 安卓支付 | 微信/支付宝订单信息与异步回调 4 条 | 官方 Weixin/ZhifubaoPayController；无商户密钥不生成订单、不伪造成功；回调落事件表并拒绝 |
 | 支付消息 | check_apple_pay/check_not_finished/chongzhi/message/update_game_version 5 条 | 官方 MessageController；纯文本回调；无队列/外部验单不伪造发货 |
-| 苹果支付 | apple_pay/订单状态/回执/日志/测试回执 5 条 | 官方 ApplePayController2；无外部验单不发钱；FF_PAY_TEST_KEY 仅记录测试回执 |
+| 苹果支付 | apple_pay/get_order_id/订单状态/回执/日志/测试回执 6 条 | 官方 ApplePayController2；无外部验单不发钱；FF_PAY_TEST_KEY 仅记录测试回执 |
 | 答题测试 | test_delete_answer_data 1 条 | 官方 AnswerSystemController 测试路由；生产门禁；清答题进度 |
 | 香囊秘阁兑换 | exchange_award_to_sachet_new 1 条 | 官方 SachetAtticNew；顺序解锁/香囊钥匙/幂等发货 |
 | 面具旧客户端 | buy_mask_piece 1 条 | 官方 MaskController 旧别名；复用美誉购买 |

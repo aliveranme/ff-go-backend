@@ -69,11 +69,12 @@ import (
 
 // App 持有进程级资源与最终 HTTP handler。
 type App struct {
-	db       *sql.DB
-	handler  http.Handler
-	ledger   *wallet.Ledger
-	roleData *roledata.Service
-	dataVer  *dataver.Counter
+	db               *sql.DB
+	handler          http.Handler
+	ledger           *wallet.Ledger
+	roleData         *roledata.Service
+	dataVer          *dataver.Counter
+	officialPatterns map[string]struct{}
 }
 
 // New 打开 SQLite、执行所有模块的迁移并挂载路由。
@@ -288,7 +289,18 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	officialapi.InstallAll(mux, skip, proto, log)
 
-	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger(), roleData: roleData, dataVer: dataVer}, nil
+	patterns := make(map[string]struct{}, len(skip))
+	for pattern := range skip {
+		patterns[pattern] = struct{}{}
+	}
+	return &App{
+		db:               db,
+		handler:          web.NewHandler(log, mux),
+		ledger:           walletMod.Ledger(),
+		roleData:         roleData,
+		dataVer:          dataVer,
+		officialPatterns: patterns,
+	}, nil
 }
 
 // Handler 返回挂好中间件的 HTTP handler。
@@ -302,6 +314,44 @@ func (a *App) RoleData() *roledata.Service { return a.roleData }
 
 // DataVer 返回行为版本计数器。
 func (a *App) DataVer() *dataver.Counter { return a.dataVer }
+
+// OfficialCoverage 报告官方路由中有多少条已由业务模块接管。
+// 一条路由的所有展开 pattern 都存在才算实现，与 officialapi.Registry 判定一致。
+func (a *App) OfficialCoverage() (implemented, total int) {
+	if a == nil {
+		return 0, len(officialapi.Routes)
+	}
+	for _, route := range officialapi.Routes {
+		ok := len(route.Patterns) > 0
+		for _, pattern := range route.Patterns {
+			if _, exists := a.officialPatterns[officialapi.Key(route.Method, pattern)]; !exists {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			implemented++
+		}
+	}
+	return implemented, len(officialapi.Routes)
+}
+
+// MissingOfficialRoutes 返回仍未接管的官方 method+pattern。
+func (a *App) MissingOfficialRoutes() []string {
+	if a == nil {
+		return nil
+	}
+	var missing []string
+	for _, route := range officialapi.Routes {
+		for _, pattern := range route.Patterns {
+			key := officialapi.Key(route.Method, pattern)
+			if _, exists := a.officialPatterns[key]; !exists {
+				missing = append(missing, key)
+			}
+		}
+	}
+	return missing
+}
 
 // Close 释放数据库连接。
 func (a *App) Close() error { return closeDB(a.db) }

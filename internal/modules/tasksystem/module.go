@@ -21,10 +21,11 @@ import (
 
 // 官方路由 (docs/compat/official-routes.json): 路径逐条照抄路由表。
 //
-// 官方 get_task_list 声明为 GET; 客户端历史调用走 POST, 这里按客户端实际
-// 形态注册 POST, 并在 doc.go 里注明差异。
+// 官方 get_task_list 声明为 GET; 客户端历史调用走 POST。这里同时注册
+// GET (官方路由) 与 POST (历史客户端), 两条路径共享同一处理器。
 const (
 	pathTaskList         = "POST /api/v5/get_task_list"
+	pathTaskListGet      = "GET /api/v5/get_task_list"
 	pathTrainingPoint    = "POST /api/v5/add_training_task_point"
 	pathTrainingReward   = "POST /api/v5/get_training_task_reward"
 	pathTrainingRefresh  = "POST /api/v5/refresh_training_task_list"
@@ -125,6 +126,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 		return
 	}
 	mux.HandleFunc(pathTaskList, m.endpoint(m.handleTaskList))
+	mux.HandleFunc(pathTaskListGet, m.endpoint(m.handleTaskList))
 	mux.HandleFunc(pathTrainingPoint, m.endpoint(m.handleTrainingPoint))
 	mux.HandleFunc(pathTrainingReward, m.endpoint(m.handleTrainingReward))
 	mux.HandleFunc(pathTrainingRefresh, m.endpoint(m.handleTrainingRefresh))
@@ -136,6 +138,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 func (m *Module) OfficialPatterns() []string {
 	return []string{
 		pathTaskList,
+		pathTaskListGet,
 		pathTrainingPoint,
 		pathTrainingReward,
 		pathTrainingRefresh,

@@ -195,6 +195,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathDevotePoint, m.handleDevotePoint)
 	mux.HandleFunc("POST "+pathAddDevote, m.handleAddDevotePoint)
 	mux.HandleFunc("POST "+pathSettleDevote, m.handleSettleDevote)
+	mux.HandleFunc("GET "+pathChuanchengDevote, m.handleChuanchengDevote)
+	mux.HandleFunc("GET "+pathClearCanben, m.handleClearCanben)
+	mux.HandleFunc("GET "+pathClearDevote, m.handleClearDevotePoint)
 	mux.HandleFunc("POST "+pathChuanchengDevote, m.handleChuanchengDevote)
 	mux.HandleFunc("POST "+pathClearCanben, m.handleClearCanben)
 	mux.HandleFunc("POST "+pathClearDevote, m.handleClearDevotePoint)
@@ -261,9 +264,9 @@ func (m *Module) OfficialPatterns() []string {
 		"GET " + pathDevotePoint,
 		"POST " + pathAddDevote,
 		"POST " + pathSettleDevote,
-		"POST " + pathChuanchengDevote,
-		"POST " + pathClearCanben,
-		"POST " + pathClearDevote,
+		"GET " + pathChuanchengDevote,
+		"GET " + pathClearCanben,
+		"GET " + pathClearDevote,
 		"POST " + pathSectMeritStore,
 		"POST " + pathBuyMeritGoods,
 		"POST " + pathMeritClaim,
