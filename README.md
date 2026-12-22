@@ -53,6 +53,8 @@ flowchart LR
 | `biwu` | 论剑榜单/战报/报名/战斗/观战 17 条 | 官方 FightController2 规则 |
 | `groupfight` | 组队战入房/战斗/增益/积分/奖励/晋级 11 条 | 官方 GroupFightController 规则 |
 | `worldmap` | 用户地图/房间/副本/房产/地皮/家园开关 9 条 | 官方 MapController，状态 `_map` |
+| `intelligence` | 情报读取/上传/购买/技法/阅读 7 条 | 官方 IntelligenceSystemController，状态 `_intelligence` |
+| `common` | 幸运盒/副本配置/奖励/消费信息 7 条 | 官方 CommonController，内部路由门禁 |
 | `dreamworld` | 梦境/南柯 13 条 | 官方 DreamController，角色档 |
 | `savetransfer` | 存档导出/导入/列表/删除 4 条 | 本地扩展，SQLite 快照 zip |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
@@ -119,6 +121,8 @@ internal/
 │   ├── biwu/                  论剑/比武
 │   ├── groupfight/            组队战
 │   ├── worldmap/              世界地图
+│   ├── intelligence/          情报系统
+│   ├── common/                通用散落接口
 │   ├── dreamworld/            梦境/南柯
 │   ├── savetransfer/          存档备份
 │   ├── social/               社交/师门建设

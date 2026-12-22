@@ -16,6 +16,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
 	"aliveranme.io/ff-go-backend/internal/modules/biwu"
 	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
+	"aliveranme.io/ff-go-backend/internal/modules/common"
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
 	"aliveranme.io/ff-go-backend/internal/modules/dreamworld"
@@ -27,6 +28,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/groupfight"
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
 	"aliveranme.io/ff-go-backend/internal/modules/inheritskin"
+	"aliveranme.io/ff-go-backend/internal/modules/intelligence"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/mapshop"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
@@ -157,6 +159,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
+	commonMod, err := common.New(roleData, dataVer, walletMod.Ledger(), proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing common: %w", err)
+	}
+	intelligenceMod, err := intelligence.New(roleData, walletMod.Ledger(), dataVer, proto, log, intelligence.WithProduction(cfg.IsProduction()))
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing intelligence: %w", err)
+	}
 	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing groupfight: %w", err)
@@ -185,6 +195,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		gmMod,
 		mapShopMod,
 		groupFightMod,
+		intelligenceMod,
+		commonMod,
 		worldMapMod,
 		miscExtraMod,
 		economyMod,
