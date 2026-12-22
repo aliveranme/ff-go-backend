@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 595 条官方端点）
+## 已实现行为（约 612 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -15,6 +15,8 @@
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
+| 梦境/南柯 | 梦呓商品/购买/楼层/结算/角色上传/事件/南柯奖励 13 条 | 官方 DreamController；角色档；dataVer；8 个 race 测试 |
+| 存档导出/导入 | 导出/列表/导入/删除 4 条 | 本地扩展（官方无路由），Python v2 语义；SQLite 账号/角色快照；10 个 race 测试 |
 | 论剑/比武 | 榜单/战报/次数/元宝/奖励/报名/战斗/上报/观战/卡片/记录/离场 17 条 | 官方 FightController2 规则；角色档；dataVer；9 个 race 测试 |
 | 挑战副本 | 奇遇/进入/确认消耗/完成/领奖/查验/取消/重进 8 条 | 官方 ChallengeDungeon 状态机；角色档；dataVer |
 | 自创武学 | 书库/创招/完成/学习/删除/颜色/描述系列/技能名后缀/成功率/属性设置 13 条 | 官方 SelfcreatedController；角色档 + 钱包；幂等回放 |

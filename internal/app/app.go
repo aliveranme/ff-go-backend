@@ -18,6 +18,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
+	"aliveranme.io/ff-go-backend/internal/modules/dreamworld"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/festival"
 	"aliveranme.io/ff-go-backend/internal/modules/fist"
@@ -34,6 +35,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/savetransfer"
 	"aliveranme.io/ff-go-backend/internal/modules/selfskill"
 	"aliveranme.io/ff-go-backend/internal/modules/shenbing"
 	"aliveranme.io/ff-go-backend/internal/modules/shop"
@@ -115,6 +117,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing biwu: %w", err)
 	}
+	dreamWorldMod, err := dreamworld.New(roleData, economyMod.Service(), dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing dreamworld: %w", err)
+	}
 	challengeMapMod, err := challengemap.New(roleData, economyMod.Service(), dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing challengemap: %w", err)
@@ -147,6 +153,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
 	mapShopMod := mapshop.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	saveTransferMod, err := savetransfer.New(db, cfg.DataDir, dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing savetransfer: %w", err)
+	}
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
@@ -170,6 +180,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		recycleMod,
 		selfskillMod,
 		challengeMapMod,
+		dreamWorldMod,
 		biwuMod,
 		shenbingMod,
 		zhenpingeMod,
@@ -179,6 +190,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		miscMod,
 		contentfillMod,
 		inheritskinMod,
+		saveTransferMod,
 		telemetry.New(proto, log),
 	}
 	if proto != nil {

@@ -50,6 +50,8 @@ flowchart LR
 | `selfskill` | 自创武学书库/创招/解锁 13 条 | 官方 SelfcreatedController 规则 |
 | `challengemap` | 挑战副本/奇遇 8 条 | 官方状态机，角色档 |
 | `biwu` | 论剑榜单/战报/报名/战斗/观战 17 条 | 官方 FightController2 规则 |
+| `dreamworld` | 梦境/南柯 13 条 | 官方 DreamController，角色档 |
+| `savetransfer` | 存档导出/导入/列表/删除 4 条 | 本地扩展，SQLite 快照 zip |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
 | `recycle` | 画影楼面具回收 2 条 | 状态在角色档 |
 | `archive` | 5 槽列表/切档/登录/设备登录/分区/清理 共 21 条 | `archive_*` + 复用 `accounts/account_roles/account_slots` |
@@ -77,7 +79,7 @@ flowchart LR
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 595 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 612 条官方/客户端行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
@@ -112,6 +114,8 @@ internal/
 │   ├── selfskill/            自创武学
 │   ├── challengemap/          挑战副本/奇遇
 │   ├── biwu/                  论剑/比武
+│   ├── dreamworld/            梦境/南柯
+│   ├── savetransfer/          存档备份
 │   ├── social/               社交/师门建设
 │   ├── notice/               公告/帮助
 │   ├── recycle/              画影楼物品回收
