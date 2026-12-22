@@ -92,6 +92,80 @@ func (s *Store) SetActiveRole(ctx context.Context, accountID string, userID int6
 	return nil
 }
 
+// RoleName 返回角色元数据里的名字。
+func (s *Store) RoleName(ctx context.Context, userID int64) (string, error) {
+	var name string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT name FROM account_roles WHERE userid = ?`, userID,
+	).Scan(&name)
+	switch {
+	case err == nil:
+		return name, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return "", ErrRoleNotFound
+	default:
+		return "", fmt.Errorf("account: querying role name %d: %w", userID, err)
+	}
+}
+
+// SetRoleName 覆盖角色元数据里的名字 (用于改名失败回滚)。
+func (s *Store) SetRoleName(ctx context.Context, userID int64, name string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE account_roles SET name = ?, updated_at_ms = ? WHERE userid = ?`,
+		name, time.Now().UnixMilli(), userID,
+	)
+	if err != nil {
+		return fmt.Errorf("account: setting role name %d: %w", userID, err)
+	}
+	return nil
+}
+
+// StoredRoleNameTaken 检查存档正文里的 name 是否已被其它角色使用。
+//
+// 官方查的是 tbl_user.name (覆盖所有角色); 本服角色正文在 saves,
+// account_roles.name 只覆盖建号/改过名的那部分, 所以改名时补扫一次
+// role_saves.document。文档可能是裸对象或 [角色, ...尾巴] 数组。
+func (s *Store) StoredRoleNameTaken(ctx context.Context, userID int64, name string) (bool, error) {
+	var taken int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM role_saves
+			WHERE userid <> ? AND json_valid(document)
+			  AND (
+			      json_extract(document, '$.name') = ?
+			      OR (json_type(document) = 'array'
+			          AND json_extract(document, '$[0].name') = ?)
+			  )
+		)`, userID, name, name).Scan(&taken)
+	if err != nil {
+		return false, fmt.Errorf("account: scanning stored role names: %w", err)
+	}
+	return taken != 0, nil
+}
+
+// ClaimRoleName 仅当名字未被其它角色占用时写入, 返回是否抢到。
+// 单条 UPDATE + NOT EXISTS 让"查重"和"改名"在同一次写入里完成,
+// 避免两个请求同时通过查重。
+func (s *Store) ClaimRoleName(ctx context.Context, userID int64, name string) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE account_roles SET name = ?, updated_at_ms = ?
+		 WHERE userid = ?
+		   AND NOT EXISTS (
+		       SELECT 1 FROM account_roles other
+		       WHERE other.name = ? AND other.userid <> ?
+		   )`,
+		name, time.Now().UnixMilli(), userID, name, userID,
+	)
+	if err != nil {
+		return false, fmt.Errorf("account: claiming role name %d: %w", userID, err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("account: reading name claim result: %w", err)
+	}
+	return affected > 0, nil
+}
+
 // ActiveRole 返回账号当前角色；没有则 0。
 func (s *Store) ActiveRole(ctx context.Context, accountID string) (int64, error) {
 	var userID int64

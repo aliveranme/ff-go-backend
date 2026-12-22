@@ -3,12 +3,12 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 642 条官方/客户端端点）
+## 已实现行为（约 663 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
 | 握手/更新 | `get_game_config`、`exchange_publickey`、`get_version_info`、`get_uuid`、`update_uuid`、`get_time`、`get_token`、`get_partition_list2` | JHHU02/FZJH03、签名、会话密钥持久化 |
-| 账号 | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | 建号/建角色/-3 带档恢复/登录数据/渠道开关 |
+| 账号 | 账号/角色/用户信息/实名/改名/钱包/日志 15 条 | 建号/建角色/-3 带档恢复/登录数据/渠道开关；实名只存掩码；支付无通道不伪造 |
 | 存档 | `upload_user_file_3/4/5`、`download_user_file_2` | `primeryKey` 轮换、双层加密、隔离通道、5 槽、v1/v2 备份包 |
 | 经济 | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、`view_currency_by_type`、`update_currency_by_type`、`add_currency_number`、`add_currency_by_type` | roledata 原子更新；yuanbao 账本双写；addType 幂等 |
 | 邮件 | `get_email_info`、`read_email`、`get_email_reward`、`get_email_rewards_list`、`delete_email`、`delete_processed_emails`、`get_all_email_rewards` | 专用邮件表；领取幂等/失败回滚 |

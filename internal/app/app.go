@@ -24,6 +24,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/fist"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/gm"
+	"aliveranme.io/ff-go-backend/internal/modules/groupfight"
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
 	"aliveranme.io/ff-go-backend/internal/modules/inheritskin"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
@@ -102,10 +103,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 
 	walletMod := wallet.New(db)
 	savesMod := saves.New(db, proto, log)
-	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log)
 	roleData := roledata.New(savesMod.Store())
 	dataVer := dataver.New(1)
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
+	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log,
+		account.WithServices(roleData, economyMod.Service(), dataVer))
 	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log)
 	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log, fist.WithDataVer(dataVer))
 	if err != nil {
@@ -153,6 +155,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
+	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing groupfight: %w", err)
+	}
 	mapShopMod := mapshop.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	miscExtraMod, err := miscextra.New(roleData, economyMod.Service(), dataVer, walletMod.Ledger(), proto, log)
 	if err != nil {
@@ -176,6 +182,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		dailyMod,
 		gmMod,
 		mapShopMod,
+		groupFightMod,
 		miscExtraMod,
 		economyMod,
 		shopMod,

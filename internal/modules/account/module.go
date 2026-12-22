@@ -6,10 +6,15 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
+	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
+	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
@@ -18,24 +23,67 @@ var migrationsFS embed.FS
 
 // Module 负责官方账号/角色元数据与登录数据总契约。
 type Module struct {
-	store  *Store
-	saves  *saves.Store
-	wallet *wallet.Ledger
-	resp   officialapi.Responder
-	proto  *protocol.Store
-	log    *slog.Logger
+	store    *Store
+	saves    *saves.Store
+	wallet   *wallet.Ledger
+	roles    *roledata.Service
+	eco      *economy.Service
+	versions *dataver.Counter
+	resp     officialapi.Responder
+	proto    *protocol.Store
+	log      *slog.Logger
+
+	// now 可在测试里固定, 影响实名年龄与状态时间戳。
+	now func() time.Time
+
+	// payTestKey 是本地联调用的支付商品键。官方 checkPaySign 只做渠道订单
+	// 校验; 本服没有 IAP 通道, 只有显式配置了这个键才回成功 (且不发任何
+	// 货币/商品), 其余一律按官方失败信封拒绝。
+	payTestKey string
+}
+
+// payTestKeyEnv 是本地支付联调键的配置入口。
+const payTestKeyEnv = "FF_ACCOUNT_PAY_TEST_KEY"
+
+// Option 调整账号模块的共享依赖，便于组合根复用同一套角色/经济版本计数器。
+type Option func(*Module)
+
+// WithServices injects the composition root's shared role, economy and dataVer
+// services; without it the module keeps self-contained test defaults.
+func WithServices(roles *roledata.Service, eco *economy.Service, versions *dataver.Counter) Option {
+	return func(m *Module) {
+		if roles != nil {
+			m.roles = roles
+		}
+		if eco != nil {
+			m.eco = eco
+		}
+		if versions != nil {
+			m.versions = versions
+		}
+	}
 }
 
 // New 构造账号模块。
-func New(db *sql.DB, savesStore *saves.Store, ledger *wallet.Ledger, proto *protocol.Store, log *slog.Logger) *Module {
-	return &Module{
-		store:  NewStore(db),
-		saves:  savesStore,
-		wallet: ledger,
-		resp:   officialapi.NewResponder(proto, log),
-		proto:  proto,
-		log:    log,
+func New(db *sql.DB, savesStore *saves.Store, ledger *wallet.Ledger, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
+	roles := roledata.New(savesStore)
+	m := &Module{
+		store:      NewStore(db),
+		saves:      savesStore,
+		wallet:     ledger,
+		roles:      roles,
+		eco:        economy.NewService(roles, ledger),
+		versions:   dataver.New(1),
+		resp:       officialapi.NewResponder(proto, log),
+		proto:      proto,
+		log:        log,
+		now:        time.Now,
+		payTestKey: os.Getenv(payTestKeyEnv),
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
 }
 
 // Name 实现 module.Module。
@@ -60,6 +108,17 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v5/get_game_user_info_2", m.handleGameUserInfo)
 	mux.HandleFunc("GET /api/v5/getWebConfig", m.handleWebConfig)
 	mux.HandleFunc("POST /api/v5/report_cheat", m.handleReportCheat)
+
+	mux.HandleFunc("POST /api/v5/check_pay_sign", m.handleCheckPaySign)
+	mux.HandleFunc("GET /api/v5/delete_login_yuanbao_cache", m.handleDeleteLoginYuanbaoCache)
+	mux.HandleFunc("POST /api/v5/get_game_user_info", m.handleGameUserInfoLegacy)
+	mux.HandleFunc("GET /api/v5/get_yuanbao", m.handleGetYuanbao)
+	mux.HandleFunc("GET /api/v5/is_changed_name", m.handleIsChangedName)
+	mux.HandleFunc("POST /api/v5/new_real_auth", m.handleNewRealNameAuth)
+	mux.HandleFunc("POST /api/v5/new_real_query", m.handleNewQueryRealName)
+	mux.HandleFunc("POST /api/v5/report_real_loginout", m.handleReportRealLoginout)
+	mux.HandleFunc("POST /api/v5/update_username", m.handleUpdateUsername)
+	mux.HandleFunc("POST /api/v5/upload_attr_log", m.handleUploadAttrLog)
 }
 
 // OfficialPatterns 告知官方路由 fallback 这些端点已实现。
@@ -70,5 +129,15 @@ func (m *Module) OfficialPatterns() []string {
 		"POST /api/v5/get_game_user_info_2",
 		"GET /api/v5/getWebConfig",
 		"POST /api/v5/report_cheat",
+		"POST /api/v5/check_pay_sign",
+		"GET /api/v5/delete_login_yuanbao_cache",
+		"POST /api/v5/get_game_user_info",
+		"GET /api/v5/get_yuanbao",
+		"GET /api/v5/is_changed_name",
+		"POST /api/v5/new_real_auth",
+		"POST /api/v5/new_real_query",
+		"POST /api/v5/report_real_loginout",
+		"POST /api/v5/update_username",
+		"POST /api/v5/upload_attr_log",
 	}
 }

@@ -30,7 +30,7 @@ flowchart LR
 | --- | --- | --- |
 | `officialapi` | 官方 769 条路由表、Registry、统一 `Responder`、未实现端点显式 fallback | 无 |
 | `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
-| `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
+| `account` | 账号/用户信息/实名/改名/钱包/日志 15 条 | `accounts`、`account_roles`、角色档 |
 | `economy` | 物品/货币 19 条：计数/映射/缓存、币种、useItem、商品使用、背包升级、仓库存取、兑换 | 复用 `role_saves` + `wallet_transactions` |
 | `shop` | 商城/黑市/游商/NPC/门派兑换/储物箱/历史 共 55 条 | `shop_purchases` + 内嵌官方货架快照 |
 | `fist` | 拳脚任务/天赋页/心身/技巧心得/练功体力 29 条 | 状态在角色档 `_fist` |
@@ -51,6 +51,7 @@ flowchart LR
 | `selfskill` | 自创武学书库/创招/解锁 13 条 | 官方 SelfcreatedController 规则 |
 | `challengemap` | 挑战副本/奇遇 8 条 | 官方状态机，角色档 |
 | `biwu` | 论剑榜单/战报/报名/战斗/观战 17 条 | 官方 FightController2 规则 |
+| `groupfight` | 组队战入房/战斗/增益/积分/奖励/晋级 11 条 | 官方 GroupFightController 规则 |
 | `dreamworld` | 梦境/南柯 13 条 | 官方 DreamController，角色档 |
 | `savetransfer` | 存档导出/导入/列表/删除 4 条 | 本地扩展，SQLite 快照 zip |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
@@ -115,6 +116,7 @@ internal/
 │   ├── selfskill/            自创武学
 │   ├── challengemap/          挑战副本/奇遇
 │   ├── biwu/                  论剑/比武
+│   ├── groupfight/            组队战
 │   ├── dreamworld/            梦境/南柯
 │   ├── savetransfer/          存档备份
 │   ├── social/               社交/师门建设
