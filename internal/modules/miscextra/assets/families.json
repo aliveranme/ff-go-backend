@@ -1,0 +1,124 @@
+{
+ "families": [
+  {
+   "id": "baituoshan",
+   "name": "鸩羽山"
+  },
+  {
+   "id": "dali",
+   "name": "天龙寺"
+  },
+  {
+   "id": "emei",
+   "name": "峨眉派"
+  },
+  {
+   "id": "gaibang",
+   "name": "丐帮"
+  },
+  {
+   "id": "guanfu",
+   "name": "官府"
+  },
+  {
+   "id": "gumu",
+   "name": "问情宫"
+  },
+  {
+   "id": "haijing",
+   "name": "海鲸帮"
+  },
+  {
+   "id": "huashan",
+   "name": "华山"
+  },
+  {
+   "id": "jinqianbang",
+   "name": "财神帮"
+  },
+  {
+   "id": "kongtong",
+   "name": "崆峒派"
+  },
+  {
+   "id": "kunlun",
+   "name": "昆仑派"
+  },
+  {
+   "id": "luoyue",
+   "name": "落月山庄"
+  },
+  {
+   "id": "mingjiao",
+   "name": "明教"
+  },
+  {
+   "id": "mizong",
+   "name": "雪山寺"
+  },
+  {
+   "id": "murong",
+   "name": "燕氏皇族"
+  },
+  {
+   "id": "quanzhen",
+   "name": "全真教"
+  },
+  {
+   "id": "riyueshenjiao",
+   "name": "拜日教"
+  },
+  {
+   "id": "seclusion",
+   "name": "归隐"
+  },
+  {
+   "id": "shaolin",
+   "name": "少林派"
+  },
+  {
+   "id": "tangmen",
+   "name": "唐门"
+  },
+  {
+   "id": "taohuadao",
+   "name": "蓬莱岛"
+  },
+  {
+   "id": "tianjingmen",
+   "name": "天竞门"
+  },
+  {
+   "id": "tianshan",
+   "name": "虚渺宫"
+  },
+  {
+   "id": "tiezhang",
+   "name": "伏龙山"
+  },
+  {
+   "id": "wudang",
+   "name": "武当派"
+  },
+  {
+   "id": "wudu",
+   "name": "万灵谷"
+  },
+  {
+   "id": "xingxiu",
+   "name": "天狼教"
+  },
+  {
+   "id": "yongyelou",
+   "name": "永夜楼"
+  },
+  {
+   "id": "youming",
+   "name": "幽冥教"
+  },
+  {
+   "id": "youxia",
+   "name": "散人"
+  }
+ ]
+}

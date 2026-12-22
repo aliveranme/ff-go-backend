@@ -1,0 +1,166 @@
+{
+ "giftList": [
+  {
+   "giftId": 1,
+   "giftName": "福利礼包",
+   "giftIcon": "Image/UI/StoreUI/xiangzi1.png",
+   "giftType": 1,
+   "ridList": [
+    1001,
+    1002,
+    1003,
+    1004
+   ]
+  },
+  {
+   "giftId": 2,
+   "giftName": "幸运礼包",
+   "giftIcon": "Image/UI/StoreUI/xiangzi1.png",
+   "giftType": 2,
+   "ridList": [
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011
+   ]
+  }
+ ],
+ "goodsList": {
+  "1001": {
+   "goodsId": "300006",
+   "num": 1,
+   "weight": 0
+  },
+  "1002": {
+   "goodsId": "400005",
+   "num": 200,
+   "weight": 0
+  },
+  "1003": {
+   "goodsId": "400017",
+   "num": 40,
+   "weight": 0
+  },
+  "1004": {
+   "goodsId": "300004",
+   "num": 1,
+   "weight": 0
+  },
+  "2001": {
+   "goodsId": "300530",
+   "num": 1,
+   "weight": 450
+  },
+  "2002": {
+   "goodsId": "200013",
+   "num": 1,
+   "weight": 450
+  },
+  "2003": {
+   "goodsId": "200014",
+   "num": 1,
+   "weight": 450
+  },
+  "2004": {
+   "goodsId": "200015",
+   "num": 1,
+   "weight": 450
+  },
+  "2005": {
+   "goodsId": "200016",
+   "num": 1,
+   "weight": 900
+  },
+  "2006": {
+   "goodsId": "300035",
+   "num": 1,
+   "weight": 500
+  },
+  "2007": {
+   "goodsId": "200020",
+   "num": 2,
+   "weight": 900
+  },
+  "2008": {
+   "goodsId": "200018",
+   "num": 2,
+   "weight": 700
+  },
+  "2009": {
+   "goodsId": "200019",
+   "num": 2,
+   "weight": 700
+  },
+  "2010": {
+   "goodsId": "300036",
+   "num": 2,
+   "weight": 700
+  },
+  "2011": {
+   "goodsId": "300014",
+   "num": 1,
+   "weight": 400
+  }
+ },
+ "tiers": [
+  {
+   "id": 1,
+   "needMoney": 6,
+   "gift": [
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "id": 2,
+   "needMoney": 30,
+   "gift": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "id": 3,
+   "needMoney": 60,
+   "gift": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "id": 4,
+   "needMoney": 90,
+   "gift": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  }
+ ]
+}

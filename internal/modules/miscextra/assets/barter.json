@@ -1,0 +1,657 @@
+{
+ "shelves": [
+  {
+   "id": "2400",
+   "purchaseCount": 1,
+   "shopList": [
+    100,
+    110,
+    200,
+    210,
+    300,
+    310
+   ]
+  },
+  {
+   "id": "2401",
+   "purchaseCount": 2,
+   "shopList": [
+    100,
+    110,
+    200,
+    210,
+    300,
+    310
+   ]
+  },
+  {
+   "id": "2402",
+   "purchaseCount": 2,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    200,
+    210,
+    211,
+    220,
+    300,
+    310,
+    311,
+    320
+   ]
+  },
+  {
+   "id": "2403",
+   "purchaseCount": 3,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    200,
+    210,
+    211,
+    220,
+    300,
+    310,
+    311,
+    320
+   ]
+  },
+  {
+   "id": "2404",
+   "purchaseCount": 3,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    200,
+    210,
+    211,
+    220,
+    230,
+    300,
+    310,
+    311,
+    320,
+    330
+   ]
+  },
+  {
+   "id": "2405",
+   "purchaseCount": 4,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    200,
+    210,
+    211,
+    220,
+    230,
+    300,
+    310,
+    311,
+    320,
+    330
+   ]
+  },
+  {
+   "id": "2406",
+   "purchaseCount": 4,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    131,
+    200,
+    210,
+    211,
+    220,
+    230,
+    231,
+    300,
+    310,
+    311,
+    320,
+    330,
+    331
+   ]
+  },
+  {
+   "id": "2407",
+   "purchaseCount": 5,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    131,
+    200,
+    210,
+    211,
+    220,
+    230,
+    231,
+    300,
+    310,
+    311,
+    320,
+    330,
+    331
+   ]
+  },
+  {
+   "id": "2408",
+   "purchaseCount": 6,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    131,
+    200,
+    210,
+    211,
+    220,
+    230,
+    231,
+    300,
+    310,
+    311,
+    320,
+    330,
+    331
+   ]
+  },
+  {
+   "id": "2409",
+   "purchaseCount": 7,
+   "shopList": [
+    100,
+    110,
+    111,
+    120,
+    130,
+    131,
+    200,
+    210,
+    211,
+    220,
+    230,
+    231,
+    300,
+    310,
+    311,
+    320,
+    330,
+    331
+   ]
+  }
+ ],
+ "commodities": [
+  {
+   "commodity": 100,
+   "titleText": "缴纳少量三合土",
+   "contentText": "可缴纳三合土5个，同时提升10点资历。",
+   "unlockText": "",
+   "unlockCondition": [],
+   "consList": [
+    [
+     "bmaterials1",
+     5
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ]
+   ]
+  },
+  {
+   "commodity": 110,
+   "titleText": "缴纳一堆三合土（一）",
+   "contentText": "可缴纳三合土10个，同时提升10点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials1",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 111,
+   "titleText": "缴纳一堆三合土（二）",
+   "contentText": "可缴纳三合土10个，同时提升20点资历。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials1",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ]
+   ]
+  },
+  {
+   "commodity": 120,
+   "titleText": "缴纳一堆半三合土",
+   "contentText": "可缴纳三合土15个，同时提升20点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials1",
+     15
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 130,
+   "titleText": "缴纳两堆三合土（一）",
+   "contentText": "可缴纳三合土20个，同时提升20点资历，16点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials1",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     16
+    ]
+   ]
+  },
+  {
+   "commodity": 131,
+   "titleText": "缴纳两堆三合土（二）",
+   "contentText": "可缴纳三合土20个，同时提升40点资历。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials1",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     40
+    ]
+   ]
+  },
+  {
+   "commodity": 200,
+   "titleText": "缴纳少量青石砖",
+   "contentText": "可缴纳青石砖5个，同时提升10点资历。",
+   "unlockText": "",
+   "unlockCondition": [],
+   "consList": [
+    [
+     "bmaterials2",
+     5
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ]
+   ]
+  },
+  {
+   "commodity": 210,
+   "titleText": "缴纳一堆青石砖（一）",
+   "contentText": "可缴纳青石砖10个，同时提升10点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials2",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 211,
+   "titleText": "缴纳一堆青石砖（二）",
+   "contentText": "可缴纳青石砖10个，同时提升20点资历。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials2",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ]
+   ]
+  },
+  {
+   "commodity": 220,
+   "titleText": "缴纳一堆半青石砖",
+   "contentText": "可缴纳青石砖15个，同时提升20点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials2",
+     15
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 230,
+   "titleText": "缴纳两堆青石砖（一）",
+   "contentText": "可缴纳青石砖20个，同时提升20点资历，16点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials2",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     16
+    ]
+   ]
+  },
+  {
+   "commodity": 231,
+   "titleText": "缴纳两堆青石砖（二）",
+   "contentText": "可缴纳青石砖20个，同时提升40点资历。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials2",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     40
+    ]
+   ]
+  },
+  {
+   "commodity": 300,
+   "titleText": "缴纳少量楠木",
+   "contentText": "可缴纳楠木5个，同时提升10点资历。",
+   "unlockText": "",
+   "unlockCondition": [],
+   "consList": [
+    [
+     "bmaterials3",
+     5
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ]
+   ]
+  },
+  {
+   "commodity": 310,
+   "titleText": "缴纳一堆楠木（一）",
+   "contentText": "可缴纳楠木10个，同时提升10点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials3",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     10
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 311,
+   "titleText": "缴纳一堆楠木（二）",
+   "contentText": "可缴纳楠木10个，同时提升20点资历。",
+   "unlockText": "缴纳需要师门名衔3",
+   "unlockCondition": [
+    [
+     "classlevel",
+     3
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials3",
+     10
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ]
+   ]
+  },
+  {
+   "commodity": 320,
+   "titleText": "缴纳一堆半楠木",
+   "contentText": "可缴纳楠木15个，同时提升20点资历，8点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials3",
+     15
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     8
+    ]
+   ]
+  },
+  {
+   "commodity": 330,
+   "titleText": "缴纳两堆楠木（一）",
+   "contentText": "可缴纳楠木20个，同时提升20点资历，16点佳绩。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials3",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     20
+    ],
+    [
+     "donate",
+     16
+    ]
+   ]
+  },
+  {
+   "commodity": 331,
+   "titleText": "缴纳两堆楠木（二）",
+   "contentText": "可缴纳楠木20个，同时提升40点资历。",
+   "unlockText": "缴纳需要师门名衔5",
+   "unlockCondition": [
+    [
+     "classlevel",
+     5
+    ]
+   ],
+   "consList": [
+    [
+     "bmaterials3",
+     20
+    ]
+   ],
+   "getList": [
+    [
+     "renown",
+     40
+    ]
+   ]
+  }
+ ]
+}

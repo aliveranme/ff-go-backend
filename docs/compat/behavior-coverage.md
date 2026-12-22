@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 627 条官方/客户端端点）
+## 已实现行为（约 642 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
+| 散落域 | 榜单/邮箱白名单/雅士/门派支援/切磋校验/收益日志/累充/挑战任务/商人事件 15 条 | 官方 Board/Yueka/SectBuild/Selfcreated/User/Common/ChallengeDungeon；角色档 _miscextra；11 个 race 测试 |
 | 物品/背包/仓库 | useItem/使用商品(含 _2 别名)/校验/资源计数/兑换/消耗/背包升级/仓库存取删除/银票兑换 12 条 | 官方 Item/Store/Ckitems/User 控制器；角色档 _economy；10 个 race 测试 |
 | 梦境/南柯 | 梦呓商品/购买/楼层/结算/角色上传/事件/南柯奖励 13 条 | 官方 DreamController；角色档；dataVer；8 个 race 测试 |
 | 存档导出/导入 | 导出/列表/导入/删除 4 条 | 本地扩展（官方无路由），Python v2 语义；SQLite 账号/角色快照；10 个 race 测试 |
