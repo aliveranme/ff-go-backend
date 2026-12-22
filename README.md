@@ -31,6 +31,9 @@ flowchart LR
 | `officialapi` | 官方 769 条路由表、Registry、统一 `Responder`、未实现端点显式 fallback | 无 |
 | `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
 | `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
+| `economy` | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、币种查看/增减 | 复用 `role_saves` + `wallet_transactions` |
+| `mailbox` | 邮件列表/已读/领取/全领/删除，领取幂等 | `mailbox_state`、`mailbox_messages` |
+| `telemetry` | 官方 6 个日志/统计上报接口 | 无 |
 | `roledata` | 角色档加载/原子更新、币种/物品基础操作、按角色串行化 | 复用 `role_saves` |
 | `saves` | `upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换、5 槽、备份包 | `role_saves`、`account_slots`、`primery_keys`、`save_quarantine`、`save_archives`、`save_archive_files` |
 | `wallet` | 唯一钱包账本、整数余额、持久流水、幂等键、旧 `wallet.json` 导入 | `wallets`、`wallet_transactions` |
@@ -43,6 +46,9 @@ flowchart LR
 
 - 握手：`get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`getWebConfig`
 - 账号：`create_account`、`create_role`、`get_game_user_info_2`、`report_cheat`
+- 经济：`getItemCount/getItemMap/addItemCount/refreshItemMapCache`、币种查看/增减（含 yuanbao 账本双写）
+- 邮件：列表/已读/单领/全领/删除，领取幂等与失败回滚
+- 上报：6 个官方 fire-and-forget 日志/统计接口
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
@@ -60,6 +66,9 @@ internal/
 │   ├── officialapi/          官方 769 条路由表 + Registry + Responder
 │   ├── gameapi/              官方启动/握手/更新契约
 │   ├── account/              账号/角色/登录数据/WebConfig
+│   ├── economy/              币种/物品基础接口
+│   ├── mailbox/              邮件与附件领取
+│   ├── telemetry/            官方日志/统计上报
 │   ├── roledata/             角色档原子更新 + 币种/物品基础
 │   ├── saves/                官方存档上传下载 + 5 槽 + 备份包
 │   ├── wallet/               钱包账本
