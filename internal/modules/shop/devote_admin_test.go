@@ -10,7 +10,7 @@ import (
 func TestDevoteAdminTransfer(t *testing.T) {
 	env := newTestEnv(t)
 
-	self := env.call(t, "POST", pathChuanchengDevote, map[string]any{"old_userid": testUserID})
+	self := env.call(t, "GET", pathChuanchengDevote, map[string]any{"old_userid": testUserID})
 	if code := intAt(self, "errcode"); code != 0 {
 		t.Fatalf("self transfer errcode = %d: %v", code, self)
 	}
@@ -18,7 +18,7 @@ func TestDevoteAdminTransfer(t *testing.T) {
 		t.Fatalf("self transfer data = %v, want true", self["data"])
 	}
 
-	missing := env.call(t, "POST", pathChuanchengDevote, map[string]any{"old_userid": 9002})
+	missing := env.call(t, "GET", pathChuanchengDevote, map[string]any{"old_userid": 9002})
 	if code := intAt(missing, "errcode"); code != 0 {
 		t.Fatalf("missing transfer errcode = %d: %v", code, missing)
 	}
@@ -26,7 +26,7 @@ func TestDevoteAdminTransfer(t *testing.T) {
 		t.Fatalf("missing transfer data = %v, want false", missing["data"])
 	}
 
-	bad := env.call(t, "POST", pathChuanchengDevote, map[string]any{"old_userid": 0})
+	bad := env.call(t, "GET", pathChuanchengDevote, map[string]any{"old_userid": 0})
 	if code := intAt(bad, "errcode"); code == 0 {
 		t.Fatalf("bad old_userid accepted: %v", bad)
 	}
@@ -48,10 +48,10 @@ func TestDevoteAdminClear(t *testing.T) {
 		t.Fatalf("seeding shop state: %v", err)
 	}
 
-	if resp := env.call(t, "POST", pathClearDevote, nil); intAt(resp, "errcode") != 0 {
+	if resp := env.call(t, "GET", pathClearDevote, nil); intAt(resp, "errcode") != 0 {
 		t.Fatalf("clear_devote_point = %v", resp)
 	}
-	if resp := env.call(t, "POST", pathClearCanben, nil); intAt(resp, "errcode") != 0 {
+	if resp := env.call(t, "GET", pathClearCanben, nil); intAt(resp, "errcode") != 0 {
 		t.Fatalf("clear_canben_list = %v", resp)
 	}
 

@@ -46,6 +46,11 @@ func TestTaskListEncrypted(t *testing.T) {
 	if numberAt(againRecord, "dcount") != 0 || numberAt(againRecord, "zcount") != 0 {
 		t.Fatalf("second read counters = %v", againRecord)
 	}
+	getData := mustData(t, env.callGet(t, "/api/v5/get_task_list", nil))
+	getRecord, ok := getData["task22"].(map[string]any)
+	if !ok || numberAt(getRecord, "state") != weeklyOpen || numberAt(getRecord, "uid") != testUserID {
+		t.Fatalf("GET task22 = %v", getData["task22"])
+	}
 }
 
 // taskTypePool 返回配置窗口内全部任务类型 (客户端 taskList 参数)。

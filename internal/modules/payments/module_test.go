@@ -49,6 +49,31 @@ func post(t *testing.T, server *httptest.Server, path, body string) map[string]a
 	return out
 }
 
+func TestIOSOrderID(t *testing.T) {
+	_, db, server := newTestModule(t)
+	resp := post(t, server, "/api/service_ios/get_order_id", `{}`)
+	if intOf(resp["errcode"]) != 0 {
+		t.Fatalf("get_order_id = %v", resp)
+	}
+	data, _ := resp["data"].(map[string]any)
+	orderID, _ := data["order_id"].(string)
+	if len(orderID) != 20 {
+		t.Fatalf("order_id = %q, want 20 digits", orderID)
+	}
+	for _, r := range orderID {
+		if r < '0' || r > '9' {
+			t.Fatalf("order_id = %q, want digits", orderID)
+		}
+	}
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM payment_events WHERE kind='ios_order'").Scan(&count); err != nil {
+		t.Fatalf("counting ios_order: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("ios_order rows = %d", count)
+	}
+}
+
 func TestApplePayRequiresConfiguredKey(t *testing.T) {
 	_, _, server := newTestModule(t)
 	body := `{"transaction_id":"t1","receipt_data":"r1","order_id":"o1"}`

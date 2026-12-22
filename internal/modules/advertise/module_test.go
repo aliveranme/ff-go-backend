@@ -49,7 +49,7 @@ func decode(t *testing.T, resp *http.Response) map[string]any {
 func TestRecordNotify(t *testing.T) {
 	_, db, server := newTestModule(t)
 
-	resp, err := server.Client().Get(server.URL + "/api/v5/record_notify")
+	resp, err := server.Client().Get(server.URL + "/api/service_android/record_notify")
 	if err != nil {
 		t.Fatalf("GET record_notify: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestRecordNotify(t *testing.T) {
 	}
 
 	query := url.Values{"clickid": {"click-123"}, "ip": {"127.0.0.1"}, "pkg": {"fzjh"}}
-	resp, err = server.Client().Get(server.URL + "/api/v5/record_notify?" + query.Encode())
+	resp, err = server.Client().Get(server.URL + "/api/service_android/record_notify?" + query.Encode())
 	if err != nil {
 		t.Fatalf("GET record_notify: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestReportAdsInfo(t *testing.T) {
 	_, db, server := newTestModule(t)
 
 	post := func(payload string) map[string]any {
-		resp, err := server.Client().Post(server.URL+"/api/v5/report_ads_info", "application/json", strings.NewReader(payload))
+		resp, err := server.Client().Post(server.URL+"/api/service_android/report_ads_info", "application/json", strings.NewReader(payload))
 		if err != nil {
 			t.Fatalf("POST report_ads_info: %v", err)
 		}
@@ -113,7 +113,7 @@ func TestReportTruncatesLongText(t *testing.T) {
 	_, db, server := newTestModule(t)
 	long := strings.Repeat("x", maxTextField+100)
 	payload, _ := json.Marshal(map[string]any{"adid": "a1", "status": 2, "text": long})
-	resp, err := server.Client().Post(server.URL+"/api/v5/report_ads_info", "application/json", strings.NewReader(string(payload)))
+	resp, err := server.Client().Post(server.URL+"/api/service_android/report_ads_info", "application/json", strings.NewReader(string(payload)))
 	if err != nil {
 		t.Fatalf("POST report_ads_info: %v", err)
 	}

@@ -372,6 +372,51 @@ func TestConcurrentCrossAccountWrites(t *testing.T) {
 	}
 }
 
+func TestSameAccountMultiRoleSaves(t *testing.T) {
+	h := newHarness(t)
+	role := h.callPlain(http.MethodPost, "/api/v5/create_role", nil, h.accountID, 0)
+	data, _ := role["data"].(map[string]any)
+	secondUser := int64(num(data["userid"]))
+	if secondUser <= 0 || secondUser == h.userID {
+		t.Fatalf("second role = %v", role)
+	}
+	saveName := func(userID int64, name string) {
+		doc := []byte(`[{"userid":` + strconv.FormatInt(userID, 10) + `,"name":"` + name + `"}]`)
+		if got := h.callPlain(http.MethodPost, "/api/v5/upload_user_file_3/3/3", doc, h.accountID, userID); num(got["errcode"]) != 0 {
+			t.Fatalf("upload %s = %v", name, got)
+		}
+	}
+	downloadName := func(userID int64) string {
+		got := h.callPlain(http.MethodGet, "/api/v5/download_user_file_2", nil, h.accountID, userID)
+		if num(got["errcode"]) != 0 {
+			t.Fatalf("download %d = %v", userID, got)
+		}
+		inner, _ := got["data"].(string)
+		plain, err := protocol.DecryptContainer([]byte(inner), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+		if err != nil {
+			t.Fatalf("decrypt %d: %v", userID, err)
+		}
+		var rows []struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(plain, &rows); err != nil || len(rows) != 1 {
+			t.Fatalf("decode %d: %v, body=%s", userID, err, plain)
+		}
+		return rows[0].Name
+	}
+	saveName(h.userID, "FirstRole")
+	saveName(secondUser, "SecondRole")
+	if got := downloadName(h.userID); got != "FirstRole" {
+		t.Fatalf("first role save = %q", got)
+	}
+	if got := downloadName(secondUser); got != "SecondRole" {
+		t.Fatalf("second role save = %q", got)
+	}
+	if got := downloadName(h.userID); got != "FirstRole" {
+		t.Fatalf("first role save after second = %q", got)
+	}
+}
+
 func TestAccountIsolation(t *testing.T) {
 	h := newHarness(t)
 	second := strings.Repeat("b", 32)

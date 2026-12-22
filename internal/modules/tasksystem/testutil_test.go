@@ -188,6 +188,51 @@ func (e *testEnv) call(t *testing.T, path string, body map[string]any) map[strin
 	return out
 }
 
+// call 发一次 FZJH03 加密 POST 请求并解出应答。
+func (e *testEnv) callGet(t *testing.T, path string, body map[string]any) map[string]any {
+	t.Helper()
+	plain := []byte("{}")
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("encoding request body: %v", err)
+		}
+		plain = encoded
+	}
+	encrypted, err := e.proto.BusinessBytes(plain)
+	if err != nil {
+		t.Fatalf("encrypting request: %v", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, e.server.URL+path, bytes.NewReader(encrypted))
+	if err != nil {
+		t.Fatalf("creating request: %v", err)
+	}
+	req.Header.Set("uuid", testAccount)
+	req.Header.Set("userid", strconv.FormatInt(testUserID, 10))
+	resp, err := e.server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", path, err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("closing response: %v", err)
+		}
+	}()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading response: %v", err)
+	}
+	decrypted, err := e.proto.DecryptBusiness(raw)
+	if err != nil {
+		t.Fatalf("decrypting response (%s): %v", raw, err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(decrypted, &out); err != nil {
+		t.Fatalf("decoding response (%s): %v", decrypted, err)
+	}
+	return out
+}
+
 // mustData 断言 errcode 为 0 并返回 data 对象。
 func mustData(t *testing.T, response map[string]any) map[string]any {
 	t.Helper()
