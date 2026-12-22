@@ -195,6 +195,8 @@ Go 版本由 `mise.toml`、`mise.lock`（7 平台校验和）与 `go.mod` 三重
 
 ## 兼容性边界
 
-- 已接：启动握手、更新闸门、存档上传/下载、5 槽、备份包、钱包账本。
+- 官方 **769 条 method+path / 764 个端点名**已全量入库并挂载（`internal/officialapi/routes_gen.go`）；
+  未实现业务返回显式 `errcode=1, implemented=false`，不伪装成功。
+- 已接行为：启动握手、更新闸门、存档上传/下载、5 槽、备份包、钱包账本。
 - 未接：`create_account`、`get_game_user_info_2`、`getWebConfig` 与登录后的 600+ 业务接口；当前未实现路由返回 404，不做宽容假成功。
 - 真实 JHHU02 密钥材料不写入仓库；联调时从审计仓库/客户端提取后通过环境变量注入。
