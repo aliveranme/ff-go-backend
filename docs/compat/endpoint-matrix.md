@@ -3,15 +3,15 @@
 - 官方唯一 method+path: **769**
 - 官方端点名: **764**
 - 单机 Python 端点名: **688**
-- Go 已注册端点名: **679**
+- Go 已注册端点名: **693**
 
 | 指标 | 数量 |
 | --- | ---: |
 | 官方端点 | 764 |
 | 官方 + Python 均有 | 637 |
 | 官方有、Python 无 | 127 |
-| 官方端点名有 Go 记录 | 641 |
-| 官方 method+path 完整覆盖 | 641 |
+| 官方端点名有 Go 记录 | 655 |
+| 官方 method+path 完整覆盖 | 655 |
 | 官方 method+path 部分覆盖 | 0 |
 
 ## 官方有、单机 Python 无
@@ -238,6 +238,7 @@
 - `buy_black_goods`：POST /api/v5/buy_black_goods
 - `buy_buff`：POST /api/v5/buy_buff
 - `buy_cuiLianCaiLiao_store_goods`：POST /api/v5/buy_cuiLianCaiLiao_store_goods
+- `buy_day_intelligence`：GET /api/v5/buy_day_intelligence
 - `buy_diy_goods`：POST /api/v5/buy_diy_goods
 - `buy_dream_goods`：POST /api/v5/buy_dream_goods
 - `buy_fistFootShop_dailyGoods`：POST /api/v5/buy_fistFootShop_dailyGoods
@@ -246,6 +247,7 @@
 - `buy_goods_3`：POST /api/v5/buy_goods_3, POST /api/v5/buy_goods_3/{itemId}
 - `buy_homeland`：POST /api/v5/buy_homeland
 - `buy_lottery_treasure_currency`：POST /api/v5/buy_lottery_treasure_currency
+- `buy_luck_box_good`：POST /api/v5/buy_luck_box_good
 - `buy_lucky_goods`：POST /api/v5/buy_lucky_goods
 - `buy_mask_piece_2`：POST /api/v5/buy_mask_piece_2
 - `buy_matters`：POST /api/v5/buy_matters
@@ -309,6 +311,7 @@
 - `cron_gen_group_reward`：GET /api/v5/cron_gen_group_reward
 - `crontab_count_zhengji`：GET /api/v5/crontab_count_zhengji
 - `crontab_gen_exam_reward`：GET /api/v5/crontab_gen_exam_reward/{type}
+- `deal_reward`：POST /api/v5/deal_reward
 - `del_all_data`：POST /api/v5/del_all_data
 - `del_buy_npc_time`：POST /api/v5/del_buy_npc_time
 - `del_ckitems`：POST /api/v5/del_ckitems
@@ -316,7 +319,9 @@
 - `delete_all_data`：GET /api/v5/delete_all_data
 - `delete_book`：POST /api/v5/delete_book
 - `delete_book_dayLimit`：GET /api/v5/delete_book_dayLimit
+- `delete_bought_intelligence`：POST /api/v5/delete_bought_intelligence
 - `delete_ciguan_redis`：GET /api/v5/delete_ciguan_redis
+- `delete_day_intelligence`：GET /api/v5/delete_day_intelligence
 - `delete_email`：GET /api/v5/delete_email/{id}
 - `delete_employee`：POST /api/v5/delete_employee
 - `delete_fond_dream_role`：GET /api/v5/delete_fond_dream_role
@@ -411,6 +416,7 @@
 - `get_ckitems_list_by_uid`：POST /api/v5/get_ckitems_list_by_uid
 - `get_client_data`：POST /api/v5/get_client_data
 - `get_common_fuben`：POST /api/v5/get_common_fuben
+- `get_config_fuben`：POST /api/v5/get_config_fuben
 - `get_config_times`：POST /api/v5/get_config_times
 - `get_cuiLianCaiLiao_store_list`：POST /api/v5/get_cuiLianCaiLiao_store_list
 - `get_cuiLianCaiLiao_store_reward`：POST /api/v5/get_cuiLianCaiLiao_store_reward
@@ -482,6 +488,7 @@
 - `get_house_info`：POST /api/v5/get_house_info
 - `get_house_store_list`：POST /api/v5/get_house_store_list
 - `get_insight_data`：POST /api/v5/get_insight_data
+- `get_intelligence_data`：GET /api/v5/get_intelligence_data
 - `get_jhms_desc`：GET /api/v5/get_jhms_desc
 - `get_jhms_reward`：POST /api/v5/get_jhms_reward
 - `get_land_info`：POST /api/v5/get_land_info
@@ -500,6 +507,7 @@
 - `get_lottery_list`：POST /api/v5/get_lottery_list
 - `get_lottery_treasure_exchange_shop`：GET /api/v5/get_lottery_treasure_exchange_shop
 - `get_lottery_treasure_list`：GET /api/v5/get_lottery_treasure_list/{activity_id}
+- `get_luck_box_good`：POST /api/v5/get_luck_box_good
 - `get_luck_box_list`：POST /api/v5/get_luck_box_list
 - `get_lucky_goods`：POST /api/v5/get_lucky_goods
 - `get_makeMask_info`：GET /api/v5/get_makeMask_info
@@ -559,6 +567,7 @@
 - `get_skillName_affixs`：GET /api/v5/get_skillName_affixs
 - `get_smithy_info`：GET /api/v5/get_smithy_info
 - `get_smithy_reward`：POST /api/v5/get_smithy_reward
+- `get_spend_info`：GET /api/v5/get_spend_info/{action}
 - `get_spend_plan_gift_list`：GET /api/v5/get_spend_plan_gift_list/{action}
 - `get_spend_reward`：POST /api/v5/get_spend_reward
 - `get_spend_reward_list`：GET /api/v5/get_spend_reward_list/{activity_id}
@@ -581,6 +590,7 @@
 - `get_teacherFeat_info`：POST /api/v5/get_teacherFeat_info
 - `get_teacherFeat_reward`：POST /api/v5/get_teacherFeat_reward
 - `get_teacher_shop`：POST /api/v5/get_teacher_shop
+- `get_technique_list`：GET /api/v5/get_technique_list
 - `get_time`：GET /api/v5/get_time
 - `get_toast_reward`：POST /api/v5/get_toast_reward
 - `get_toast_reward_list`：GET /api/v5/get_toast_reward_list
@@ -680,6 +690,7 @@
 - `query_bidding_info`：GET /api/v5/query_bidding_info
 - `query_home_switch`：POST /api/v5/query_home_switch
 - `read_email`：POST /api/v5/read_email
+- `read_intelligence`：POST /api/v5/read_intelligence
 - `readyz`：GET /readyz
 - `realname_auth`：POST /api/v5/realname_auth
 - `realname_send`：POST /api/v5/realname_send
@@ -694,6 +705,7 @@
 - `recoverXinShenValue`：POST /api/v5/recoverXinShenValue
 - `recycle_items`：POST /api/v5/recycle_items
 - `recycle_land`：POST /api/v5/recycle_land
+- `redis_mysql_cache`：GET /api/service/redis_mysql_cache
 - `reenter_challengemap`：GET /api/v5/reenter_challengemap
 - `refreshItemMapCache`：POST /api/v5/refreshItemMapCache
 - `refresh_fuben_by_yuanbao`：POST /api/v5/refresh_fuben_by_yuanbao
@@ -822,6 +834,7 @@
 - `updata_fist_flag`：POST /api/v5/updata_fist_flag
 - `updata_teacherBuild_flag`：POST /api/v5/updata_teacherBuild_flag
 - `updateFileList`：GET /v1/updateFileList
+- `updatePlanUserData`：POST /api/process/updatePlanUserData
 - `update_boat_point`：POST /api/v5/update_boat_point
 - `update_currency_by_type`：POST /api/v5/update_currency_by_type
 - `update_daily_point`：POST /api/v5/update_daily_point/{type_id}
@@ -853,6 +866,7 @@
 - `upload_fond_dream_role`：POST /api/v5/upload_fond_dream_role
 - `upload_furniture_extra`：POST /api/v5/upload_furniture_extra
 - `upload_fzjh_stat`：POST /api/v5/upload_fzjh_stat
+- `upload_intelligence_data`：POST /api/v5/upload_intelligence_data
 - `upload_map_extra`：POST /api/v5/upload_map_extra
 - `upload_user_file_3`：POST /api/v5/upload_user_file_3, POST /api/v5/upload_user_file_3/{flag}, POST /api/v5/upload_user_file_3/{flag}/{cheat}
 - `upload_user_file_4`：POST /api/v5/upload_user_file_4, POST /api/v5/upload_user_file_4/{flag}, POST /api/v5/upload_user_file_4/{flag}/{cheat}
