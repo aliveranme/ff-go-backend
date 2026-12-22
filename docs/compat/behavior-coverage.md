@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 402 条官方端点）
+## 已实现行为（约 453 条官方端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
+| GM/测试 | 货币、续卷、招式、天赋页、充值、任务重置、自创武学、门派/武学调试 51 条 | 复刻官方 `!prod || uuid~fzjhtest` 守卫；36 官方 + 9 客户端扩展；7 条由 fist 跳过 |
 | 日常/引导 | 日常点数/榜单/奖励/通知/回滚、引导任务、考试、登录元宝、门派红包、端午龙舟、香囊 41 条 | 按官方 Daily/Guidance/Sign 校准；状态 `_dailyMiscState`；周/日重置 |
 | 家园 | 家具/房间/事务/地皮竞价/位置/身世/门客/雇佣/管家/回收 42 条 | 状态 `_homeland`；已按官方 PHP 校正扣费/hid/版本/事务/地皮规则；dataVer |
 | 社交/师门 | 礼物/亲密度/声望/分组排行/心愿/七夕/实名入口 + 师门建造/捐赠/升级/任务 29 条 | 状态 `_social`/`_teacherBuild`；钱包唯一账本；幂等键；dataVer |
@@ -31,7 +32,6 @@
 
 | 域 | 端点数 | 依赖 |
 | --- | ---: | --- |
-| `gm_test` | 51 | GM 调试接口 |
 | `misc_systems` | 36 | 系统杂项 |
 | `map_shop` 剩余 | 14 | 家园/活动/考试/经脉依赖接口 |
 | `content_fill` | 23 | 内容表填充 |
