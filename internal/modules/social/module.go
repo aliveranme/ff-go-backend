@@ -89,6 +89,7 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/record_wished_data", m.handleRecordWish},
 		{"POST /api/v5/add_qixi_record", m.handleAddQixi},
 		{"GET /api/v5/get_qixi_record", m.handleQixiRecords},
+		{"GET /api/v5/get_cp_task_data", m.handleCPTaskData},
 		// 实名认证 (安全桩)。
 		{"POST /api/v5/realname_auth", m.handleRealnameAuth},
 		{"POST /api/v5/realname_send", m.handleRealnameSend},
@@ -459,6 +460,12 @@ func (m *Module) handleAllIntimacy(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleWishList(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
 		return m.service.WishList(r.Context(), c.account, c.userID, c.text("type", ""))
+	})
+}
+
+func (m *Module) handleCPTaskData(w http.ResponseWriter, r *http.Request) {
+	m.invoke(w, r, func(c *call) (any, error) {
+		return m.service.CPTaskData(r.Context(), c.account, c.userID)
 	})
 }
 
