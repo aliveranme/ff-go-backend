@@ -18,6 +18,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/battle"
 	"aliveranme.io/ff-go-backend/internal/modules/biwu"
 	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
+	"aliveranme.io/ff-go-backend/internal/modules/channels"
 	"aliveranme.io/ff-go-backend/internal/modules/common"
 	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
@@ -226,6 +227,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		hangUpMod,
 		intelligenceMod,
 		luckyMod,
+		channels.New(log),
 		commonMod,
 		worldMapMod,
 		miscExtraMod,
