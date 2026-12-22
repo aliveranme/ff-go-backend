@@ -14,8 +14,10 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
+	"aliveranme.io/ff-go-backend/internal/modules/fist"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
+	"aliveranme.io/ff-go-backend/internal/modules/meridian"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -82,6 +84,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	dataVer := dataver.New(1)
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
 	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log)
+	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log, fist.WithDataVer(dataVer))
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing fist: %w", err)
+	}
+	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
@@ -97,6 +104,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		archiveMod,
 		economyMod,
 		shopMod,
+		fistMod,
+		meridianMod,
 		recycleMod,
 		mailboxMod,
 		anniversaryMod,

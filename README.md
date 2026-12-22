@@ -33,6 +33,9 @@ flowchart LR
 | `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
 | `economy` | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、币种查看/增减 | 复用 `role_saves` + `wallet_transactions` |
 | `shop` | 商城/黑市/游商/NPC/门派兑换/储物箱/历史 共 55 条 | `shop_purchases` + 内嵌官方货架快照 |
+| `fist` | 拳脚任务/天赋页/心身/技巧心得/练功体力 29 条 | 状态在角色档 `_fist` |
+| `meridian` | 隐脉/通脉/破境/引导/修炼/顿悟 28 条 | 状态在角色档 `_meridian`/`_insight` |
+| `recycle` | 画影楼面具回收 2 条 | 状态在角色档 |
 | `archive` | 5 槽列表/切档/登录/设备登录/分区/清理 共 21 条 | `archive_*` + 复用 `accounts/account_roles/account_slots` |
 | `anniversary` | 十载共此约：信息/单领/全领 | 状态在角色档，奖励表内置 |
 | `mailbox` | 邮件列表/已读/领取/全领/删除，领取幂等 | `mailbox_state`、`mailbox_messages` |
@@ -51,12 +54,13 @@ flowchart LR
 - 账号：`create_account`、`create_role`、`get_game_user_info_2`、`report_cheat`
 - 经济：`getItemCount/getItemMap/addItemCount/refreshItemMapCache`、币种查看/增减（含 yuanbao 账本双写）
 - 商店：55 条商城/黑市/游商/NPC/门派兑换/储物箱接口，购买单事务 + 收据幂等
+- 拳脚/经脉：57 条任务/天赋/心身/通脉/破境/顿悟接口，角色档原子结算 + `dataVer`
 - 邮件：列表/已读/单领/全领/删除，领取幂等与失败回滚
 - 上报：6 个官方 fire-and-forget 日志/统计接口
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 117 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 176 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
@@ -75,6 +79,9 @@ internal/
 │   ├── anniversary/          十载共此约登录奖励
 │   ├── economy/              币种/物品基础接口
 │   ├── shop/                 商城/黑市/游商/门派兑换
+│   ├── fist/                 拳脚任务/天赋/心身/练功
+│   ├── meridian/             经脉/通脉/破境/顿悟
+│   ├── recycle/              画影楼物品回收
 │   ├── mailbox/              邮件与附件领取
 │   ├── telemetry/            官方日志/统计上报
 │   ├── roledata/             角色档原子更新 + 币种/物品基础
