@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 774 条官方/客户端端点）
+## 已实现行为（约 778 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -21,6 +21,7 @@
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
 | 师门贡献测试 | 传承贡献/清残本/清请安 3 条 | 官方 DevoteController 测试路由；生产 uuid 门禁 |
+| 更新检查 | check_cdn/check_connect/check_update/generate_update_files 4 条 | 官方 Update/CheckUpdate；无热更包返回 newest/未配置；测试路由门禁 |
 | 分区迁移 | migrate_to_new_package/2 2 条 | 官方 PartitionController；本服无 email 主键，参数校验后按官方“邮箱不存在”失败 |
 | 公钥握手 | get_publickey_2/verify_publickey/verify_publickey_2 3 条 | 官方 KeyController/Key2；本地握手简化，不下发密钥材料；仅本机单机 |
 | 账号状态 | get_account_state/view_account_info 2 条 | 官方路由指向的 LoginController 方法缺失; 本服返回账号/角色元数据 |

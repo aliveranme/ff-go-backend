@@ -20,6 +20,7 @@ type Module struct {
 	mu         sync.Mutex
 	exchanged  map[string]bool
 	handshakes map[string]*handshake
+	production bool
 }
 
 type handshake struct {
@@ -31,16 +32,28 @@ type handshake struct {
 }
 
 // New 构造握手模块。
-func New(proto *protocol.Store, log *slog.Logger) *Module {
+func New(proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Module{
+	m := &Module{
 		proto:      proto,
 		log:        log,
 		exchanged:  map[string]bool{},
 		handshakes: map[string]*handshake{},
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// Option 调整握手模块行为。
+type Option func(*Module)
+
+// WithProduction 设置生产环境; 更新文件测试路由只对 uuid 含 fzjhtest 放行。
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
 }
 
 // Name 实现 module.Module。
@@ -55,6 +68,10 @@ func (m *Module) OfficialPatterns() []string {
 	return []string{
 		"GET /api/service/get_game_config",
 		"POST /api/service/exchange_publickey",
+		"POST /api/service_ios/check_cdn",
+		"POST /api/service_ios/check_connect",
+		"GET /api/service/check_update",
+		"POST /api/v5/generate_update_files",
 		"POST /api/service/get_publickey_2",
 		"POST /api/service/verify_publickey",
 		"POST /api/service/verify_publickey_2",
@@ -70,6 +87,10 @@ func (m *Module) OfficialPatterns() []string {
 func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/service/get_game_config", m.handleGameConfig)
 	mux.HandleFunc("POST /api/service/exchange_publickey", m.handleExchange)
+	mux.HandleFunc("POST /api/service_ios/check_cdn", m.handleUpdateReport("check_cdn"))
+	mux.HandleFunc("POST /api/service_ios/check_connect", m.handleUpdateReport("check_connect"))
+	mux.HandleFunc("GET /api/service/check_update", m.handleCheckUpdateService)
+	mux.HandleFunc("POST /api/v5/generate_update_files", m.handleGenerateUpdateFiles)
 	mux.HandleFunc("POST /api/service/get_publickey_2", m.handleGetPublicKey2)
 	mux.HandleFunc("POST /api/service/verify_publickey", m.handleVerifyPublicKey)
 	mux.HandleFunc("POST /api/service/verify_publickey_2", m.handleVerifyPublicKey2)

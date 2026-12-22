@@ -253,7 +253,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		telemetry.New(proto, log),
 	}
 	if proto != nil {
-		modules = append(modules, gameapi.New(proto, log))
+		modules = append(modules, gameapi.New(proto, log, gameapi.WithProduction(cfg.IsProduction())))
 	}
 
 	sources := make([]database.Source, 0, len(modules))
