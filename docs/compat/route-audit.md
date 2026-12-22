@@ -3,13 +3,17 @@
 审查方法：扫描 `internal/modules/**/*.go`（排除测试）中所有 `/api/...` 字面模式，
 与 `docs/compat/official-routes.json` 的官方 `Patterns` 集合逐条比对，并检查跨包重复注册。
 
+> 明细由 `mise exec -- go run ./tools/routeinventory -official ... -python ...` 重新生成到 `docs/compat/endpoint-matrix.{csv,md}`；下表为汇总。
+
 ## 结论（本轮）
 
 | 项 | 数量 |
 | --- | ---: |
-| Go 模块注册模式 | 313 |
-| 官方 method+pattern | 778 |
-| 官方表外的私有/扩展模式 | 16 |
+| Go 模块注册模式 | 640 |
+| 官方 method+pattern | 769（764 个名称） |
+| 官方已实现 | 602 |
+| 官方缺口 | 162 |
+| 私有/扩展模式 | 38 |
 | 跨包重复模式 | **0** |
 
 - 官方模式全部由 `internal/officialapi/routes_gen.go` 持有；业务模块只注册自己实现的子集。

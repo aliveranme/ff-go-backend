@@ -2,16 +2,16 @@
 
 - 官方唯一 method+path: **769**
 - 官方端点名: **764**
-- 单机 Python 端点名: **700**
-- Go 已注册端点名: **568**
+- 单机 Python 端点名: **688**
+- Go 已注册端点名: **640**
 
 | 指标 | 数量 |
 | --- | ---: |
 | 官方端点 | 764 |
-| 官方 + Python 均有 | 647 |
-| 官方有、Python 无 | 117 |
-| 官方端点名有 Go 记录 | 538 |
-| 官方 method+path 完整覆盖 | 538 |
+| 官方 + Python 均有 | 637 |
+| 官方有、Python 无 | 127 |
+| 官方端点名有 Go 记录 | 602 |
+| 官方 method+path 完整覆盖 | 602 |
 | 官方 method+path 部分覆盖 | 0 |
 
 ## 官方有、单机 Python 无
@@ -44,6 +44,7 @@
 - `dl_notify`
 - `dream_world_log`
 - `dream_world_reward`
+- `extension_room`
 - `fight`
 - `fight_process`
 - `generate_update_files`
@@ -53,10 +54,10 @@
 - `get_exshop_info`
 - `get_fight_msg`
 - `get_fight_times`
-- `get_game_config`
-- `get_game_product_info`
 - `get_game_user_info`
 - `get_group_reward_list`
+- `get_growth_info`
+- `get_jhsanyou_list`
 - `get_lucky_point`
 - `get_md5_list`
 - `get_micro_all_board`
@@ -66,11 +67,13 @@
 - `get_rank_list_2`
 - `get_rank_list_3`
 - `get_roomsort`
+- `get_seventh_reward`
+- `get_sign_history_prize`
+- `get_sign_prize`
+- `get_spend_info`
 - `get_store_list_2`
 - `get_store_list_3`
 - `get_task_list`
-- `get_uuid`
-- `get_version_info`
 - `get_voucher_prize`
 - `get_wx_order_info`
 - `get_xianshilibao_gift_list`
@@ -87,7 +90,9 @@
 - `query_home_switch`
 - `record_notify`
 - `redis_mysql_cache`
+- `refresh_fuben_by_yuanbao`
 - `refresh_group_reward`
+- `remove_config_point`
 - `report_ads_info`
 - `report_fight_result`
 - `report_real_loginout`
@@ -113,22 +118,27 @@
 - `test_shuji_points`
 - `test_warning_receipt`
 - `updatePlanUserData`
+- `update_daily_point`
 - `update_game_version`
 - `update_maplist`
 - `update_order_state`
-- `update_uuid`
+- `update_user_prestige`
 - `update_voucher`
 - `upload_attr_log`
 - `upload_error_msg_2`
 - `upload_fight_result`
 - `upload_pay_log`
 - `upload_receipt`
+- `upload_user_file_3`
+- `upload_user_file_4`
+- `upload_user_file_5`
 - `use_shop_goods_2`
 - `verify_publickey`
 - `verify_publickey_2`
 - `verify_user`
 - `verify_user_2`
 - `view_account_info`
+- `vote_to_jhsanyou`
 - `weixin_notify`
 - `xs_check_login`
 - `yyh_notify`
@@ -136,59 +146,57 @@
 
 ## 单机 Python 有、官方无
 
-- `addSingleRecord`（server_endpoints）
-- `add_currency_by_type`（server_endpoints）
-- `buy_huashan_goods`（server_endpoints）
-- `can_get_duanwu_reward`（server_endpoints）
-- `challengemap_abort_entry`（server_endpoints）
-- `check_email_white`（server_endpoints）
-- `createFistInfo`（server_endpoints）
-- `del_all_data`（server_endpoints）
-- `delete_user_point_rank`（server_endpoints）
-- `festival`（server_endpoints）
-- `finishFistTask`（server_endpoints）
-- `fist`（server_endpoints）
-- `getFistFootInFo`（server_endpoints）
-- `getFistTasks`（server_endpoints）
-- `get_fight_yuanbao`（server_endpoints）
-- `get_hangUp_task_info`（server_endpoints）
-- `get_land_info_by_dp`（server_endpoints）
-- `get_lottery_treasure_exchange_shop`（server_endpoints）
-- `gm_fist_all`（server_endpoints）
-- `gm_forge_all`（server_endpoints）
-- `gm_list_employees`（server_endpoints）
-- `gm_meridian_all`（server_endpoints）
-- `gm_set_person_trait`（server_endpoints）
-- `gm_shenbing_all`（server_endpoints）
-- `gm_shenbing_edit`（server_endpoints）
-- `gm_shenbing_limit`（server_endpoints）
-- `gm_shenbing_weight`（server_endpoints）
-- `gm_xinshen_max`（server_endpoints）
-- `login`（server_endpoints）
-- `lottery_treasure_exchange_goods`（server_endpoints）
-- `make_weapon`（server_endpoints）
-- `remove_yuanbao`（server_endpoints）
-- `roll_back_exchange`（server_endpoints）
-- `save_delete`（server_endpoints）
-- `save_export`（server_endpoints）
-- `save_import`（server_endpoints）
-- `save_import_list`（server_endpoints）
-- `speedUpFistTask`（server_endpoints）
-- `speed_up_teacher_task`（server_endpoints）
-- `startFistTask`（server_endpoints）
-- `stopFistTask`（server_endpoints）
-- `store_list`（server_endpoints）
-- `test_fill_selfskill_zhaos`（server_endpoints）
-- `test_get_fist_task`（server_endpoints）
-- `test_max_selfskill_zhaos`（server_endpoints）
-- `test_reset_hang_task`（server_endpoints）
-- `test_set_selfskill_quality`（server_endpoints）
-- `test_unlock_all_selfskill_style`（server_endpoints）
-- `test_update_fist_task`（server_endpoints）
-- `test_yueka`（server_endpoints）
-- `updataFistFlag`（server_endpoints）
-- `upload_user_file_`（server_endpoints）
-- `use_fight_card`（server_endpoints）
+- `addSingleRecord`（account_archive）
+- `add_currency_by_type`（items_currency）
+- `buy_huashan_goods`（map_shop）
+- `can_get_duanwu_reward`（misc_daily）
+- `challengemap_abort_entry`（challenge_map）
+- `check_email_white`（misc_extra）
+- `createFistInfo`（fist_main）
+- `defaultZhongCheng`（homeland_furniture）
+- `del_all_data`（account_archive）
+- `delete_user_point_rank`（gm_test）
+- `finishFistTask`（fist_main）
+- `getFistFootInFo`（fist_main）
+- `getFistTasks`（fist_main）
+- `get_fight_yuanbao`（biwu）
+- `get_hangUp_task_info`（fist_liangong）
+- `get_land_info_by_dp`（homeland_land）
+- `get_lottery_treasure_exchange_shop`（misc_daily）
+- `gm_fist_all`（gm_test）
+- `gm_forge_all`（gm_ops）
+- `gm_list_employees`（homeland_person）
+- `gm_meridian_all`（gm_ops）
+- `gm_set_person_trait`（homeland_person）
+- `gm_shenbing_all`（gm_ops）
+- `gm_shenbing_edit`（gm_ops）
+- `gm_shenbing_limit`（gm_ops）
+- `gm_shenbing_weight`（gm_ops）
+- `gm_xinshen_max`（gm_ops）
+- `login`（account_archive）
+- `lottery_treasure_exchange_goods`（misc_daily）
+- `make_weapon`（shenbing）
+- `remove_yuanbao`（shenbing）
+- `roll_back_exchange`（misc_daily）
+- `save_delete`（save_transfer）
+- `save_export`（save_transfer）
+- `save_import`（save_transfer）
+- `save_import_list`（save_transfer）
+- `speedUpFistTask`（fist_main）
+- `speed_up_teacher_task`（content_fill）
+- `startFistTask`（fist_main）
+- `stopFistTask`（fist_main）
+- `test_fill_selfskill_zhaos`（gm_test）
+- `test_get_fist_task`（gm_test）
+- `test_max_selfskill_zhaos`（gm_test）
+- `test_reset_hang_task`（fist_liangong）
+- `test_set_selfskill_quality`（gm_test）
+- `test_unlock_all_selfskill_style`（gm_test）
+- `test_update_fist_task`（gm_test）
+- `test_yueka`（gm_test）
+- `updataFistFlag`（fist_main）
+- `upload_user_file_`（boot）
+- `use_fight_card`（biwu）
 
 ## Go 已注册端点
 
@@ -212,6 +220,7 @@
 - `add_npc_record`：GET /api/v5/add_npc_record/{npc_id}
 - `add_prop`：POST /api/v5/add_prop
 - `add_qixi_record`：POST /api/v5/add_qixi_record
+- `add_record`：GET /api/v5/add_record/{type}
 - `add_user_mingbi`：POST /api/v5/add_user_mingbi
 - `add_user_prestige`：POST /api/v5/add_user_prestige
 - `add_zhipai_task_record`：POST /api/v5/add_zhipai_task_record
@@ -219,6 +228,7 @@
 - `advance_insight_realm`：POST /api/v5/advance_insight_realm
 - `all_menpai_top`：GET /api/v5/all_menpai_top
 - `all_qixi_delete`：GET /api/v5/all_qixi_delete
+- `beput_ckitems`：POST /api/v5/beput_ckitems
 - `bfmingtie_exchange_spcl`：GET /api/v5/bfmingtie_exchange_spcl
 - `bidding_land`：POST /api/v5/bidding_land
 - `bind_device`：POST /api/v5/bind_device
@@ -228,10 +238,12 @@
 - `buy_black_goods`：POST /api/v5/buy_black_goods
 - `buy_cuiLianCaiLiao_store_goods`：POST /api/v5/buy_cuiLianCaiLiao_store_goods
 - `buy_diy_goods`：POST /api/v5/buy_diy_goods
+- `buy_dream_goods`：POST /api/v5/buy_dream_goods
 - `buy_fistFootShop_dailyGoods`：POST /api/v5/buy_fistFootShop_dailyGoods
 - `buy_fistFootShop_specialOffer`：POST /api/v5/buy_fistFootShop_specialOffer
 - `buy_goods_2`：POST /api/v5/buy_goods_2, POST /api/v5/buy_goods_2/{itemId}
 - `buy_goods_3`：POST /api/v5/buy_goods_3, POST /api/v5/buy_goods_3/{itemId}
+- `buy_homeland`：POST /api/v5/buy_homeland
 - `buy_lottery_treasure_currency`：POST /api/v5/buy_lottery_treasure_currency
 - `buy_lucky_goods`：POST /api/v5/buy_lucky_goods
 - `buy_mask_piece_2`：POST /api/v5/buy_mask_piece_2
@@ -242,6 +254,7 @@
 - `buy_npc_goods`：POST /api/v5/buy_npc_goods
 - `buy_prestige_goods`：POST /api/v5/buy_prestige_goods
 - `buy_sect_exchangeGoods`：POST /api/v5/buy_sect_exchangeGoods
+- `buy_sect_supportGoods`：POST /api/v5/buy_sect_supportGoods
 - `buy_spend_reward`：POST /api/v5/buy_spend_reward
 - `buy_storage_box`：POST /api/v5/buy_storage_box
 - `buy_sutra_pavilion_goods`：POST /api/v5/buy_sutra_pavilion_goods
@@ -250,17 +263,27 @@
 - `buy_ui_theme`：GET /api/v5/buy_ui_theme/{uiId}
 - `canInherit`：POST /api/v5/canInherit
 - `can_get_duanwu_reward`：GET /api/v5/can_get_duanwu_reward
+- `can_watch_fight`：GET /api/v5/can_watch_fight
 - `cancel_break_through_realm`：POST /api/v5/cancel_break_through_realm
 - `cancel_insight`：POST /api/v5/cancel_insight
 - `cancel_thoroughfare_vessel`：POST /api/v5/cancel_thoroughfare_vessel
+- `challengemap_abort_entry`：POST /api/v5/challengemap_abort_entry
+- `challengemap_award`：POST /api/v5/challengemap_award
+- `challengemap_confirm_consume`：POST /api/v5/challengemap_confirm_consume
+- `challengemap_enter`：POST /api/v5/challengemap_enter
+- `challengemap_finish`：POST /api/v5/challengemap_finish
+- `challengemap_is_customs`：POST /api/v5/challengemap_is_customs
 - `challengemap_leave`：POST /api/v5/challengemap_leave
 - `checkUpdate`：GET /v1/checkUpdate
 - `check_can_play_boat`：GET /api/v5/check_can_play_boat
+- `check_email_white`：GET /api/v5/check_email_white, POST /api/v5/check_email_white
 - `check_fail_transaction_2`：POST /api/v5/check_fail_transaction_2/{event_type}
 - `check_failed_history_sign`：POST /api/v5/check_failed_history_sign
 - `check_failed_normal_sign`：POST /api/v5/check_failed_normal_sign
+- `check_goods_valid`：POST /api/v5/check_goods_valid
 - `check_has_gift`：POST /api/v5/check_has_gift
 - `check_has_yashi`：GET /api/v5/check_has_yashi
+- `check_user_gain_log`：GET /api/v5/check_user_gain_log
 - `check_whether_exam`：GET /api/v5/check_whether_exam/{type}
 - `claim_all_new_login_reward`：POST /api/v5/claim_all_new_login_reward
 - `claim_single_new_login_reward`：POST /api/v5/claim_single_new_login_reward
@@ -270,6 +293,7 @@
 - `collect_spring_data`：POST /api/v5/collect_spring_data
 - `complete_book`：POST /api/v5/complete_book
 - `complete_insight`：POST /api/v5/complete_insight
+- `consume_special_props`：POST /api/v5/consume_special_props
 - `contains_blocked_word`：POST /api/v5/contains_blocked_word
 - `count_multi_record`：POST /api/v5/count_multi_record
 - `count_single_record`：GET /api/v5/count_single_record/{type}
@@ -282,6 +306,7 @@
 - `crontab_gen_exam_reward`：GET /api/v5/crontab_gen_exam_reward/{type}
 - `del_all_data`：POST /api/v5/del_all_data
 - `del_buy_npc_time`：POST /api/v5/del_buy_npc_time
+- `del_ckitems`：POST /api/v5/del_ckitems
 - `del_data_by_type`：POST /api/v5/del_data_by_type
 - `delete_all_data`：GET /api/v5/delete_all_data
 - `delete_book`：POST /api/v5/delete_book
@@ -304,6 +329,8 @@
 - `do_zhenpinge_lottery`：POST /api/v5/do_zhenpinge_lottery
 - `donate_teacherBuild`：POST /api/v5/donate_teacherBuild
 - `download_user_file_2`：GET /api/v5/download_user_file_2
+- `dream_floor_complete`：POST /api/v5/dream_floor_complete
+- `dreamworld_complete`：POST /api/v5/dreamworld_complete
 - `employ_materials`：POST /api/v5/employ_materials
 - `enter_next_treasury`：GET /api/v5/enter_next_treasury
 - `exchange_award_to_sachet`：POST /api/v5/exchange_award_to_sachet
@@ -311,12 +338,15 @@
 - `exchange_danqing_pavilion_item`：POST /api/v5/exchange_danqing_pavilion_item
 - `exchange_lucky_point`：POST /api/v5/exchange_lucky_point
 - `exchange_publickey`：POST /api/service/exchange_publickey
+- `exchange_yashi_welfare_reward`：POST /api/v5/exchange_yashi_welfare_reward
+- `exchange_yinpiao`：POST /api/v5/exchange_yinpiao
 - `exchange_zhenpinge_goods`：POST /api/v5/exchange_zhenpinge_goods
 - `execute_fuse`：POST /api/v5/execute_fuse
 - `execute_sectGuidance`：POST /api/v5/execute_sectGuidance
 - `expedite_fist_task`：POST /api/v5/expedite_fist_task
 - `expel_nian`：POST /api/v5/expel_nian
 - `extension_room`：POST /api/v5/extension_room
+- `fight2`：POST /api/v5/fight2/{type}
 - `find_roommate`：POST /api/v5/find_roommate
 - `finishNextRoleTask`：POST /api/v5/finishNextRoleTask
 - `finish_break_through_realm`：POST /api/v5/finish_break_through_realm
@@ -325,6 +355,8 @@
 - `finish_task`：POST /api/v5/finish_task
 - `finish_teacherBuild_task`：POST /api/v5/finish_teacherBuild_task
 - `finish_thoroughfare_vessel`：POST /api/v5/finish_thoroughfare_vessel
+- `fond_dream_floor_complete`：POST /api/v5/fond_dream_floor_complete
+- `fond_dreamworld_complete`：POST /api/v5/fond_dreamworld_complete
 - `fresh_task_by_yuanbao`：POST /api/v5/fresh_task_by_yuanbao
 - `getItemCount`：POST /api/v5/getItemCount
 - `getItemMap`：POST /api/v5/getItemMap
@@ -355,10 +387,14 @@
 - `get_bidding_land`：POST /api/v5/get_bidding_land
 - `get_bidding_return_point`：POST /api/v5/get_bidding_return_point
 - `get_bind_info`：GET /api/v5/get_bind_info
+- `get_board`：POST /api/v5/get_board/{board_type}
 - `get_boat_board`：GET /api/v5/get_boat_board/{type}
 - `get_boat_reward`：POST /api/v5/get_boat_reward
 - `get_books`：GET /api/v5/get_books
 - `get_buy_order_id`：GET /api/v5/get_buy_order_id
+- `get_challengemap_task_info`：GET /api/v5/get_challengemap_task_info/{activity_id}
+- `get_challengemap_task_reward`：POST /api/v5/get_challengemap_task_reward
+- `get_chanllenge_msg`：GET /api/v5/get_chanllenge_msg
 - `get_characterPool_info`：POST /api/v5/get_characterPool_info
 - `get_chuanchen_user_info`：POST /api/v5/get_chuanchen_user_info
 - `get_ckitems_list`：POST /api/v5/get_ckitems_list
@@ -382,7 +418,9 @@
 - `get_discount_coupon`：POST /api/v5/get_discount_coupon
 - `get_diy_goods`：POST /api/v5/get_diy_goods
 - `get_diy_infos`：GET /api/v5/get_diy_infos
+- `get_dream_goods`：GET /api/v5/get_dream_goods
 - `get_dream_reward_skill`：GET /api/v5/get_dream_reward_skill
+- `get_dream_role`：GET /api/v5/get_dream_role
 - `get_duanwu_reward_notice`：GET /api/v5/get_duanwu_reward_notice/{type}
 - `get_egg_challenge_info`：GET /api/v5/get_egg_challenge_info
 - `get_email`：GET /api/v5/get_email
@@ -392,15 +430,24 @@
 - `get_employee_data`：POST /api/v5/get_employee_data
 - `get_employee_list`：GET /api/v5/get_employee_list/{npcId}/{mid}
 - `get_equinox_times`：POST /api/v5/get_equinox_times
+- `get_event_record`：GET /api/v5/get_event_record
 - `get_exam_point`：GET /api/v5/get_exam_point/{type}
 - `get_exam_reward`：POST /api/v5/get_exam_reward
 - `get_expel_reward`：POST /api/v5/get_expel_reward
 - `get_expel_reward_list`：GET /api/v5/get_expel_reward_list
 - `get_festivalmap_info`：POST /api/v5/get_festivalmap_info
+- `get_fight_board`：GET /api/v5/get_fight_board/{type}
+- `get_fight_msg2`：GET /api/v5/get_fight_msg2
+- `get_fight_reward`：POST /api/v5/get_fight_reward
+- `get_fight_reward_list`：GET /api/v5/get_fight_reward_list
+- `get_fight_reward_notice`：GET /api/v5/get_fight_reward_notice
+- `get_fight_times2`：GET /api/v5/get_fight_times2
+- `get_fight_yuanbao`：GET /api/v5/get_fight_yuanbao/{type}
 - `get_first_festival_gift`：GET /api/v5/get_first_festival_gift
 - `get_fistFootShop_info`：GET /api/v5/get_fistFootShop_info
 - `get_fist_info`：POST /api/v5/get_fist_info
 - `get_fist_tasks`：POST /api/v5/get_fist_tasks
+- `get_fond_dream_reward`：POST /api/v5/get_fond_dream_reward
 - `get_fond_dream_role`：GET /api/v5/get_fond_dream_role
 - `get_game_activity`：POST /api/v5/get_game_activity/{id}
 - `get_game_config`：GET /api/service/get_game_config
@@ -417,6 +464,7 @@
 - `get_history_notice`：GET /api/v5/get_history_notice
 - `get_history_weapon`：GET /api/v5/get_history_weapon
 - `get_homeland_cost`：GET /api/v5/get_homeland_cost/{mid}
+- `get_house_store_list`：POST /api/v5/get_house_store_list
 - `get_insight_data`：POST /api/v5/get_insight_data
 - `get_jhms_desc`：GET /api/v5/get_jhms_desc
 - `get_jhms_reward`：POST /api/v5/get_jhms_reward
@@ -442,6 +490,7 @@
 - `get_martial_upgrade_currency`：POST /api/v5/get_martial_upgrade_currency
 - `get_mask_list`：GET /api/v5/get_mask_list
 - `get_menpai_hongbao`：POST /api/v5/get_menpai_hongbao
+- `get_merchant_event_info`：POST /api/v5/get_merchant_event_info
 - `get_merchant_store_list`：POST /api/v5/get_merchant_store_list
 - `get_merit_goods`：POST /api/v5/get_merit_goods
 - `get_mingbi_list`：POST /api/v5/get_mingbi_list
@@ -455,6 +504,7 @@
 - `get_npc_store_list`：GET /api/v5/get_npc_store_list/{npc_id}
 - `get_order_id`：POST /api/v5/get_order_id/{type_id}
 - `get_other_skills`：POST /api/v5/get_other_skills
+- `get_out_fight_stage`：GET /api/v5/get_out_fight_stage
 - `get_partition_list`：GET /api/v5/get_partition_list
 - `get_partition_list2`：GET /api/v5/get_partition_list2
 - `get_payMask_gift_info`：GET /api/v5/get_payMask_gift_info
@@ -468,6 +518,9 @@
 - `get_qixi_task_info`：POST /api/v5/get_qixi_task_info
 - `get_random_userdata`：GET /api/v5/get_random_userdata
 - `get_random_weapon_desc`：GET /api/v5/get_random_weapon_desc/{type}
+- `get_rank_list_4`：POST /api/v5/get_rank_list_4
+- `get_recharge_benefits_info`：GET /api/v5/get_recharge_benefits_info
+- `get_recharge_benefits_reward`：POST /api/v5/get_recharge_benefits_reward
 - `get_record_skills`：GET /api/v5/get_record_skills
 - `get_recycle_activity_info`：POST /api/v5/get_recycle_activity_info
 - `get_reward`：GET /api/v5/get_reward/{event_type}
@@ -479,6 +532,8 @@
 - `get_sectRevitalization_reward`：POST /api/v5/get_sectRevitalization_reward
 - `get_sect_exchangeStore`：POST /api/v5/get_sect_exchangeStore
 - `get_sect_merit_store`：POST /api/v5/get_sect_merit_store
+- `get_sect_supportShop`：POST /api/v5/get_sect_supportShop
+- `get_server_resource_count`：POST /api/v5/get_server_resource_count
 - `get_seventh_reward`：GET /api/v5/get_seventh_reward/{action}
 - `get_share_link`：GET /api/v5/get_share_link
 - `get_shenshi_reward`：POST /api/v5/get_shenshi_reward
@@ -518,6 +573,7 @@
 - `get_treasury_info`：POST /api/v5/get_treasury_info
 - `get_treasury_reward`：POST /api/v5/get_treasury_reward
 - `get_ui_theme_list`：GET /api/v5/get_ui_theme_list
+- `get_user_anecdote`：GET /api/v5/get_user_anecdote
 - `get_user_group`：POST /api/v5/get_user_group
 - `get_user_guanzhi`：GET /api/v5/get_user_guanzhi
 - `get_user_info`：POST /api/v5/get_user_info
@@ -535,6 +591,7 @@
 - `get_waking_dream_info`：GET /api/v5/get_waking_dream_info
 - `get_waking_dream_reward`：POST /api/v5/get_waking_dream_reward
 - `get_weapon_cuilian_num`：POST /api/v5/get_weapon_cuilian_num
+- `get_web_reward`：POST /api/v5/get_web_reward
 - `get_wish_list`：GET /api/v5/get_wish_list/{type}
 - `get_wumen_trial_info`：POST /api/v5/get_wumen_trial_info
 - `get_wumen_trial_reward`：POST /api/v5/get_wumen_trial_reward
@@ -561,6 +618,8 @@
 - `incr_weapon_cuilian_num`：POST /api/v5/incr_weapon_cuilian_num
 - `init_test_festival_data`：POST /api/v5/init_test_festival_data
 - `is_visitor_shop_open`：GET /api/v5/is_visitor_shop_open
+- `join_family`：POST /api/v5/join_family
+- `join_fight2`：POST /api/v5/join_fight2
 - `learn_book`：POST /api/v5/learn_book
 - `learn_skill`：POST /api/v5/learn_skill
 - `lianGongFinish`：POST /api/v5/lianGongFinish
@@ -583,12 +642,14 @@
 - `mask_upgrade`：POST /api/v5/mask_upgrade
 - `matters_shop_info`：POST /api/v5/matters_shop_info
 - `move_home_land`：POST /api/v5/move_home_land
+- `outgoing_ckitems`：POST /api/v5/outgoing_ckitems
 - `partition_clear`：GET /api/v5/partition_clear
 - `personal_boat_msg`：POST /api/v5/personal_boat_msg
 - `process_affair`：POST /api/v5/process_affair
 - `process_pay_affairs`：POST /api/v5/process_pay_affairs
 - `push_affair`：POST /api/v5/push_affair
 - `putin_furniture`：POST /api/v5/putin_furniture
+- `pvp_roleData_verify`：POST /api/v5/pvp_roleData_verify
 - `query_bidding_info`：GET /api/v5/query_bidding_info
 - `read_email`：POST /api/v5/read_email
 - `readyz`：GET /readyz
@@ -605,6 +666,7 @@
 - `recoverXinShenValue`：POST /api/v5/recoverXinShenValue
 - `recycle_items`：POST /api/v5/recycle_items
 - `recycle_land`：POST /api/v5/recycle_land
+- `reenter_challengemap`：GET /api/v5/reenter_challengemap
 - `refreshItemMapCache`：POST /api/v5/refreshItemMapCache
 - `refresh_fuben_by_yuanbao`：POST /api/v5/refresh_fuben_by_yuanbao
 - `refresh_mask_list`：POST /api/v5/refresh_mask_list
@@ -613,8 +675,11 @@
 - `remove_equinox_point`：POST /api/v5/remove_equinox_point
 - `remove_furniture`：POST /api/v5/remove_furniture
 - `remove_yuanbao`：GET /api/v5/remove_yuanbao/{num}/{trans_id}
+- `rename_home`：POST /api/v5/rename_home
 - `replace_technique_feature`：POST /api/v5/replace_technique_feature
 - `report_cheat`：POST /api/v5/report_cheat
+- `report_fight_result2`：POST /api/v5/report_fight_result2
+- `report_gain_log`：POST /api/v5/report_gain_log
 - `resetDailyRecord`：GET /api/v5/resetDailyRecord/{type}
 - `reset_anniversary_reward_list`：GET /api/v5/reset_anniversary_reward_list
 - `reset_fist_technique`：POST /api/v5/reset_fist_technique
@@ -626,7 +691,11 @@
 - `roll_back_exchange`：POST /api/v5/roll_back_exchange
 - `roll_daily_reward`：GET /api/v5/roll_daily_reward
 - `rollback_order_status`：POST /api/v5/rollback_order_status/{type_id}
+- `save_delete`：POST /api/v5/save_delete
 - `save_employee_list`：POST /api/v5/save_employee_list
+- `save_export`：POST /api/v5/save_export
+- `save_import`：POST /api/v5/save_import
+- `save_import_list`：GET /api/v5/save_import_list
 - `save_user_info`：POST /api/v5/save_user_info
 - `send_email`：POST /api/v5/send_email
 - `send_gift`：POST /api/v5/send_gift
@@ -641,6 +710,7 @@
 - `settle_overdue_dream`：POST /api/v5/settle_overdue_dream
 - `settle_overdue_fond_dream`：POST /api/v5/settle_overdue_fond_dream
 - `shop_exchange_goods`：POST /api/v5/shop_exchange_goods
+- `special_item_exchange`：POST /api/v5/special_item_exchange
 - `speedUp_teacherBuild_task`：POST /api/v5/speedUp_teacherBuild_task
 - `speed_up_teacher_task`：POST /api/v5/speed_up_teacher_task
 - `start_break_through_realm`：POST /api/v5/start_break_through_realm
@@ -713,6 +783,7 @@
 - `unlock_waking_dream_pay_reward`：POST /api/v5/unlock_waking_dream_pay_reward
 - `unlock_zhaoColor`：POST /api/v5/unlock_zhaoColor
 - `unlock_zhaoDsc_xiLie`：POST /api/v5/unlock_zhaoDsc_xiLie
+- `unwatch_fight`：POST /api/v5/unwatch_fight
 - `up_day_gametime`：POST /api/v5/up_day_gametime
 - `updata_fist_flag`：POST /api/v5/updata_fist_flag
 - `updata_teacherBuild_flag`：POST /api/v5/updata_teacherBuild_flag
@@ -732,12 +803,16 @@
 - `upgradeXinShenLevel`：POST /api/v5/upgradeXinShenLevel
 - `upgrade_teacherBuild`：POST /api/v5/upgrade_teacherBuild
 - `upgrade_technique`：POST /api/v5/upgrade_technique
+- `upgrade_user_bag`：POST /api/v5/upgrade_user_bag
 - `upgrade_weapon`：POST /api/v5/upgrade_weapon
 - `upload_acquisition_log`：POST /api/v5/upload_acquisition_log
 - `upload_client_data`：POST /api/v5/upload_client_data
 - `upload_client_error_message`：POST /api/v5/upload_client_error_message
+- `upload_dream_role`：POST /api/v5/upload_dream_role
 - `upload_error_msg`：POST /api/v5/upload_error_msg
+- `upload_event_record`：POST /api/v5/upload_event_record
 - `upload_exam_point`：POST /api/v5/upload_exam_point
+- `upload_fond_dream_role`：POST /api/v5/upload_fond_dream_role
 - `upload_furniture_extra`：POST /api/v5/upload_furniture_extra
 - `upload_fzjh_stat`：POST /api/v5/upload_fzjh_stat
 - `upload_map_extra`：POST /api/v5/upload_map_extra
@@ -748,13 +823,18 @@
 - `upload_weapon_repair_log`：POST /api/v5/upload_weapon_repair_log
 - `upload_wish_data`：POST /api/v5/upload_wish_data
 - `upload_zhengji`：POST /api/v5/upload_zhengji
+- `useItem`：POST /api/v5/useItem
 - `use_create_prop`：POST /api/v5/use_create_prop
+- `use_fight_card`：POST /api/v5/use_fight_card
 - `use_homebw`：POST /api/v5/use_homebw
 - `use_improve_prop`：POST /api/v5/use_improve_prop
+- `use_shop_goods`：GET /api/v5/use_shop_goods/{itemId}
+- `use_shop_goods_2`：GET /api/v5/use_shop_goods_2/{itemId}
 - `use_ui_theme`：GET /api/v5/use_ui_theme/{uiId}
 - `v1`：GET /api/v1/players, GET /api/v1/players/{id}, POST /api/v1/players
 - `version`：GET /version
 - `view_currency_by_type`：POST /api/v5/view_currency_by_type
+- `watch_fight`：POST /api/v5/watch_fight
 - `xiuLianFinish`：POST /api/v5/xiuLianFinish
 - `xiuLianStart`：POST /api/v5/xiuLianStart
 - `xiuLianUseXingGongSan`：POST /api/v5/xiuLianUseXingGongSan
