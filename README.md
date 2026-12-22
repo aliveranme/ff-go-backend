@@ -39,6 +39,7 @@ flowchart LR
 | `festival` | 登录/抽奖/返利/周年/七夕/龙舟/年兽/月卡 72 条 | 状态 `_festivalState` + 内嵌快照 |
 | `social` | 礼物/亲密度/声望/分组/心愿/七夕 + 师门建设 29 条 | 状态 `_social`/`_teacherBuild` |
 | `homeland` | 家具/房间/事务/地皮/位置/门客/雇佣 42 条 | 状态 `_homeland`，已按官方 PHP 校正 |
+| `dailymisc` | 日常/引导/考试/签到奖励/龙舟/香囊 41 条 | 状态 `_dailyMiscState`，按官方校准 |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
 | `recycle` | 画影楼面具回收 2 条 | 状态在角色档 |
 | `archive` | 5 槽列表/切档/登录/设备登录/分区/清理 共 21 条 | `archive_*` + 复用 `accounts/account_roles/account_slots` |
@@ -66,7 +67,7 @@ flowchart LR
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 361 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 402 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
@@ -90,6 +91,7 @@ internal/
 │   ├── activity/             夺宝/藏经阁/宝库/日常等活动
 │   ├── festival/             节日/抽奖/返利/周年活动
 │   ├── homeland/             家园/地皮/门客
+│   ├── dailymisc/            日常/引导/签到奖励
 │   ├── social/               社交/师门建设
 │   ├── notice/               公告/帮助
 │   ├── recycle/              画影楼物品回收
