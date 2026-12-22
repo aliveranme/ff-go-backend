@@ -40,6 +40,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/miscextra"
 	"aliveranme.io/ff-go-backend/internal/modules/miscsystems"
 	"aliveranme.io/ff-go-backend/internal/modules/notice"
+	"aliveranme.io/ff-go-backend/internal/modules/payments"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -207,6 +208,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
 		system.New(db, log),
+		payments.New(db, log, payments.WithProduction(cfg.IsProduction())),
 		players.New(db, log),
 		walletMod,
 		savesMod,

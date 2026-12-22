@@ -1,0 +1,136 @@
+package payments
+
+import (
+	"database/sql"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"aliveranme.io/ff-go-backend/internal/platform/database"
+)
+
+func newTestModule(t *testing.T) (*Module, *sql.DB, *httptest.Server) {
+	t.Helper()
+	db, err := database.Open(filepath.Join(t.TempDir(), "payments.db"))
+	if err != nil {
+		t.Fatalf("database.Open() error = %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	mod := New(db, nil, WithTestKey("test-key"))
+	if err := database.Migrate(t.Context(), db, database.Source{Name: mod.Name(), FS: mod.Migrations()}); err != nil {
+		t.Fatalf("database.Migrate() error = %v", err)
+	}
+	mux := http.NewServeMux()
+	mod.Register(mux)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	return mod, db, server
+}
+
+func post(t *testing.T, server *httptest.Server, path, body string) map[string]any {
+	t.Helper()
+	resp, err := server.Client().Post(server.URL+path, "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("POST %s: %v", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("decoding %q: %v", raw, err)
+	}
+	return out
+}
+
+func TestApplePayRequiresConfiguredKey(t *testing.T) {
+	_, _, server := newTestModule(t)
+	body := `{"transaction_id":"t1","receipt_data":"r1","order_id":"o1"}`
+	resp := post(t, server, "/api/service_ios/apple_pay", body)
+	if intOf(resp["errcode"]) != 1 {
+		t.Fatalf("apple_pay without key = %v", resp)
+	}
+}
+
+func TestApplePayWithTestKeyRecordsOnly(t *testing.T) {
+	_, db, server := newTestModule(t)
+	body := `{"transaction_id":"t1","receipt_data":"r1","order_id":"o1","test_key":"test-key"}`
+	resp := post(t, server, "/api/service_ios/apple_pay", body)
+	if intOf(resp["errcode"]) != 0 {
+		t.Fatalf("apple_pay = %v", resp)
+	}
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM payment_events WHERE kind = 'apple_pay' AND order_id = 'o1'`).Scan(&count); err != nil {
+		t.Fatalf("query apple_pay: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("apple_pay rows = %d, want 1", count)
+	}
+
+	bad := `{"transaction_id":"t1","receipt_data":"r1","order_id":"o1","test_key":"wrong"}`
+	if resp := post(t, server, "/api/service_ios/apple_pay", bad); intOf(resp["errcode"]) == 0 {
+		t.Fatalf("wrong test key accepted: %v", resp)
+	}
+}
+
+func TestUpdateOrderAndUploads(t *testing.T) {
+	_, db, server := newTestModule(t)
+	if resp := post(t, server, "/api/service_ios/update_order_state", `{"order_id":"o1","state":3}`); intOf(resp["errcode"]) != 0 {
+		t.Fatalf("update_order_state = %v", resp)
+	}
+	if resp := post(t, server, "/api/service/update_order_state", `{"cancel_flag":1}`); intOf(resp["errcode"]) != 0 {
+		t.Fatalf("cancel order = %v", resp)
+	}
+	if resp := post(t, server, "/api/service_ios/upload_receipt", `{"order_id":"o1","receipt_data":"r1"}`); intOf(resp["errcode"]) != 0 {
+		t.Fatalf("upload_receipt = %v", resp)
+	}
+	if resp := post(t, server, "/api/service_ios/upload_pay_log", `{"order_id":"o1","log":"x"}`); intOf(resp["errcode"]) != 0 {
+		t.Fatalf("upload_pay_log = %v", resp)
+	}
+	for _, kind := range []string{"update_order_state", "cancel_order", "upload_receipt", "upload_pay_log"} {
+		var count int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM payment_events WHERE kind = ?`, kind).Scan(&count); err != nil {
+			t.Fatalf("query %s: %v", kind, err)
+		}
+		if count != 1 {
+			t.Fatalf("%s rows = %d, want 1", kind, count)
+		}
+	}
+}
+
+func TestWarningReceiptGate(t *testing.T) {
+	mod, _, server := newTestModule(t)
+	mod.production = true
+	resp, err := server.Client().Post(server.URL+"/api/v5/test_warning_receipt", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("POST warning receipt: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+
+	req, _ := http.NewRequest("POST", server.URL+"/api/v5/test_warning_receipt", strings.NewReader(`{}`))
+	req.Header.Set("uuid", "acct-fzjhtest")
+	resp, err = server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("POST warning receipt with uuid: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status with fzjhtest = %d, want 200", resp.StatusCode)
+	}
+}
+
+func intOf(value any) int64 {
+	if number, ok := value.(float64); ok {
+		return int64(number)
+	}
+	return 0
+}
