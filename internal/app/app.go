@@ -24,6 +24,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/mapshop"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
+	"aliveranme.io/ff-go-backend/internal/modules/miscsystems"
 	"aliveranme.io/ff-go-backend/internal/modules/notice"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
@@ -105,6 +106,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
+	miscMod := miscsystems.New(db, roleData, economyMod.Service(), walletMod.Ledger(), dataVer, mailboxMod.Service(), proto, log)
 	activityMod, err := activity.New(roleData, walletMod.Ledger(), mailboxMod.Service(), proto, dataVer, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing activity: %w", err)
@@ -140,6 +142,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		notice.New(proto, log),
 		mailboxMod,
 		anniversaryMod,
+		miscMod,
 		telemetry.New(proto, log),
 	}
 	if proto != nil {
