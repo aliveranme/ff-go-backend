@@ -59,6 +59,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v5/create_role", m.handleCreateRole)
 	mux.HandleFunc("POST /api/v5/get_game_user_info_2", m.handleGameUserInfo)
 	mux.HandleFunc("GET /api/v5/getWebConfig", m.handleWebConfig)
+	mux.HandleFunc("POST /api/v5/report_cheat", m.handleReportCheat)
 }
 
 // OfficialPatterns 告知官方路由 fallback 这些端点已实现。
@@ -68,5 +69,6 @@ func (m *Module) OfficialPatterns() []string {
 		"POST /api/v5/create_role",
 		"POST /api/v5/get_game_user_info_2",
 		"GET /api/v5/getWebConfig",
+		"POST /api/v5/report_cheat",
 	}
 }

@@ -28,11 +28,26 @@ flowchart LR
 
 | 模块 | 职责 | 表 |
 | --- | --- | --- |
+| `officialapi` | 官方 769 条路由表、Registry、统一 `Responder`、未实现端点显式 fallback | 无 |
 | `gameapi` | `get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`/v1/*` 更新闸门 | 无 |
+| `account` | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | `accounts`、`account_roles` |
+| `roledata` | 角色档加载/原子更新、币种/物品基础操作、按角色串行化 | 复用 `role_saves` |
 | `saves` | `upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换、5 槽、备份包 | `role_saves`、`account_slots`、`primery_keys`、`save_quarantine`、`save_archives`、`save_archive_files` |
 | `wallet` | 唯一钱包账本、整数余额、持久流水、幂等键、旧 `wallet.json` 导入 | `wallets`、`wallet_transactions` |
 | `system` | 健康检查、就绪检查、构建信息 | 无 |
 | `players` | 本地示例模块（非官方契约），仅用于演示模块结构 | `players` |
+
+## 行为覆盖
+
+官方 769 条路由已全部挂载；已实现行为集中在启动闭环：
+
+- 握手：`get_game_config`、`exchange_publickey`、`get_time`、`get_token`、`get_partition_list2`、`getWebConfig`
+- 账号：`create_account`、`create_role`、`get_game_user_info_2`、`report_cheat`
+- 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
+- 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
+
+其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
+账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
 ## 目录结构
 
@@ -42,7 +57,10 @@ internal/
 ├── app/                      组合根：打开 DB → 执行迁移 → 注册模块 → 套中间件
 ├── module/                   模块契约
 ├── modules/
+│   ├── officialapi/          官方 769 条路由表 + Registry + Responder
 │   ├── gameapi/              官方启动/握手/更新契约
+│   ├── account/              账号/角色/登录数据/WebConfig
+│   ├── roledata/             角色档原子更新 + 币种/物品基础
 │   ├── saves/                官方存档上传下载 + 5 槽 + 备份包
 │   ├── wallet/               钱包账本
 │   ├── system/               健康检查与版本

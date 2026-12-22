@@ -13,6 +13,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/account"
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/players"
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -25,9 +26,10 @@ import (
 
 // App 持有进程级资源与最终 HTTP handler。
 type App struct {
-	db      *sql.DB
-	handler http.Handler
-	ledger  *wallet.Ledger
+	db       *sql.DB
+	handler  http.Handler
+	ledger   *wallet.Ledger
+	roleData *roledata.Service
 }
 
 // New 打开 SQLite、执行所有模块的迁移并挂载路由。
@@ -67,6 +69,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	walletMod := wallet.New(db)
 	savesMod := saves.New(db, proto, log)
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log)
+	roleData := roledata.New(savesMod.Store())
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
@@ -106,7 +109,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	officialapi.InstallAll(mux, skip, proto, log)
 
-	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger()}, nil
+	return &App{db: db, handler: web.NewHandler(log, mux), ledger: walletMod.Ledger(), roleData: roleData}, nil
 }
 
 // Handler 返回挂好中间件的 HTTP handler。
@@ -114,6 +117,9 @@ func (a *App) Handler() http.Handler { return a.handler }
 
 // Wallet 返回钱包账本（供后续商店/活动模块注入）。
 func (a *App) Wallet() *wallet.Ledger { return a.ledger }
+
+// RoleData 返回角色档服务（供后续经济/活动/家园模块注入）。
+func (a *App) RoleData() *roledata.Service { return a.roleData }
 
 // Close 释放数据库连接。
 func (a *App) Close() error { return closeDB(a.db) }
