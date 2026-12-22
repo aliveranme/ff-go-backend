@@ -24,12 +24,12 @@ func TestEndpointCountAndOfficialCoverage(t *testing.T) {
 
 	module := &Module{}
 	all := module.endpoints()
-	if len(all) != 46 {
-		t.Fatalf("endpoints() has %d entries, want 46", len(all))
+	if len(all) != 47 {
+		t.Fatalf("endpoints() has %d entries, want 47", len(all))
 	}
 	officialPatterns := module.OfficialPatterns()
-	if len(officialPatterns) != 42 {
-		t.Fatalf("OfficialPatterns() has %d entries, want 42", len(officialPatterns))
+	if len(officialPatterns) != 43 {
+		t.Fatalf("OfficialPatterns() has %d entries, want 43", len(officialPatterns))
 	}
 
 	raw, err := os.ReadFile(routesFile)

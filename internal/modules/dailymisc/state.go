@@ -136,36 +136,37 @@ type signState struct {
 }
 
 type state struct {
-	Day              string                   `json:"day"`
-	Guide            guideState               `json:"guide"`
-	Daily            dailyState               `json:"daily"`
-	Login            loginState               `json:"login"`
-	Reward           rewardState              `json:"reward"`
-	Hongbao          map[string]int64         `json:"hongbao"`
-	Exam             map[string]examClaim     `json:"exam"`
-	Boat             boatState                `json:"boat"`
-	Servant          map[string]servantState  `json:"servant"`
-	Auction          map[string]int64         `json:"auction"`
-	Respect          map[string]int64         `json:"respect"`
-	Rollback         map[string]rollbackState `json:"rollback"`
-	SignCheck        map[string]int64         `json:"sign_check"`
-	Transfer         map[string]transferState `json:"transfer"`
-	Qixi             map[string]int64         `json:"qixi"`
-	Anniversary      map[string]int64         `json:"anniversary"`
-	Xianshi          map[string]int64         `json:"xianshi"`
-	HomeBW           map[string]int64         `json:"homebw"`
-	MoneyCeiling     int64                    `json:"money_ceiling"`
-	Prop             map[string]int64         `json:"prop"`
-	Title            map[string]int64         `json:"title"`
-	Unlock           map[string]unlockRecord  `json:"unlock"`
-	Event            []string                 `json:"event"`
-	Incident         []incidentState          `json:"incident"`
-	Multi            map[string]int64         `json:"multi"`
-	MultiLastAnswers int64                    `json:"multi_last_answers"`
-	Roommate         []roommateState          `json:"roommate"`
-	Challenge        []challengeLeaveState    `json:"challenge_leave"`
-	MenpaiScore      map[string]int64         `json:"menpai_score"`
-	Sign             signState                `json:"sign"`
+	Day               string                   `json:"day"`
+	Guide             guideState               `json:"guide"`
+	Daily             dailyState               `json:"daily"`
+	Login             loginState               `json:"login"`
+	Reward            rewardState              `json:"reward"`
+	Hongbao           map[string]int64         `json:"hongbao"`
+	Exam              map[string]examClaim     `json:"exam"`
+	Boat              boatState                `json:"boat"`
+	Servant           map[string]servantState  `json:"servant"`
+	Auction           map[string]int64         `json:"auction"`
+	Respect           map[string]int64         `json:"respect"`
+	Rollback          map[string]rollbackState `json:"rollback"`
+	SignCheck         map[string]int64         `json:"sign_check"`
+	Transfer          map[string]transferState `json:"transfer"`
+	Qixi              map[string]int64         `json:"qixi"`
+	Anniversary       map[string]int64         `json:"anniversary"`
+	Xianshi           map[string]int64         `json:"xianshi"`
+	HomeBW            map[string]int64         `json:"homebw"`
+	MoneyCeiling      int64                    `json:"money_ceiling"`
+	Prop              map[string]int64         `json:"prop"`
+	Title             map[string]int64         `json:"title"`
+	Unlock            map[string]unlockRecord  `json:"unlock"`
+	Event             []string                 `json:"event"`
+	Incident          []incidentState          `json:"incident"`
+	Multi             map[string]int64         `json:"multi"`
+	MultiLastAnswers  int64                    `json:"multi_last_answers"`
+	Roommate          []roommateState          `json:"roommate"`
+	Challenge         []challengeLeaveState    `json:"challenge_leave"`
+	MenpaiScore       map[string]int64         `json:"menpai_score"`
+	Sign              signState                `json:"sign"`
+	DailyOrderCreated bool                     `json:"daily_order_created"`
 }
 
 // loadState 从角色档读取状态; 缺失字段一律初始化, 调用方可直接写 map。

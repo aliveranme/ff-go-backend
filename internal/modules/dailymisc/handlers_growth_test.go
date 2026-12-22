@@ -62,6 +62,18 @@ func TestGrowthInfoWithoutHomeland(t *testing.T) {
 	}
 }
 
+func TestCreateDailyOrderIdempotent(t *testing.T) {
+	env := newTestEnv(t, nil)
+	first := env.call(t, "GET", "/api/v5/create_daily_order", nil)
+	if code, _ := first["errcode"].(float64); int(code) != 0 {
+		t.Fatalf("create_daily_order = %v", first)
+	}
+	second := env.call(t, "GET", "/api/v5/create_daily_order", nil)
+	if code, _ := second["errcode"].(float64); int(code) == 0 {
+		t.Fatalf("duplicate create accepted: %v", second)
+	}
+}
+
 func TestTestNewDailyAward(t *testing.T) {
 	env := newTestEnv(t, nil)
 	resp := env.call(t, "POST", "/api/v5/test_newdaily_award", nil)

@@ -171,3 +171,21 @@ func (m *Module) handleTestNewDailyAward(w http.ResponseWriter, r *http.Request)
 		"rand_t":  officialapi.RandT(),
 	})
 }
+
+// handleCreateDailyOrder 实现官方 DailyActivityController::createDailyRewardOrder。
+// 官方给硬编码 userid=2 写入 tbl_daily_reward 运营订单; 本服没有订单表,
+// 每日奖励直接走 get_daily_reward, 这里只记录"已创建"标记防止重复调用。
+func (m *Module) handleCreateDailyOrder(w http.ResponseWriter, r *http.Request) {
+	m.invoke(w, r, func(c *call) (any, error) {
+		if _, err := m.newCall(r); err != nil {
+			return nil, err
+		}
+		return m.mutate(c, func(_ *roledata.Role, st *state) (any, error) {
+			if st.DailyOrderCreated {
+				return nil, fail("已经存在订单")
+			}
+			st.DailyOrderCreated = true
+			return map[string]any{"msg": "添加領取獎勵订单成功"}, nil
+		})
+	})
+}

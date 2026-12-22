@@ -98,6 +98,7 @@ func (m *Module) endpoints() []endpoint {
 		{"GET /api/v5/get_daily_reward_list", m.handleDailyRewardList},
 		{"GET /api/v5/roll_daily_reward", m.handleDailyRollback},
 		{"GET /api/v5/get_daily_Notice", m.handleDailyNotice},
+		{"GET /api/v5/create_daily_order", m.handleCreateDailyOrder},
 		{"POST /api/v5/get_growth_info", m.handleGrowthInfo},
 		{"POST /api/v5/test_newdaily_award", m.handleTestNewDailyAward},
 
