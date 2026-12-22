@@ -22,7 +22,7 @@ ff 服务的 Go 后端骨架:仅用标准库实现 HTTP 路由、结构化日志
 
 - [mise](https://mise.jdx.dev/getting-started.html) >= 2026.11
 
-Go 由 `mise.toml` 固定(`go = "1.27.5"`),无需手工安装。首次使用:
+Go 版本三重固定:`mise.toml` 声明 `go = "1.27.5"`,`mise.lock` 记录 7 个平台的下载校验和,`go.mod` 的 `go` 指令同样要求 1.27.5,不经 mise 也不会漂移。首次使用:
 
 ```bash
 mise trust        # 允许 mise 读取本仓库配置
@@ -54,7 +54,7 @@ curl http://localhost:8080/healthz
 | `mise run check` | 提交前检查:vet + test |
 | `mise run clean` | 清理 `bin/` |
 
-升级 Go 版本:`mise up go`,再把 `mise.toml` 中的版本号同步为新值并提交。
+升级 Go 版本:`mise up go`,同步 `mise.toml` 与 `go.mod` 的版本号,执行 `mise lock` 刷新校验和,一起提交。
 
 ## 配置
 
