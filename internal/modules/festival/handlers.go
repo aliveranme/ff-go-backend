@@ -2,7 +2,7 @@ package festival
 
 import "net/http"
 
-// 本文件是 72 条官方路由的薄适配层: 解析入参、调用领域方法、写加密应答。
+// 本文件是 75 条官方路由的薄适配层: 解析入参、调用领域方法、写加密应答。
 
 func (m *Module) handleLoginRewardList(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) { return m.service.loginRewardList(r.Context(), c) })

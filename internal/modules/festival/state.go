@@ -139,6 +139,14 @@ type sachetState struct {
 	SPCL int64 `json:"spcl"`
 }
 
+// jhsyState 是江湖三友投票账: 票数按 NPC 分开记, 每日次数按角色隔离。
+type jhsyState struct {
+	TP    counters `json:"tp"`
+	RQ    counters `json:"rq"`
+	Day   string   `json:"day"`
+	Votes int64    `json:"votes"`
+}
+
 // state 是 action_festival_state.json 的 Go 版: 全部按角色档隔离。
 type state struct {
 	Login      loginState     `json:"login"`
@@ -180,6 +188,7 @@ type state struct {
 	} `json:"share"`
 	Answer   answerState `json:"answer"`
 	Sachet   sachetState `json:"sachet"`
+	JHSY     jhsyState   `json:"jhsy"`
 	LimitPkg struct {
 		Bought counters `json:"bought"`
 	} `json:"limitpkg"`
@@ -192,7 +201,7 @@ func (s *state) normalize() {
 		&s.TotalSpend, &s.Plan, &s.YBConsume.Got, &s.Zhaocai, &s.Waking.Got,
 		&s.Practice.Got, &s.Practice.Unlocked, &s.Wumen, &s.Smithy.Got,
 		&s.Anniv.Got, &s.Anniv.LoginGot, &s.Qixi.Got, &s.Boat, &s.Nian.Got,
-		&s.Egg.Counts, &s.NewDaily, &s.LimitPkg.Bought,
+		&s.Egg.Counts, &s.NewDaily, &s.LimitPkg.Bought, &s.JHSY.TP, &s.JHSY.RQ,
 	} {
 		if *table == nil {
 			*table = counters{}

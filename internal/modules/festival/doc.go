@@ -1,4 +1,4 @@
-// Package festival 承接 fz_api/action_festival.py 的活动子集 (官方 81 个接口中的 72 个)。
+// Package festival 承接 fz_api/action_festival.py 的活动子集 (官方 81 个接口中的 75 个)。
 //
 // # 领域边界
 //
@@ -30,6 +30,17 @@
 //     (get_sachet_attic_new_list 由 activity 模块注册; 兑换端尚未在 Go 侧接线)。
 //   - get_limit_package/{itemId} 与 check_pay_sign: 归 shop 模块; 本服没有支付渠道,
 //     付费类接口不伪造成功。
+//
+// # 江湖三友与活动缓存 (ActivityController)
+//
+// | 方法 | 路径 | 状态 | 说明 |
+// | --- | --- | --- | --- |
+// | GET | /api/v5/get_jhsanyou_list | 已实现 | 九个 NPC 的 rq/tp 榜单, 按 rq DESC、tp DESC 排序; canVote 由当日已投次数 (<20) 决定。 |
+// | POST | /api/v5/vote_to_jhsanyou | 已实现 | itype=1 加 1~3 rq, itype=2 加 1 rq; 每次 tp+1; 每日 20 票, errcode 2 为用尽; 应答带 dataVer。 |
+// | GET | /api/v5/del_activity_cache | 已实现 | 测试/管理后门, 清 DIY 商品列表缓存 (下次按配表重算); 生产环境仅 uuid 含 fzjhtest 可达, 否则 404。POST 同实现作为任务兼容别名。 |
+//
+// 投票账写在角色档 _festivalState 的 jhsy 字段 (tp/rq/day/votes), 每日按服务器
+// 自然日重置 votes; 不发放任何奖励, 只维护官方榜单计数。
 //
 // # 与 Python 原版的已知差异
 //

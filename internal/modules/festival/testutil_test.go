@@ -56,6 +56,11 @@ func defaultRoleDoc() map[string]any {
 
 func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 	t.Helper()
+	return newTestEnvWith(t, doc)
+}
+
+func newTestEnvWith(t *testing.T, doc map[string]any, opts ...Option) *testEnv {
+	t.Helper()
 	if doc == nil {
 		doc = defaultRoleDoc()
 	}
@@ -82,7 +87,7 @@ func newTestEnv(t *testing.T, doc map[string]any) *testEnv {
 	roles := roledata.New(savesModule.Store())
 	counter := dataver.New(0)
 	economySvc := economy.NewService(roles, walletModule.Ledger())
-	mod := New(roles, economySvc, walletModule.Ledger(), counter, proto, log)
+	mod := New(roles, economySvc, walletModule.Ledger(), counter, proto, log, opts...)
 
 	sources := []database.Source{
 		{Name: savesModule.Name(), FS: savesModule.Migrations()},
@@ -147,6 +152,11 @@ func (e *testEnv) credit(t *testing.T, currency string, amount int64) {
 // call 发送一条 FZJH03 加密请求并解密应答。
 func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) map[string]any {
 	t.Helper()
+	return e.callAs(t, testAccount, method, path, body)
+}
+
+func (e *testEnv) callAs(t *testing.T, uuid, method, path string, body map[string]any) map[string]any {
+	t.Helper()
 	plain := []byte("{}")
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -163,7 +173,7 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 	if err != nil {
 		t.Fatalf("creating request: %v", err)
 	}
-	req.Header.Set("uuid", testAccount)
+	req.Header.Set("uuid", uuid)
 	req.Header.Set("userid", strconv.FormatInt(testUserID, 10))
 	resp, err := e.server.Client().Do(req)
 	if err != nil {
@@ -187,6 +197,43 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 		t.Fatalf("decoding response (%s): %v", decrypted, err)
 	}
 	return out
+}
+
+// status 发送同样的加密请求, 但不解密应答, 供 404 这类非业务应答断言。
+func (e *testEnv) status(t *testing.T, uuid, method, path string, body map[string]any) (int, []byte) {
+	t.Helper()
+	plain := []byte("{}")
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("encoding request body: %v", err)
+		}
+		plain = encoded
+	}
+	encrypted, err := e.proto.BusinessBytes(plain)
+	if err != nil {
+		t.Fatalf("encrypting request: %v", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, e.server.URL+path, bytes.NewReader(encrypted))
+	if err != nil {
+		t.Fatalf("creating request: %v", err)
+	}
+	req.Header.Set("uuid", uuid)
+	req.Header.Set("userid", strconv.FormatInt(testUserID, 10))
+	resp, err := e.server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("closing response: %v", err)
+		}
+	}()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading response: %v", err)
+	}
+	return resp.StatusCode, raw
 }
 
 func errcode(response map[string]any) int64 {

@@ -41,6 +41,7 @@ func TestPanelsRespond(t *testing.T) {
 		{"GET", "/api/v5/get_user_upload_info", nil},
 		{"POST", "/api/v5/get_shop_info", map[string]any{"shop_id": "zhounianqin_jf"}},
 		{"POST", "/api/v5/get_answer_status", nil},
+		{"GET", "/api/v5/get_jhsanyou_list", nil},
 	}
 	for _, call := range calls {
 		t.Run(call.path, func(t *testing.T) {

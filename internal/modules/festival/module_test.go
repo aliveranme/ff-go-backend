@@ -43,8 +43,8 @@ func TestOfficialPatternsMatchOfficialRouteTable(t *testing.T) {
 
 	module := &Module{}
 	patterns := module.OfficialPatterns()
-	if len(patterns) != 72 {
-		t.Fatalf("OfficialPatterns() has %d entries, want 72", len(patterns))
+	if len(patterns) != 75 {
+		t.Fatalf("OfficialPatterns() has %d entries, want 75", len(patterns))
 	}
 
 	seen := map[string]struct{}{}

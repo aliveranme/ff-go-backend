@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
@@ -18,11 +19,30 @@ import (
 
 // Module 实现活动/节日域的官方 HTTP 契约。
 type Module struct {
-	service *Service
-	resp    officialapi.Responder
-	proto   *protocol.Store
-	log     *slog.Logger
+	service    *Service
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	log        *slog.Logger
+	production bool
 }
+
+// Option 调整模块行为。
+type Option func(*options)
+
+type options struct {
+	production bool
+}
+
+// WithProduction 注入官方 is_production() 标志: 为 true 时 del_activity_cache
+// 只对 uuid 头包含 "fzjhtest" 的请求开放, 其余按未注册路由 404。
+func WithProduction(production bool) Option {
+	return func(o *options) {
+		o.production = production
+	}
+}
+
+// productionDefault 在组合根未注入开关时退回环境变量, 避免测试后门在生产环境裸奔。
+func productionDefault() bool { return os.Getenv("FF_ENV") == "prod" }
 
 // New 构造活动模块; proto 为空时只保留服务, 不挂路由。
 func New(
@@ -32,6 +52,7 @@ func New(
 	counter *dataver.Counter,
 	proto *protocol.Store,
 	log *slog.Logger,
+	opts ...Option,
 ) *Module {
 	if log == nil {
 		log = slog.Default()
@@ -45,11 +66,16 @@ func New(
 	if err != nil {
 		panic("festival: " + err.Error())
 	}
+	cfg := options{production: productionDefault()}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	return &Module{
-		service: service,
-		resp:    officialapi.NewResponder(proto, log),
-		proto:   proto,
-		log:     log,
+		service:    service,
+		resp:       officialapi.NewResponder(proto, log),
+		proto:      proto,
+		log:        log,
+		production: cfg.production,
 	}
 }
 
@@ -142,6 +168,9 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/get_shop_info", m.handleShopInfo},
 		{"POST /api/v5/get_answer_status", m.handleAnswerStatus},
 		{"POST /api/v5/set_answer_status", m.handleAnswerSet},
+		{"GET /api/v5/del_activity_cache", m.handleDelActivityCache},
+		{"GET /api/v5/get_jhsanyou_list", m.handleJHSanyouList},
+		{"POST /api/v5/vote_to_jhsanyou", m.handleJHSanyouVote},
 	}
 }
 
@@ -153,6 +182,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 	for _, ep := range m.endpoints() {
 		mux.HandleFunc(ep.pattern, ep.handler)
 	}
+	// 任务约定把测试后门登记为 POST; 官方 routes.php 是 GET。两种方法走同一实现,
+	// 但 OfficialPatterns 只报告官方方法, 路由清单仍与 official-routes.json 对齐。
+	mux.HandleFunc("POST /api/v5/del_activity_cache", m.handleDelActivityCache)
 }
 
 // OfficialPatterns 告知 fallback 这些端点已由本模块实现。
