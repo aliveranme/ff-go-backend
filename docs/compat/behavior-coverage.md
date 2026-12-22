@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 717 条官方/客户端端点）
+## 已实现行为（约 718 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -13,6 +13,7 @@
 | 经济 | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、`view_currency_by_type`、`update_currency_by_type`、`add_currency_number`、`add_currency_by_type` | roledata 原子更新；yuanbao 账本双写；addType 幂等 |
 | 邮件 | `get_email_info`、`read_email`、`get_email_reward`、`get_email_rewards_list`、`delete_email`、`delete_processed_emails`、`get_all_email_rewards` | 专用邮件表；领取幂等/失败回滚 |
 | 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
+| GM/测试 | 七夕计数时间回拨 1 条 | 官方 CountController 测试路由；生产门禁；无管理库按官方空结果成功 |
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
 | 散落域 | 榜单/邮箱白名单/雅士/门派支援/切磋校验/收益日志/累充/挑战任务/商人事件 15 条 | 官方 Board/Yueka/SectBuild/Selfcreated/User/Common/ChallengeDungeon；角色档 _miscextra；11 个 race 测试 |

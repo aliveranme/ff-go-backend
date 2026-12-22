@@ -49,6 +49,7 @@ const (
 	pathSpendPlan               = "/api/v5/test_spend_plan/{action}/{type}"
 	pathSpendPlanVal            = "/api/v5/test_spend_plan/{action}/{type}/{val}"
 	pathWish                    = "/api/v5/test_wish/{type}"
+	pathModifyQixiCtime         = "/api/v5/modify_qixi_ctime/{num}"
 	pathDeleteInitialMeirongwan = "/api/v5/test_delete_initial_meirongwan"
 	pathDeleteAllUIThemes       = "/api/v5/test_delete_all_ui_themes"
 	pathDeleteAllData           = "/api/v5/delete_all_data"
@@ -178,6 +179,7 @@ func (m *Module) routes() []route {
 		{methodGet, pathSpendPlan, m.handleSpendPlan},
 		{methodGet, pathSpendPlanVal, m.handleSpendPlan},
 		{methodGet, pathWish, m.handleWish},
+		{methodGet, pathModifyQixiCtime, m.handleModifyQixiCtime},
 		{methodGet, pathDeleteInitialMeirongwan, m.handleDeleteInitialMeirongwan},
 		{methodGet, pathDeleteAllUIThemes, m.handleDeleteAllUIThemes},
 		{methodGet, pathDeleteAllData, m.handleDeleteAllData},
@@ -244,6 +246,7 @@ func (m *Module) OfficialPatterns() []string {
 		"GET " + pathSpendPlan,
 		"GET " + pathSpendPlanVal,
 		"GET " + pathWish,
+		"GET " + pathModifyQixiCtime,
 		"GET " + pathDeleteInitialMeirongwan,
 		"GET " + pathDeleteAllUIThemes,
 		"GET " + pathDeleteAllData,

@@ -633,3 +633,19 @@ func (m *Module) handleDeleteCiguanRedis(w http.ResponseWriter, r *http.Request)
 	}
 	m.ok(w, r, nil)
 }
+
+// handleModifyQixiCtime 实现 CountController::modifyTime（测试路由）。
+//
+// 官方向管理库 tbl_count_details 回拨 ctime；本服没有该管理库，等价数据
+// 为空，因此校验参数后按官方空结果返回成功，不伪造计数。
+func (m *Module) handleModifyQixiCtime(w http.ResponseWriter, r *http.Request) {
+	if _, err := pathInt(r, "num"); err != nil {
+		m.fail(w, r, 1, "参数有误")
+		return
+	}
+	if officialAccount(r) == "" || officialUser(r) == 0 {
+		m.fail(w, r, 1, "参数有误")
+		return
+	}
+	m.ok(w, r, map[string]any{"errcode": 0, "errmsg": "修改成功"})
+}

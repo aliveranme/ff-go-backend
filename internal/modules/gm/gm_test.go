@@ -457,3 +457,15 @@ func TestSpendPlanWishAndBoatReset(t *testing.T) {
 		t.Fatalf("pay_dates = %v, want 1 deduped entry", dates)
 	}
 }
+
+func TestModifyQixiCtime(t *testing.T) {
+	env := newTestEnv(t, false)
+	response := env.call(t, http.MethodGet, "/api/v5/modify_qixi_ctime/3", nil)
+	if response == nil {
+		t.Fatal("modify_qixi_ctime returned no response")
+	}
+	data := mustData(t, response)
+	if code, _ := toInt64(data["errcode"]); code != 0 {
+		t.Fatalf("errcode = %v, want 0", data["errcode"])
+	}
+}
