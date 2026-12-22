@@ -1,35 +1,60 @@
 # ff-go-backend
 
-ff 服务的 Go 后端骨架:仅用标准库实现 HTTP 路由、结构化日志、环境变量配置与优雅退出,无第三方依赖。
+ff 服务的 Go 后端骨架:仅用标准库实现 HTTP 路由、结构化日志、环境变量配置与优雅退出,无第三方依赖。工具链与日常任务由 [mise](https://mise.jdx.dev) 管理。
 
 ## 目录结构
 
 ```
 .
-├── cmd/server/            # 可执行入口
+├── cmd/ff-go-backend/     # 可执行入口
 ├── internal/
 │   ├── config/            # 环境变量配置加载与校验
 │   ├── httpapi/           # 路由、中间件、处理器
 │   ├── logging/           # slog 日志器构造
-│   └── version/           # 构建信息 (ldflags 注入)
-├── .github/workflows/     # CI: vet + build + test
+│   └── version/           # 构建信息 (VCS 自动读取)
+├── .github/workflows/     # CI: mise 安装工具链 + vet + build + test
 ├── .env.example
-├── Makefile
+├── mise.toml              # 固定 Go 版本 + 任务定义
 └── go.mod
 ```
 
 ## 环境要求
 
-- Go >= 1.26
+- [mise](https://mise.jdx.dev/getting-started.html) >= 2026.11
+
+Go 由 `mise.toml` 固定(`go = "1.27.5"`),无需手工安装。首次使用:
+
+```bash
+mise trust        # 允许 mise 读取本仓库配置
+mise install      # 安装固定版本的 Go
+```
+
+想让 `go` 命令在项目目录自动切换,把 `mise activate <shell>` 写进 shell 配置即可;不激活时用 `mise run` / `mise exec -- go ...`。
 
 ## 快速开始
 
 ```bash
-go run ./cmd/server
+mise run run
 
 curl http://localhost:8080/healthz
 # {"status":"ok"}
 ```
+
+## mise 任务
+
+| 任务 | 说明 |
+| --- | --- |
+| `mise run build` | 编译到 `bin/ff-go-backend`(`.exe` 由 Go 自动补全) |
+| `mise run run` | 本地运行服务 |
+| `mise run test` | 运行全部单元测试 |
+| `mise run test-race` | 竞态检测(需要 C 工具链) |
+| `mise run vet` | `go vet` 静态检查 |
+| `mise run fmt` | `gofmt` 格式化 |
+| `mise run tidy` | 整理 `go.mod` / `go.sum` |
+| `mise run check` | 提交前检查:vet + test |
+| `mise run clean` | 清理 `bin/` |
+
+升级 Go 版本:`mise up go`,再把 `mise.toml` 中的版本号同步为新值并提交。
 
 ## 配置
 
@@ -44,29 +69,9 @@ curl http://localhost:8080/healthz
 
 `FF_ENV=prod` 时日志切换为 JSON 格式并关闭源码位置。
 
-## 构建与测试
+## 版本信息
 
-有 `make` 时:
-
-```bash
-make build      # 产物在 bin/ff-go-backend
-make test
-make vet
-make run
-```
-
-无 `make` 时等价命令:
-
-```bash
-go build -o bin/ff-go-backend ./cmd/server
-go test ./... -count=1
-go vet ./...
-go run ./cmd/server
-```
-
-## 版本注入
-
-构建时通过 `-ldflags -X` 注入 `internal/version` 中的 `Version` / `Commit` / `Date`,`GET /version` 可查看,`make build` 已自动带上 git 信息。
+构建时 Go 自动嵌入 VCS 信息(`vcs.revision` / `vcs.time`),`internal/version` 读取后由 `GET /version` 暴露;仍可用 `-ldflags -X` 显式覆盖。
 
 ## 接口
 

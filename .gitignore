@@ -18,6 +18,10 @@ go.work.sum
 .env.*
 !.env.example
 
+# mise 本地覆盖与缓存
+mise.local.toml
+.mise/
+
 # 覆盖率与性能分析
 coverage.*
 *.prof

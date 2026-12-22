@@ -1,0 +1,42 @@
+# 项目工具链与任务定义, mise 自动读取
+# 文档: https://mise.jdx.dev
+
+[tools]
+# 与 `mise latest go` 对齐, 升级用: mise up go
+go = "1.27.5"
+
+[tasks.build]
+description = "编译服务到 bin/"
+run = "go build -trimpath -o bin/ ./cmd/ff-go-backend"
+
+[tasks.run]
+description = "本地运行服务"
+run = "go run ./cmd/ff-go-backend"
+
+[tasks.test]
+description = "运行全部单元测试"
+run = "go test ./... -count=1"
+
+[tasks.test-race]
+description = "带竞态检测运行测试 (需要 C 工具链)"
+run = "go test ./... -race -count=1"
+
+[tasks.vet]
+description = "go vet 静态检查"
+run = "go vet ./..."
+
+[tasks.fmt]
+description = "格式化 Go 代码"
+run = "gofmt -l -w ."
+
+[tasks.tidy]
+description = "整理 go.mod / go.sum"
+run = "go mod tidy"
+
+[tasks.check]
+description = "提交前检查: vet + test"
+depends = ["vet", "test"]
+
+[tasks.clean]
+description = "清理构建产物"
+run = "rm -rf bin"

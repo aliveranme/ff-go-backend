@@ -11,15 +11,17 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: jdx/mise-action@v5
         with:
-          go-version-file: go.mod
+          install: true
           cache: true
       - name: vet
-        run: go vet ./...
+        run: mise run vet
       - name: build
-        run: go build ./...
+        run: mise run build
       - name: test
-        run: go test ./... -count=1
+        run: mise run test
