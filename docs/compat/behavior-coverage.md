@@ -1,0 +1,42 @@
+# 官方行为覆盖
+
+官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
+未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
+
+## 已实现行为（约 38 条官方端点）
+
+| 域 | 端点 | 说明 |
+| --- | --- | --- |
+| 握手/更新 | `get_game_config`、`exchange_publickey`、`get_version_info`、`get_uuid`、`update_uuid`、`get_time`、`get_token`、`get_partition_list2` | JHHU02/FZJH03、签名、会话密钥持久化 |
+| 账号 | `create_account`、`create_role`、`get_game_user_info_2`、`getWebConfig`、`report_cheat` | 建号/建角色/-3 带档恢复/登录数据/渠道开关 |
+| 存档 | `upload_user_file_3/4/5`、`download_user_file_2` | `primeryKey` 轮换、双层加密、隔离通道、5 槽、v1/v2 备份包 |
+| 经济 | `getItemCount`、`getItemMap`、`addItemCount`、`refreshItemMapCache`、`view_currency_by_type`、`update_currency_by_type`、`add_currency_number`、`add_currency_by_type` | roledata 原子更新；yuanbao 账本双写；addType 幂等 |
+| 邮件 | `get_email_info`、`read_email`、`get_email_reward`、`get_email_rewards_list`、`delete_email`、`delete_processed_emails`、`get_all_email_rewards` | 专用邮件表；领取幂等/失败回滚 |
+| 上报 | `upload_acquisition_log`、`upload_client_error_message`、`upload_error_msg`、`upload_fzjh_stat`、`upload_weapon_repair_log`、`collect_spring_data` | fire-and-forget，固定 errcode 0 |
+| 钱包 | 内部账本（无客户端独立端点） | 整数余额、持久流水、幂等键、账号/角色分桶 |
+
+## 待补齐域（按 Python 端点数量）
+
+| 域 | 端点数 | 依赖 |
+| --- | ---: | --- |
+| `action_festival` | 81 | 活动状态、内容表、邮件/物品 |
+| `gm_test` | 51 | GM 调试接口 |
+| `misc_daily` | 41 | 日常/签到/次数 |
+| `activities` | 39 | 活动状态机 |
+| `misc_systems` | 36 | 系统杂项 |
+| `shop_store` | 30 | 商品表、货币、背包 |
+| `map_shop` | 27 | 地图商店 |
+| `account_archive` | 27 | 5 槽/分区/设备登录 |
+| `fist_liangong` | 24 | 拳脚练功状态 |
+| `content_fill` | 23 | 内容表填充 |
+| `meridian` | 22 | 经脉 |
+| `inherit_skin` | 22 | 传承/皮肤 |
+| `social_family` | 19 | 家族/社交 |
+| 其余 | ~180 | 家园/门派/战斗/排行/邮件扩展/物品剩余 |
+
+## 架构约束
+
+- 新域只依赖 `roledata`（角色档原子更新）、`wallet`（账本）、`saves`、`officialapi.Responder`，不复制官方 Controller 继承。
+- 所有修改经 `roledata.Update` 串行化；跨文件/账本操作先做幂等键与预检，失败不静默吞掉。
+- 每个域自带 SQL 迁移、`OfficialPatterns()`、表驱动测试与 HTTP 加密往返测试。
+- 内容表（Lua/JSON）未接入前，物品/商品类接口按 Python 保守行为处理并在 `doc.go` 标注缺口。
