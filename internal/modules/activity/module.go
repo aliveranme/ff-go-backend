@@ -47,6 +47,7 @@ const (
 	pathToastClaim     = "POST /api/v5/get_toast_reward"
 	pathToastDrink     = "POST /api/v5/toast_qian"
 	pathSachetList     = "GET /api/v5/get_sachet_attic_new_list/{activity_id}"
+	pathSachetExchange = "POST /api/v5/exchange_award_to_sachet_new"
 	pathCuilianList    = "POST /api/v5/get_cuiLianCaiLiao_store_list"
 	pathCuilianBuy     = "POST /api/v5/buy_cuiLianCaiLiao_store_goods"
 	pathCuilianRedeem  = "POST /api/v5/exchange_cuiLianCaiLiao_store_integral"
@@ -206,6 +207,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathSachetList, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		return m.service.SachetList(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}))
+	mux.HandleFunc(pathSachetExchange, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
+		return m.service.SachetExchange(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
+	}))
 	mux.HandleFunc(pathCuilianList, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		return m.service.CuilianList(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}))
@@ -257,6 +261,7 @@ func (m *Module) OfficialPatterns() []string {
 		pathDailyList, pathDailyClaim, pathDailyPoint,
 		pathToastList, pathToastClaim, pathToastDrink,
 		pathSachetList,
+		pathSachetExchange,
 		pathCuilianList, pathCuilianBuy, pathCuilianRedeem, pathCuilianClaim,
 		pathFistShopInfo, pathFistShopCost, pathFistShopDaily, pathFistShopOffer,
 		pathLuckList, pathNianList, pathSpendPlanList, pathSpendPlanClaim,

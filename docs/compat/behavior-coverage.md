@@ -3,7 +3,7 @@
 官方路由面：**769 条 method+path / 764 个端点名**全部入库并挂载。
 未实现端点显式返回 `errcode=1, implemented=false`；不伪造成功。
 
-## 已实现行为（约 751 条官方/客户端端点）
+## 已实现行为（约 752 条官方/客户端端点）
 
 | 域 | 端点 | 说明 |
 | --- | --- | --- |
@@ -21,6 +21,7 @@
 | 活动 | 夺宝/名武录/藏经阁/宝库/历练/丹青阁/日常/醉仙楼/香囊/易金圩/通武积市/奇盒/消耗计划 共 40 条 | 状态在 `_activity`；抽奖/商店/领取原子化；dataVer |
 | 节日 | 登录/元旦/春节/抽奖/DIY/兑换券/消费返利/元宝计划/招财/醒梦/练功/武门/锻造/好运/周年/七夕/龙舟/年兽/彩蛋/日历/限时礼包/新日常/分享/月卡/用户 共 72 条 | 状态在 `_festivalState`；官方快照内置；dataVer |
 | 师门贡献测试 | 传承贡献/清残本/清请安 3 条 | 官方 DevoteController 测试路由；生产 uuid 门禁 |
+| 香囊秘阁兑换 | exchange_award_to_sachet_new 1 条 | 官方 SachetAtticNew；顺序解锁/香囊钥匙/幂等发货 |
 | 面具旧客户端 | buy_mask_piece 1 条 | 官方 MaskController 旧别名；复用美誉购买 |
 | 自创武学测试 | test_add_zhaoTrait 1 条 | 官方 SelfcreatedController 测试路由；生产门禁；词缀追加 |
 | 团体测试 | test_add_member/test_del_member 2 条 | 官方 GroupController 测试路由；生产 uuid 门禁；_social.groups |
