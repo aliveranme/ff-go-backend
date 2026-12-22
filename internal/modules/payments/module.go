@@ -86,6 +86,12 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathUploadReceipt, m.handleUploadReceipt)
 	mux.HandleFunc(pathUploadPayLog, m.handleUploadPayLog)
 	mux.HandleFunc(pathWarningReceipt, m.handleWarningReceipt)
+	mux.HandleFunc(pathCheckApplePay, m.handleCheckApplePay)
+	mux.HandleFunc(pathCheckNotFinished, m.handleCheckNotFinished)
+	mux.HandleFunc(pathChongzhi, m.handleChongzhi)
+	mux.HandleFunc(pathMessage, m.handleMessage)
+	mux.HandleFunc(pathUpdateVersion, m.handleUpdateGameVersion)
+	mux.HandleFunc(pathUpdateVersionAny, m.handleUpdateGameVersion)
 }
 
 // OfficialPatterns 实现 module.Module。
@@ -93,6 +99,8 @@ func (m *Module) OfficialPatterns() []string {
 	return []string{
 		pathApplePay, pathUpdateOrder, pathUpdateOrderAlt,
 		pathUploadReceipt, pathUploadPayLog, pathWarningReceipt,
+		pathCheckApplePay, pathCheckNotFinished, pathChongzhi, pathMessage,
+		pathUpdateVersion, pathUpdateVersionAny,
 	}
 }
 

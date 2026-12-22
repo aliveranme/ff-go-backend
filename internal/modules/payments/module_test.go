@@ -128,6 +128,52 @@ func TestWarningReceiptGate(t *testing.T) {
 	}
 }
 
+func TestMessageCallbacks(t *testing.T) {
+	_, _, server := newTestModule(t)
+
+	assertText := func(method, path, body, want string) {
+		t.Helper()
+		req, err := http.NewRequest(method, server.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("building request: %v", err)
+		}
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		raw, _ := io.ReadAll(resp.Body)
+		if got := strings.TrimSpace(string(raw)); got != want {
+			t.Fatalf("%s = %q, want %q", path, got, want)
+		}
+	}
+
+	assertText("GET", "/api/service/check_not_finished_message", "", "ok 0")
+	assertText("POST", "/api/service/check_apple_pay_message/0", "", "fail")
+	assertText("POST", "/api/service/check_apple_pay_message/9", "", "fail")
+	assertText("POST", "/api/v5/message/0", "{}", "fail")
+	assertText("POST", "/api/v5/message/1", "{}", "success")
+	assertText("POST", "/api/v5/message/1", "not-json", "fail")
+	assertText("GET", "/api/v5/update_game_version", "", "fail")
+	assertText("GET", "/api/v5/update_game_version?applib_id=a&app_id=b", "", "success")
+	assertText("POST", "/api/service/chongzhi", `{"list":[]}`, "2")
+}
+
+func TestChongzhiWithPassword(t *testing.T) {
+	t.Setenv("FF_MESSAGE_PASSWORD", "secret")
+	_, _, server := newTestModule(t)
+	resp, err := server.Client().Post(server.URL+"/api/service/chongzhi", "application/json",
+		strings.NewReader(`{"passwd":"secret","list":["ios,appstore,100,sku"]}`))
+	if err != nil {
+		t.Fatalf("POST chongzhi: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(raw), "user not found") {
+		t.Fatalf("chongzhi = %q", raw)
+	}
+}
+
 func intOf(value any) int64 {
 	if number, ok := value.(float64); ok {
 		return int64(number)
