@@ -312,10 +312,10 @@
    "changyou": true
   },
   "FenXiangList": {
-   "taptap": "http://fzjh.xiaohoutiaotiao.com/",
-   "taptap_2": "http://fzjh.xiaohoutiaotiao.com/",
-   "taptap_3": "http://fzjh.xiaohoutiaotiao.com/",
-   "taptap_4": "http://fzjh.xiaohoutiaotiao.com/",
+   "taptap": "http://api.aliveranme.io/",
+   "taptap_2": "http://api.aliveranme.io/",
+   "taptap_3": "http://api.aliveranme.io/",
+   "taptap_4": "http://api.aliveranme.io/",
    "4399": "http://a.4399.cn/game-id-106061.html",
    "ios": "https://apps.apple.com/cn/app/%E6%94%BE%E7%BD%AE%E6%B1%9F%E6%B9%96-%E9%9A%90%E4%B8%96%E9%97%A8%E6%B4%BE%E7%8E%B0%E6%AD%A6%E6%9E%97/id1242654932",
    "dangle": "https://ng.d.cn/fangzhijianghu/",
@@ -323,7 +323,7 @@
    "huawei": "http://app.hicloud.com/app/C100153371",
    "yyb": "http://android.myapp.com/myapp/detail.htm?apkName=com.xhtt.app.fzjh.test",
    "yyb2": "http://android.myapp.com/myapp/detail.htm?apkName=com.xhtt.app.fzjh.test",
-   "default": "http://fzjh.xiaohoutiaotiao.com/"
+   "default": "http://api.aliveranme.io/"
   },
   "ShiMingList": {
    "default": false,

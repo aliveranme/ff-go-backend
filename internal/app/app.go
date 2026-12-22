@@ -16,6 +16,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
+	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
@@ -78,6 +79,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		walletMod,
 		savesMod,
 		accountMod,
+		telemetry.New(proto, log),
 	}
 	if proto != nil {
 		modules = append(modules, gameapi.New(proto, log))
