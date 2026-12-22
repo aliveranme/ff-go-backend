@@ -53,6 +53,8 @@ func (m *Module) handleSeventhReward(w http.ResponseWriter, r *http.Request) {
 // Official deviations are documented in doc.go: the qixi activity window has no
 // configuration in this build, and the official receiveReward only grants
 // currency (items/attributes are returned for the client reward layer).
+// Product decision (2026-12-22): keep successful, idempotent claims instead of
+// reproducing the official false-flag failure that can credit currency repeatedly.
 func (s *Service) SeventhReward(ctx context.Context, accountID string, userID, action int64) (map[string]any, error) {
 	if action == 2 {
 		out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {

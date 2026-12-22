@@ -149,6 +149,16 @@ func (s *Service) debitYuanbao(ctx context.Context, accountID string, userID int
 	return nil
 }
 
+// withYuanbaoMessage preserves non-currency failures and changes only the
+// official endpoint's insufficient-funds errmsg.
+func withYuanbaoMessage(err error, message string) error {
+	var problem *fault
+	if errors.As(err, &problem) && problem.Message == "元宝不足" {
+		return failf(problem.Code, "%s", message)
+	}
+	return err
+}
+
 func (s *Service) creditYuanbao(ctx context.Context, accountID string, userID int64, amount int64, key, reference string) error {
 	if amount <= 0 || s.ledger == nil {
 		return nil

@@ -119,7 +119,6 @@
 //   - shop_exchange_goods 的玩家摆摊（social 域）未移植；非周年 shop_id 明确
 //     回“商店不存在”，不伪造成功。
 //   - 南柯梦境、签到额外奖励账未移植：两个查询接口只做官方“无数据”兜底。
-//   - 本包尚未接入 app 组合根（不得改包外文件）；main agent 需在 app.go 构造
-//     New(...) 并传入 mailbox.Service 作为 Mailer，否则 grantType=2/is_email=1
-//     会明确回 errcode 3“邮箱服务未配置”。
+//   - 本包已由 app 组合根挂载，并注入 mailbox.Service 作为 Mailer；grantType=2/
+//     is_email=1 可投递真实系统邮件。账号绑定表与 archive 的共享化仍见上方缺口。
 package miscsystems

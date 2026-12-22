@@ -40,10 +40,40 @@ func TestLandGiftPurchaseAndLimits(t *testing.T) {
 	exhaustedDoc := defaultRoleDoc()
 	exhaustedDoc[stateKey] = `{"land":{"gift_total":7}}`
 	exhausted := newTestEnv(t, exhaustedDoc, 100)
+	exhausted.now = time.Date(2022, 2, 11, 12, 0, 0, 0, time.Local)
 	if code, message := mustFail(t, exhausted.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{
 		"gifTypt": 1,
 	})); code != 1 || message != "添置礼品次数已达上限" {
 		t.Fatalf("total limit = %d %q", code, message)
+	}
+
+	// The official total key expired at 2022-02-11 23:59:59. The daily key is
+	// independent and still rejects a second gift on the same day.
+	expiredDoc := defaultRoleDoc()
+	expiredDoc[stateKey] = `{"land":{"gift_total":7}}`
+	expired := newTestEnv(t, expiredDoc, 100)
+	mustData(t, expired.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{"gifTypt": 1}))
+	if code, message := mustFail(t, expired.call(t, http.MethodPost, "/api/v5/add_land_gift", map[string]any{"gifTypt": 1})); code != 1 || message != "今天您已添置了礼品" {
+		t.Fatalf("expired total must retain daily limit = %d %q", code, message)
+	}
+}
+
+func TestLandGiftTotalExpirationBoundary(t *testing.T) {
+	location := time.Local
+	for _, testCase := range []struct {
+		name string
+		now  time.Time
+		want bool
+	}{
+		{name: "before", now: time.Date(2022, 2, 11, 23, 59, 58, 0, location), want: false},
+		{name: "at expiry", now: time.Date(2022, 2, 11, 23, 59, 59, 0, location), want: true},
+		{name: "after", now: time.Date(2022, 2, 12, 0, 0, 0, 0, location), want: true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := landGiftTotalExpired(testCase.now); got != testCase.want {
+				t.Fatalf("landGiftTotalExpired(%s) = %v, want %v", testCase.now, got, testCase.want)
+			}
+		})
 	}
 }
 
@@ -69,6 +99,13 @@ func TestEquinoxTimesCostAndRepeat(t *testing.T) {
 	if got := env.yuanbao(t); got != 900 {
 		t.Fatalf("yuanbao = %d, want 900", got)
 	}
+	state, err := loadState(env.role(t))
+	if err != nil {
+		t.Fatalf("loading mapshop state: %v", err)
+	}
+	if state.Boat.PlayDays != 0 {
+		t.Fatalf("paid attempt PlayDays = %d, want score upload to own this counter", state.Boat.PlayDays)
+	}
 	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/get_equinox_times", map[string]any{
 		"type": "sailongzhou",
 	})); code != 1 {
@@ -93,7 +130,7 @@ func TestCheckCanPlayBoatSevenDayCap(t *testing.T) {
 	cappedDoc := defaultRoleDoc()
 	cappedDoc[stateKey] = `{"boat":{"play_days":7,"last_play_day":"2026-12-21"}}`
 	capped := newTestEnv(t, cappedDoc, 0)
-	if code, message := mustFail(t, capped.call(t, http.MethodGet, "/api/v5/check_can_play_boat", nil)); code != 2 || message != "你已经参加了7天，不能再玩了" {
+	if code, message := mustFail(t, capped.call(t, http.MethodGet, "/api/v5/check_can_play_boat", nil)); code != 1 || message != "你已经参加了7天，不能再玩了" {
 		t.Fatalf("cap = %d %q", code, message)
 	}
 
@@ -163,10 +200,10 @@ func TestRefreshFubenFreeThenPaidAndLimit(t *testing.T) {
 	mustData(t, poor.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
 		"map_list": []any{"fb42"},
 	}))
-	if code, _ := mustFail(t, poor.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
+	if code, message := mustFail(t, poor.call(t, http.MethodPost, "/api/v5/refresh_fuben_by_yuanbao", map[string]any{
 		"map_list": []any{"fb42"},
-	})); code != 1 {
-		t.Fatalf("insufficient errcode = %d, want 1", code)
+	})); code != 1 || message != "元宝不足！" {
+		t.Fatalf("insufficient = %d %q, want official message", code, message)
 	}
 }
 
@@ -194,8 +231,11 @@ func TestExamUploadAndBoard(t *testing.T) {
 	if got := intAt(board, "rightCount"); got != 12 {
 		t.Fatalf("board rightCount = %d, want 12", got)
 	}
-	if got := intAt(board, "flag"); got != 0 {
-		t.Fatalf("board flag = %d, want 0 before ranking", got)
+	if value, exists := board["flag"]; !exists || value != nil {
+		t.Fatalf("board flag = %#v, want explicit null before ranking", value)
+	}
+	if value, exists := board["rank"]; !exists || value != nil {
+		t.Fatalf("board rank = %#v, want explicit null before ranking", value)
 	}
 
 	rankedDoc := defaultRoleDoc()
@@ -212,6 +252,42 @@ func TestExamUploadAndBoard(t *testing.T) {
 		"type": 1, "point": 80, "rightCount": 12, "time": 90, "skillExp": 5, "cheat": 0,
 	})); code != 4 {
 		t.Fatalf("out-of-window upload errcode = %d, want 4", code)
+	}
+}
+
+func TestExamCheatOnlyOneZeroesPoint(t *testing.T) {
+	env := newTestEnv(t, nil, 0)
+	env.now = time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local) // Wednesday
+	for _, testCase := range []struct {
+		cheat int64
+		want  int64
+	}{
+		{cheat: 2, want: 80}, // ShengExam checks == 1, not merely non-zero.
+		{cheat: 1, want: 0},
+	} {
+		data := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_exam_point", map[string]any{
+			"type": 1, "point": 80, "rightCount": 12, "time": 90, "skillExp": 5, "cheat": testCase.cheat,
+		}))
+		if got := intAt(data, "point"); got != testCase.want {
+			t.Fatalf("cheat=%d point = %d, want %d", testCase.cheat, got, testCase.want)
+		}
+	}
+}
+
+func TestDianBoardUsesOfficialFields(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc[stateKey] = `{"exam":{"records":{"2":{"week":"2026-12-21","point":90,"right_count":0,"time":80,"cheat":0,"flag":1,"rank":1}}}}`
+	env := newTestEnv(t, doc, 0)
+	env.now = time.Date(2026, 12, 28, 10, 0, 0, 0, time.Local) // Monday, board open
+	board := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_exam_point/2", nil))
+	if got := intAt(board, "rightCount"); got != 0 {
+		t.Fatalf("rightCount = %d, want official selected zero", got)
+	}
+	if _, exists := board["guanzhi"]; exists {
+		t.Fatal("guanzhi is a Python extension, not BaseExamModel::getExamPoint output")
+	}
+	if _, exists := board["msg"]; exists {
+		t.Fatal("msg is not selected by BaseExamModel::getExamPoint")
 	}
 }
 
@@ -307,11 +383,34 @@ func TestUpdateDailyPointCaps(t *testing.T) {
 			"point": 10,
 		}))
 	}
-	limit := mustData(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{
+	limit := env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{
 		"point": 10,
-	}))
+	})
+	if code := intAt(limit, "errcode"); code != 0 {
+		t.Fatalf("limit errcode = %d, want official success", code)
+	}
 	if got, _ := limit["msg"].(string); got != "已达今日答题上限" {
-		t.Fatalf("limit msg = %q", got)
+		t.Fatalf("top-level limit msg = %q, response = %v", got, limit)
+	}
+	if data, ok := limit["data"].(map[string]any); ok {
+		if _, exists := data["msg"]; exists {
+			t.Fatalf("limit msg must not be nested in data: %v", limit)
+		}
+	}
+}
+
+func TestUpdateDailyPointMonthlyCardLimit(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["_shop"] = map[string]any{"privilege": map[string]any{
+		"yueka_expired_time": time.Date(2026, 12, 22, 13, 0, 0, 0, time.Local).Unix(),
+	}}
+	env := newTestEnv(t, doc, 0)
+	for range 12 {
+		mustData(t, env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{"point": 10}))
+	}
+	limit := env.call(t, http.MethodPost, "/api/v5/update_daily_point/1", map[string]any{"point": 10})
+	if got, _ := limit["msg"].(string); got != "已达今日答题上限" {
+		t.Fatalf("month-card 13th upload = %v, want top-level cap message", limit)
 	}
 }
 

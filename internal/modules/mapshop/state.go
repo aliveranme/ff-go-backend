@@ -45,8 +45,8 @@ type examRecord struct {
 	Time       int64  `json:"time"`
 	SkillExp   int64  `json:"skill_exp"`
 	Cheat      int64  `json:"cheat"`
-	Flag       int64  `json:"flag"`
-	Rank       int64  `json:"rank"`
+	Flag       *int64 `json:"flag"` // NULL until ExamReward writes a ranking row.
+	Rank       *int64 `json:"rank"` // NULL until ExamReward writes a ranking row.
 }
 
 // examState keeps the active record per exam level (0 乡试, 1 省试, 2 殿试).

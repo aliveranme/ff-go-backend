@@ -52,7 +52,7 @@ func (s *Service) CheckWhetherExam(ctx context.Context, accountID string, userID
 	}
 	if level == 2 {
 		province := st.Exam.Records["1"]
-		if province == nil || province.Week != week || province.Flag != 1 {
+		if province == nil || province.Week != week || province.Flag == nil || *province.Flag != 1 {
 			return nil, failf(4, "你本周省试没有通过，不能参加殿试")
 		}
 		return map[string]any{"id": examPaperID}, nil
@@ -124,7 +124,7 @@ type examUpload struct {
 
 // UploadExamPoint mirrors ExamController::uploadExamPoint plus the three
 // official level implementations. 乡试 has an empty upload body; 殿试 ignores
-// rightCount/cheat; 省试 zeroes the point when cheat=1.
+// rightCount/cheat; 省试 zeroes the point only when cheat==1.
 func (s *Service) UploadExamPoint(ctx context.Context, accountID string, userID int64, req examUpload) (map[string]any, error) {
 	if req.Level < 0 || req.Level > 2 {
 		return nil, failf(1, "考试类型错误")
@@ -160,12 +160,11 @@ func (s *Service) UploadExamPoint(ctx context.Context, accountID string, userID 
 			record.RightCount = 0
 			record.Cheat = 0
 		}
-		if record.Cheat != 0 {
+		if record.Cheat == 1 {
 			record.Point = 0
 		}
 		// flag/rank are written by the official ExamReward crontab after it
-		// ranks tbl_exam_record; that job is not part of this build, so they
-		// stay zero instead of inventing a pass threshold.
+		// ranks tbl_exam_record. Before that job they remain SQL NULL, not zero.
 		st.Exam.Records[fmt.Sprintf("%d", req.Level)] = record
 		return map[string]any{"point": record.Point}, nil
 	})
@@ -209,17 +208,12 @@ func (s *Service) GetExamPoint(ctx context.Context, accountID string, userID, le
 		return nil, failf(1, "没有您的考试结果")
 	}
 	data := map[string]any{
-		"flag":  record.Flag,
-		"point": record.Point,
-		"time":  record.Time,
-		"rank":  record.Rank,
-		"cheat": record.Cheat,
-		"msg":   "",
-	}
-	if level == 1 {
-		data["rightCount"] = record.RightCount
-	} else {
-		data["guanzhi"] = 0
+		"flag":       record.Flag,
+		"point":      record.Point,
+		"time":       record.Time,
+		"rank":       record.Rank,
+		"cheat":      record.Cheat,
+		"rightCount": record.RightCount, // Selected for both exam types by BaseExamModel.
 	}
 	return data, nil
 }

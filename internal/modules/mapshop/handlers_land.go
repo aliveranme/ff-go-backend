@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -12,6 +13,14 @@ import (
 var landGiftCost = map[int64]int64{
 	1: 20,
 	2: 50,
+}
+
+// landGiftTotalExpired mirrors the Redis expireAt on the official total-gift
+// key. After 2022-02-11 23:59:59 that key no longer exists, so the seven-total
+// check is gone while the separate daily key still limits one gift per day.
+func landGiftTotalExpired(now time.Time) bool {
+	end := time.Date(2022, 2, 11, 23, 59, 59, 0, now.Location())
+	return !now.Before(end)
 }
 
 // handleAddLandGift implements HomelandController::addGift →
@@ -33,15 +42,20 @@ func (m *Module) handleAddLandGift(w http.ResponseWriter, r *http.Request) {
 	m.respond(w, r, data, err)
 }
 
-// AddLandGift mirrors the official limits: one gift per day, seven in total,
-// type 2 costs 50 yuanbao and type 1 adds one 上等金器 (hometreasure:homebw2).
+// AddLandGift mirrors the official daily limit and the time-limited seven-total
+// key. Type 2 costs 50 yuanbao; type 1 adds one 上等金器 (hometreasure:homebw2).
 func (s *Service) AddLandGift(ctx context.Context, accountID string, userID, gift int64, objID string) (map[string]any, error) {
 	if _, known := landGiftCost[gift]; !known {
 		return nil, failf(1, "invalid param")
 	}
 	out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {
-		day := s.today()
-		if st.Land.GiftTotal >= 7 {
+		now := s.now()
+		day := now.Format("2006-01-02")
+		totalExpired := landGiftTotalExpired(now)
+		if totalExpired {
+			st.Land.GiftTotal = 0
+		}
+		if !totalExpired && st.Land.GiftTotal >= 7 {
 			return nil, failf(1, "添置礼品次数已达上限")
 		}
 		if st.Land.GiftDay == day {

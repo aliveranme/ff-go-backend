@@ -164,7 +164,7 @@ func (m *Module) ok(w http.ResponseWriter, r *http.Request, data any) {
 	m.resp.Business(w, r, payload)
 }
 
-// business writes a non-zero errcode, optionally with readable data fields.
+// business writes an official business response with optional top-level fields.
 func (m *Module) business(w http.ResponseWriter, r *http.Request, code int, message string, extra map[string]any) {
 	payload := map[string]any{
 		"errcode": code,

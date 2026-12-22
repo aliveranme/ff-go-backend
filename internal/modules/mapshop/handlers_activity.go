@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -86,7 +87,8 @@ func (s *Service) CheckCanPlayBoat(ctx context.Context, accountID string, userID
 	}
 	day := s.today()
 	if st.Boat.PlayDays >= 7 && st.Boat.LastPlayDay != day {
-		return nil, failf(2, "你已经参加了7天，不能再玩了")
+		// DuanwuController uses fail's default errcode=1 for flag==3.
+		return nil, failf(1, "你已经参加了7天，不能再玩了")
 	}
 	return map[string]any{}, nil
 }
@@ -163,10 +165,8 @@ func (s *Service) RemoveEquinox(ctx context.Context, accountID string, userID in
 			return nil, err
 		}
 		boat.Counts[boatType] = current + 1
-		if boat.LastPlayDay != day {
-			boat.PlayDays++
-			boat.LastPlayDay = day
-		}
+		// PlayDays is written by DuanwuBoard::updateBoardPoint when a new score
+		// is accepted, not by Discoupon::EquSetTimes in this paid-attempt endpoint.
 		balance, err := s.yuanbaoBalance(ctx, accountID, userID)
 		if err != nil {
 			return nil, err
@@ -270,12 +270,22 @@ func (m *Module) handleUpdateDailyPoint(w http.ResponseWriter, r *http.Request) 
 	}
 	account, user := m.account(r)
 	data, err := m.service.UpdateDailyPoint(r.Context(), account, user, level, point)
-	m.respond(w, r, data, err)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	if message, exists := data["msg"]; exists {
+		// DailyPointBoard::updateQuestionPoint puts this success message at the
+		// top level, not inside data.
+		m.business(w, r, 0, "", map[string]any{"msg": message})
+		return
+	}
+	m.ok(w, r, data)
 }
 
 // UpdateDailyPoint mirrors DailyActivityController::updateDailyActivityPoint.
-// type 0 (kite flying) keeps the daily maximum; type 1 (quiz) accumulates up to
-// ten uploads per day.
+// Type 0 keeps the daily maximum; type 1 allows 10 uploads per day, or 12 while
+// the official month-card product is active.
 func (s *Service) UpdateDailyPoint(ctx context.Context, accountID string, userID, level, point int64) (map[string]any, error) {
 	if level == 0 && point > 240 {
 		return nil, failf(1, "分数异常，无法更新")
@@ -283,7 +293,7 @@ func (s *Service) UpdateDailyPoint(ctx context.Context, accountID string, userID
 	if level == 1 && point > 10 {
 		return nil, failf(1, "分数异常，无法更新")
 	}
-	out, err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (any, error) {
+	out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {
 		daily := st.daily(s.today())
 		switch level {
 		case 0:
@@ -291,7 +301,11 @@ func (s *Service) UpdateDailyPoint(ctx context.Context, accountID string, userID
 				daily.FzMax = point
 			}
 		case 1:
-			if daily.QuestionTimes >= 10 {
+			limit := int64(10)
+			if monthlyCardActive(role, s.now()) {
+				limit = 12
+			}
+			if daily.QuestionTimes >= limit {
 				return map[string]any{"msg": "已达今日答题上限"}, nil
 			}
 			daily.QuestionPoint += point
@@ -305,6 +319,20 @@ func (s *Service) UpdateDailyPoint(ctx context.Context, accountID string, userID
 		return nil, err
 	}
 	return out.(map[string]any), nil
+}
+
+// monthlyCardActive reads the same _shop.privilege.yueka_expired_time field used
+// by the shop and GM modules. Game::getYueka likewise requires expired_time > now.
+func monthlyCardActive(role *roledata.Role, now time.Time) bool {
+	shop, ok := role.Doc["_shop"].(map[string]any)
+	if !ok {
+		return false
+	}
+	privilege, ok := shop["privilege"].(map[string]any)
+	if !ok {
+		return false
+	}
+	return numberOr(privilege["yueka_expired_time"], 0) > now.Unix()
 }
 
 func (m *Module) handleRefreshFuben(w http.ResponseWriter, r *http.Request) {
@@ -357,7 +385,7 @@ func (s *Service) RefreshFuben(ctx context.Context, accountID string, userID int
 		if cost > 0 {
 			key := fmt.Sprintf("mapshop:fuben:%s:%d:%s:%d", accountID, userID, day, book.N)
 			if err := s.debitYuanbao(ctx, accountID, userID, cost, key, "fuben refresh"); err != nil {
-				return nil, err
+				return nil, withYuanbaoMessage(err, "元宝不足！")
 			}
 		}
 		book.N++
