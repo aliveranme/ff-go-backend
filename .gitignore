@@ -1,0 +1,29 @@
+# 构建产物
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go 工作区文件 (多仓库本地开发时按需提交)
+go.work
+go.work.sum
+
+# 环境变量与密钥
+.env
+.env.*
+!.env.example
+
+# 覆盖率与性能分析
+coverage.*
+*.prof
+
+# 编辑器 / 操作系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
