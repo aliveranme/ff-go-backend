@@ -12,6 +12,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/account"
 	"aliveranme.io/ff-go-backend/internal/modules/activity"
+	"aliveranme.io/ff-go-backend/internal/modules/advertise"
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
 	"aliveranme.io/ff-go-backend/internal/modules/battle"
@@ -241,6 +242,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		zhenpingeMod,
 		notice.New(proto, log),
 		mailboxMod,
+		advertise.New(db, log),
 		anniversaryMod,
 		miscMod,
 		contentfillMod,
