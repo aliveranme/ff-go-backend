@@ -3,15 +3,15 @@
 - 官方唯一 method+path: **769**
 - 官方端点名: **764**
 - 单机 Python 端点名: **688**
-- Go 已注册端点名: **661**
+- Go 已注册端点名: **679**
 
 | 指标 | 数量 |
 | --- | ---: |
 | 官方端点 | 764 |
 | 官方 + Python 均有 | 637 |
 | 官方有、Python 无 | 127 |
-| 官方端点名有 Go 记录 | 623 |
-| 官方 method+path 完整覆盖 | 623 |
+| 官方端点名有 Go 记录 | 641 |
+| 官方 method+path 完整覆盖 | 641 |
 | 官方 method+path 部分覆盖 | 0 |
 
 ## 官方有、单机 Python 无
@@ -364,6 +364,7 @@
 - `finish_thoroughfare_vessel`：POST /api/v5/finish_thoroughfare_vessel
 - `fond_dream_floor_complete`：POST /api/v5/fond_dream_floor_complete
 - `fond_dreamworld_complete`：POST /api/v5/fond_dreamworld_complete
+- `forget_zhao_page`：POST /api/v5/forget_zhao_page
 - `fresh_task_by_yuanbao`：POST /api/v5/fresh_task_by_yuanbao
 - `getItemCount`：POST /api/v5/getItemCount
 - `getItemMap`：POST /api/v5/getItemMap
@@ -381,7 +382,9 @@
 - `get_affair_list`：POST /api/v5/get_affair_list/{limit}
 - `get_all_email_rewards`：POST /api/v5/get_all_email_rewards
 - `get_all_intimacy`：GET /api/v5/get_all_intimacy
+- `get_all_numrsper`：POST /api/v5/get_all_numrsper
 - `get_all_persons`：POST /api/v5/get_all_persons
+- `get_all_rooms`：POST /api/v5/get_all_rooms
 - `get_all_type_point`：GET /api/v5/get_all_type_point
 - `get_anniversary_login_list`：GET /api/v5/get_anniversary_login_list
 - `get_anniversary_login_reward`：POST /api/v5/get_anniversary_login_reward
@@ -407,6 +410,7 @@
 - `get_ckitems_list`：POST /api/v5/get_ckitems_list
 - `get_ckitems_list_by_uid`：POST /api/v5/get_ckitems_list_by_uid
 - `get_client_data`：POST /api/v5/get_client_data
+- `get_common_fuben`：POST /api/v5/get_common_fuben
 - `get_config_times`：POST /api/v5/get_config_times
 - `get_cuiLianCaiLiao_store_list`：POST /api/v5/get_cuiLianCaiLiao_store_list
 - `get_cuiLianCaiLiao_store_reward`：POST /api/v5/get_cuiLianCaiLiao_store_reward
@@ -473,11 +477,14 @@
 - `get_hidden_meridian_info`：GET /api/v5/get_hidden_meridian_info
 - `get_history_notice`：GET /api/v5/get_history_notice
 - `get_history_weapon`：GET /api/v5/get_history_weapon
+- `get_home_switch`：POST /api/v5/get_home_switch
 - `get_homeland_cost`：GET /api/v5/get_homeland_cost/{mid}
+- `get_house_info`：POST /api/v5/get_house_info
 - `get_house_store_list`：POST /api/v5/get_house_store_list
 - `get_insight_data`：POST /api/v5/get_insight_data
 - `get_jhms_desc`：GET /api/v5/get_jhms_desc
 - `get_jhms_reward`：POST /api/v5/get_jhms_reward
+- `get_land_info`：POST /api/v5/get_land_info
 - `get_land_info_by_dp`：POST /api/v5/get_land_info_by_dp
 - `get_land_store_list`：POST /api/v5/get_land_store_list
 - `get_liangong_tili`：POST /api/v5/get_liangong_tili
@@ -589,6 +596,7 @@
 - `get_user_guanzhi`：GET /api/v5/get_user_guanzhi
 - `get_user_info`：POST /api/v5/get_user_info
 - `get_user_intimacy`：POST /api/v5/get_user_intimacy
+- `get_user_map`：POST /api/v5/get_user_map
 - `get_user_prestige`：POST /api/v5/get_user_prestige
 - `get_user_shenbings`：GET /api/v5/get_user_shenbings
 - `get_user_upload_info`：GET /api/v5/get_user_upload_info
@@ -616,11 +624,13 @@
 - `get_yueka_times`：POST /api/v5/get_yueka_times
 - `get_zhaoColors`：GET /api/v5/get_zhaoColors
 - `get_zhaoDscs`：POST /api/v5/get_zhaoDscs
+- `get_zhao_practiceInfo`：POST /api/v5/get_zhao_practiceInfo
 - `get_zhao_upgrade_matters`：POST /api/v5/get_zhao_upgrade_matters
 - `get_zhaocaijinbao_info`：GET /api/v5/get_zhaocaijinbao_info/{activity_id}
 - `get_zhaocaijinbao_reward`：POST /api/v5/get_zhaocaijinbao_reward
 - `get_zhenpinge_lottery_list`：GET /api/v5/get_zhenpinge_lottery_list/{activity_id}
 - `get_zhipai_task_record`：GET /api/v5/get_zhipai_task_record
+- `gift_zhao_page`：POST /api/v5/gift_zhao_page
 - `give_yueka_days`：POST /api/v5/give_yueka_days
 - `gm_fist_all`：POST /api/v5/gm_fist_all
 - `gm_list_employees`：POST /api/v5/gm_list_employees
@@ -668,6 +678,7 @@
 - `putin_furniture`：POST /api/v5/putin_furniture
 - `pvp_roleData_verify`：POST /api/v5/pvp_roleData_verify
 - `query_bidding_info`：GET /api/v5/query_bidding_info
+- `query_home_switch`：POST /api/v5/query_home_switch
 - `read_email`：POST /api/v5/read_email
 - `readyz`：GET /readyz
 - `realname_auth`：POST /api/v5/realname_auth
@@ -749,6 +760,7 @@
 - `take_qixi_task`：POST /api/v5/take_qixi_task
 - `test_add_fist_feel_point`：POST /api/v5/test_add_fist_feel_point
 - `test_add_liangong_tili`：POST /api/v5/test_add_liangong_tili
+- `test_add_loyal`：GET /api/v5/test_add_loyal
 - `test_add_martial_currency`：POST /api/v5/test_add_martial_currency
 - `test_add_talent_page`：POST /api/v5/test_add_talent_page
 - `test_add_zhaoNum`：POST /api/v5/test_add_zhaoNum
@@ -765,9 +777,12 @@
 - `test_get_fist_task`：POST /api/v5/test_get_fist_task
 - `test_get_hang_task`：POST /api/v5/test_get_hang_task
 - `test_homeland`：POST /api/v5/test_homeland/{type}
+- `test_inherit_affair`：GET /api/v5/test_inherit_affair
+- `test_inherit_yinpiao`：GET /api/v5/test_inherit_yinpiao
 - `test_max_selfskill_zhaos`：POST /api/v5/test_max_selfskill_zhaos
 - `test_other_skill`：POST /api/v5/test_other_skill
 - `test_receive_anniversary_reward`：GET /api/v5/test_receive_anniversary_reward/{date}
+- `test_remove_jiaju`：POST /api/v5/test_remove_jiaju
 - `test_remove_menpai_team`：GET /api/v5/test_remove_menpai_team
 - `test_reset_my_reward`：GET /api/v5/test_reset_my_reward
 - `test_reset_sect_guidance`：GET /api/v5/test_reset_sect_guidance
@@ -814,6 +829,7 @@
 - `update_employee_data`：POST /api/v5/update_employee_data
 - `update_employee_extra`：POST /api/v5/update_employee_extra
 - `update_home_attr`：POST /api/v5/update_home_attr
+- `update_maplist`：POST /api/v5/update_maplist
 - `update_menpai_gongxiangdian`：POST /api/v5/update_menpai_gongxiangdian
 - `update_unlock_record`：POST /api/v5/update_unlock_record
 - `update_user_intimacy`：POST /api/v5/update_user_intimacy
@@ -825,6 +841,7 @@
 - `upgrade_technique`：POST /api/v5/upgrade_technique
 - `upgrade_user_bag`：POST /api/v5/upgrade_user_bag
 - `upgrade_weapon`：POST /api/v5/upgrade_weapon
+- `upgrande_user_map`：POST /api/v5/upgrande_user_map
 - `upload_acquisition_log`：POST /api/v5/upload_acquisition_log
 - `upload_attr_log`：POST /api/v5/upload_attr_log
 - `upload_client_data`：POST /api/v5/upload_client_data
@@ -860,6 +877,7 @@
 - `xiuLianStart`：POST /api/v5/xiuLianStart
 - `xiuLianUseXingGongSan`：POST /api/v5/xiuLianUseXingGongSan
 - `youxia_upgrade_condition`：POST /api/v5/youxia_upgrade_condition
+- `zhao_practice`：POST /api/v5/zhao_practice
 - `zhao_upgrade`：POST /api/v5/zhao_upgrade
 
 完整逐条矩阵见 `endpoint-matrix.csv`，机器可读清单见 `official-routes.json`。
