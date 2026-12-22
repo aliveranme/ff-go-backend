@@ -37,26 +37,29 @@ const (
 	pathOrderID         = "/api/v5/get_order_id/{type_id}"
 	pathRollbackOrder   = "/api/v5/rollback_order_status/{type_id}"
 
-	pathBlackMarket   = "/api/v5/black_market_store"
-	pathBuyBlack      = "/api/v5/buy_black_goods"
-	pathMingbiList    = "/api/v5/get_mingbi_list"
-	pathBuyMingbi     = "/api/v5/buy_mingbi_goods"
-	pathTraderStore   = "/api/v5/trader_store/{npc_id}"
-	pathBuyTrader     = "/api/v5/buy_trader_goods"
-	pathDelBuyNPCTime = "/api/v5/del_buy_npc_time"
-	pathBuyNPCGoods   = "/api/v5/buy_npc_goods"
-	pathNPCStoreList  = "/api/v5/get_npc_store_list/{npc_id}"
-	pathMerchantList  = "/api/v5/get_merchant_store_list"
-	pathBuyMerchant   = "/api/v5/buy_merchant_goods"
-	pathPrestigeGoods = "/api/v5/get_prestige_goods"
-	pathBuyPrestige   = "/api/v5/buy_prestige_goods"
-	pathMattersInfo   = "/api/v5/matters_shop_info"
-	pathBuyMatters    = "/api/v5/buy_matters"
-	pathDevoteList    = "/api/v5/get_devote_list"
-	pathDevoteRefresh = "/api/v5/get_devote_list_by_yuanbao"
-	pathDevotePoint   = "/api/v5/get_devote_point"
-	pathAddDevote     = "/api/v5/add_devote_point"
-	pathSettleDevote  = "/api/v5/update_menpai_gongxiangdian"
+	pathBlackMarket      = "/api/v5/black_market_store"
+	pathBuyBlack         = "/api/v5/buy_black_goods"
+	pathMingbiList       = "/api/v5/get_mingbi_list"
+	pathBuyMingbi        = "/api/v5/buy_mingbi_goods"
+	pathTraderStore      = "/api/v5/trader_store/{npc_id}"
+	pathBuyTrader        = "/api/v5/buy_trader_goods"
+	pathDelBuyNPCTime    = "/api/v5/del_buy_npc_time"
+	pathBuyNPCGoods      = "/api/v5/buy_npc_goods"
+	pathNPCStoreList     = "/api/v5/get_npc_store_list/{npc_id}"
+	pathMerchantList     = "/api/v5/get_merchant_store_list"
+	pathBuyMerchant      = "/api/v5/buy_merchant_goods"
+	pathPrestigeGoods    = "/api/v5/get_prestige_goods"
+	pathBuyPrestige      = "/api/v5/buy_prestige_goods"
+	pathMattersInfo      = "/api/v5/matters_shop_info"
+	pathBuyMatters       = "/api/v5/buy_matters"
+	pathDevoteList       = "/api/v5/get_devote_list"
+	pathDevoteRefresh    = "/api/v5/get_devote_list_by_yuanbao"
+	pathDevotePoint      = "/api/v5/get_devote_point"
+	pathAddDevote        = "/api/v5/add_devote_point"
+	pathSettleDevote     = "/api/v5/update_menpai_gongxiangdian"
+	pathChuanchengDevote = "/api/v5/chuancheng_devote"
+	pathClearCanben      = "/api/v5/clear_canben_list"
+	pathClearDevote      = "/api/v5/clear_devote_point"
 
 	pathSectMeritStore = "/api/v5/get_sect_merit_store"
 	pathBuyMeritGoods  = "/api/v5/buy_merit_goods"
@@ -83,10 +86,11 @@ var migrationsFS embed.FS
 
 // Module 实现商店域的官方 HTTP 契约。
 type Module struct {
-	service *Service
-	resp    officialapi.Responder
-	proto   *protocol.Store
-	log     *slog.Logger
+	service    *Service
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	log        *slog.Logger
+	production bool
 }
 
 // New 构造商店模块。依赖由组合根注入; proto 为空时只保留服务, 不挂路由。
@@ -97,6 +101,7 @@ func New(
 	ledger *wallet.Ledger,
 	proto *protocol.Store,
 	log *slog.Logger,
+	opts ...Option,
 ) *Module {
 	if log == nil {
 		log = slog.Default()
@@ -110,12 +115,24 @@ func New(
 	if err != nil {
 		panic("shop: constructing service: " + err.Error())
 	}
-	return &Module{
+	m := &Module{
 		service: service,
 		resp:    officialapi.NewResponder(proto, log),
 		proto:   proto,
 		log:     log,
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// Option 调整模块的可选运行参数。
+type Option func(*Module)
+
+// WithProduction 注入运行环境判定; 生产环境只放行 uuid 含 fzjhtest 的测试账号。
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
 }
 
 // Name 实现 module.Module。
@@ -177,6 +194,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathDevotePoint, m.handleDevotePoint)
 	mux.HandleFunc("POST "+pathAddDevote, m.handleAddDevotePoint)
 	mux.HandleFunc("POST "+pathSettleDevote, m.handleSettleDevote)
+	mux.HandleFunc("POST "+pathChuanchengDevote, m.handleChuanchengDevote)
+	mux.HandleFunc("POST "+pathClearCanben, m.handleClearCanben)
+	mux.HandleFunc("POST "+pathClearDevote, m.handleClearDevotePoint)
 
 	mux.HandleFunc("POST "+pathSectMeritStore, m.handleSectMeritStore)
 	mux.HandleFunc("POST "+pathBuyMeritGoods, m.handleBuyMeritGoods)
@@ -239,6 +259,9 @@ func (m *Module) OfficialPatterns() []string {
 		"GET " + pathDevotePoint,
 		"POST " + pathAddDevote,
 		"POST " + pathSettleDevote,
+		"POST " + pathChuanchengDevote,
+		"POST " + pathClearCanben,
+		"POST " + pathClearDevote,
 		"POST " + pathSectMeritStore,
 		"POST " + pathBuyMeritGoods,
 		"POST " + pathMeritClaim,

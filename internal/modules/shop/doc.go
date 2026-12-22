@@ -57,6 +57,9 @@
 //	POST /api/v5/get_devote_list              POST /api/v5/get_devote_list_by_yuanbao
 //	GET  /api/v5/get_devote_point             POST /api/v5/add_devote_point
 //	POST /api/v5/update_menpai_gongxiangdian
+//	POST /api/v5/chuancheng_devote               (测试路由, 生产需 uuid 含 fzjhtest)
+//	POST /api/v5/clear_canben_list              (测试路由, 生产需 uuid 含 fzjhtest)
+//	POST /api/v5/clear_devote_point             (测试路由, 生产需 uuid 含 fzjhtest)
 //	POST /api/v5/get_sect_merit_store         POST /api/v5/buy_merit_goods
 //	POST /api/v5/get_merit_goods
 //	POST /api/v5/get_sect_exchangeStore       POST /api/v5/buy_sect_exchangeGoods

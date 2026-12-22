@@ -116,7 +116,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log,
 		account.WithServices(roleData, economyMod.Service(), dataVer))
-	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log)
+	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log, shop.WithProduction(cfg.IsProduction()))
 	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log, fist.WithDataVer(dataVer))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing fist: %w", err)
