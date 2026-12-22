@@ -3,15 +3,15 @@
 - 官方唯一 method+path: **769**
 - 官方端点名: **764**
 - 单机 Python 端点名: **688**
-- Go 已注册端点名: **640**
+- Go 已注册端点名: **661**
 
 | 指标 | 数量 |
 | --- | ---: |
 | 官方端点 | 764 |
 | 官方 + Python 均有 | 637 |
 | 官方有、Python 无 | 127 |
-| 官方端点名有 Go 记录 | 602 |
-| 官方 method+path 完整覆盖 | 602 |
+| 官方端点名有 Go 记录 | 623 |
+| 官方 method+path 完整覆盖 | 623 |
 | 官方 method+path 部分覆盖 | 0 |
 
 ## 官方有、单机 Python 无
@@ -236,6 +236,7 @@
 - `black_market_store`：GET /api/v5/black_market_store
 - `build_teacherBuild`：POST /api/v5/build_teacherBuild
 - `buy_black_goods`：POST /api/v5/buy_black_goods
+- `buy_buff`：POST /api/v5/buy_buff
 - `buy_cuiLianCaiLiao_store_goods`：POST /api/v5/buy_cuiLianCaiLiao_store_goods
 - `buy_diy_goods`：POST /api/v5/buy_diy_goods
 - `buy_dream_goods`：POST /api/v5/buy_dream_goods
@@ -283,8 +284,10 @@
 - `check_goods_valid`：POST /api/v5/check_goods_valid
 - `check_has_gift`：POST /api/v5/check_has_gift
 - `check_has_yashi`：GET /api/v5/check_has_yashi
+- `check_pay_sign`：POST /api/v5/check_pay_sign
 - `check_user_gain_log`：GET /api/v5/check_user_gain_log
 - `check_whether_exam`：GET /api/v5/check_whether_exam/{type}
+- `choose_promotion`：GET /api/v5/choose_promotion
 - `claim_all_new_login_reward`：POST /api/v5/claim_all_new_login_reward
 - `claim_single_new_login_reward`：POST /api/v5/claim_single_new_login_reward
 - `clean_test_festival_data`：POST /api/v5/clean_test_festival_data
@@ -302,6 +305,8 @@
 - `create_fist_info`：POST /api/v5/create_fist_info
 - `create_role`：POST /api/v5/create_role
 - `create_zhao`：POST /api/v5/create_zhao
+- `cron_add_jiubuff`：GET /api/v5/cron_add_jiubuff
+- `cron_gen_group_reward`：GET /api/v5/cron_gen_group_reward
 - `crontab_count_zhengji`：GET /api/v5/crontab_count_zhengji
 - `crontab_gen_exam_reward`：GET /api/v5/crontab_gen_exam_reward/{type}
 - `del_all_data`：POST /api/v5/del_all_data
@@ -315,6 +320,7 @@
 - `delete_email`：GET /api/v5/delete_email/{id}
 - `delete_employee`：POST /api/v5/delete_employee
 - `delete_fond_dream_role`：GET /api/v5/delete_fond_dream_role
+- `delete_login_yuanbao_cache`：GET /api/v5/delete_login_yuanbao_cache
 - `delete_my_guanzhi`：GET /api/v5/delete_my_guanzhi
 - `delete_processed_emails`：GET /api/v5/delete_processed_emails
 - `delete_user_point`：GET /api/v5/delete_user_point
@@ -347,6 +353,7 @@
 - `expel_nian`：POST /api/v5/expel_nian
 - `extension_room`：POST /api/v5/extension_room
 - `fight2`：POST /api/v5/fight2/{type}
+- `fight_process`：POST /api/v5/fight_process
 - `find_roommate`：POST /api/v5/find_roommate
 - `finishNextRoleTask`：POST /api/v5/finishNextRoleTask
 - `finish_break_through_realm`：POST /api/v5/finish_break_through_realm
@@ -435,6 +442,7 @@
 - `get_exam_reward`：POST /api/v5/get_exam_reward
 - `get_expel_reward`：POST /api/v5/get_expel_reward
 - `get_expel_reward_list`：GET /api/v5/get_expel_reward_list
+- `get_exshop_info`：GET /api/v5/get_exshop_info
 - `get_festivalmap_info`：POST /api/v5/get_festivalmap_info
 - `get_fight_board`：GET /api/v5/get_fight_board/{type}
 - `get_fight_msg2`：GET /api/v5/get_fight_msg2
@@ -451,11 +459,13 @@
 - `get_fond_dream_role`：GET /api/v5/get_fond_dream_role
 - `get_game_activity`：POST /api/v5/get_game_activity/{id}
 - `get_game_config`：GET /api/service/get_game_config
+- `get_game_user_info`：POST /api/v5/get_game_user_info
 - `get_game_user_info_2`：POST /api/v5/get_game_user_info_2
 - `get_gift`：POST /api/v5/get_gift
 - `get_goods`：GET /api/v5/get_goods/{item_id}
 - `get_goods_2`：POST /api/v5/get_goods_2/{item_id}
 - `get_group_rank`：GET /api/v5/get_group_rank
+- `get_group_reward_list`：GET /api/v5/get_group_reward_list
 - `get_guaike_reward`：POST /api/v5/get_guaike_reward
 - `get_guanzhi_fenlu`：GET /api/v5/get_guanzhi_fenlu
 - `get_guide_task_point`：GET /api/v5/get_guide_task_point
@@ -525,6 +535,7 @@
 - `get_recycle_activity_info`：POST /api/v5/get_recycle_activity_info
 - `get_reward`：GET /api/v5/get_reward/{event_type}
 - `get_reward_2`：POST /api/v5/get_reward_2/{event_type}
+- `get_roomsort`：GET /api/v5/get_roomsort
 - `get_sachet_attic_list`：GET /api/v5/get_sachet_attic_list/{activity_id}
 - `get_sachet_attic_new_list`：GET /api/v5/get_sachet_attic_new_list/{activity_id}
 - `get_sectGuidance_info`：POST /api/v5/get_sectGuidance_info
@@ -597,6 +608,7 @@
 - `get_wumen_trial_reward`：POST /api/v5/get_wumen_trial_reward
 - `get_xianshilibao_gift_list_2`：GET /api/v5/get_xianshilibao_gift_list_2
 - `get_youxia_upgradeCondition`：POST /api/v5/get_youxia_upgradeCondition
+- `get_yuanbao`：GET /api/v5/get_yuanbao
 - `get_yuanbao_consumption_info`：GET /api/v5/get_yuanbao_consumption_info
 - `get_yuanbao_consumption_reward`：POST /api/v5/get_yuanbao_consumption_reward
 - `get_yuanbao_lottery_list`：GET /api/v5/get_yuanbao_lottery_list
@@ -617,9 +629,11 @@
 - `healthz`：GET /healthz
 - `incr_weapon_cuilian_num`：POST /api/v5/incr_weapon_cuilian_num
 - `init_test_festival_data`：POST /api/v5/init_test_festival_data
+- `is_changed_name`：GET /api/v5/is_changed_name
 - `is_visitor_shop_open`：GET /api/v5/is_visitor_shop_open
 - `join_family`：POST /api/v5/join_family
 - `join_fight2`：POST /api/v5/join_fight2
+- `join_room`：GET /api/v5/join_room
 - `learn_book`：POST /api/v5/learn_book
 - `learn_skill`：POST /api/v5/learn_skill
 - `lianGongFinish`：POST /api/v5/lianGongFinish
@@ -642,9 +656,12 @@
 - `mask_upgrade`：POST /api/v5/mask_upgrade
 - `matters_shop_info`：POST /api/v5/matters_shop_info
 - `move_home_land`：POST /api/v5/move_home_land
+- `new_real_auth`：POST /api/v5/new_real_auth
+- `new_real_query`：POST /api/v5/new_real_query
 - `outgoing_ckitems`：POST /api/v5/outgoing_ckitems
 - `partition_clear`：GET /api/v5/partition_clear
 - `personal_boat_msg`：POST /api/v5/personal_boat_msg
+- `point_exchange`：POST /api/v5/point_exchange
 - `process_affair`：POST /api/v5/process_affair
 - `process_pay_affairs`：POST /api/v5/process_pay_affairs
 - `push_affair`：POST /api/v5/push_affair
@@ -669,6 +686,7 @@
 - `reenter_challengemap`：GET /api/v5/reenter_challengemap
 - `refreshItemMapCache`：POST /api/v5/refreshItemMapCache
 - `refresh_fuben_by_yuanbao`：POST /api/v5/refresh_fuben_by_yuanbao
+- `refresh_group_reward`：POST /api/v5/refresh_group_reward
 - `refresh_mask_list`：POST /api/v5/refresh_mask_list
 - `remove_attribute_point`：POST /api/v5/remove_attribute_point
 - `remove_config_point`：POST /api/v5/remove_config_point
@@ -680,6 +698,7 @@
 - `report_cheat`：POST /api/v5/report_cheat
 - `report_fight_result2`：POST /api/v5/report_fight_result2
 - `report_gain_log`：POST /api/v5/report_gain_log
+- `report_real_loginout`：POST /api/v5/report_real_loginout
 - `resetDailyRecord`：GET /api/v5/resetDailyRecord/{type}
 - `reset_anniversary_reward_list`：GET /api/v5/reset_anniversary_reward_list
 - `reset_fist_technique`：POST /api/v5/reset_fist_technique
@@ -799,6 +818,7 @@
 - `update_unlock_record`：POST /api/v5/update_unlock_record
 - `update_user_intimacy`：POST /api/v5/update_user_intimacy
 - `update_user_prestige`：POST /api/v5/update_user_prestige
+- `update_username`：POST /api/v5/update_username
 - `update_uuid`：POST /api/service_android/update_uuid
 - `upgradeXinShenLevel`：POST /api/v5/upgradeXinShenLevel
 - `upgrade_teacherBuild`：POST /api/v5/upgrade_teacherBuild
@@ -806,6 +826,7 @@
 - `upgrade_user_bag`：POST /api/v5/upgrade_user_bag
 - `upgrade_weapon`：POST /api/v5/upgrade_weapon
 - `upload_acquisition_log`：POST /api/v5/upload_acquisition_log
+- `upload_attr_log`：POST /api/v5/upload_attr_log
 - `upload_client_data`：POST /api/v5/upload_client_data
 - `upload_client_error_message`：POST /api/v5/upload_client_error_message
 - `upload_dream_role`：POST /api/v5/upload_dream_role

@@ -37,7 +37,7 @@ bind_device_2,POST,POST /api/v5/bind_device_2,LoginController,bind,misc_systems,
 black_market_store,GET,GET /api/v5/black_market_store,StoreController,blackStore2,shop_store,GET /api/v5/black_market_store,official+python+go
 build_teacherBuild,POST,POST /api/v5/build_teacherBuild,SectBuildController,buildSectBuilding,teacher_build,POST /api/v5/build_teacherBuild,official+python+go
 buy_black_goods,POST,POST /api/v5/buy_black_goods,StoreController,buyBlackGoods,shop_store,POST /api/v5/buy_black_goods,official+python+go
-buy_buff,POST,POST /api/v5/buy_buff,GroupFightController,buyBuff,,,official
+buy_buff,POST,POST /api/v5/buy_buff,GroupFightController,buyBuff,,POST /api/v5/buy_buff,official+go
 buy_cuiLianCaiLiao_store_goods,POST,POST /api/v5/buy_cuiLianCaiLiao_store_goods,CommonController,buyCuiLianCaiLiaoStoreGoods,activities,POST /api/v5/buy_cuiLianCaiLiao_store_goods,official+python+go
 buy_day_intelligence,GET,GET /api/v5/buy_day_intelligence,IntelligenceSystemController,buyDayIntelligence,boot,,official+python
 buy_diy_goods,POST,POST /api/v5/buy_diy_goods,DiyGiftController,buyGiftGoods,action_festival,POST /api/v5/buy_diy_goods,official+python+go
@@ -95,12 +95,12 @@ check_goods_valid,POST,POST /api/v5/check_goods_valid,StoreController,checkGoods
 check_has_gift,POST,POST /api/v5/check_has_gift,GroupController,checkHasGift,social_family,POST /api/v5/check_has_gift,official+python+go
 check_has_yashi,GET,GET /api/v5/check_has_yashi,HangUpTaskController,checkHasYashi,misc_systems,GET /api/v5/check_has_yashi,official+python+go
 check_not_finished_message,GET,GET /api/service/check_not_finished_message,MessageController,checkNotFinishedMessage,,,official
-check_pay_sign,POST,POST /api/v5/check_pay_sign,UserController,checkPaySign,action_festival,,official+python
+check_pay_sign,POST,POST /api/v5/check_pay_sign,UserController,checkPaySign,action_festival,POST /api/v5/check_pay_sign,official+python+go
 check_update,GET,GET /api/service/check_update,CheckUpdateController,shouldUpdate1,,,official
 check_user_gain_log,GET,GET /api/v5/check_user_gain_log,UserController,checkUserGainLog,misc_extra,GET /api/v5/check_user_gain_log,official+python+go
 check_whether_exam,GET,GET /api/v5/check_whether_exam/{type},ExamController,checkWetherExam,map_shop,GET /api/v5/check_whether_exam/{type},official+python+go
 chongzhi,POST,POST /api/service/chongzhi,MessageController,chongzhi,,,official
-choose_promotion,GET,GET /api/v5/choose_promotion,GroupFightController,choosePromotion,,,official
+choose_promotion,GET,GET /api/v5/choose_promotion,GroupFightController,choosePromotion,,GET /api/v5/choose_promotion,official+go
 chuancheng_devote,GET,GET /api/v5/chuancheng_devote,DevoteController,chuanchengDevote,,,official
 claim_all_new_login_reward,POST,POST /api/v5/claim_all_new_login_reward,CommonController,claimAllNewLoginReward,anniversary_login,POST /api/v5/claim_all_new_login_reward,official+python+go
 claim_single_new_login_reward,POST,POST /api/v5/claim_single_new_login_reward,CommonController,claimSingleNewLoginReward,anniversary_login,POST /api/v5/claim_single_new_login_reward,official+python+go
@@ -125,8 +125,8 @@ create_daily_order,GET,GET /api/v5/create_daily_order,DailyActivityController,cr
 create_fist_info,POST,POST /api/v5/create_fist_info,FistFootController,createFistInfo,fist_main,POST /api/v5/create_fist_info,official+python+go
 create_role,POST,POST /api/v5/create_role,UserController,createRole,account_archive,POST /api/v5/create_role,official+python+go
 create_zhao,POST,POST /api/v5/create_zhao,SelfcreatedController,getSelfCreativeInfo,self_created_skill,POST /api/v5/create_zhao,official+python+go
-cron_add_jiubuff,GET,GET /api/v5/cron_add_jiubuff,GroupFightController,addJiulingEffect,,,official
-cron_gen_group_reward,GET,GET /api/v5/cron_gen_group_reward,GroupFightController,countGroupFightReward,,,official
+cron_add_jiubuff,GET,GET /api/v5/cron_add_jiubuff,GroupFightController,addJiulingEffect,,GET /api/v5/cron_add_jiubuff,official+go
+cron_gen_group_reward,GET,GET /api/v5/cron_gen_group_reward,GroupFightController,countGroupFightReward,,GET /api/v5/cron_gen_group_reward,official+go
 crontab_clear_board,GET,GET /api/cron/crontab_clear_board,CrontabController,cleanBoard,,,official
 crontab_count_zhengji,GET,GET /api/cron/crontab_count_zhengji|GET /api/v5/crontab_count_zhengji,CrontabController,countZhengji,gm_test,GET /api/v5/crontab_count_zhengji,official+python+go
 crontab_gen_exam_reward,GET,GET /api/cron/crontab_gen_exam_reward/{type}|GET /api/v5/crontab_gen_exam_reward/{type},CrontabController,generateExamRankAndReward,gm_test,GET /api/v5/crontab_gen_exam_reward/{type},official+python+go
@@ -150,7 +150,7 @@ delete_day_intelligence,GET,GET /api/v5/delete_day_intelligence,IntelligenceSyst
 delete_email,GET,GET /api/v5/delete_email/{id},EmailSystemController,deleteEmail,mailbox,GET /api/v5/delete_email/{id},official+python+go
 delete_employee,POST,POST /api/v5/delete_employee,HomelandController,deleteEmployeeData,homeland_person|boot,POST /api/v5/delete_employee,official+python+go
 delete_fond_dream_role,GET,GET /api/v5/delete_fond_dream_role,DreamController,deleteFondDreamRole,gm_test,GET /api/v5/delete_fond_dream_role,official+python+go
-delete_login_yuanbao_cache,GET,GET /api/v5/delete_login_yuanbao_cache,UserController,deleteLoginYuanbaoCache,account_archive,,official+python
+delete_login_yuanbao_cache,GET,GET /api/v5/delete_login_yuanbao_cache,UserController,deleteLoginYuanbaoCache,account_archive,GET /api/v5/delete_login_yuanbao_cache,official+python+go
 delete_my_guanzhi,GET,GET /api/v5/delete_my_guanzhi,ExamController,deletMyGuanzhi,misc_systems,GET /api/v5/delete_my_guanzhi,official+python+go
 delete_processed_emails,GET,GET /api/v5/delete_processed_emails,EmailSystemController,deleteProcessedEmails,mailbox,GET /api/v5/delete_processed_emails,official+python+go
 delete_user_point,GET,GET /api/v5/delete_user_point,ExamController,deleteMyRecord,gm_test,GET /api/v5/delete_user_point,official+python+go
@@ -188,7 +188,7 @@ expel_nian,POST,POST /api/v5/expel_nian,CommonController,expelNian,action_festiv
 extension_room,POST,POST /api/v5/extension_room,MapController,extensionRoom,,POST /api/v5/extension_room,official+go
 fight,POST,POST /api/v5/fight/{type},FightController,fight,,,official
 fight2,POST,POST /api/v5/fight2/{type},FightController2,fight,biwu,POST /api/v5/fight2/{type},official+python+go
-fight_process,POST,POST /api/v5/fight_process,GroupFightController,fightProcess,,,official
+fight_process,POST,POST /api/v5/fight_process,GroupFightController,fightProcess,,POST /api/v5/fight_process,official+go
 find_roommate,POST,POST /api/v5/find_roommate,WishController,findRoomate,misc_daily,POST /api/v5/find_roommate,official+python+go
 finishFistTask,,,,,fist_main,,python
 finishNextRoleTask,POST,POST /api/v5/finishNextRoleTask,RoleController,end,inherit_skin,POST /api/v5/finishNextRoleTask,official+python+go
@@ -289,7 +289,7 @@ get_exam_point,GET,GET /api/v5/get_exam_point/{type},ExamController,getExamStatu
 get_exam_reward,POST,POST /api/v5/get_exam_reward,ExamController,getExamReward,misc_daily,POST /api/v5/get_exam_reward,official+python+go
 get_expel_reward,POST,POST /api/v5/get_expel_reward,CommonController,getExpelReward,action_festival,POST /api/v5/get_expel_reward,official+python+go
 get_expel_reward_list,GET,GET /api/v5/get_expel_reward_list,CommonController,getExpelRewardList,activities,GET /api/v5/get_expel_reward_list,official+python+go
-get_exshop_info,GET,GET /api/v5/get_exshop_info,GroupFightController,getPointGoodsInfo,,,official
+get_exshop_info,GET,GET /api/v5/get_exshop_info,GroupFightController,getPointGoodsInfo,,GET /api/v5/get_exshop_info,official+go
 get_festivalmap_info,POST,POST /api/v5/get_festivalmap_info,ChallengeDungeonController,getFestivalMapInfo,content_fill,POST /api/v5/get_festivalmap_info,official+python+go
 get_fight_board,GET,GET /api/v5/get_fight_board/{type},FightController,getFightBoard,biwu,GET /api/v5/get_fight_board/{type},official+python+go
 get_fight_msg,GET,GET /api/v5/get_fight_msg,FightController,getFightMessage,,,official
@@ -309,13 +309,13 @@ get_fond_dream_role,GET,GET /api/v5/get_fond_dream_role,DreamController,getFondD
 get_game_activity,POST,POST /api/v5/get_game_activity/{id},GameActivityController,getActivity,action_festival,POST /api/v5/get_game_activity/{id},official+python+go
 get_game_config,GET,GET /api/service/get_game_config,,,boot,GET /api/service/get_game_config,official+python+go
 get_game_product_info,POST,POST /api/service_android/get_game_product_info,,,boot,,official+python
-get_game_user_info,POST,POST /api/v5/get_game_user_info,UserController,getGameUserInfo,,,official
+get_game_user_info,POST,POST /api/v5/get_game_user_info,UserController,getGameUserInfo,,POST /api/v5/get_game_user_info,official+go
 get_game_user_info_2,POST,POST /api/v5/get_game_user_info_2,UserController,getGameUserInfo2,boot,POST /api/v5/get_game_user_info_2,official+python+go
 get_gift,POST,POST /api/v5/get_gift,GroupController,getGiftFromFriend,social_family,POST /api/v5/get_gift,official+python+go
 get_goods,GET,GET /api/v5/get_goods/{item_id},StoreController,getGoodsById,shop_store,GET /api/v5/get_goods/{item_id},official+python+go
 get_goods_2,POST,POST /api/v5/get_goods_2/{item_id},StoreController,getGoodsById2,shop_store,POST /api/v5/get_goods_2/{item_id},official+python+go
 get_group_rank,GET,GET /api/v5/get_group_rank,GroupController,getGroupRank,social_family,GET /api/v5/get_group_rank,official+python+go
-get_group_reward_list,GET,GET /api/v5/get_group_reward_list,GroupFightController,getRewardList,,,official
+get_group_reward_list,GET,GET /api/v5/get_group_reward_list,GroupFightController,getRewardList,,GET /api/v5/get_group_reward_list,official+go
 get_growth_info,POST,POST /api/v5/get_growth_info,DailyNewActivityController,getGrowthInfo,,,official
 get_guaike_reward,POST,POST /api/v5/get_guaike_reward,HomelandController,getGuaikeReward,homeland_person,POST /api/v5/get_guaike_reward,official+python+go
 get_guanzhi_fenlu,GET,GET /api/v5/get_guanzhi_fenlu,ExamController,getFenlu,misc_systems,GET /api/v5/get_guanzhi_fenlu,official+python+go
@@ -402,7 +402,7 @@ get_record_skills,GET,GET /api/v5/get_record_skills,SkillsRecordController,getRe
 get_recycle_activity_info,POST,POST /api/v5/get_recycle_activity_info,CommonController,getRecycleActivityInfo,item_recycle,POST /api/v5/get_recycle_activity_info,official+python+go
 get_reward,GET,GET /api/v5/get_reward/{event_type},UserController,getReward,misc_daily,GET /api/v5/get_reward/{event_type},official+python+go
 get_reward_2,POST,POST /api/v5/get_reward_2/{event_type},YuekaController,getYuekaReward,shop_store,POST /api/v5/get_reward_2/{event_type},official+python+go
-get_roomsort,GET,GET /api/v5/get_roomsort,GroupFightController,getFightBoard,,,official
+get_roomsort,GET,GET /api/v5/get_roomsort,GroupFightController,getFightBoard,,GET /api/v5/get_roomsort,official+go
 get_sachet_attic_list,GET,GET /api/v5/get_sachet_attic_list/{activity_id},SachetAtticController,getSachetAtticList,misc_daily,GET /api/v5/get_sachet_attic_list/{activity_id},official+python+go
 get_sachet_attic_new_list,GET,GET /api/v5/get_sachet_attic_new_list/{activity_id},SachetAtticController,getSachetAtticNewList,activities,GET /api/v5/get_sachet_attic_new_list/{activity_id},official+python+go
 get_same_menpai_user_list,POST,POST /api/v5/get_same_menpai_user_list,TaskController,getSameMenpaiUserList,boot,,official+python
@@ -490,7 +490,7 @@ get_wx_order_info,POST,POST /api/service_android/get_wx_order_info,WeixinPayCont
 get_xianshilibao_gift_list,GET,GET /api/v5/get_xianshilibao_gift_list,SpringFestivalController,getXianshilibaoGiftList,,,official
 get_xianshilibao_gift_list_2,GET,GET /api/v5/get_xianshilibao_gift_list_2,SpringFestivalController,getXianshilibaoGiftList2,action_festival,GET /api/v5/get_xianshilibao_gift_list_2,official+python+go
 get_youxia_upgradeCondition,POST,POST /api/v5/get_youxia_upgradeCondition,SectBuildController,getUnorganizedUpgradeCondition,misc_systems,POST /api/v5/get_youxia_upgradeCondition,official+python+go
-get_yuanbao,GET,GET /api/v5/get_yuanbao,UserController,getYuanbao,boot,,official+python
+get_yuanbao,GET,GET /api/v5/get_yuanbao,UserController,getYuanbao,boot,GET /api/v5/get_yuanbao,official+python+go
 get_yuanbao_consumption_info,GET,GET /api/v5/get_yuanbao_consumption_info,CommonController,getYuanbaoConsumptionInfo,action_festival,GET /api/v5/get_yuanbao_consumption_info,official+python+go
 get_yuanbao_consumption_reward,POST,POST /api/v5/get_yuanbao_consumption_reward,CommonController,getYuanbaoConsumptionReward,action_festival,POST /api/v5/get_yuanbao_consumption_reward,official+python+go
 get_yuanbao_lottery_list,GET,GET /api/v5/get_yuanbao_lottery_list,LotteryController,getYuanbaoLotteryList,action_festival,GET /api/v5/get_yuanbao_lottery_list,official+python+go
@@ -524,12 +524,12 @@ incr_weapon_cuilian_num,POST,POST /api/v5/incr_weapon_cuilian_num,WeaponControll
 inherit_rollback,GET,GET /api/cron/inherit_rollback,CrontabController,inheritRollback,,,official
 init_production_festival_data,POST,POST /api/v5/init_production_festival_data,,,,,official
 init_test_festival_data,POST,POST /api/v5/init_test_festival_data,,,content_fill,POST /api/v5/init_test_festival_data,official+python+go
-is_changed_name,GET,GET /api/v5/is_changed_name,UserController,isChangedName,boot,,official+python
+is_changed_name,GET,GET /api/v5/is_changed_name,UserController,isChangedName,boot,GET /api/v5/is_changed_name,official+python+go
 is_visitor_shop_open,GET,GET /api/v5/is_visitor_shop_open,,,misc_daily,GET /api/v5/is_visitor_shop_open,official+python+go
 join_family,POST,POST /api/v5/join_family,SectBuildController,joinFamily,misc_extra,POST /api/v5/join_family,official+python+go
 join_fight,POST,POST /api/v5/join_fight,FightController,prepareFight,,,official
 join_fight2,POST,POST /api/v5/join_fight2,FightController2,prepareFight,biwu,POST /api/v5/join_fight2,official+python+go
-join_room,GET,GET /api/v5/join_room,GroupFightController,joinRoom,,,official
+join_room,GET,GET /api/v5/join_room,GroupFightController,joinRoom,,GET /api/v5/join_room,official+go
 learn_book,POST,POST /api/v5/learn_book,SelfcreatedController,setSelfLearnBook,self_created_skill,POST /api/v5/learn_book,official+python+go
 learn_skill,POST,POST /api/v5/learn_skill,SkillsRecordController,learnSkill,inherit_skin,POST /api/v5/learn_skill,official+python+go
 lianGongFinish,POST,POST /api/v5/lianGongFinish,LianGongController,lianGongFinish,meridian,POST /api/v5/lianGongFinish,official+python+go
@@ -556,13 +556,13 @@ migrate_to_new_package,POST,POST /api/v5/migrate_to_new_package,PartitionControl
 migrate_to_new_package2,POST,POST /api/v5/migrate_to_new_package2,PartitionController,migrateToNewPackage2,account_archive,,official+python
 modify_qixi_ctime,GET,GET /api/v5/modify_qixi_ctime/{num},CountController,modifyTime,account_archive,,official+python
 move_home_land,POST,POST /api/v5/move_home_land,HomeStoreController,moveHomeLand,homeland_land,POST /api/v5/move_home_land,official+python+go
-new_real_auth,POST,POST /api/v5/new_real_auth,UserController,newRealNameAuth,,,official
-new_real_query,POST,POST /api/v5/new_real_query,UserController,newQueryRealName,,,official
+new_real_auth,POST,POST /api/v5/new_real_auth,UserController,newRealNameAuth,,POST /api/v5/new_real_auth,official+go
+new_real_query,POST,POST /api/v5/new_real_query,UserController,newQueryRealName,,POST /api/v5/new_real_query,official+go
 open4399_notify,GET,GET /api/service_android/open4399_notify[{args}],Open4399Controller,notify,,,official
 outgoing_ckitems,POST,POST /api/v5/outgoing_ckitems,CkitemsController,outgoingCkitems,items_currency,POST /api/v5/outgoing_ckitems,official+python+go
 partition_clear,GET,GET /api/v5/partition_clear,PartitionController,clearRecord,account_archive,GET /api/v5/partition_clear,official+python+go
 personal_boat_msg,POST,POST /api/v5/personal_boat_msg,DuanwuController,getPersonalBoatMsg,action_festival,POST /api/v5/personal_boat_msg,official+python+go
-point_exchange,POST,POST /api/v5/point_exchange,GroupFightController,pointExchange,,,official
+point_exchange,POST,POST /api/v5/point_exchange,GroupFightController,pointExchange,,POST /api/v5/point_exchange,official+go
 process_affair,POST,POST /api/v5/process_affair,HomelandController,processAffair,homeland_furniture,POST /api/v5/process_affair,official+python+go
 process_pay_affairs,POST,POST /api/v5/process_pay_affairs,HomelandController,processPayAffairs,homeland_furniture,POST /api/v5/process_pay_affairs,official+python+go
 push_affair,POST,POST /api/v5/push_affair,HomelandController,pushAffair,homeland_furniture,POST /api/v5/push_affair,official+python+go
@@ -592,7 +592,7 @@ redis_mysql_cache,GET,GET /api/service/redis_mysql_cache,CommonController,redisM
 reenter_challengemap,GET,GET /api/v5/reenter_challengemap,ChallengeDungeonController,reenterChallengeMap,challenge_map,GET /api/v5/reenter_challengemap,official+python+go
 refreshItemMapCache,POST,POST /api/v5/refreshItemMapCache,ItemController,refreshItemMapCache,items_currency,POST /api/v5/refreshItemMapCache,official+python+go
 refresh_fuben_by_yuanbao,POST,POST /api/v5/refresh_fuben_by_yuanbao,GroupController,refreshFubenByYuanbao,,POST /api/v5/refresh_fuben_by_yuanbao,official+go
-refresh_group_reward,POST,POST /api/v5/refresh_group_reward,GroupFightController,refreshRewardList,,,official
+refresh_group_reward,POST,POST /api/v5/refresh_group_reward,GroupFightController,refreshRewardList,,POST /api/v5/refresh_group_reward,official+go
 refresh_mask_list,POST,POST /api/v5/refresh_mask_list,MaskController,refreshList,shop_store,POST /api/v5/refresh_mask_list,official+python+go
 refresh_training_task_list,POST,POST /api/v5/refresh_training_task_list,TaskSystemController,refreshTrainingTaskList,action_festival,,official+python
 remove_attribute_point,POST,POST /api/v5/remove_attribute_point,DailyNewActivityController,setAttrbute,inherit_skin,POST /api/v5/remove_attribute_point,official+python+go
@@ -607,7 +607,7 @@ report_cheat,POST,POST /api/v5/report_cheat,UserController,reportCheat,boot,POST
 report_fight_result,POST,POST /api/v5/report_fight_result,FightController,reportFightResult,,,official
 report_fight_result2,POST,POST /api/v5/report_fight_result2,FightController2,reportFightResult,biwu,POST /api/v5/report_fight_result2,official+python+go
 report_gain_log,POST,POST /api/v5/report_gain_log,UserController,reportGainLog,misc_extra,POST /api/v5/report_gain_log,official+python+go
-report_real_loginout,POST,POST /api/v5/report_real_loginout,UserController,newReportRealLoginInout,,,official
+report_real_loginout,POST,POST /api/v5/report_real_loginout,UserController,newReportRealLoginInout,,POST /api/v5/report_real_loginout,official+go
 resetDailyRecord,GET,GET /api/v5/resetDailyRecord/{type},CommonController,resetDailyRecord,gm_test,GET /api/v5/resetDailyRecord/{type},official+python+go
 reset_anniversary_reward_list,GET,GET /api/v5/reset_anniversary_reward_list,AnniversaryController,cleanRecord,misc_daily,GET /api/v5/reset_anniversary_reward_list,official+python+go
 reset_fist_technique,POST,POST /api/v5/reset_fist_technique,FistFootController,resetFistTechnique,fist_main,POST /api/v5/reset_fist_technique,official+python+go
@@ -758,7 +758,7 @@ update_order_state,POST,POST /api/service/update_order_state|POST /api/service_i
 update_unlock_record,POST,POST /api/v5/update_unlock_record,UserController,AddUnlockRecord,misc_daily,POST /api/v5/update_unlock_record,official+python+go
 update_user_intimacy,POST,POST /api/v5/update_user_intimacy,GroupController,updateUserIntimacy,social_family,POST /api/v5/update_user_intimacy,official+python+go
 update_user_prestige,POST,POST /api/v5/update_user_prestige,GroupController,setPrestigeRedis,,POST /api/v5/update_user_prestige,official+go
-update_username,POST,POST /api/v5/update_username,UserController,updateUserName,boot,,official+python
+update_username,POST,POST /api/v5/update_username,UserController,updateUserName,boot,POST /api/v5/update_username,official+python+go
 update_uuid,POST,POST /api/service_android/update_uuid,UpdateController,updateUUID,boot,POST /api/service_android/update_uuid,official+python+go
 update_voucher,GET,GET /api/cron/update_voucher/{type}/{voucher},CrontabController,UpdateVoucher,,,official
 upgradeXinShenLevel,POST,POST /api/v5/upgradeXinShenLevel,AttributeController,upgradeXinShenLevel,fist_liangong,POST /api/v5/upgradeXinShenLevel,official+python+go
@@ -769,7 +769,7 @@ upgrade_weapon,POST,POST /api/v5/upgrade_weapon,WeaponController,upgradeWeapon,s
 upgrande_user_map,POST,POST /api/v5/upgrande_user_map,MapController,upgradeUserHome,boot,,official+python
 upload_abnormal_hangUp_task,POST,POST /api/v5/upload_abnormal_hangUp_task,HangUpTaskController,uploadAbnormalHangUpTask,fist_liangong,,official+python
 upload_acquisition_log,POST,POST /api/v5/upload_acquisition_log,UserController,uploadAcquisitionLog,official_logs,POST /api/v5/upload_acquisition_log,official+python+go
-upload_attr_log,POST,POST /api/v5/upload_attr_log,UserController,recordAttrSource,,,official
+upload_attr_log,POST,POST /api/v5/upload_attr_log,UserController,recordAttrSource,,POST /api/v5/upload_attr_log,official+go
 upload_client_data,POST,POST /api/v5/upload_client_data,ClientDataController,uploadClientData,homeland_furniture,POST /api/v5/upload_client_data,official+python+go
 upload_client_error_message,POST,POST /api/v5/upload_client_error_message,UserController,uploadClientErrorMessage,official_logs,POST /api/v5/upload_client_error_message,official+python+go
 upload_dream_role,POST,POST /api/v5/upload_dream_role,DreamController,uploadDreamRole,dream_world,POST /api/v5/upload_dream_role,official+python+go
