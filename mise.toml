@@ -6,8 +6,13 @@
 go = "1.27.5"
 
 [tasks.build]
-description = "编译服务到 bin/"
+description = "编译本机可执行文件到 bin/"
 run = "go build -trimpath -o bin/ ./cmd/ff-go-backend"
+
+[tasks."build:android"]
+description = "交叉编译 Android(arm64) 静态二进制到 bin/android/"
+run = "go build -trimpath -ldflags=\"-s -w\" -o bin/android/ff-go-backend ./cmd/ff-go-backend"
+env = { GOOS = "linux", GOARCH = "arm64", CGO_ENABLED = "0" }
 
 [tasks.run]
 description = "本地运行服务"
@@ -26,8 +31,8 @@ description = "go vet 静态检查"
 run = "go vet ./..."
 
 [tasks.fmt]
-description = "格式化 Go 代码"
-run = "gofmt -l -w ."
+description = "格式化项目 Go 代码"
+run = "gofmt -l -w cmd internal"
 
 [tasks.tidy]
 description = "整理 go.mod / go.sum"

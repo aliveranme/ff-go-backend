@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/aliveranme/ff-go-backend/internal/config"
+	"github.com/aliveranme/ff-go-backend/internal/platform/config"
 )
 
 // New 返回带级别的结构化日志器: 生产环境输出 JSON, 其余环境输出文本并附带源码位置。

@@ -1,10 +1,11 @@
-// Package config 从环境变量加载运行配置。
+// Package config 从环境变量加载并校验运行配置。
 package config
 
 import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -15,12 +16,22 @@ const (
 	EnvProd    = "prod"
 )
 
+const (
+	defaultDataDir  = "data"
+	defaultDBName   = "game.db"
+	defaultHTTPAddr = ":8080"
+	defaultLogLevel = "info"
+	defaultShutdown = 10 * time.Second
+)
+
 // Config 是服务的全部运行配置。
 type Config struct {
 	Env             string
 	HTTPAddr        string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
+	DataDir         string
+	DBPath          string
 }
 
 // IsProduction 报告当前是否为生产环境。
@@ -30,8 +41,9 @@ func (c Config) IsProduction() bool { return c.Env == EnvProd }
 func Load() (Config, error) {
 	cfg := Config{
 		Env:             getString("FF_ENV", EnvDev),
-		HTTPAddr:        getString("FF_HTTP_ADDR", ":8080"),
-		ShutdownTimeout: 10 * time.Second,
+		HTTPAddr:        getString("FF_HTTP_ADDR", defaultHTTPAddr),
+		DataDir:         getString("FF_DATA_DIR", defaultDataDir),
+		ShutdownTimeout: defaultShutdown,
 	}
 
 	switch cfg.Env {
@@ -40,7 +52,7 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: FF_ENV=%q 无效, 可选值: dev|staging|prod", cfg.Env)
 	}
 
-	rawLevel := getString("FF_LOG_LEVEL", "info")
+	rawLevel := getString("FF_LOG_LEVEL", defaultLogLevel)
 	if err := cfg.LogLevel.UnmarshalText([]byte(rawLevel)); err != nil {
 		return Config{}, fmt.Errorf("config: FF_LOG_LEVEL=%q 无效: %w", rawLevel, err)
 	}
@@ -56,6 +68,7 @@ func Load() (Config, error) {
 		cfg.ShutdownTimeout = d
 	}
 
+	cfg.DBPath = getString("FF_DB_PATH", filepath.Join(cfg.DataDir, defaultDBName))
 	return cfg, nil
 }
 

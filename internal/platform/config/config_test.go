@@ -2,12 +2,13 @@ package config
 
 import (
 	"log/slog"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestLoadDefaults(t *testing.T) {
-	for _, key := range []string{"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT"} {
+	for _, key := range []string{"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT", "FF_DATA_DIR", "FF_DB_PATH"} {
 		t.Setenv(key, "")
 	}
 
@@ -27,6 +28,12 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ShutdownTimeout != 10*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 10s", cfg.ShutdownTimeout)
 	}
+	if cfg.DataDir != "data" {
+		t.Errorf("DataDir = %q, want data", cfg.DataDir)
+	}
+	if want := filepath.Join("data", "game.db"); cfg.DBPath != want {
+		t.Errorf("DBPath = %q, want %q", cfg.DBPath, want)
+	}
 	if cfg.IsProduction() {
 		t.Error("IsProduction() = true, want false")
 	}
@@ -37,6 +44,8 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("FF_HTTP_ADDR", "127.0.0.1:9000")
 	t.Setenv("FF_LOG_LEVEL", "debug")
 	t.Setenv("FF_SHUTDOWN_TIMEOUT", "3s")
+	t.Setenv("FF_DATA_DIR", "saves")
+	t.Setenv("FF_DB_PATH", filepath.Join("saves", "custom.db"))
 
 	cfg, err := Load()
 	if err != nil {
@@ -54,6 +63,12 @@ func TestLoadOverrides(t *testing.T) {
 	if cfg.ShutdownTimeout != 3*time.Second {
 		t.Errorf("ShutdownTimeout = %v, want 3s", cfg.ShutdownTimeout)
 	}
+	if cfg.DataDir != "saves" {
+		t.Errorf("DataDir = %q", cfg.DataDir)
+	}
+	if want := filepath.Join("saves", "custom.db"); cfg.DBPath != want {
+		t.Errorf("DBPath = %q, want %q", cfg.DBPath, want)
+	}
 }
 
 func TestLoadInvalid(t *testing.T) {
@@ -70,9 +85,9 @@ func TestLoadInvalid(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("FF_ENV", "")
-			t.Setenv("FF_LOG_LEVEL", "")
-			t.Setenv("FF_SHUTDOWN_TIMEOUT", "")
+			for _, key := range []string{"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT", "FF_DATA_DIR", "FF_DB_PATH"} {
+				t.Setenv(key, "")
+			}
 			t.Setenv(tt.key, tt.value)
 
 			if _, err := Load(); err == nil {

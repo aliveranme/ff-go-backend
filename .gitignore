@@ -9,6 +9,12 @@
 *.test
 *.out
 
+# 运行时游戏数据 (存档 / SQLite)
+/data/
+*.db
+*.db-shm
+*.db-wal
+
 # Go 工作区文件 (多仓库本地开发时按需提交)
 go.work
 go.work.sum
@@ -21,6 +27,12 @@ go.work.sum
 # mise 本地覆盖与缓存
 mise.local.toml
 .mise/
+
+# 本地 AI/技能工具注入目录, 不属于项目源码
+.agents/
+agent/
+.claude/
+skills-lock.json
 
 # 覆盖率与性能分析
 coverage.*
