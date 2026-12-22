@@ -1,8 +1,11 @@
 package festival
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
-// 本文件是 75 条官方路由的薄适配层: 解析入参、调用领域方法、写加密应答。
+// 本文件是 78 条官方路由的薄适配层: 解析入参、调用领域方法、写加密应答。
 
 func (m *Module) handleLoginRewardList(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) { return m.service.loginRewardList(r.Context(), c) })
@@ -62,6 +65,33 @@ func (m *Module) handleDIYBuy(w http.ResponseWriter, r *http.Request) {
 
 func (m *Module) handleVoucher(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) { return m.service.voucher(r.Context(), c) })
+}
+
+// handleVoucherLegacy 复现 VoucherController::checkVoucher (4399 老兑换码)。
+// 本服没有 tbl_voucher_list, 兑换账与 get_voucher_prize_2 共用 _festivalState.voucher。
+func (m *Module) handleVoucherLegacy(w http.ResponseWriter, r *http.Request) {
+	m.invoke(w, r, func(c *call) (any, error) { return m.service.voucher(r.Context(), c) })
+}
+
+// handleCleanVoucher / handleCleanVoucher2 复现 routes.php 的测试块守卫:
+// 生产环境只有 uuid 含 "fzjhtest" 的请求可达, 其余按未注册路由返回 404。
+func (m *Module) handleCleanVoucher(w http.ResponseWriter, r *http.Request) {
+	m.cleanVoucher(w, r)
+}
+
+func (m *Module) handleCleanVoucher2(w http.ResponseWriter, r *http.Request) {
+	m.cleanVoucher(w, r)
+}
+
+// cleanVoucher 是两个清理路由的共同实现: 生产环境只放行测试账号。
+func (m *Module) cleanVoucher(w http.ResponseWriter, r *http.Request) {
+	if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+		http.NotFound(w, r)
+		return
+	}
+	m.invoke(w, r, func(c *call) (any, error) {
+		return m.service.cleanVoucherRecord(r.Context(), c)
+	})
 }
 
 func (m *Module) handleSpendList(w http.ResponseWriter, r *http.Request) {

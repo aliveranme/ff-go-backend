@@ -99,6 +99,8 @@ func (m *Module) endpoints() []endpoint {
 		{"GET /api/v5/get_login_reward_list/{activity_id}", m.handleLoginRewardList},
 		{"POST /api/v5/get_login_reward", m.handleLoginReward},
 		{"GET /api/v5/get_login_yuandan_info", m.handleYuandanInfo},
+		{"GET /api/v5/get_spring_festival_list", m.handleSpringFestivalList},
+		{"GET /api/v5/get_spring_festival_status/{id}", m.handleSpringFestivalStatus},
 		{"POST /api/v5/set_login_yuandan_reward", m.handleYuandanClaim},
 		{"GET /api/v5/get_spring_new_reward", m.handleSpringInfo},
 		{"GET /api/v5/receive_spring_new_reward/{day}", m.handleSpringClaim},
@@ -110,7 +112,10 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/get_diy_goods", m.handleDIYGoods},
 		{"GET /api/v5/get_diy_infos", m.handleDIYInfos},
 		{"POST /api/v5/buy_diy_goods", m.handleDIYBuy},
+		{"POST /api/v5/get_voucher_prize", m.handleVoucherLegacy},
 		{"POST /api/v5/get_voucher_prize_2", m.handleVoucher},
+		{"GET /api/v5/clean_voucher_record", m.handleCleanVoucher},
+		{"GET /api/v5/clean_voucher_record_2", m.handleCleanVoucher2},
 		{"GET /api/v5/get_spend_reward_list/{activity_id}", m.handleSpendList},
 		{"POST /api/v5/get_spend_reward", m.handleSpendClaim},
 		{"POST /api/v5/buy_spend_reward", m.handleSpendBuy},
@@ -155,6 +160,7 @@ func (m *Module) endpoints() []endpoint {
 		{"POST /api/v5/add_egg_challenge_times", m.handleEggAdd},
 		{"GET /api/v5/get_activity_calendar", m.handleCalendar},
 		{"POST /api/v5/get_game_activity/{id}", m.handleGameActivity},
+		{"GET /api/v5/get_xianshilibao_gift_list", m.handleXianshiLegacy},
 		{"GET /api/v5/get_xianshilibao_gift_list_2", m.handleXianshiPoints},
 		{"POST /api/v5/get_newdaily_lists", m.handleNewDailyList},
 		{"POST /api/v5/get_newdaily_award", m.handleNewDailyClaim},
@@ -171,6 +177,8 @@ func (m *Module) endpoints() []endpoint {
 		{"GET /api/v5/del_activity_cache", m.handleDelActivityCache},
 		{"GET /api/v5/get_jhsanyou_list", m.handleJHSanyouList},
 		{"POST /api/v5/vote_to_jhsanyou", m.handleJHSanyouVote},
+		{"GET /api/v5/test_delete_my_point", m.handleTestDeleteMyPoint},
+		{"GET /api/v5/test_gen_all_point", m.handleTestGenAllPoint},
 	}
 }
 
@@ -185,6 +193,10 @@ func (m *Module) Register(mux *http.ServeMux) {
 	// 任务约定把测试后门登记为 POST; 官方 routes.php 是 GET。两种方法走同一实现,
 	// 但 OfficialPatterns 只报告官方方法, 路由清单仍与 official-routes.json 对齐。
 	mux.HandleFunc("POST /api/v5/del_activity_cache", m.handleDelActivityCache)
+	mux.HandleFunc("POST /api/v5/clean_voucher_record", m.handleCleanVoucher)
+	mux.HandleFunc("POST /api/v5/clean_voucher_record_2", m.handleCleanVoucher2)
+	// 官方老兑换码路由是 POST, 任务清单写 GET; 两种方法走同一实现。
+	mux.HandleFunc("GET /api/v5/get_voucher_prize", m.handleVoucherLegacy)
 }
 
 // OfficialPatterns 告知 fallback 这些端点已由本模块实现。

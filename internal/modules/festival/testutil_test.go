@@ -120,12 +120,18 @@ func newTestEnvWith(t *testing.T, doc map[string]any, opts ...Option) *testEnv {
 
 func (e *testEnv) seed(t *testing.T, doc map[string]any) {
 	t.Helper()
+	e.seedAs(t, testAccount, doc)
+}
+
+// seedAs 给指定账号 (uuid) 放一份角色档, 供生产环境测试账号断言。
+func (e *testEnv) seedAs(t *testing.T, account string, doc map[string]any) {
+	t.Helper()
 	raw, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatalf("encoding seed document: %v", err)
 	}
 	if err := e.saves.PutRoleSave(t.Context(), saves.RoleSave{
-		AccountID: testAccount,
+		AccountID: account,
 		UserID:    testUserID,
 		SlotIndex: 1,
 		Document:  raw,

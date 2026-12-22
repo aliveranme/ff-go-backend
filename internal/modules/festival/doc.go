@@ -1,4 +1,4 @@
-// Package festival 承接 fz_api/action_festival.py 的活动子集 (官方 81 个接口中的 75 个)。
+// Package festival 承接 fz_api/action_festival.py 的活动子集 (官方 81 个接口中的 78 个)。
 //
 // # 领域边界
 //
@@ -41,6 +41,19 @@
 //
 // 投票账写在角色档 _festivalState 的 jhsy 字段 (tp/rq/day/votes), 每日按服务器
 // 自然日重置 votes; 不发放任何奖励, 只维护官方榜单计数。
+//
+// # 兑换券 (VoucherController)
+//
+// | 方法 | 路径 | 状态 | 说明 |
+// | --- | --- | --- | --- |
+// | POST | /api/v5/get_voucher_prize | 已实现 | 4399 老兑换码入口; 与 get_voucher_prize_2 共用 _festivalState.voucher 使用账, 同一券码只能兑换一次。GET 作为任务兼容别名走同一实现。 |
+// | GET | /api/v5/clean_voucher_record | 已实现 | 测试后门: 清空兑换券使用账; 生产环境仅 uuid 含 fzjhtest 可达, 否则 404。POST 同实现作为任务兼容别名。 |
+// | GET | /api/v5/clean_voucher_record_2 | 已实现 | 同上 (官方赛季券入口在本服也落到同一本 voucher 账)。POST 同实现作为任务兼容别名。 |
+//
+// 官方老兑换码 (`tbl_voucher_list`) 与赛季券 (`tbl_voucher_get`/`tbl_voucher_record`)
+// 是 admin 库里的外部发码表, 本服不持有券码目录; 两个入口复用 action_festival
+// 的 voucher.got 账本与既有 get_voucher_prize_2 契约 (yuanbao 88), 不另造奖励。
+// 清理路由只清使用记录, 不触碰余额/物品。
 //
 // # 与 Python 原版的已知差异
 //

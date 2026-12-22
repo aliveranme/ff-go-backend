@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-//go:embed assets/config.json assets/goods.json assets/lua.json
+//go:embed assets/config.json assets/goods.json assets/lua.json assets/activities.json
 var assetsFS embed.FS
 
 // goods 是商品目录/商店表里的一行。ID 是商品表键, ItemID 是客户端物品表的真 id。
@@ -261,6 +261,26 @@ type configData struct {
 	Caishenbang caishenConfig  `json:"caishenbang"`
 }
 
+// activityEntry 是官方 activity_list 的一行 (春节活动面板)。
+// sort 在官方快照里同时出现字符串与数字两种写法, 原样透传。
+type activityEntry struct {
+	ID         int             `json:"id"`
+	ActivityID string          `json:"activity_id"`
+	Name       string          `json:"name"`
+	Desc       string          `json:"desc"`
+	Gift       string          `json:"gift"`
+	Start      string          `json:"start"`
+	End        string          `json:"end"`
+	Status     int64           `json:"status"`
+	IsOpen     int64           `json:"is_open"`
+	IsShow     int64           `json:"is_show"`
+	DetailDesc []string        `json:"detail_desc"`
+	RuleDesc   []string        `json:"rule_desc"`
+	Sort       json.RawMessage `json:"sort"`
+	CreateTime string          `json:"create_time"`
+	UpdateTime string          `json:"update_time"`
+}
+
 type goodsData struct {
 	Store   map[string]goods `json:"store"`
 	Catalog []goods          `json:"catalog"`
@@ -296,9 +316,10 @@ type luaData struct {
 
 // Content 是内嵌的活动配表、商品目录与客户端 Lua 快照。
 type Content struct {
-	config configData
-	goods  goodsData
-	lua    luaData
+	config     configData
+	goods      goodsData
+	lua        luaData
+	activities []activityEntry
 
 	storeByKey  map[string]goods
 	catalogByID map[string]goods
@@ -329,7 +350,15 @@ func loadContent() (*Content, error) {
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
 		return nil, fmt.Errorf("festival: decoding embedded lua snapshot: %w", err)
 	}
-	content := &Content{config: config, goods: catalog, lua: snapshot}
+	raw, err = assetsFS.ReadFile("assets/activities.json")
+	if err != nil {
+		return nil, fmt.Errorf("festival: reading embedded activities: %w", err)
+	}
+	var activities []activityEntry
+	if err := json.Unmarshal(raw, &activities); err != nil {
+		return nil, fmt.Errorf("festival: decoding embedded activities: %w", err)
+	}
+	content := &Content{config: config, goods: catalog, lua: snapshot, activities: activities}
 	content.storeByKey = make(map[string]goods, len(catalog.Store))
 	for key, entry := range catalog.Store {
 		// 快照里 store 行只存 itemId/name/icon/itype; 商品表键就是它的 id。

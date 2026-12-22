@@ -139,6 +139,13 @@ type sachetState struct {
 	SPCL int64 `json:"spcl"`
 }
 
+// duanwuState 是龙舟"今日积分"记录 (官方 Redis fzjh:duanwu:today:<userid>)。
+// 当前只有测试后门会删除它; 不参与任何奖励发放。
+type duanwuState struct {
+	Day   string `json:"day"`
+	Point int64  `json:"point"`
+}
+
 // jhsyState 是江湖三友投票账: 票数按 NPC 分开记, 每日次数按角色隔离。
 type jhsyState struct {
 	TP    counters `json:"tp"`
@@ -189,6 +196,7 @@ type state struct {
 	Answer   answerState `json:"answer"`
 	Sachet   sachetState `json:"sachet"`
 	JHSY     jhsyState   `json:"jhsy"`
+	Duanwu   duanwuState `json:"duanwu"`
 	LimitPkg struct {
 		Bought counters `json:"bought"`
 	} `json:"limitpkg"`

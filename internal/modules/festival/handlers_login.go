@@ -872,3 +872,20 @@ func (s *Service) voucher(ctx context.Context, c *call) (any, error) {
 	}
 	return map[string]any{"yuanbao": 88}, nil
 }
+
+// cleanVoucherRecord 复现 VoucherController::cleanVoucher / cleanVoucher2:
+// 清空本角色的兑换券使用账。官方两个入口分别操作旧表 (tbl_voucher_record)
+// 与赛季表, 本服只有 _festivalState.voucher 一本账, 两者都清同一本。
+func (s *Service) cleanVoucherRecord(ctx context.Context, c *call) (any, error) {
+	unlock := s.lock(c.account, c.userID)
+	defer unlock()
+
+	if err := s.mutate(ctx, c.account, c.userID, func(st *state) error {
+		st.Voucher = counters{}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// 官方 withJson(['errcode'=>0]) 不带 data。
+	return map[string]any{}, nil
+}
