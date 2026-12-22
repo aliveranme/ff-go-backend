@@ -7,9 +7,9 @@
 
 | 项 | 数量 |
 | --- | ---: |
-| Go 模块注册模式 | 297 |
+| Go 模块注册模式 | 313 |
 | 官方 method+pattern | 778 |
-| 官方表外的私有/扩展模式 | 19 |
+| 官方表外的私有/扩展模式 | 16 |
 | 跨包重复模式 | **0** |
 
 - 官方模式全部由 `internal/officialapi/routes_gen.go` 持有；业务模块只注册自己实现的子集。
@@ -31,6 +31,7 @@
 | `/api/v5/speed_up_teacher_task` | contentfill | 私服扩展（官方无路由） |
 | `/api/v5/delete_email` | mailbox | 官方删除语义别名 |
 | `/api/v5/make_weapon`、`remove_yuanbao/{num}/{trans_id}` | shenbing | 客户端/私服扩展 |
+| `/api/v5/save_export`、`save_import_list`、`save_import`、`save_delete` | savetransfer | 本地存档扩展（官方无路由） |
 | `/api/v1/players/` | players | 开发示例域，不属于官方客户端 |
 
 ## 审查规则
