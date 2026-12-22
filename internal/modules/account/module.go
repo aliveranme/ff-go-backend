@@ -119,6 +119,8 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v5/report_real_loginout", m.handleReportRealLoginout)
 	mux.HandleFunc("POST /api/v5/update_username", m.handleUpdateUsername)
 	mux.HandleFunc("POST /api/v5/upload_attr_log", m.handleUploadAttrLog)
+	mux.HandleFunc("POST /api/v5/get_account_state", m.handleAccountState)
+	mux.HandleFunc("POST /api/v5/view_account_info", m.handleViewAccountInfo)
 }
 
 // OfficialPatterns 告知官方路由 fallback 这些端点已实现。
@@ -139,5 +141,7 @@ func (m *Module) OfficialPatterns() []string {
 		"POST /api/v5/report_real_loginout",
 		"POST /api/v5/update_username",
 		"POST /api/v5/upload_attr_log",
+		"POST /api/v5/get_account_state",
+		"POST /api/v5/view_account_info",
 	}
 }
