@@ -10,10 +10,11 @@ import (
 //
 //	0  成功
 //	1  普通业务失败 (参数/商品/状态/余额/活动未开启)
-//	2  切磋结构校验收到的快照不可信 (官方 PopText("请公平公正的参与游戏"))
+//	2  参数错误 (官方 get_rank_list_3) / 切磋快照不可信 (PopText("请公平公正的参与游戏"))
 //	3  内部错误 (官方未映射异常; 对外只给通用文案)
 const (
 	codeBusiness = 1
+	codeParam    = 2
 	codeCheat    = 2
 	codeInternal = 3
 )

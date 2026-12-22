@@ -20,12 +20,17 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
-// 官方路由 (routes.php)。这 15 条接口原先分散在 7 个 controller, 客户端
+// 官方路由 (routes.php)。这 20 条接口原先分散在 7 个 controller, 客户端
 // HttpManager 里也是逐条散落的 URL; 本模块按 Python fz_api/misc_extra.py
 // 的兼容契约把它们收在一个纵切片里。
 const (
 	pathGetBoard           = "POST /api/v5/get_board/{board_type}"
+	pathRankList2          = "GET /api/v5/get_rank_list_2"
+	pathRankList3          = "POST /api/v5/get_rank_list_3"
 	pathRankList4          = "POST /api/v5/get_rank_list_4"
+	pathUserDesignation    = "GET /api/v5/get_user_designation"
+	pathMicroAllBoard      = "POST /api/v5/get_micro_all_board"
+	pathMicroSingleBoard   = "POST /api/v5/get_micro_single_board/{board_type}"
 	pathCheckEmailWhite    = "/api/v5/check_email_white"
 	pathExchangeYashi      = "POST /api/v5/exchange_yashi_welfare_reward"
 	pathJoinFamily         = "POST /api/v5/join_family"
@@ -77,7 +82,8 @@ func (m *Module) Migrations() fs.FS { return nil }
 // Service 暴露领域服务, 供测试与组合根使用。
 func (m *Module) Service() *Service { return m.service }
 
-// Register 挂载 15 条官方路由 (check_email_white 同时挂 POST 与 GET)。
+// Register 挂载 20 条官方路由 (check_email_white 同时挂 POST 与 GET;
+// get_rank_list_2 / get_user_designation / 微服务榜另挂一个历史方法别名)。
 func (m *Module) Register(mux *http.ServeMux) {
 	if m == nil || m.service == nil || m.resp.Proto == nil || mux == nil {
 		return
@@ -99,9 +105,56 @@ func (m *Module) Register(mux *http.ServeMux) {
 		_, hasPage := params["page"]
 		return m.service.GetBoard(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), boardType, page, hasPage)
 	}))
+	rankList2 := m.endpointValue(func(r *http.Request, _ map[string]any) (any, error) {
+		return m.service.RankList2(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	})
+	mux.HandleFunc(pathRankList2, rankList2)
+	// 官方 routes.php 是 GET; 同时挂 POST 供旧调用方复用同一处理函数。
+	mux.HandleFunc("POST /api/v5/get_rank_list_2", rankList2)
+	mux.HandleFunc(pathRankList3, m.endpointValue(func(r *http.Request, params map[string]any) (any, error) {
+		if _, ok := params["page"]; !ok {
+			return nil, fail(codeParam, "参数错误")
+		}
+		page := number(params["page"])
+		row := number(params["row"])
+		total := number(params["total"])
+		return m.service.RankList3(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), page, row, total)
+	}))
 	mux.HandleFunc(pathRankList4, m.endpointValue(func(r *http.Request, _ map[string]any) (any, error) {
 		return m.service.RankList4(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}))
+	designation := m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+		return m.service.UserDesignation(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	})
+	mux.HandleFunc(pathUserDesignation, designation)
+	mux.HandleFunc("POST /api/v5/get_user_designation", designation)
+	microAll := m.endpointValue(func(r *http.Request, params map[string]any) (any, error) {
+		page := number(params["page"])
+		if page <= 0 {
+			page = 1
+		}
+		return m.service.MicroAllBoards(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), page)
+	})
+	mux.HandleFunc(pathMicroAllBoard, microAll)
+	mux.HandleFunc("GET /api/v5/get_micro_all_board", microAll)
+	microSingle := m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		raw := strings.TrimSpace(r.PathValue("board_type"))
+		boardType := int64(0)
+		if raw != "" {
+			parsed, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || parsed <= 0 {
+				return nil, fail(codeBusiness, "排行榜不存在或已关闭")
+			}
+			boardType = parsed
+		}
+		page := number(params["page"])
+		if page <= 0 {
+			page = 1
+		}
+		return m.service.MicroSingleBoard(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), boardType, page)
+	})
+	mux.HandleFunc(pathMicroSingleBoard, microSingle)
+	mux.HandleFunc("GET /api/v5/get_micro_single_board/{board_type}", microSingle)
 	mux.HandleFunc(pathCheckEmailWhite, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
 		return m.service.CheckEmailWhite(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
 	}))
@@ -151,7 +204,12 @@ func (m *Module) Register(mux *http.ServeMux) {
 func (m *Module) OfficialPatterns() []string {
 	return []string{
 		pathGetBoard,
+		pathRankList2,
+		pathRankList3,
 		pathRankList4,
+		pathUserDesignation,
+		pathMicroAllBoard,
+		pathMicroSingleBoard,
 		"POST " + pathCheckEmailWhite,
 		"GET " + pathCheckEmailWhite,
 		pathExchangeYashi,

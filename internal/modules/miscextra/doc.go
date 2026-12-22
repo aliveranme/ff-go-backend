@@ -12,6 +12,11 @@
 // |---|---|---|---|---|
 // | POST /api/v5/get_board/{board_type} | BoardController::getBoardByType → MyBoard::getBoardByType | type 1/2/3/4/5/8/9; 服务端分页 (page, nums=10, total_page, total_nums); body.list/mine; 种子行 + 角色自己的实时行; type=4 按角色档 family.name 过滤; 5/8/9 不带 page 时整表下发 (客户端本地翻页) | TestGetBoard | 没有跨角色 Redis/DB 榜, 榜上只放稳定种子与本人; total_nums 是实际行数 (官方是固定 limit); type=4 按客户端口径=我的门派榜 (官方 4=阅历榜) |
 // | POST /api/v5/get_rank_list_4 | BoardController::getAllBoard | data 是数组, 依次 1/4/2/3 四张榜 (高手/我的门派/财富/名人堂), 第二张标题随角色门派 | TestRankList4 | 同上; 没有邮箱绑定拦截 |
+// | GET /api/v5/get_rank_list_2 | BoardController::getDefaultBoard → JHLeaderboard::getLeaderBoards | 复用 get_rank_list_4 的四页签榜对象 (1/4/2/3), type 换回旧榜的 total_board/menpai_board, data 是数组; GET 与 POST 都挂 | TestRankTabs | 官方旧榜没有 page/total_page/nums, 本服保留这些元数据供同一套榜对象使用 |
+// | POST /api/v5/get_rank_list_3 | BoardController::getBoardByPage → NewBoard::getLeaderBoards | 要求 page/row/total, 缺失或 row/total<=0 回 errcode 2 "参数错误"; 总榜 type=total_board, 按 row 条/页且最多 total 条, 其余三榜第 1 页 10 条; 越界页夹到末页 | TestRankTabs | 不复刻官方 Redis 缓存与注册时间排序; 其余三榜不吃 row/total (官方也只分页总榜) |
+// | GET /api/v5/get_user_designation | BoardController::getUserDesignation | data.exam{guanzhi,zhengji,is_normal} 读角色档 officialType/officialAchievement; data.jiaren.is_list / data.gongzi.is_list 按官方未上榜口径 1/0; GET 与 POST 都挂 | TestUserDesignation | 没有佳人榜/公子榜分数, 不伪造上榜; 不判定官职罢免 |
+// | POST /api/v5/get_micro_all_board | MicroBoardController::getAllBoardFromMicroServer | 官方转发微服务; 本服复用同一份榜内容, 4 张榜, page 作用于每张榜 (GET 与 POST 都挂) | TestMicroBoards | 没有外部微服务, 因此没有跨服真实角色池 |
+// | POST /api/v5/get_micro_single_board/{board_type} | MicroBoardController::getBoardByTypeFromMicroServer | 与 get_board 相同的单榜对象; board_type 走路径, page 缺省 1 (GET 与 POST 都挂) | TestMicroBoards | 同上; 不校验微服务签名 |
 // | POST/GET /api/v5/check_email_white | 无官方 PHP (Python-only 客户端测试号绑定) | 白名单在 _miscextra.emailAuth; 未登记邮箱 auth=0 (安全默认拒绝); email 大小写归一 | TestCheckEmailWhite | 没有后台维护白名单的接口 |
 // | POST /api/v5/exchange_yashi_welfare_reward | YuekaController::exchangeYashiWelfareReward | type=1 只能换配置里的残页 (Monthlycardysgift 真实 goodsId/价格); type=2 固定凝神丹 5 额度; 额度上限 1000; 提供 trans_id 时幂等回放; 发货失败回滚额度 | TestExchangeYashi | 客户端没有发放接口, 首次按上限 1000 给初始额度; 只内置 3 条代表性官方残页, 其余 id 按"该福利不存在"失败 |
 // | POST /api/v5/join_family | SectBuildController::joinFamily | 校验 family.lua 的 30 门派 (排除 youxia/seclusion); 写角色档 family.name (唯一权威) 与 _miscextra.sect.familyId; 重复加入同门派幂等 | TestJoinFamilyAndSectShop | 不清师门指点邮件、不写 tbl_next_role/外部武学升级器 |
@@ -39,6 +44,10 @@
 //	gainLogs   最近 2000 条收益日志; gainKeys/gainSeen 是幂等键窗口
 //	pvp        最近一次 roleDatas 快照
 //
+// get_rank_list_2 / get_rank_list_3 / 微服务榜接口不写状态, 复用 boards.json
+// 的稳定种子与角色自己的实时行; get_user_designation 只读角色档
+// officialType/officialAchievement (与 miscsystems 同一份镜像)。
+//
 // # 配表来源
 //
 // assets/families.json 来自 family/family.lua 的 30 门派; assets/barter.json 来自
@@ -51,6 +60,10 @@
 // # 已知缺口 (不伪造成功)
 //
 //   - 排行榜没有真实全服角色池; 只展示稳定种子行和本人, 不把样例当真实玩家。
+//   - get_rank_list_2/3 复用当前榜对象; 官方旧榜没有分页元数据, 本服保留
+//     page/total_page/nums, 避免同一份榜出现两套互相漂移的行生成逻辑。
+//   - 微服务榜不连接外部微服务; 用本服榜内容作答, 不返回跨服真实玩家。
+//   - 佳人榜/公子榜没有真实积分; get_user_designation 按未上榜回 is_list=1/0。
 //   - pvp 不做数值作弊判定; 服务端阈值不可得, 结构不合法才回 errcode 2。
 //   - check_user_gain_log 用状态开关而不是真实道具获得流水; 默认拒绝。
 //   - 累充没有支付通道; totalRecharge 必须由上层写入, 本模块不假装充值。

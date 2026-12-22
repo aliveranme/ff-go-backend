@@ -200,6 +200,12 @@ func (s *Service) selfRow(role *roledata.Role, userID int64, st *state) map[stri
 
 // boardObject 生成一张榜的完整应答体 (官方 data 的键)。
 func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boardType, page int64, full bool) (map[string]any, error) {
+	return s.boardObjectSized(role, st, userID, boardType, page, 10, 0, full)
+}
+
+// boardObjectSized 是 boardObject 的可调分页版本; 复用同一份种子/角色行与
+// 评价表, 供 get_rank_list_3 与微服务榜接口使用。
+func (s *Service) boardObjectSized(role *roledata.Role, st *state, userID int64, boardType, page, perPage, limit int64, full bool) (map[string]any, error) {
 	meta, ok := boardMetaFor(boardType)
 	if !ok {
 		return nil, fail(codeBusiness, "排行榜不存在或已关闭")
@@ -236,6 +242,15 @@ func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boar
 		}
 		return number(rows[i]["userid"]) < number(rows[j]["userid"])
 	})
+	if perPage <= 0 {
+		perPage = 10
+	}
+	// 榜行在 limit 处截断, 但"我"的名次按完整榜计算 (官方 getMineRank 读
+	// 全量 Redis 名次, 不因客户端请求的 total 变小而改变)。
+	ranked := rows
+	if limit > 0 && int64(len(rows)) > limit {
+		rows = rows[:limit]
+	}
 	for index, row := range rows {
 		rank := int64(index + 1)
 		row["sort"] = rank
@@ -246,7 +261,7 @@ func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boar
 	total := int64(len(rows))
 	totalPage := int64(1)
 	if total > 0 {
-		totalPage = (total + 9) / 10
+		totalPage = (total + perPage - 1) / perPage
 	}
 	if page < 1 {
 		page = 1
@@ -254,8 +269,8 @@ func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boar
 	if page > totalPage {
 		page = totalPage
 	}
-	start := (page - 1) * 10
-	end := page * 10
+	start := (page - 1) * perPage
+	end := page * perPage
 	if end > total {
 		end = total
 	}
@@ -275,15 +290,15 @@ func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boar
 	}
 	mine["dsc"] = pickRating(s.ratingTier(boardType), rankScore(me, boardType))
 	better := int64(0)
-	for _, row := range rows {
+	for _, row := range ranked {
 		if rankScore(row, boardType) > rankScore(me, boardType) {
 			better++
 		}
 	}
 	if boardType == 4 && familyName != "" && text(me["menpai"]) != familyName {
-		better = total
+		better = int64(len(ranked))
 	}
-	if total > 0 && better < total {
+	if len(ranked) > 0 && better < int64(len(ranked)) {
 		rank := better + 1
 		mine["sort"] = rank
 		mine["grade"] = grade(rank)
@@ -300,7 +315,7 @@ func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boar
 		"board_type": boardType,
 		"page":       page,
 		"total_page": totalPage,
-		"nums":       int64(10),
+		"nums":       perPage,
 		"body": map[string]any{
 			"list": chunk,
 			"mine": mine,
@@ -330,6 +345,52 @@ func (s *Service) GetBoard(ctx context.Context, accountID string, userID int64, 
 // RankList4 实现 POST /api/v5/get_rank_list_4 (BoardController::getAllBoard)。
 // 顺序与客户端四页签一致: 高手榜 / 我的门派榜 / 财富榜 / 名人堂。
 func (s *Service) RankList4(ctx context.Context, accountID string, userID int64) ([]any, error) {
+	return s.rankBoards(ctx, accountID, userID, 1, 0, 0, false)
+}
+
+// RankList2 实现 GET /api/v5/get_rank_list_2 (BoardController::getDefaultBoard)。
+// 官方旧榜的页签顺序与 get_rank_list_4 相同; 本服复用同一份榜内容,
+// 只把官方旧榜的 type 换回 JHLeaderboard 的 total_board/menpai_board。
+func (s *Service) RankList2(ctx context.Context, accountID string, userID int64) ([]any, error) {
+	boards, err := s.rankBoards(ctx, accountID, userID, 1, 0, 0, false)
+	if err != nil {
+		return nil, err
+	}
+	legacyTypes := []string{"total_board", "menpai_board", "total_board", "total_board"}
+	for index, board := range boards {
+		if index < len(legacyTypes) {
+			if object, ok := board.(map[string]any); ok {
+				object["type"] = legacyTypes[index]
+			}
+		}
+	}
+	return boards, nil
+}
+
+// RankList3 实现 POST /api/v5/get_rank_list_3 (BoardController::getBoardByPage)。
+// 官方 NewBoard::getLeaderBoards($userid, $page, $row, $total) 只对总榜分页
+// (row 条/页, 最多 total 条); 门派/财富/名人堂仍是第 1 页前 10 条。
+func (s *Service) RankList3(ctx context.Context, accountID string, userID int64, page, row, total int64) ([]any, error) {
+	if row <= 0 || total <= 0 {
+		return nil, fail(codeParam, "参数错误")
+	}
+	boards, err := s.rankBoards(ctx, accountID, userID, page, row, total, false)
+	if err != nil {
+		return nil, err
+	}
+	// NewBoard::getTotalKongfuBoard 的 type 是 total_board (与单榜接口的
+	// kongfu_board 不同)。
+	if len(boards) > 0 {
+		if object, ok := boards[0].(map[string]any); ok {
+			object["type"] = "total_board"
+		}
+	}
+	return boards, nil
+}
+
+// rankBoards 生成四页签榜单; page/row/total 只作用于总榜 (官方旧接口口径),
+// 其余三张榜固定第 1 页 10 条; pageAll 时四张榜都用 page (微服务总榜接口)。
+func (s *Service) rankBoards(ctx context.Context, accountID string, userID int64, page, row, total int64, pageAll bool) ([]any, error) {
 	role, err := s.roles.Load(ctx, accountID, userID)
 	if err != nil {
 		return nil, fmt.Errorf("miscextra: loading role for rank list: %w", err)
@@ -339,12 +400,69 @@ func (s *Service) RankList4(ctx context.Context, accountID string, userID int64)
 		return nil, err
 	}
 	boards := make([]any, 0, 4)
-	for _, boardType := range []int64{1, 4, 2, 3} {
-		data, err := s.boardObject(role, st, userID, boardType, 1, false)
+	for index, boardType := range []int64{1, 4, 2, 3} {
+		boardPage, perPage, limit := int64(1), int64(10), int64(0)
+		if pageAll {
+			boardPage = page
+		} else if index == 0 && row > 0 && total > 0 {
+			boardPage, perPage, limit = page, row, total
+		}
+		data, err := s.boardObjectSized(role, st, userID, boardType, boardPage, perPage, limit, false)
 		if err != nil {
 			return nil, err
 		}
 		boards = append(boards, data)
 	}
 	return boards, nil
+}
+
+// MicroAllBoards 实现微服务榜接口 getAllBoardFromMicroServer (官方转发到
+// 微服务; 本服没有微服务, 用同一份榜内容作答, 见 doc.go)。
+func (s *Service) MicroAllBoards(ctx context.Context, accountID string, userID int64, page int64) ([]any, error) {
+	return s.rankBoards(ctx, accountID, userID, page, 0, 0, true)
+}
+
+// MicroSingleBoard 实现微服务单榜接口 getBoardByTypeFromMicroServer。
+func (s *Service) MicroSingleBoard(ctx context.Context, accountID string, userID int64, boardType, page int64) (map[string]any, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("miscextra: loading role for micro board: %w", err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return nil, err
+	}
+	return s.boardObject(role, st, userID, boardType, page, false)
+}
+
+// UserDesignation 实现 GET /api/v5/get_user_designation
+// (BoardController::getUserDesignation)。
+//
+// 官方 data: exam{guanzhi,zhengji,is_normal} + jiaren.is_list + gongzi.is_list。
+// 官职/政绩读角色档 officialType/officialAchievement (与 miscsystems 同一份
+// 镜像); 本服没有佳人榜/公子榜, 按官方"未上榜"口径作答: jiaren 未上榜 ⇒
+// is_list=1, gongzi 分数 0 ⇒ is_list=0 (官方 getUserRank/getUserScore 的无记录分支)。
+func (s *Service) UserDesignation(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("miscextra: loading role for designation: %w", err)
+	}
+	guanzhi := number(role.Doc["officialType"])
+	zhengji := number(role.Doc["officialAchievement"])
+	if guanzhi < 0 {
+		guanzhi = 0
+	}
+	normal := "Y"
+	if zhengji < 0 {
+		normal = "N"
+	}
+	return map[string]any{
+		"exam": map[string]any{
+			"guanzhi":   guanzhi,
+			"zhengji":   zhengji,
+			"is_normal": normal,
+		},
+		"jiaren": map[string]any{"is_list": int64(1)},
+		"gongzi": map[string]any{"is_list": int64(0)},
+	}, nil
 }

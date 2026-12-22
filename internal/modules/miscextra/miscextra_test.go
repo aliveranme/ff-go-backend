@@ -3,6 +3,8 @@ package miscextra
 import (
 	"encoding/json"
 	"testing"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func TestGetBoard(t *testing.T) {
@@ -102,6 +104,166 @@ func TestRankList4(t *testing.T) {
 	boards = listOf(t, env.call("POST", "/api/v5/get_rank_list_4", nil))
 	if title := text(boards[1].(map[string]any)["title"]); title != "少林派" {
 		t.Fatalf("second tab title = %q, want 少林派", title)
+	}
+}
+
+func TestRankTabs(t *testing.T) {
+	env := newTestEnv(t)
+
+	for _, method := range []string{"GET", "POST"} {
+		boards := listOf(t, env.call(method, "/api/v5/get_rank_list_2", nil))
+		if len(boards) != 4 {
+			t.Fatalf("%s rank_list_2 boards = %d, want 4", method, len(boards))
+		}
+		wantTypes := []int64{1, 4, 2, 3}
+		wantLegacyTypes := []string{"total_board", "menpai_board", "total_board", "total_board"}
+		wantTitles := []string{"高手榜", "门派榜", "财富榜", "名人堂"}
+		for index, value := range boards {
+			board := value.(map[string]any)
+			if intAt(t, board, "board_type") != wantTypes[index] {
+				t.Fatalf("%s board %d type = %v", method, index, board["board_type"])
+			}
+			if text(board["type"]) != wantLegacyTypes[index] {
+				t.Fatalf("%s board %d legacy type = %v, want %s", method, index, board["type"], wantLegacyTypes[index])
+			}
+			if text(board["title"]) != wantTitles[index] {
+				t.Fatalf("%s board %d title = %v, want %s", method, index, board["title"], wantTitles[index])
+			}
+			if _, ok := objectAt(t, board, "body")["mine"].(map[string]any); !ok {
+				t.Fatalf("%s board %d missing mine", method, index)
+			}
+		}
+	}
+
+	// 官方 getBoardByPage 要求 page/row/total; 缺少或非法回 errcode 2。
+	failOf(t, env.call("POST", "/api/v5/get_rank_list_3", nil), codeParam, "参数错误")
+	failOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 1, "row": 0, "total": 10}), codeParam, "参数错误")
+	failOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 1, "row": 10, "total": 0}), codeParam, "参数错误")
+
+	boards := listOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 2, "row": 5, "total": 12}))
+	if len(boards) != 4 {
+		t.Fatalf("rank_list_3 boards = %d, want 4", len(boards))
+	}
+	first := boards[0].(map[string]any)
+	if intAt(t, first, "board_type") != 1 {
+		t.Fatalf("first board_type = %v", first["board_type"])
+	}
+	if text(first["type"]) != "total_board" {
+		t.Fatalf("first legacy type = %v, want total_board", first["type"])
+	}
+	if intAt(t, first, "total_nums") != 12 || intAt(t, first, "total_page") != 3 || intAt(t, first, "nums") != 5 {
+		t.Fatalf("first board paging = %#v", first)
+	}
+	if intAt(t, first, "page") != 2 {
+		t.Fatalf("first board page = %v", first["page"])
+	}
+	rows := objectAt(t, first, "body")["list"].([]any)
+	if len(rows) != 5 {
+		t.Fatalf("page 2 rows = %d, want 5", len(rows))
+	}
+	// 越界页夹到末页: 12 条里第 3 页只剩 2 条。
+	last := listOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 99, "row": 5, "total": 12}))
+	lastFirst := last[0].(map[string]any)
+	if intAt(t, lastFirst, "page") != 3 {
+		t.Fatalf("clamped page = %v, want 3", lastFirst["page"])
+	}
+	if got := len(objectAt(t, lastFirst, "body")["list"].([]any)); got != 2 {
+		t.Fatalf("clamped rows = %d, want 2", got)
+	}
+	// 其余三张榜不受 row/total 影响, 仍是第 1 页 10 条。
+	second := boards[1].(map[string]any)
+	if intAt(t, second, "page") != 1 || intAt(t, second, "nums") != 10 {
+		t.Fatalf("second board paging = %#v", second)
+	}
+}
+
+func TestUserDesignation(t *testing.T) {
+	env := newTestEnv(t)
+
+	for _, method := range []string{"GET", "POST"} {
+		data := dataOf(t, env.call(method, "/api/v5/get_user_designation", nil))
+		exam := objectAt(t, data, "exam")
+		if intAt(t, exam, "guanzhi") != 0 || intAt(t, exam, "zhengji") != 0 {
+			t.Fatalf("%s exam = %#v", method, exam)
+		}
+		if text(exam["is_normal"]) != "Y" {
+			t.Fatalf("%s is_normal = %v", method, exam["is_normal"])
+		}
+		if intAt(t, objectAt(t, data, "jiaren"), "is_list") != 1 {
+			t.Fatalf("%s jiaren = %#v", method, data["jiaren"])
+		}
+		if intAt(t, objectAt(t, data, "gongzi"), "is_list") != 0 {
+			t.Fatalf("%s gongzi = %#v", method, data["gongzi"])
+		}
+	}
+
+	env.update(func(role *roledata.Role) error {
+		role.Doc["officialType"] = int64(3)
+		role.Doc["officialAchievement"] = int64(250)
+		return nil
+	})
+	data := dataOf(t, env.call("GET", "/api/v5/get_user_designation", nil))
+	exam := objectAt(t, data, "exam")
+	if intAt(t, exam, "guanzhi") != 3 || intAt(t, exam, "zhengji") != 250 {
+		t.Fatalf("exam after update = %#v", exam)
+	}
+}
+
+func TestMicroBoards(t *testing.T) {
+	env := newTestEnv(t)
+
+	for _, method := range []string{"GET", "POST"} {
+		boards := listOf(t, env.call(method, "/api/v5/get_micro_all_board", map[string]any{"page": 1}))
+		if len(boards) != 4 {
+			t.Fatalf("%s micro all boards = %d, want 4", method, len(boards))
+		}
+		if intAt(t, boards[0].(map[string]any), "board_type") != 1 {
+			t.Fatalf("%s first board = %#v", method, boards[0])
+		}
+	}
+	paged := listOf(t, env.call("POST", "/api/v5/get_micro_all_board", map[string]any{"page": 2}))
+	for index, value := range paged {
+		if page := intAt(t, value.(map[string]any), "page"); page != 2 {
+			t.Fatalf("micro board %d page = %d, want 2", index, page)
+		}
+	}
+
+	for _, method := range []string{"GET", "POST"} {
+		single := dataOf(t, env.call(method, "/api/v5/get_micro_single_board/2", map[string]any{"page": 1}))
+		if intAt(t, single, "board_type") != 2 {
+			t.Fatalf("%s single board = %#v", method, single)
+		}
+		if got := len(objectAt(t, single, "body")["list"].([]any)); got != 10 {
+			t.Fatalf("%s single board rows = %d, want 10", method, got)
+		}
+	}
+	failOf(t, env.call("GET", "/api/v5/get_micro_single_board/7", nil), codeBusiness, "排行榜不存在或已关闭")
+}
+
+func TestOfficialPatterns(t *testing.T) {
+	env := newTestEnv(t)
+	patterns := env.module.OfficialPatterns()
+	if len(patterns) != 21 {
+		t.Fatalf("OfficialPatterns() = %d, want 21", len(patterns))
+	}
+	want := []string{
+		pathRankList2,
+		pathRankList3,
+		pathUserDesignation,
+		pathMicroAllBoard,
+		pathMicroSingleBoard,
+	}
+	for _, expected := range want {
+		found := false
+		for _, pattern := range patterns {
+			if pattern == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("OfficialPatterns() missing %q", expected)
+		}
 	}
 }
 
