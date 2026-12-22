@@ -32,6 +32,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/recycle"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/shenbing"
 	"aliveranme.io/ff-go-backend/internal/modules/shop"
 	"aliveranme.io/ff-go-backend/internal/modules/social"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
@@ -107,6 +108,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
 	festivalMod := festival.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
+	shenbingMod, err := shenbing.New(db, roleData, economyMod.Service(), dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing shenbing: %w", err)
+	}
 	zhenpingeMod, err := zhenpinge.New(roleData, dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing zhenpinge: %w", err)
@@ -148,6 +153,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		festivalMod,
 		activityMod,
 		recycleMod,
+		shenbingMod,
 		zhenpingeMod,
 		notice.New(proto, log),
 		mailboxMod,
