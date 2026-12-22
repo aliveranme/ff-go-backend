@@ -48,6 +48,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/shop"
 	"aliveranme.io/ff-go-backend/internal/modules/social"
 	"aliveranme.io/ff-go-backend/internal/modules/system"
+	"aliveranme.io/ff-go-backend/internal/modules/tasksystem"
 	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/modules/worldmap"
@@ -147,6 +148,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		return nil, fmt.Errorf("app: initializing zhenpinge: %w", err)
 	}
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
+	taskSystemMod, err := tasksystem.New(roleData, economyMod.Service(), mailboxMod.Service(), proto, dataVer, log, tasksystem.WithPeerDirectory(tasksystem.NewRolePeerDirectory(db)))
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing tasksystem: %w", err)
+	}
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
 	miscMod := miscsystems.New(db, roleData, economyMod.Service(), walletMod.Ledger(), dataVer, mailboxMod.Service(), proto, log)
 	contentfillMod := contentfill.New(db, roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
@@ -212,6 +217,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		groupFightMod,
 		fightMod,
 		battleMod,
+		taskSystemMod,
 		hangUpMod,
 		intelligenceMod,
 		commonMod,
