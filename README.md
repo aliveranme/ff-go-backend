@@ -45,6 +45,7 @@ flowchart LR
 | `miscsystems` | 面具/绑定/观影/官职/周年/冥币 34 条 | 官方 PHP 校准，独立表 + 角色档 |
 | `contentfill` | 师门商店/指派/节日/振兴 19 条 | 官方规则，共享表限次 |
 | `inheritskin` | 传承/皮肤/洗髓/自创武学/任务22 23 条 | 账号级表 + 角色档 |
+| `zhenpinge` | 珍品阁奖池/抽奖/兑换 3 条 | 官方保底/库存/幂等 |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
 | `recycle` | 画影楼面具回收 2 条 | 状态在角色档 |
 | `archive` | 5 槽列表/切档/登录/设备登录/分区/清理 共 21 条 | `archive_*` + 复用 `accounts/account_roles/account_slots` |
@@ -72,7 +73,7 @@ flowchart LR
 - 存档：`upload_user_file_3/4/5`、`download_user_file_2`、`primeryKey` 轮换
 - 钱包：SQLite 账本 + 幂等；`roledata` 提供角色档原子更新与币种/物品基础
 
-当前已实现约 543 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
+当前已实现约 546 条官方行为，明细见 `docs/compat/behavior-coverage.md`；
 其余路由返回 `errcode=1, implemented=false`，不伪造成功。逐轮按域替换：
 账号/存档 → 经济/商店 → 武学/经脉 → 任务/活动 → 家园/门派 → 战斗/排行 → GM/运营。
 
@@ -102,6 +103,7 @@ internal/
 │   ├── miscsystems/          面具/绑定/观影/官职
 │   ├── contentfill/          师门商店/节日内容
 │   ├── inheritskin/          传承/皮肤/洗髓
+│   ├── zhenpinge/            珍品阁抽奖/兑换
 │   ├── social/               社交/师门建设
 │   ├── notice/               公告/帮助
 │   ├── recycle/              画影楼物品回收
