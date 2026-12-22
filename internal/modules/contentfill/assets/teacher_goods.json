@@ -1,0 +1,96 @@
+{
+ "baseYuanbao": 50,
+ "goodsNum": 3,
+ "goods": [
+  {
+   "itemId": "jingxinwan",
+   "shopKey": "300022",
+   "name": "静心丸",
+   "dsc": "这是一颗散发着淡淡香气的药丸，具有凝神静心的功效，可以提升闭关修炼成功率，并且不会走火入魔。",
+   "icon": "Image/UI/StoreUI/jingxinwan.png",
+   "price": 3500,
+   "rand": 12,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "qiannengdan",
+   "shopKey": "300004",
+   "name": "潜能丹",
+   "dsc": "潜能丹使用后会提升大量人物潜能。",
+   "icon": "Image/UI/StoreUI/qiannengdan.png",
+   "price": 5000,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "jingmai105",
+   "shopKey": "301280",
+   "name": "渡元丹",
+   "dsc": "一种橙黄色的药丸，据说由名家所配制，服用后可以增加冲穴的成功率。",
+   "icon": "Image/UI/StoreUI/dabuwan.png",
+   "price": 6000,
+   "rand": 8,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "jingmai103",
+   "shopKey": "300230",
+   "name": "经脉丹",
+   "dsc": "一种看似不起眼的小药丸，据说服用后可以增加经脉经验。",
+   "icon": "Image/UI/StoreUI/zhuzi.png",
+   "price": 2000,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "jingmai101",
+   "shopKey": "300058",
+   "name": "真气丹",
+   "dsc": "真气丹使用后可获得大量真气。",
+   "icon": "Image/UI/StoreUI/zhuzi.png",
+   "price": 3500,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "tie106",
+   "shopKey": "tie106",
+   "name": "补天石",
+   "dsc": "",
+   "icon": "",
+   "price": 1000,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "juejinchan",
+   "shopKey": "300007",
+   "name": "掘金铲",
+   "dsc": "这是一把掘金铲，乃是寻宝探秘不可或缺之物。",
+   "icon": "Image/UI/StoreUI/juejinchan.png",
+   "price": 500,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "dundifu",
+   "shopKey": "300143",
+   "name": "遁地符",
+   "dsc": "一张画满咒文的纸符，可以用来施展奇门遁甲术，使用后会偶然出现意想不到的结果，请谨慎使用。",
+   "icon": "Image/UI/StoreUI/dundifu.png",
+   "price": 200,
+   "rand": 10,
+   "menpai": "normal"
+  },
+  {
+   "itemId": "fenshenfu",
+   "shopKey": "300142",
+   "name": "分身符",
+   "dsc": "一张画满咒文的纸符 ，可以用来创造一个分身。",
+   "icon": "Image/UI/StoreUI/fenshenfu.png",
+   "price": 300,
+   "rand": 10,
+   "menpai": "normal"
+  }
+ ]
+}

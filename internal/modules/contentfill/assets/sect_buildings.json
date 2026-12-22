@@ -1,0 +1,801 @@
+{
+ "buildings": [
+  {
+   "id": "100",
+   "name": "勤务阁",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 4500,
+     "effectIds": [
+      "1000"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 10500,
+     "effectIds": [
+      "1001"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "101",
+   "name": "储宝库",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 1500,
+     "effectIds": [
+      "1020"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 3000,
+     "effectIds": [
+      "1021"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 6000,
+     "effectIds": [
+      "1022"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 9000,
+     "effectIds": [
+      "1023"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 13500,
+     "effectIds": [
+      "1024"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "102",
+   "name": "恩义祠",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 150,
+     "effectIds": [
+      "1040"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 1650,
+     "effectIds": [
+      "1041"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 3150,
+     "effectIds": [
+      "1042"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 4650,
+     "effectIds": [
+      "1043"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 6150,
+     "effectIds": [
+      "1044"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 51150,
+     "effectIds": [
+      "1045"
+     ]
+    },
+    {
+     "level": 7,
+     "maxExp": 123150,
+     "effectIds": [
+      "1046"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "103",
+   "name": "论武堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 150,
+     "effectIds": [
+      "1060"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 300,
+     "effectIds": [
+      "1061"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "104",
+   "name": "土窑",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 1500,
+     "effectIds": [
+      "2000"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 3000,
+     "effectIds": [
+      "2001"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 4500,
+     "effectIds": [
+      "2002"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 7500,
+     "effectIds": [
+      "2003"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 10500,
+     "effectIds": [
+      "2004"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 16500,
+     "effectIds": [
+      "2004",
+      "2500"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "105",
+   "name": "砖窑",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 1500,
+     "effectIds": [
+      "2020"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 3000,
+     "effectIds": [
+      "2021"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 4500,
+     "effectIds": [
+      "2022"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 7500,
+     "effectIds": [
+      "2023"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 10500,
+     "effectIds": [
+      "2024"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 16500,
+     "effectIds": [
+      "2024",
+      "2501"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "106",
+   "name": "木坊",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 1500,
+     "effectIds": [
+      "2040"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 3000,
+     "effectIds": [
+      "2041"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 4500,
+     "effectIds": [
+      "2042"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 7500,
+     "effectIds": [
+      "2043"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 10500,
+     "effectIds": [
+      "2044"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 16500,
+     "effectIds": [
+      "2044",
+      "2502"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "107",
+   "name": "泰安阁",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 7200,
+     "effectIds": [
+      "2050"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 30600,
+     "effectIds": [
+      "2051"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 64800,
+     "effectIds": [
+      "2052"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "108",
+   "name": "擢升阁",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 5400,
+     "effectIds": [
+      "2060"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 27000,
+     "effectIds": [
+      "2061"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 59400,
+     "effectIds": [
+      "2062"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "109",
+   "name": "天宝斋",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 10800,
+     "effectIds": [
+      "2070"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 27000,
+     "effectIds": [
+      "2071"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 52200,
+     "effectIds": [
+      "2072"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 90000,
+     "effectIds": [
+      "2073"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 144000,
+     "effectIds": [
+      "2074"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "110",
+   "name": "盈宝斋",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 7200,
+     "effectIds": [
+      "2100",
+      "2115",
+      "2116",
+      "2117",
+      "2118"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 19800,
+     "effectIds": [
+      "2101",
+      "2105",
+      "2119",
+      "2120",
+      "2121"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 41400,
+     "effectIds": [
+      "2102",
+      "2106",
+      "2109",
+      "2122",
+      "2123"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 75600,
+     "effectIds": [
+      "2103",
+      "2107",
+      "2110",
+      "2112",
+      "2124"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 126000,
+     "effectIds": [
+      "2104",
+      "2108",
+      "2111",
+      "2113",
+      "2114"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "111",
+   "name": "集物堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 3600,
+     "effectIds": [
+      "2080"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 11880,
+     "effectIds": [
+      "2081"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 24840,
+     "effectIds": [
+      "2082"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 42480,
+     "effectIds": [
+      "2083"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 64800,
+     "effectIds": [
+      "2084"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "112",
+   "name": "弘物堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 1500,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 3750,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 6750,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 10500,
+     "effectIds": [
+      "999"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "113",
+   "name": "叙功堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 150,
+     "effectIds": [
+      "2090"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "114",
+   "name": "奉功堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 3000,
+     "effectIds": [
+      "2200"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 6750,
+     "effectIds": [
+      "2201"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 11250,
+     "effectIds": [
+      "2202"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 16500,
+     "effectIds": [
+      "2203"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 22500,
+     "effectIds": [
+      "2204"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 29250,
+     "effectIds": [
+      "2205"
+     ]
+    },
+    {
+     "level": 7,
+     "maxExp": 36750,
+     "effectIds": [
+      "2206"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "115",
+   "name": "撷英阁",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 90,
+     "effectIds": [
+      "2300"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "116",
+   "name": "易物堂",
+   "levels": [
+    {
+     "level": 0,
+     "maxExp": 0,
+     "effectIds": [
+      "999"
+     ]
+    },
+    {
+     "level": 1,
+     "maxExp": 6000,
+     "effectIds": [
+      "2400"
+     ]
+    },
+    {
+     "level": 2,
+     "maxExp": 14250,
+     "effectIds": [
+      "2401"
+     ]
+    },
+    {
+     "level": 3,
+     "maxExp": 24750,
+     "effectIds": [
+      "2402"
+     ]
+    },
+    {
+     "level": 4,
+     "maxExp": 37500,
+     "effectIds": [
+      "2403"
+     ]
+    },
+    {
+     "level": 5,
+     "maxExp": 52500,
+     "effectIds": [
+      "2404"
+     ]
+    },
+    {
+     "level": 6,
+     "maxExp": 70500,
+     "effectIds": [
+      "2405"
+     ]
+    }
+   ]
+  }
+ ],
+ "materialLimits": [
+  {
+   "level": 1,
+   "limit": 360
+  },
+  {
+   "level": 2,
+   "limit": 420
+  },
+  {
+   "level": 3,
+   "limit": 510
+  },
+  {
+   "level": 4,
+   "limit": 600
+  },
+  {
+   "level": 5,
+   "limit": 720
+  }
+ ],
+ "materialOverrides": {
+  "bmaterials1": 150,
+  "bmaterials2": 150,
+  "bmaterials3": 150
+ },
+ "materialNames": {
+  "bmaterials1": "三合土",
+  "bmaterials2": "青砖",
+  "bmaterials3": "木料",
+  "bmaterials4": "石料",
+  "bmaterials5": "铁料",
+  "bmaterials6": "漆料"
+ }
+}

@@ -1,0 +1,1776 @@
+{
+ "feats": [
+  {
+   "id": "10000",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度190点",
+   "awardText": [
+    "35名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 35,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    190
+   ]
+  },
+  {
+   "id": "10001",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度770点",
+   "awardText": [
+    "55名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 55,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    770
+   ]
+  },
+  {
+   "id": "10002",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度1730点",
+   "awardText": [
+    "80名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 80,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    1730
+   ]
+  },
+  {
+   "id": "10003",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度4040点",
+   "awardText": [
+    "105名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 105,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    4040
+   ]
+  },
+  {
+   "id": "10004",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度7340点",
+   "awardText": [
+    "130名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 130,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    7340
+   ]
+  },
+  {
+   "id": "10005",
+   "label": 1,
+   "camp": 0,
+   "title": "门派昌盛",
+   "text": "累计提供门派昌盛度11480点",
+   "awardText": [
+    "158名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 158,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sgbpoint",
+    11480
+   ]
+  },
+  {
+   "id": "11000",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩370点",
+   "awardText": [
+    "35名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 35,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    370
+   ]
+  },
+  {
+   "id": "11001",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩1040点",
+   "awardText": [
+    "55名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 55,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    1040
+   ]
+  },
+  {
+   "id": "11002",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩2660点",
+   "awardText": [
+    "80名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 80,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    2660
+   ]
+  },
+  {
+   "id": "11003",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩6990点",
+   "awardText": [
+    "105名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 105,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    6990
+   ]
+  },
+  {
+   "id": "11004",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩16290点",
+   "awardText": [
+    "130名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 130,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    16290
+   ]
+  },
+  {
+   "id": "11005",
+   "label": 1,
+   "camp": 0,
+   "title": "功绩卓越",
+   "text": "累计获取个人功绩35810点",
+   "awardText": [
+    "158名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 158,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "reputation",
+    35810
+   ]
+  },
+  {
+   "id": "12000",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历1200点",
+   "awardText": [
+    "18名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 18,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    1200
+   ]
+  },
+  {
+   "id": "12001",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历2400点",
+   "awardText": [
+    "28名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 28,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    2400
+   ]
+  },
+  {
+   "id": "12002",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历4400点",
+   "awardText": [
+    "40名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 40,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    4400
+   ]
+  },
+  {
+   "id": "12003",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历6900点",
+   "awardText": [
+    "53名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 53,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    6900
+   ]
+  },
+  {
+   "id": "12004",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历9900点",
+   "awardText": [
+    "65名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 65,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    9900
+   ]
+  },
+  {
+   "id": "12005",
+   "label": 1,
+   "camp": 0,
+   "title": "资历丰厚",
+   "text": "累计获取资历17500点",
+   "awardText": [
+    "79名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 79,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "srenown",
+    17500
+   ]
+  },
+  {
+   "id": "13000",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩960点",
+   "awardText": [
+    "18名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 18,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    960
+   ]
+  },
+  {
+   "id": "13001",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩1920点",
+   "awardText": [
+    "28名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 28,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    1920
+   ]
+  },
+  {
+   "id": "13002",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩3520点",
+   "awardText": [
+    "40名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 40,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    3520
+   ]
+  },
+  {
+   "id": "13003",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩5520点",
+   "awardText": [
+    "53名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 53,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    5520
+   ]
+  },
+  {
+   "id": "13004",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩7920点",
+   "awardText": [
+    "65名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 65,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    7920
+   ]
+  },
+  {
+   "id": "13005",
+   "label": 1,
+   "camp": 0,
+   "title": "再创佳绩",
+   "text": "累计获取佳绩14000点",
+   "awardText": [
+    "79名绩点"
+   ],
+   "awards": [
+    {
+     "key": "400030",
+     "itemId": "featscount",
+     "number": 79,
+     "name": "名绩点"
+    }
+   ],
+   "completion": [
+    "sdonate",
+    14000
+   ]
+  },
+  {
+   "id": "100001",
+   "label": 2,
+   "camp": 1,
+   "title": "丹心赤忱",
+   "text": "从未离开师门",
+   "awardText": [
+    "称号丹心赤忱"
+   ],
+   "awards": [
+    {
+     "key": "600000",
+     "itemId": "10000",
+     "number": 1,
+     "name": "称号丹心赤忱"
+    }
+   ],
+   "completion": [
+    "noloyalsect",
+    1
+   ]
+  },
+  {
+   "id": "100002",
+   "label": 2,
+   "camp": 2,
+   "title": "肝胆相照",
+   "text": "从未离开师门",
+   "awardText": [
+    "称号肝胆相照"
+   ],
+   "awards": [
+    {
+     "key": "600001",
+     "itemId": "10001",
+     "number": 1,
+     "name": "称号肝胆相照"
+    }
+   ],
+   "completion": [
+    "noloyalsect",
+    1
+   ]
+  },
+  {
+   "id": "100003",
+   "label": 2,
+   "camp": 3,
+   "title": "义薄云天",
+   "text": "从未离开师门",
+   "awardText": [
+    "称号义薄云天"
+   ],
+   "awards": [
+    {
+     "key": "600002",
+     "itemId": "10002",
+     "number": 1,
+     "name": "称号义薄云天"
+    }
+   ],
+   "completion": [
+    "noloyalsect",
+    1
+   ]
+  }
+ ],
+ "classLevels": [
+  {
+   "familyId": "baituoshan",
+   "classlevel": 1,
+   "text": "侍蛇杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 2,
+   "text": "侍蛇药人",
+   "featscount": 70
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 3,
+   "text": "侍蛇药师",
+   "featscount": 180
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 4,
+   "text": "侍蛇蛇使",
+   "featscount": 430
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 5,
+   "text": "百蛇蛇使",
+   "featscount": 720
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 6,
+   "text": "万蛇蛇使",
+   "featscount": 1085
+  },
+  {
+   "familyId": "baituoshan",
+   "classlevel": 7,
+   "text": "执刑使者",
+   "featscount": 1530
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 1,
+   "text": "俗家弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 2,
+   "text": "受戒比丘",
+   "featscount": 70
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 3,
+   "text": "无名僧众",
+   "featscount": 180
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 4,
+   "text": "杰出武僧",
+   "featscount": 430
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 5,
+   "text": "护寺武僧",
+   "featscount": 720
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 6,
+   "text": "守经武僧",
+   "featscount": 1085
+  },
+  {
+   "familyId": "dali",
+   "classlevel": 7,
+   "text": "持戒武僧",
+   "featscount": 1530
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 1,
+   "text": "俗家弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 2,
+   "text": "比丘尼",
+   "featscount": 70
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 3,
+   "text": "无名平尼",
+   "featscount": 180
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 4,
+   "text": "执剑良尼",
+   "featscount": 430
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 5,
+   "text": "护山良尼",
+   "featscount": 720
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 6,
+   "text": "守经良尼",
+   "featscount": 1085
+  },
+  {
+   "familyId": "emei",
+   "classlevel": 7,
+   "text": "持戒良尼",
+   "featscount": 1530
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 1,
+   "text": "无袋弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 2,
+   "text": "一袋弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 3,
+   "text": "二袋弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 4,
+   "text": "三袋弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 5,
+   "text": "四袋弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 6,
+   "text": "五袋弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "gaibang",
+   "classlevel": 7,
+   "text": "六袋弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 1,
+   "text": "初入小卒",
+   "featscount": 0
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 2,
+   "text": "杂品捕役",
+   "featscount": 70
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 3,
+   "text": "无名捕快",
+   "featscount": 180
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 4,
+   "text": "初展捕快",
+   "featscount": 430
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 5,
+   "text": "驰名捕快",
+   "featscount": 720
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 6,
+   "text": "郡城名捕",
+   "featscount": 1085
+  },
+  {
+   "familyId": "guanfu",
+   "classlevel": 7,
+   "text": "四洲名捕",
+   "featscount": 1530
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 2,
+   "text": "侍剑弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 3,
+   "text": "授剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 4,
+   "text": "执剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 5,
+   "text": "护宫弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "gumu",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 1,
+   "text": "记名帮众",
+   "featscount": 0
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 2,
+   "text": "授武帮众",
+   "featscount": 70
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 3,
+   "text": "无名帮众",
+   "featscount": 180
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 4,
+   "text": "杰出帮众",
+   "featscount": 430
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 5,
+   "text": "护海帮众",
+   "featscount": 720
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 6,
+   "text": "守经帮众",
+   "featscount": 1085
+  },
+  {
+   "familyId": "haijing",
+   "classlevel": 7,
+   "text": "执刑堂众",
+   "featscount": 1530
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 2,
+   "text": "传武弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 3,
+   "text": "传剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 4,
+   "text": "掌剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 5,
+   "text": "护山弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "huashan",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 1,
+   "text": "跑堂杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 2,
+   "text": "授武伙计",
+   "featscount": 70
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 3,
+   "text": "无名伙计",
+   "featscount": 180
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 4,
+   "text": "杰出伙计",
+   "featscount": 430
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 5,
+   "text": "守店护院",
+   "featscount": 720
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 6,
+   "text": "守经护卫",
+   "featscount": 1085
+  },
+  {
+   "familyId": "jinqianbang",
+   "classlevel": 7,
+   "text": "执法堂使",
+   "featscount": 1530
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 2,
+   "text": "传武弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 3,
+   "text": "传剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 4,
+   "text": "掌剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 5,
+   "text": "护山弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "kongtong",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 2,
+   "text": "传武弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 3,
+   "text": "传剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 4,
+   "text": "掌剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 5,
+   "text": "护山弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "kunlun",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 2,
+   "text": "外庄弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 3,
+   "text": "内庄弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 4,
+   "text": "杰出弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 5,
+   "text": "卓荦弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "luoyue",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 1,
+   "text": "记名教众",
+   "featscount": 0
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 2,
+   "text": "授武教众",
+   "featscount": 70
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 3,
+   "text": "无名教众",
+   "featscount": 180
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 4,
+   "text": "杰出教众",
+   "featscount": 430
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 5,
+   "text": "护教教众",
+   "featscount": 720
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 6,
+   "text": "守经教众",
+   "featscount": 1085
+  },
+  {
+   "familyId": "mingjiao",
+   "classlevel": 7,
+   "text": "持律教众",
+   "featscount": 1530
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 1,
+   "text": "俗家弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 2,
+   "text": "持戒扎巴",
+   "featscount": 70
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 3,
+   "text": "无名喇嘛",
+   "featscount": 180
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 4,
+   "text": "杰出武僧",
+   "featscount": 430
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 5,
+   "text": "护寺武僧",
+   "featscount": 720
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 6,
+   "text": "守经武僧",
+   "featscount": 1085
+  },
+  {
+   "familyId": "mizong",
+   "classlevel": 7,
+   "text": "持戒武僧",
+   "featscount": 1530
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 1,
+   "text": "外姓杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 2,
+   "text": "外门弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 3,
+   "text": "内门弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 4,
+   "text": "杰出弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 5,
+   "text": "赐姓弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "murong",
+   "classlevel": 7,
+   "text": "执法弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 2,
+   "text": "传武弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 3,
+   "text": "传剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 4,
+   "text": "掌剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 5,
+   "text": "护山弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "quanzhen",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 1,
+   "text": "记名教众",
+   "featscount": 0
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 2,
+   "text": "授武教众",
+   "featscount": 70
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 3,
+   "text": "无名教众",
+   "featscount": 180
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 4,
+   "text": "杰出教众",
+   "featscount": 430
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 5,
+   "text": "护教教众",
+   "featscount": 720
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 6,
+   "text": "守经教众",
+   "featscount": 1085
+  },
+  {
+   "familyId": "riyueshenjiao",
+   "classlevel": 7,
+   "text": "执刑使者",
+   "featscount": 1530
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 1,
+   "text": "俗家弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 2,
+   "text": "受戒比丘",
+   "featscount": 70
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 3,
+   "text": "无名僧众",
+   "featscount": 180
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 4,
+   "text": "杰出武僧",
+   "featscount": 430
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 5,
+   "text": "护寺武僧",
+   "featscount": 720
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 6,
+   "text": "守经武僧",
+   "featscount": 1085
+  },
+  {
+   "familyId": "shaolin",
+   "classlevel": 7,
+   "text": "持戒武僧",
+   "featscount": 1530
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 2,
+   "text": "外门弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 3,
+   "text": "内门弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 4,
+   "text": "杰出弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 5,
+   "text": "卓荦弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "tangmen",
+   "classlevel": 7,
+   "text": "执法弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 1,
+   "text": "岛上杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 2,
+   "text": "岛内门生",
+   "featscount": 70
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 3,
+   "text": "无名门生",
+   "featscount": 180
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 4,
+   "text": "杰出门生",
+   "featscount": 430
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 5,
+   "text": "护岛门生",
+   "featscount": 720
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 6,
+   "text": "守经门生",
+   "featscount": 1085
+  },
+  {
+   "familyId": "taohuadao",
+   "classlevel": 7,
+   "text": "持律门生",
+   "featscount": 1530
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 2,
+   "text": "侍琴弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 3,
+   "text": "授音弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 4,
+   "text": "通音弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 5,
+   "text": "玉音弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 6,
+   "text": "妙音弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "tianjingmen",
+   "classlevel": 7,
+   "text": "执法弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 2,
+   "text": "侍剑弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 3,
+   "text": "授剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 4,
+   "text": "执剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 5,
+   "text": "护宫弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "tianshan",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 1,
+   "text": "记名帮众",
+   "featscount": 0
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 2,
+   "text": "授武帮众",
+   "featscount": 70
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 3,
+   "text": "无名帮众",
+   "featscount": 180
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 4,
+   "text": "杰出帮众",
+   "featscount": 430
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 5,
+   "text": "护山帮众",
+   "featscount": 720
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 6,
+   "text": "守经帮众",
+   "featscount": 1085
+  },
+  {
+   "familyId": "tiezhang",
+   "classlevel": 7,
+   "text": "执刑堂众",
+   "featscount": 1530
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 1,
+   "text": "记名弟子",
+   "featscount": 0
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 2,
+   "text": "传武弟子",
+   "featscount": 70
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 3,
+   "text": "传剑弟子",
+   "featscount": 180
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 4,
+   "text": "掌剑弟子",
+   "featscount": 430
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 5,
+   "text": "护山弟子",
+   "featscount": 720
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 6,
+   "text": "守经弟子",
+   "featscount": 1085
+  },
+  {
+   "familyId": "wudang",
+   "classlevel": 7,
+   "text": "持律弟子",
+   "featscount": 1530
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 1,
+   "text": "侍灵杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 2,
+   "text": "侍灵药人",
+   "featscount": 70
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 3,
+   "text": "侍灵药师",
+   "featscount": 180
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 4,
+   "text": "授蛊药师",
+   "featscount": 430
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 5,
+   "text": "育灵蛊师",
+   "featscount": 720
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 6,
+   "text": "千灵蛊师",
+   "featscount": 1085
+  },
+  {
+   "familyId": "wudu",
+   "classlevel": 7,
+   "text": "执刑使者",
+   "featscount": 1530
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 1,
+   "text": "侍药杂役",
+   "featscount": 0
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 2,
+   "text": "侍毒药人",
+   "featscount": 70
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 3,
+   "text": "侍毒毒师",
+   "featscount": 180
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 4,
+   "text": "百毒毒师",
+   "featscount": 430
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 5,
+   "text": "千毒毒怪",
+   "featscount": 720
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 6,
+   "text": "万毒毒怪",
+   "featscount": 1085
+  },
+  {
+   "familyId": "xingxiu",
+   "classlevel": 7,
+   "text": "执刑使者",
+   "featscount": 1530
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 1,
+   "text": "酉夜死士",
+   "featscount": 0
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 2,
+   "text": "戌夜死士",
+   "featscount": 70
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 3,
+   "text": "亥夜死士",
+   "featscount": 180
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 4,
+   "text": "子夜死士",
+   "featscount": 430
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 5,
+   "text": "丑夜死士",
+   "featscount": 720
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 6,
+   "text": "寅夜死士",
+   "featscount": 1085
+  },
+  {
+   "familyId": "yongyelou",
+   "classlevel": 7,
+   "text": "执刑堂使",
+   "featscount": 1530
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 1,
+   "text": "初入鬼卒",
+   "featscount": 0
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 2,
+   "text": "引路鬼役",
+   "featscount": 70
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 3,
+   "text": "无名鬼差",
+   "featscount": 180
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 4,
+   "text": "勾魂鬼差",
+   "featscount": 430
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 5,
+   "text": "拘魂鬼差",
+   "featscount": 720
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 6,
+   "text": "审罪判官",
+   "featscount": 1085
+  },
+  {
+   "familyId": "youming",
+   "classlevel": 7,
+   "text": "执刑使者",
+   "featscount": 1530
+  }
+ ]
+}

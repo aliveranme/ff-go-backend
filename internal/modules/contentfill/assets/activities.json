@@ -1,0 +1,102 @@
+[
+ {
+  "id": 1,
+  "activityId": "signin",
+  "name": "签到活动"
+ },
+ {
+  "id": 2,
+  "activityId": "growth",
+  "name": "大侠的成长之路"
+ },
+ {
+  "id": 3,
+  "activityId": "sanyou",
+  "name": "江湖三友"
+ },
+ {
+  "id": 4,
+  "activityId": "zhenpinge",
+  "name": "江湖珍品阁"
+ },
+ {
+  "id": 5,
+  "activityId": "duobao",
+  "name": "江湖夺宝"
+ },
+ {
+  "id": 6,
+  "activityId": "mingwulu",
+  "name": "江湖名武录"
+ },
+ {
+  "id": 7,
+  "activityId": "mingrenlu",
+  "name": "江湖名人录"
+ },
+ {
+  "id": 8,
+  "activityId": "cangjingge",
+  "name": "藏经阁"
+ },
+ {
+  "id": 9,
+  "activityId": "dicang",
+  "name": "地仓府库"
+ },
+ {
+  "id": 10,
+  "activityId": "lixian",
+  "name": "限时历练"
+ },
+ {
+  "id": 11,
+  "activityId": "danqingge",
+  "name": "丹青阁"
+ },
+ {
+  "id": 12,
+  "activityId": "daily",
+  "name": "每日任务"
+ },
+ {
+  "id": 13,
+  "activityId": "zuixian",
+  "name": "醉仙秘市"
+ },
+ {
+  "id": 14,
+  "activityId": "xiangnang",
+  "name": "香囊密阁"
+ },
+ {
+  "id": 15,
+  "activityId": "nianshou",
+  "name": "驱赶年兽"
+ },
+ {
+  "id": 16,
+  "activityId": "shouchong",
+  "name": "首充活动"
+ },
+ {
+  "id": 17,
+  "activityId": "leijichongzhi",
+  "name": "累计充值"
+ },
+ {
+  "id": 18,
+  "activityId": "xianshilibao",
+  "name": "限时礼包累计奖励"
+ },
+ {
+  "id": 19,
+  "activityId": "chongzhifuli",
+  "name": "充值福利"
+ },
+ {
+  "id": 20,
+  "activityId": "tongwujishi",
+  "name": "通武积市"
+ }
+]

@@ -14,6 +14,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/activity"
 	"aliveranme.io/ff-go-backend/internal/modules/anniversary"
 	"aliveranme.io/ff-go-backend/internal/modules/archive"
+	"aliveranme.io/ff-go-backend/internal/modules/contentfill"
 	"aliveranme.io/ff-go-backend/internal/modules/dailymisc"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/festival"
@@ -21,6 +22,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/gameapi"
 	"aliveranme.io/ff-go-backend/internal/modules/gm"
 	"aliveranme.io/ff-go-backend/internal/modules/homeland"
+	"aliveranme.io/ff-go-backend/internal/modules/inheritskin"
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/mapshop"
 	"aliveranme.io/ff-go-backend/internal/modules/meridian"
@@ -35,6 +37,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/system"
 	"aliveranme.io/ff-go-backend/internal/modules/telemetry"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
+	"aliveranme.io/ff-go-backend/internal/modules/zhenpinge"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
@@ -104,9 +107,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
 	festivalMod := festival.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
+	zhenpingeMod, err := zhenpinge.New(roleData, dataVer, proto, log)
+	if err != nil {
+		return nil, fmt.Errorf("app: initializing zhenpinge: %w", err)
+	}
 	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	anniversaryMod := anniversary.New(roleData, mailboxMod.Service(), proto, log)
 	miscMod := miscsystems.New(db, roleData, economyMod.Service(), walletMod.Ledger(), dataVer, mailboxMod.Service(), proto, log)
+	contentfillMod := contentfill.New(db, roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	inheritskinMod := inheritskin.New(db, roleData, walletMod.Ledger(), savesMod.Store(), mailboxMod.Service(), dataVer, proto, log)
 	activityMod, err := activity.New(roleData, walletMod.Ledger(), mailboxMod.Service(), proto, dataVer, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing activity: %w", err)
@@ -139,10 +148,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		festivalMod,
 		activityMod,
 		recycleMod,
+		zhenpingeMod,
 		notice.New(proto, log),
 		mailboxMod,
 		anniversaryMod,
 		miscMod,
+		contentfillMod,
+		inheritskinMod,
 		telemetry.New(proto, log),
 	}
 	if proto != nil {

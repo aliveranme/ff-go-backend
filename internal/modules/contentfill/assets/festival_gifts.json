@@ -1,0 +1,149 @@
+{
+ "first": [
+  {
+   "key": "300037",
+   "itemId": "putizi1",
+   "name": "菩提子",
+   "dsc": "菩提子使用可提升快速提升内力值。",
+   "icon": "Image/UI/StoreUI/putizi.png",
+   "count": 2,
+   "orig": "putizi1"
+  },
+  {
+   "key": "300004",
+   "itemId": "qiannengdan",
+   "name": "潜能丹",
+   "dsc": "潜能丹使用后会提升大量人物潜能。",
+   "icon": "Image/UI/StoreUI/qiannengdan.png",
+   "count": 2,
+   "orig": "qiannengdan"
+  },
+  {
+   "key": "200056",
+   "itemId": "chunjieleiji2",
+   "name": "太玄经",
+   "dsc": "这是江湖先贤从西汉扬雄所著的《太玄经》中悟出的部分武学，玄妙无比，非常人所能修炼。可与梦天掌互备。",
+   "icon": "Image/UI/StoreUI/miji.png",
+   "count": 1,
+   "orig": "200056"
+  },
+  {
+   "key": "100048",
+   "itemId": "mianju1013",
+   "name": "古陵掌门",
+   "dsc": "这是一张古陵掌门的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+   "icon": "Image/UI/AttrUI/mianju/xiaolongnv.png",
+   "count": 1,
+   "orig": "100048"
+  }
+ ],
+ "tiers": {
+  "30": [
+   {
+    "key": "300004",
+    "itemId": "qiannengdan",
+    "name": "潜能丹",
+    "dsc": "潜能丹使用后会提升大量人物潜能。",
+    "icon": "Image/UI/StoreUI/qiannengdan.png",
+    "count": 2,
+    "orig": "300004"
+   },
+   {
+    "key": "300003",
+    "itemId": "jiu106",
+    "name": "醉梦生",
+    "dsc": "这是一坛醉梦生，相传此酒可以让人忘却烦恼，醉生梦死。",
+    "icon": "Image/UI/StoreUI/juhuajiu100.png",
+    "count": 1,
+    "orig": "300003"
+   }
+  ],
+  "100": [
+   {
+    "key": "300004",
+    "itemId": "qiannengdan",
+    "name": "潜能丹",
+    "dsc": "潜能丹使用后会提升大量人物潜能。",
+    "icon": "Image/UI/StoreUI/qiannengdan.png",
+    "count": 3,
+    "orig": "300004"
+   },
+   {
+    "key": "300003",
+    "itemId": "jiu106",
+    "name": "醉梦生",
+    "dsc": "这是一坛醉梦生，相传此酒可以让人忘却烦恼，醉生梦死。",
+    "icon": "Image/UI/StoreUI/juhuajiu100.png",
+    "count": 2,
+    "orig": "300003"
+   }
+  ],
+  "300": [
+   {
+    "key": "100084",
+    "itemId": "mianju1012",
+    "name": "杨大侠",
+    "dsc": "这是一张杨大侠的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/yangguo.png",
+    "count": 1,
+    "orig": "100084"
+   },
+   {
+    "key": "100048",
+    "itemId": "mianju1013",
+    "name": "古陵掌门",
+    "dsc": "这是一张古陵掌门的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/xiaolongnv.png",
+    "count": 1,
+    "orig": "100048"
+   }
+  ],
+  "500": [
+   {
+    "key": "100084",
+    "itemId": "mianju1012",
+    "name": "杨大侠",
+    "dsc": "这是一张杨大侠的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/yangguo.png",
+    "count": 1,
+    "orig": "100084"
+   },
+   {
+    "key": "100084",
+    "itemId": "mianju1012",
+    "name": "杨大侠",
+    "dsc": "这是一张杨大侠的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/yangguo.png",
+    "count": 1,
+    "orig": "100084"
+   }
+  ],
+  "800": [
+   {
+    "key": "100084",
+    "itemId": "mianju1012",
+    "name": "杨大侠",
+    "dsc": "这是一张杨大侠的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/yangguo.png",
+    "count": 1,
+    "orig": "100084"
+   },
+   {
+    "key": "100048",
+    "itemId": "mianju1013",
+    "name": "古陵掌门",
+    "dsc": "这是一张古陵掌门的戏曲面具，乃是江湖艺人所制，其质地光滑细腻，也不知是由什么制作而成的。",
+    "icon": "Image/UI/AttrUI/mianju/xiaolongnv.png",
+    "count": 1,
+    "orig": "100048"
+   }
+  ]
+ },
+ "tierOrder": [
+  30,
+  100,
+  300,
+  500,
+  800
+ ]
+}

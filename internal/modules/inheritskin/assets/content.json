@@ -1,0 +1,50 @@
+{
+  "themes": [
+    {"id": 1, "uiId": "default", "uiName": "默认界面", "price": 0, "type": 3, "rarity": 1, "buttonbg": "Image/UI/MainUI/anniu01.png", "button": "Image/BaseUI/btn-whiteBlack-withoutBg.png"},
+    {"id": 2, "uiId": "uijiemian1", "uiName": "醉仙居", "price": 30, "type": 1, "rarity": 2, "buttonbg": "Image/UI/SkinUI/Skin_1/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_1/listBtn.png"},
+    {"id": 3, "uiId": "uijiemian2", "uiName": "剑荡虏云", "price": 30, "type": 1, "rarity": 2, "buttonbg": "Image/UI/SkinUI/Skin_2/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_2/listBtn.png"},
+    {"id": 4, "uiId": "uijiemian3", "uiName": "福寿康宁", "price": 30, "type": 1, "rarity": 2, "buttonbg": "Image/UI/SkinUI/Skin_3/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_3/listBtn.png"},
+    {"id": 5, "uiId": "uijiemian4", "uiName": "栖心蓬荜", "price": 30, "type": 1, "rarity": 2, "buttonbg": "Image/UI/SkinUI/Skin_4/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_4/listBtn.png"},
+    {"id": 6, "uiId": "uijiemian6", "uiName": "山河映剑", "price": 60, "type": 1, "rarity": 3, "buttonbg": "Image/UI/SkinUI/Skin_6/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_6/listBtn.png"},
+    {"id": 7, "uiId": "uijiemian5", "uiName": "春时会雨", "price": 60, "type": 1, "rarity": 3, "buttonbg": "Image/UI/SkinUI/Skin_5/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_5/listBtn.png"},
+    {"id": 8, "uiId": "uijiemian7", "uiName": "归墟鹤影", "price": 60, "type": 1, "rarity": 3, "buttonbg": "Image/UI/SkinUI/Skin_7/listBtnBg.png", "button": "Image/UI/SkinUI/Skin_7/listBtn.png"}
+  ],
+  "props": [
+    {"propId": "chuangzuodaoju001", "name": "启发卷轴", "functionType": 1, "needLevel": 0, "needZhaoQuality": 0, "inconformityText": "你还有尚未进行自创的卷轴"},
+    {"propId": "chuangzuodaoju002", "name": "灵感卷轴", "functionType": 1, "needLevel": 0, "needZhaoQuality": 0, "inconformityText": "你还有尚未进行自创的卷轴"},
+    {"propId": "chuangzuodaoju003", "name": "神思卷轴", "functionType": 1, "needLevel": 0, "needZhaoQuality": 0, "inconformityText": "你还有尚未进行自创的卷轴"},
+    {"propId": "mianfeichuangzuo", "name": "节源卷轴", "functionType": 1, "needLevel": 0, "needZhaoQuality": 0, "inconformityText": "你还有尚未进行自创的卷轴", "costCutDown": 1},
+    {"propId": "gailiangshengpin001", "name": "精研之书", "functionType": 2, "needLevel": 0, "needZhaoQuality": 1, "inconformityText": "你的招式还不是普通招式", "createToQ2Weights": 100},
+    {"propId": "gailiangshengpin002", "name": "超群之书", "functionType": 2, "needLevel": 0, "needZhaoQuality": 1, "inconformityText": "你的招式还不是普通招式", "createToQ3Weights": 100},
+    {"propId": "gailiangshengpin004", "name": "跃兴之书", "functionType": 2, "needLevel": 0, "needZhaoQuality": 2, "inconformityText": "你的招式还不是精妙招式", "createToQ3Weights": 100},
+    {"propId": "glczwanquanchongzhi001", "name": "复思之书", "functionType": 3, "needLevel": 0, "needZhaoQuality": 0, "inconformityText": ""},
+    {"propId": "glczwanquanchongzhi002", "name": "弃定之书", "functionType": 4, "needLevel": 0, "needZhaoQuality": 2, "inconformityText": "你的招式还不是精妙招式"},
+    {"propId": "glczwanquanchongzhi003", "name": "重思之书", "functionType": 4, "needLevel": 0, "needZhaoQuality": 3, "inconformityText": "你的招式还不是超凡招式"}
+  ],
+  "inheritance": {
+    "maxCount": 5,
+    "levelThresholds": [600, 700, 800, 900, 1000],
+    "intervalDays": [10, 24, 35, 51, 68],
+    "childAttrs": ["physique", "noema", "morality", "temperament"],
+    "childIntimacy": 37,
+    "maxNameRunes": 4
+  },
+  "wash": {
+    "currency": "yuanbao",
+    "price": 300,
+    "count": 3,
+    "cooldownSeconds": 43200
+  },
+  "skills": {
+    "recordCurrency": "amartial",
+    "recordCost": 1,
+    "learnCurrency": "bmartial",
+    "learnCost": 1
+  },
+  "task": {
+    "id": "task22",
+    "milestones": [50, 100, 200, 300, 400],
+    "rewardProp": "glczwanquanchongzhi001",
+    "rewardPropCount": 1
+  }
+}
