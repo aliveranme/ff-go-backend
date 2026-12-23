@@ -2,9 +2,10 @@
 
 ## 结论
 
-纯官方 `2.1.02` 底包里**没有**启动本地服务端的 Java/native 入口。把
-`libpybin.so`、`libffserver.so` 放进 `lib/<abi>/` 不会被任何代码调用；因此
-“安装成功、官方客户端能加载”不等于 Go/SQLite 接管。
+项目内 bootstrap 已实现（`android/bootstrap`），构建脚本会把它作为
+`android:name` 注入官方底包；7901 门面和 Go 7902 已在真机拉起。
+但在 MuMu 的 x86_64/Houdini 环境里，arm64 Go 服务端仍会 SIGSEGV；纯官方底包
+本身也确实没有可用的启动入口，不能只塞 ELF。
 
 真机证据：
 
@@ -37,8 +38,9 @@
 
 ## 当前边界
 
-- `tools/build-singleplayer.ps1` 目前只完成“官方内容 + Go ELF 的组装”，
-  不是可运行的单机接管包。
+- 构建脚本已包含 bootstrap、DEX 注入、7901 门面和 Go 服务启动。
+- 当前剩余阻塞是 Houdini/arm64 Go 兼容与客户端 native 更新检查；
+  不是“没有启动入口”。
 - `UpdateLayer.lua` overlay 已验证不能关闭启动更新闸门，已移除；更新检查在
   启动层/官方客户端内部，必须由 bootstrap 或预置缓存解决。
 - 在项目内 bootstrap 完成并通过真机冷启动、7902 监听、账号登录前，不把纯

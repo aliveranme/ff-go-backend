@@ -11,8 +11,8 @@
    ↓ 覆盖 assets/res、assets/src（同一路径只保留一份）
 项目修改层（overlays/<feature>）
    ↓ 覆盖/新增；这是唯一允许改官方内容的位置
-Android bootstrap（尚未实现，阻塞）
-   ↓ 7901 门面 + 启动 libpybin.so；纯官方底包没有该入口
+Android bootstrap（项目内实现）
+   ↓ 7901 门面 + 启动 libpybin.so；DEX/Manifest 由构建脚本注入
 Go 单机后端
    ↓ libpybin shim + libffserver + SQLite 配置
 重新打包（全新 ZIP，不追加旧 APK）
@@ -75,11 +75,9 @@ Go 单机后端
 
 ## 启动集成（当前阻塞）
 
-纯官方底包没有 Java/native 启动入口，把两个 ELF 放进 `lib/` 不会被调用；
-冷启动无 `FZEMBED`、无 `jhserver.log`、无 7902 监听。必须先完成项目内
-`BootstrapApplication`/7901 门面，见
-[`android-startup-integration.md`](android-startup-integration.md)。在它完成前，
-本流水线只产出“官方内容 + Go ELF 的组装包”，不是可运行单机版。
+项目内 `android/bootstrap/BootstrapApplication` 已由构建脚本注入，负责 7901
+门面和 Go 服务启动；真机已看到 7901/7902 监听。当前剩余问题是 MuMu/Houdini 下
+arm64 Go 服务端崩溃，以及 native 更新检查仍会下载 `updatePackage`。
 
 ## 启动更新闸门：为什么还会看到“更新中”
 
