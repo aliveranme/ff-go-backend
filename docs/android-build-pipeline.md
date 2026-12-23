@@ -79,21 +79,25 @@ Go 单机后端
 门面和 Go 服务启动；真机已看到 7901/7902 监听。当前剩余问题是 MuMu/Houdini 下
 arm64 Go 服务端崩溃，以及 native 更新检查仍会下载 `updatePackage`。
 
-## 启动更新闸门：为什么还会看到“更新中”
+## 启动更新闸门：被动取证结果
 
-嵌入最新热更新到 `assets/res|src` **不等于**跳过客户端自己的更新检查。真机清数据
-安装时仍观察到下载 `updatePath_android_2.1.02/updatePackage`：
+嵌入最新热更新到 `assets/res|src` **不等于**跳过客户端自己的更新检查。清数据
+启动后被动观察（未改客户端版本/完整性校验）：
 
-- 客户端在 Lua 启动前还有自己的更新入口；它按外部 `get_game_version`/更新清单
-  判断，不读取我们 Go 服务的 `/v1/checkUpdate`。
-- 当前 overlay 只改了 `UpdateLayer.lua` 的 `canUpdate` 分支；真机仍触发，说明
-  实际路径在 native/Java 更新层，或客户端先从旧 `updatePath` 恢复。
-- 因此“嵌入即无更新”暂不成立。要关闭它，下一步只能选：
-  1. 在 shim/Java 启动前预置完整 `updatePath`（`app.lst` + `updatePackage`/解包层）；
-  2. 修改 native/Java 更新入口，使其直接跳过；
-  3. 由本地服务提供更新清单并阻断外部更新域名。
+- `updatePath_android_2.1.02/updatePackage` 持续增长；
+- App 进程存在到 `update.xiaohoutiaotiao.com`（120.79.158.159/120.79.82.159）
+  和 `cdn1.xiaohoutiaotiao.com`（140.249.145.113）的连接；
+- Go `jhserver.log` 只有启动记录，没有任何更新 API 请求；
+- 7901/7902 已在监听，但更新发生在 Lua/API 之前。
 
-在完成并真机验证前，文档和报告不把“无更新启动”写成已验证。
+因此“更新请求绕过 Go 服务”已由目标地址和连接归属确认，不再是纯推断。当前仍
+保留客户端版本与完整性校验，不通过删除校验来伪造“无更新”。关闭路径仍是：
+
+1. 在 bootstrap 前预置完整 `updatePath`（`app.lst` + 已校验包/解包层）；
+2. 修改 native/Java 更新入口，使其使用本地版本状态；
+3. 本地服务接管更新清单并阻断外部更新域名。
+
+在完成并真机验证前，不把“无更新启动”写成已验证。
 
 ## 仓库内工具
 

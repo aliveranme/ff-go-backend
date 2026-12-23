@@ -97,7 +97,8 @@ shim 会把服务端工作目录设为 `files/jhserver`，首次启动自动建�
 
 | 项 | 结果 |
 | --- | --- |
-| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 旧嵌入启动层包可启动；纯官方底包 + ELF 不启动 Go（阻塞） |
+| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 项目 bootstrap 启动 7901，x86_64 Go 从 code_cache 启动并监听 7902 |
+| 启动更新检查 | 已被动取证：更新连接走 `update.xiaohoutiaotiao.com`/`cdn1...`，不经过 Go |
 | `get_game_user_info_2` | 官方完整 `account/role`；`idauth={}` 跳过实名 |
 | 多账号 | 独立 cid、独立角色；伪造 userid 读写被拒 |
 | 后续接口 | `get_ckitems_list`、`get_user_shenbings` 等持续 200 |

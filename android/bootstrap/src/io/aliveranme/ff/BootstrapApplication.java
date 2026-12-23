@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Arrays;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -170,8 +171,15 @@ public final class BootstrapApplication extends TaptapApp {
     // arm64 binary cannot survive that translator. Prefer the host CPU ABI and
     // extract the matching Go payload from the APK ourselves.
     private static File executableFor(Context context, String abi) throws Exception {
-        if (abi != null && abi.startsWith("x86")) {
-            File targetDir = new File(new File(context.getFilesDir(), "jhserver"), "native");
+        boolean x86Host = false;
+        for (String supported : Build.SUPPORTED_ABIS) {
+            if ("x86_64".equals(supported)) {
+                x86Host = true;
+                break;
+            }
+        }
+        if (x86Host || (abi != null && abi.startsWith("x86"))) {
+            File targetDir = new File(context.getCodeCacheDir(), "ffnative");
             if (!targetDir.isDirectory() && !targetDir.mkdirs()) {
                 throw new IllegalStateException("cannot create " + targetDir);
             }
@@ -187,17 +195,6 @@ public final class BootstrapApplication extends TaptapApp {
         // Android's nativeLibraryDir is the only executable path for an app
         // under W^X; copying ELF files into files/ gets EACCES on exec.
         return new File(context.getApplicationInfo().nativeLibraryDir, "libpybin.so");
-    }
-
-    private static void copyFile(File source, File target) throws Exception {
-        try (java.io.InputStream input = new java.io.FileInputStream(source);
-             java.io.FileOutputStream output = new java.io.FileOutputStream(target)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = input.read(buffer)) >= 0) {
-                output.write(buffer, 0, read);
-            }
-        }
     }
 
     private static void extractApkEntry(Context context, String name, File target) throws Exception {
