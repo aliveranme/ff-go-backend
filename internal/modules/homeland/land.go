@@ -1,10 +1,13 @@
 package homeland
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"errors"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -56,50 +59,6 @@ func bidKey(userID int64, dpID string) string {
 	return strconv.FormatInt(userID, 10) + "|" + dpID
 }
 
-// settleBids opens auctions whose deadline passed. The highest bid per plot
-// wins; losers get their money queued for return.
-func (s *Service) settleBids(st *state) int {
-	now := s.nowUnix()
-	due := make([]*bid, 0)
-	for _, entry := range st.Bids {
-		if entry == nil || entry.Claimed || entry.BidState != 1 || entry.Deadline > now {
-			continue
-		}
-		due = append(due, entry)
-	}
-	if len(due) == 0 {
-		return 0
-	}
-	groups := map[string][]*bid{}
-	for _, entry := range due {
-		groups[entry.DPID] = append(groups[entry.DPID], entry)
-	}
-	for dpID, items := range groups {
-		sort.SliceStable(items, func(i, j int) bool {
-			if items[i].HighPrice != items[j].HighPrice {
-				return items[i].HighPrice > items[j].HighPrice
-			}
-			if items[i].Deadline != items[j].Deadline {
-				return items[i].Deadline < items[j].Deadline
-			}
-			return items[i].UID < items[j].UID
-		})
-		winner := items[0]
-		winner.BidState = 2
-		winner.DSC = "您已竞拍该土地成功，可领取对应地契。"
-		winner.SurplusTime = now + claimWindow
-		s.log.Debug("homeland: land auction settled", "dpId", dpID, "winner", winner.UID, "price", winner.HighPrice)
-		for _, loser := range items[1:] {
-			loser.BidState = 3
-			loser.ReturnPoint = loser.Price
-			loser.DSC = "已有人出价比您更高，现将您竞价花费的 " + strconv.FormatInt(loser.ReturnPoint, 10) + " 银票返还。"
-			loser.SurplusTime = now + claimWindow
-		}
-	}
-	st.bumpVer()
-	return len(due)
-}
-
 // LandStoreList implements get_land_store_list.
 func (s *Service) LandStoreList(ctx context.Context, accountID string, userID int64, fbID, _ string) (map[string]any, error) {
 	city := normalizeFBID(fbID)
@@ -122,28 +81,22 @@ func (s *Service) LandStoreList(ctx context.Context, accountID string, userID in
 			rows = append(rows, land)
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].StartPrice != rows[j].StartPrice {
-			return rows[i].StartPrice < rows[j].StartPrice
-		}
-		return rows[i].DPID < rows[j].DPID
+	slices.SortFunc(rows, func(a, b Land) int {
+		return cmp.Or(cmp.Compare(a.StartPrice, b.StartPrice), cmp.Compare(a.DPID, b.DPID))
 	})
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		s.settleBids(st)
-		now := s.nowUnix()
+	err := s.viewLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) {
 		out := make([]any, 0, len(rows))
 		for _, land := range rows {
-			out = append(out, s.storeRow(role, st, land, now))
+			out = append(out, market.storeRow(land))
 		}
 		hasLand := "N"
-		if s.hasLand(st) {
+		if owner, ok := market.owners[roleLandID(role, st)]; ok && owner.role == who {
 			hasLand = "Y"
 		}
 		result = map[string]any{
 			"list": out, "hasLand": hasLand, "point": role.Currency("yinpiao"),
 		}
-		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -151,7 +104,7 @@ func (s *Service) LandStoreList(ctx context.Context, accountID string, userID in
 	return result, nil
 }
 
-func (s *Service) storeRow(role *roledata.Role, st *state, land Land, now int64) map[string]any {
+func (m *landMarket) storeRow(land Land) map[string]any {
 	row := map[string]any{
 		"dpId":       land.DPID,
 		"high_price": land.StartPrice,
@@ -162,23 +115,26 @@ func (s *Service) storeRow(role *roledata.Role, st *state, land Land, now int64)
 		"name":       land.Name,
 		"color":      defaultString(land.Color, "HIW"),
 	}
-	entry := st.Bids[bidKey(userRoleID(role), land.DPID)]
-	if entry == nil {
-		return row
-	}
-	switch entry.BidState {
-	case 1, 2:
-		row["high_price"] = entry.HighPrice
-		row["state"] = int64(2)
-		row["high_name"] = entry.HighName
-		row["surplusTime"] = entry.Deadline
-	case 3:
-		row["high_price"] = entry.HighPrice
+	auction := m.auctions[m.latest[land.DPID]]
+	if owner, ok := m.owners[land.DPID]; ok {
 		row["state"] = int64(3)
-		row["high_name"] = entry.HighName
-		row["surplusTime"] = defaultInt64(entry.SurplusTime, now+bidWindow)
+		row["high_name"] = owner.name
+		row["high_price"] = defaultInt64(auction.highBid.HighPrice, land.StartPrice)
+		row["surplusTime"] = int64(0)
+	} else if auction.reserves(m.now) {
+		row["state"] = int64(2)
+		row["high_price"] = auction.highBid.HighPrice
+		row["high_name"] = auction.highBid.HighName
+		row["surplusTime"] = auction.highBid.Deadline
 	}
 	return row
+}
+
+func roleLandID(role *roledata.Role, st *state) string {
+	if st.OnLand != nil && st.OnLand.DPID != "" {
+		return st.OnLand.DPID
+	}
+	return roleHomelandString(role, "fq", "dpId")
 }
 
 func defaultInt64(value, fallback int64) int64 {
@@ -208,41 +164,44 @@ func (s *Service) BiddingLand(ctx context.Context, accountID string, userID int6
 	var result map[string]any
 	code := 0
 	var failure error
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		s.settleBids(st)
-		uid := userRoleID(role)
+	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+		uid := strconv.FormatInt(who.userID, 10)
 		if roleFQID(role) == "" || roleHomelandString(role, "fq", "mid") == "" {
 			return failf(1, "您还未买房，请先购买房产")
 		}
 		home := st.home(resolveMid(role, ""))
 		for _, row := range home.Affairs {
-			if row != nil && row.AffairID == 5 && row.State == 0 && row.FromID == strconv.FormatInt(uid, 10) {
+			if row != nil && row.AffairID == 5 && row.State == 0 && row.FromID == uid {
 				return failf(1, "您正在求购土地，不允许进行竞拍土地")
 			}
 		}
-		key := bidKey(uid, dpID)
-		entry := st.Bids[key]
+		if _, occupied := market.owners[dpID]; occupied {
+			return failf(1, "该地皮已有主人。")
+		}
+		key := bidKey(who.userID, dpID)
+		entry := market.bidResult(who, st.Bids[key])
+		if entry != nil && !entry.Claimed && entry.BidState != 1 {
+			return failf(1, "请先处理该地皮的竞拍结果。")
+		}
 		for otherKey, other := range st.Bids {
 			if other == nil || otherKey == key || other.Claimed {
 				continue
 			}
-			if other.BidState == 1 || other.BidState == 2 {
+			settled := market.bidResult(who, other)
+			if settled.BidState == 1 || settled.BidState == 2 {
 				return failf(1, "您的竞价未结束，请等待结束重试")
 			}
 		}
-		top := land.StartPrice
-		highName := "未知"
-		deadline := s.nowUnix() + bidWindow
-		if entry != nil {
-			if entry.HighPrice > 0 {
-				top = entry.HighPrice
+		top, highName := land.StartPrice, "未知"
+		latest := market.latest[dpID]
+		started, deadline := max(market.now, latest.started+1), market.now+bidWindow
+		auction := market.auctions[latest]
+		if auction.reserves(market.now) {
+			if market.now >= auction.highBid.Deadline {
+				return failf(1, "竞价已经截止。")
 			}
-			if entry.HighName != "" {
-				highName = entry.HighName
-			}
-			if entry.Deadline > 0 {
-				deadline = entry.Deadline
-			}
+			top, highName = auction.highBid.HighPrice, auction.highBid.HighName
+			started, deadline = auction.highBid.Started, auction.highBid.Deadline
 		}
 		if price <= top {
 			code = 2
@@ -250,8 +209,8 @@ func (s *Service) BiddingLand(ctx context.Context, accountID string, userID int6
 			result = map[string]any{"high_price": top, "high_name": highName, "surplusTime": deadline}
 			return nil
 		}
-		paid := int64(0)
-		if entry != nil && entry.UID == strconv.FormatInt(uid, 10) {
+		var paid int64
+		if entry != nil && !entry.Claimed {
 			paid = entry.Price
 		}
 		need := price - paid
@@ -263,20 +222,16 @@ func (s *Service) BiddingLand(ctx context.Context, accountID string, userID int6
 				return err
 			}
 		}
-		now := s.nowUnix()
-		// Official extends by one hour when the auction is in its last hour.
-		if deadline-now < 3600 {
-			deadline = now + 3600
-		}
+		// Every bidder sees the same deadline, with at least an hour left after a late bid.
+		deadline = max(deadline, market.now+3600)
 		name := defaultString(role.String("name"), "侠客")
-		updated := &bid{
-			DPID: dpID, UID: strconv.FormatInt(uid, 10), TopUID: strconv.FormatInt(uid, 10),
+		st.Bids[key] = &bid{
+			DPID: dpID, UID: uid, TopUID: uid,
 			NpcID: npcID, Price: price, HighPrice: price, HighName: name,
-			BidState: 1, Deadline: deadline, DSC: "竞价人为：" + name,
+			BidState: 1, AuctionStart: started, Deadline: deadline, DSC: "竞价人为：" + name,
 		}
-		st.Bids[key] = updated
 		st.Events = append(st.Events, map[string]any{
-			"t": now, "dpId": dpID, "uid": strconv.FormatInt(uid, 10), "price": price, "remove_point": need,
+			"t": market.now, "dpId": dpID, "uid": uid, "price": price, "remove_point": need,
 		})
 		if len(st.Events) > 40 {
 			st.Events = st.Events[len(st.Events)-40:]
@@ -297,13 +252,13 @@ func (s *Service) BiddingLand(ctx context.Context, accountID string, userID int6
 // QueryBiddingInfo implements query_bidding_info.
 func (s *Service) QueryBiddingInfo(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		s.settleBids(st)
-		rows := make([]map[string]any, 0)
-		for _, entry := range st.Bids {
-			if entry == nil || entry.Claimed || entry.DPID == "" {
+	err := s.viewLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) {
+		rows := make([]map[string]any, 0, len(st.Bids))
+		for key, saved := range st.Bids {
+			if saved == nil || saved.Claimed || key != bidKey(who.userID, saved.DPID) {
 				continue
 			}
+			entry := market.bidResult(who, saved)
 			land, ok := s.content.LandByID(entry.DPID)
 			if !ok {
 				continue
@@ -315,19 +270,15 @@ func (s *Service) QueryBiddingInfo(ctx context.Context, accountID string, userID
 				"high_name":    entry.HighName,
 				"return_point": entry.ReturnPoint,
 				"dsc":          entry.DSC,
-				"surplusTime":  defaultInt64(entry.SurplusTime, s.nowUnix()+bidWindow),
+				"surplusTime":  defaultInt64(entry.SurplusTime, market.now+bidWindow),
 			})
 		}
-		sort.Slice(rows, func(i, j int) bool {
-			ai, _ := toInt64(rows[i]["bid_state"])
-			aj, _ := toInt64(rows[j]["bid_state"])
-			if ai != aj {
-				return ai < aj
-			}
-			return valueString(rows[i]["dpId"]) < valueString(rows[j]["dpId"])
+		slices.SortFunc(rows, func(a, b map[string]any) int {
+			first, _ := toInt64(a["bid_state"])
+			second, _ := toInt64(b["bid_state"])
+			return cmp.Or(cmp.Compare(first, second), cmp.Compare(valueString(a["dpId"]), valueString(b["dpId"])))
 		})
 		result = map[string]any{"list": rows, "point": role.Currency("yinpiao")}
-		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -338,24 +289,20 @@ func (s *Service) QueryBiddingInfo(ctx context.Context, accountID string, userID
 // GetBiddingLand implements get_bidding_land.
 func (s *Service) GetBiddingLand(ctx context.Context, accountID string, userID int64, dpID string) (map[string]any, error) {
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		s.settleBids(st)
-		key := bidKey(userRoleID(role), dpID)
-		entry := st.Bids[key]
+	err := s.withLand(ctx, accountID, userID, func(_ *roledata.Role, st *state, market *landMarket, who landRole) error {
+		key := bidKey(who.userID, dpID)
+		entry := market.bidResult(who, st.Bids[key])
+		if entry != nil && entry.Claimed {
+			return failf(1, "该地契已经领取过了。")
+		}
 		if entry == nil || entry.BidState != 2 {
 			return failf(1, "还没有竞拍成功，暂时不能领取地契：%s", dpID)
 		}
-		if entry.Deadline > s.nowUnix() {
-			return failf(1, "竞价尚未截止，暂时不能领取地契。")
-		}
-		if entry.Claimed {
-			return failf(1, "该地契已经领取过了。")
-		}
+		market.closeAuction(st, entry)
 		entry.Claimed = true
-		entry.ClaimTime = s.nowUnix()
-		if !containsString(st.Owned, dpID) {
-			st.Owned = append(st.Owned, dpID)
-		}
+		entry.ClaimTime = market.now
+		st.Bids[key] = entry
+		st.Owned = append(st.Owned, dpID)
 		st.bumpVer()
 		result = map[string]any{}
 		return nil
@@ -369,20 +316,21 @@ func (s *Service) GetBiddingLand(ctx context.Context, accountID string, userID i
 // GetBiddingReturnPoint implements get_bidding_return_point.
 func (s *Service) GetBiddingReturnPoint(ctx context.Context, accountID string, userID int64, dpID string) (map[string]any, error) {
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		s.settleBids(st)
-		key := bidKey(userRoleID(role), dpID)
-		entry := st.Bids[key]
-		if entry == nil || entry.ReturnPoint <= 0 {
+	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+		key := bidKey(who.userID, dpID)
+		entry := market.bidResult(who, st.Bids[key])
+		if entry == nil || entry.Claimed || entry.ReturnPoint <= 0 {
 			return failf(1, "无可返还记录")
 		}
 		back := entry.ReturnPoint
-		entry.ReturnPoint = 0
-		entry.BidState = 3
-		if !entry.Claimed {
-			delete(st.Bids, key)
+		auction := market.auctions[auctionKey{dpID: dpID, started: entry.AuctionStart}]
+		if auction.leader == who {
+			market.closeAuction(st, entry)
 		}
-		addRoleCurrency(role, "yinpiao", back)
+		delete(st.Bids, key)
+		if _, err := role.AddCurrency("yinpiao", back, 0); err != nil {
+			return err
+		}
 		st.bumpVer()
 		result = map[string]any{"return_point": back}
 		return nil
@@ -400,84 +348,94 @@ func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int
 		return nil, failf(1, "没有这块地皮的信息：%s", defaultString(dpID, "?"))
 	}
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		key := bidKey(userRoleID(role), dpID)
-		entry := st.Bids[key]
-		have := containsString(st.Owned, dpID) ||
-			(entry != nil && entry.Claimed) ||
-			(st.OnLand != nil && st.OnLand.DPID == dpID)
-		deedItem := "dq_" + dpID
-		if !have && role.ItemCount(deedItem) > 0 {
-			have = true
+	var taxPaid int64
+	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+		resolvedMid := resolveMid(role, mid)
+		if !s.ownsHome(role, resolvedMid) {
+			return failf(1, "少侠，此副本异常")
 		}
-		if !have {
+		owner, owned := market.owners[dpID]
+		if owned && owner.role != who {
+			return failf(1, "该地皮已有主人。")
+		}
+		previous := roleLandID(role, st)
+		if previous == dpID {
+			result = map[string]any{"add_yinpiao": int64(0), "remove_yuanbao": int64(0)}
+			return nil
+		}
+		deedItem := "dq_" + dpID
+		deedCount := role.ItemCount(deedItem)
+		if !owned && (deedCount == 0 || !market.available(dpID)) {
 			return failf(1, "您还没有这块地的地契，无法搬入。")
 		}
-		resolvedMid := resolveMid(role, mid)
-		location := land.Place + land.Name
-		st.OnLand = &onLand{DPID: dpID, Location: location, MovedAt: s.nowUnix(), Mid: resolvedMid}
-		st.Owned = removeString(st.Owned, dpID)
-		if n := role.ItemCount(deedItem); n > 0 {
-			_, _ = role.SpendItem(deedItem, n)
-		}
-		addYinpiao := int64(0)
-		removeYuanbao := int64(0)
-		if st.OnLand != nil && st.OnLand.DPID != "" {
-			oldID := st.OnLand.DPID
-			if oldLand, ok := s.content.LandByID(oldID); ok {
-				removeYuanbao = oldLand.Cost * dateDaysBetween(st.OnLand.MovedAt, s.nowUnix())
+		var addYinpiao, removeYuanbao int64
+		if oldLand, ok := s.content.LandByID(previous); ok {
+			if previousOwner := market.owners[previous]; previousOwner.role == who {
 				addYinpiao = oldLand.StartPrice / 2
+				if st.OnLand != nil {
+					removeYuanbao = oldLand.Cost * dateDaysBetween(st.OnLand.MovedAt, market.now)
+				}
 			}
+			st.Owned = removeString(st.Owned, previous)
 		}
-		if removeYuanbao > 0 {
-			balance, err := s.yuanbaoBalance(ctx, accountID, userID)
-			if err != nil {
+		if deedCount > 0 {
+			if _, err := role.SpendItem(deedItem, deedCount); err != nil {
 				return err
 			}
-			if balance < removeYuanbao {
-				return failf(1, "元宝不足")
-			}
-			if err := s.debitYuanbao(ctx, accountID, userID, removeYuanbao); err != nil {
-				return failf(1, "元宝不足")
+		}
+		if addYinpiao > 0 {
+			if _, err := role.AddCurrency("yinpiao", addYinpiao, 0); err != nil {
+				return err
 			}
 		}
-		addRoleCurrency(role, "yinpiao", addYinpiao)
+		location := land.Place + land.Name
+		st.OnLand = &onLand{DPID: dpID, Location: location, MovedAt: market.now, Mid: resolvedMid}
+		st.Owned = removeString(st.Owned, dpID)
 		setHomeLand(role, dpID, location)
 		s.assignRooms(role, st, resolvedMid)
 		st.bumpVer()
+		if removeYuanbao > 0 {
+			if err := s.debitYuanbao(ctx, accountID, userID, removeYuanbao); err != nil {
+				return err
+			}
+			taxPaid = removeYuanbao
+		}
 		result = map[string]any{"add_yinpiao": addYinpiao, "remove_yuanbao": removeYuanbao}
 		return nil
 	})
 	if err != nil {
+		if taxPaid > 0 {
+			refundCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			refundErr := s.creditYuanbao(refundCtx, accountID, userID, taxPaid)
+			return nil, errors.Join(err, refundErr)
+		}
 		return nil, err
 	}
 	return result, nil
 }
 
 func removeString(list []string, value string) []string {
-	out := list[:0]
-	for _, item := range list {
-		if item != value {
-			out = append(out, item)
-		}
-	}
-	return out
+	return slices.DeleteFunc(list, func(item string) bool { return item == value })
 }
 
 // RecycleLand implements recycle_land.
 func (s *Service) RecycleLand(ctx context.Context, accountID string, userID int64, dpID string) (map[string]any, error) {
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		if !containsString(st.Owned, dpID) {
+	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+		owner, owned := market.owners[dpID]
+		if !owned || owner.role != who || !containsString(st.Owned, dpID) {
 			return failf(1, "地皮不存在，回收失败")
 		}
 		st.Owned = removeString(st.Owned, dpID)
-		delete(st.Bids, bidKey(userRoleID(role), dpID))
-		home := st.home(resolveMid(role, ""))
-		if st.OnLand != nil && st.OnLand.DPID == dpID {
+		key := bidKey(who.userID, dpID)
+		if entry := st.Bids[key]; entry != nil && entry.Claimed {
+			delete(st.Bids, key)
+		}
+		if roleLandID(role, st) == dpID {
 			st.OnLand = nil
 			setHomeLand(role, "", "")
-			home.Affairs = []*affair{}
+			st.home(resolveMid(role, "")).Affairs = []*affair{}
 		}
 		st.bumpVer()
 		result = map[string]any{"dpId": dpID}
@@ -545,27 +503,21 @@ func (s *Service) HomelandCost(ctx context.Context, accountID string, userID int
 
 // LandInfoByDP is an extension used to fill the deed panel.
 func (s *Service) LandInfoByDP(ctx context.Context, accountID string, userID int64, dpID string) (map[string]any, error) {
-	role, err := s.readRole(ctx, accountID, userID)
-	if err != nil {
-		return nil, err
-	}
-	st, err := loadState(role)
-	if err != nil {
-		return nil, err
-	}
-	land, _ := s.content.LandByID(dpID)
-	entry := st.Bids[bidKey(userRoleID(role), dpID)]
-	bidState := int64(0)
-	if entry != nil {
-		bidState = entry.BidState
-	}
-	return map[string]any{
-		"dpId": dpID, "name": land.Name, "place": land.Place,
-		"dsc": land.DSC, "roomdsc": land.RoomDSC,
-		"startprice": land.StartPrice, "cost": land.Cost,
-		"color": defaultString(land.Color, "HIW"), "fbId": land.FBID,
-		"dpRoomId": land.DPRoomID, "bid_state": bidState, "now_time": s.nowUnix(),
-	}, nil
+	var result map[string]any
+	err := s.viewLand(ctx, accountID, userID, func(_ *roledata.Role, st *state, market *landMarket, who landRole) {
+		land, _ := s.content.LandByID(dpID)
+		entry := market.bidResult(who, st.Bids[bidKey(who.userID, dpID)])
+		bidState := int64(0)
+		if entry != nil {
+			bidState = entry.BidState
+		}
+		result = market.storeRow(land)
+		result["dpId"] = dpID
+		result["dsc"], result["roomdsc"] = land.DSC, land.RoomDSC
+		result["startprice"], result["fbId"], result["dpRoomId"] = land.StartPrice, land.FBID, land.DPRoomID
+		result["bid_state"], result["now_time"] = bidState, market.now
+	})
+	return result, err
 }
 
 // LocationMax implements get_location_max/{itype}. The official table stores

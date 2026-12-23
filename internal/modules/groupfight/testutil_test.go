@@ -60,6 +60,7 @@ type testEnv struct {
 	roles   *roledata.Service
 	economy *economy.Service
 	clock   *fakeClock
+	stop    func()
 }
 
 func roleDoc(userID int64, name string) string {
@@ -88,68 +89,9 @@ func newTestEnv(t *testing.T, yuanbao int64, userIDs ...int64) *testEnv {
 		userIDs = []int64{42}
 	}
 
-	db, err := database.Open(filepath.Join(t.TempDir(), "groupfight.db"))
-	if err != nil {
-		t.Fatalf("database.Open() error = %v", err)
-	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Errorf("closing database: %v", err)
-		}
-	})
-
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	proto, err := protocol.New(protocol.Config{
-		Key: bytes.Repeat([]byte{'k'}, 32),
-		IV:  bytes.Repeat([]byte{'i'}, 16),
-	})
-	if err != nil {
-		t.Fatalf("protocol.New() error = %v", err)
-	}
-
-	savesMod := saves.New(db, proto, log)
-	walletMod := wallet.New(db)
-	roles := roledata.New(savesMod.Store())
-	eco := economy.NewService(roles, walletMod.Ledger())
-	clock := newFakeClock()
-
-	mod, err := New(roles, eco, walletMod.Ledger(), dataver.New(0), proto, log,
-		WithClock(clock.Now), WithRand(func(int) int { return 0 }))
-	if err != nil {
-		t.Fatalf("New() error = %v", err)
-	}
-	if err := database.Migrate(t.Context(), db,
-		database.Source{Name: savesMod.Name(), FS: savesMod.Migrations()},
-		database.Source{Name: walletMod.Name(), FS: walletMod.Migrations()},
-	); err != nil {
-		t.Fatalf("database.Migrate() error = %v", err)
-	}
-
-	mux := http.NewServeMux()
-	mod.Register(mux)
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
-
-	env := &testEnv{
-		module:  mod,
-		server:  server,
-		proto:   proto,
-		saves:   savesMod.Store(),
-		ledger:  walletMod.Ledger(),
-		roles:   roles,
-		economy: eco,
-		clock:   clock,
-	}
-
+	env := openTestEnv(t, filepath.Join(t.TempDir(), "groupfight.db"), newFakeClock())
 	for _, userID := range userIDs {
-		if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
-			AccountID: testAccount,
-			UserID:    userID,
-			SlotIndex: 1,
-			Document:  []byte(roleDoc(userID, "侠客"+strconv.FormatInt(userID, 10))),
-		}); err != nil {
-			t.Fatalf("PutRoleSave(%d) error = %v", userID, err)
-		}
+		env.seedRole(t, testAccount, userID, "侠客"+strconv.FormatInt(userID, 10))
 	}
 	if yuanbao > 0 {
 		if _, err := env.ledger.Credit(t.Context(), wallet.Entry{
@@ -166,7 +108,84 @@ func newTestEnv(t *testing.T, yuanbao int64, userIDs ...int64) *testEnv {
 	return env
 }
 
+func openTestEnv(t *testing.T, path string, clock *fakeClock, opts ...Option) *testEnv {
+	t.Helper()
+	db, err := database.Open(path)
+	if err != nil {
+		t.Fatalf("database.Open() error = %v", err)
+	}
+	closeDB := sync.OnceFunc(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("closing database: %v", err)
+		}
+	})
+	t.Cleanup(closeDB)
+
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	proto, err := protocol.New(protocol.Config{
+		Key: bytes.Repeat([]byte{'k'}, 32),
+		IV:  bytes.Repeat([]byte{'i'}, 16),
+	})
+	if err != nil {
+		t.Fatalf("protocol.New() error = %v", err)
+	}
+
+	savesMod := saves.New(db, proto, log)
+	walletMod := wallet.New(db)
+	roles := roledata.New(savesMod.Store())
+	eco := economy.NewService(roles, walletMod.Ledger())
+	opts = append([]Option{WithClock(clock.Now), WithRand(func(int) int { return 0 })}, opts...)
+	mod, err := New(roles, eco, walletMod.Ledger(), dataver.New(0), proto, log, opts...)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	if err := database.Migrate(t.Context(), db,
+		database.Source{Name: savesMod.Name(), FS: savesMod.Migrations()},
+		database.Source{Name: walletMod.Name(), FS: walletMod.Migrations()},
+		database.Source{Name: mod.Name(), FS: mod.Migrations()},
+	); err != nil {
+		t.Fatalf("database.Migrate() error = %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mod.Register(mux)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	return &testEnv{
+		module:  mod,
+		server:  server,
+		proto:   proto,
+		saves:   savesMod.Store(),
+		ledger:  walletMod.Ledger(),
+		roles:   roles,
+		economy: eco,
+		clock:   clock,
+		stop: func() {
+			server.Close()
+			closeDB()
+		},
+	}
+}
+
+func (e *testEnv) seedRole(t *testing.T, accountID string, userID int64, name string) {
+	t.Helper()
+	if err := e.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: accountID,
+		UserID:    userID,
+		SlotIndex: 1,
+		Document:  []byte(roleDoc(userID, name)),
+	}); err != nil {
+		t.Fatalf("PutRoleSave(%q/%d) error = %v", accountID, userID, err)
+	}
+}
+
 func (e *testEnv) call(t *testing.T, userID int64, method, path string, body map[string]any) map[string]any {
+	t.Helper()
+	return e.callAs(t, testAccount, userID, method, path, body)
+}
+
+func (e *testEnv) callAs(t *testing.T, accountID string, userID int64, method, path string, body map[string]any) map[string]any {
 	t.Helper()
 	plain := []byte("{}")
 	if body != nil {
@@ -184,7 +203,7 @@ func (e *testEnv) call(t *testing.T, userID int64, method, path string, body map
 	if err != nil {
 		t.Fatalf("creating request: %v", err)
 	}
-	req.Header.Set("uuid", testAccount)
+	req.Header.Set("uuid", accountID)
 	req.Header.Set("userid", strconv.FormatInt(userID, 10))
 
 	resp, err := e.server.Client().Do(req)
@@ -213,7 +232,12 @@ func (e *testEnv) call(t *testing.T, userID int64, method, path string, body map
 
 func (e *testEnv) state(t *testing.T, userID int64) state {
 	t.Helper()
-	role, err := e.roles.Load(t.Context(), testAccount, userID)
+	return e.stateAs(t, testAccount, userID)
+}
+
+func (e *testEnv) stateAs(t *testing.T, accountID string, userID int64) state {
+	t.Helper()
+	role, err := e.roles.Load(t.Context(), accountID, userID)
 	if err != nil {
 		t.Fatalf("loading role %d: %v", userID, err)
 	}

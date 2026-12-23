@@ -1,6 +1,6 @@
 // Package battle 实现官方 PVP 服务器/账号服之间的 BattleController 契约。
 //
-// 官方代码 (main-reverse/ARCHIVE/.../src):
+// 官方行为参考：
 //   - controller/BattleController.class.php: verifyUser / verifyUser2 /
 //     uploadFightResult;
 //   - service_routes.php:129-134 把三条路由挂在 /api/service 下。

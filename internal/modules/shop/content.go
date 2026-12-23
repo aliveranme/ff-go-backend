@@ -13,9 +13,7 @@ import (
 
 // 内容层: 只读的商品/货架/礼包/特权快照。
 //
-// 官方真源在客户端 Lua 表 (shoplist/storeItem/familylist) 与服务端 game-data
-// (goodsShelfConfig/meritStoreConfig/exchangeStoreConfig) 里, 本仓库不读
-// main-reverse: 构建期把需要的最小切片固化成 assets/*.json 并用 go:embed 打进二进制。
+// 模块从内嵌 JSON 读取游戏商品与货架配置，字段参考客户端和服务端配表。
 //
 //	assets/store.json          官方 GET /api/v5/get_store_list_4 真实应答 (39 件商品 / 4 个页签)
 //	assets/limit_package.json  官方 16 档限时礼包详情 (get_limit_package 的原样结构)

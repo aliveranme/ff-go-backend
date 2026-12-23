@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"aliveranme.io/ff-go-backend/internal/module"
+	"aliveranme.io/ff-go-backend/internal/modules/fight/feed"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
@@ -92,8 +93,8 @@ func New(
 // Name 实现 module.Module。
 func (m *Module) Name() string { return "biwu" }
 
-// Migrations 实现 module.Module: 状态在角色档 _biwu, 无独立表。
-func (m *Module) Migrations() fs.FS { return nil }
+// Migrations returns the local history schema shared with fight.
+func (m *Module) Migrations() fs.FS { return feed.Migrations() }
 
 // Service 暴露领域服务。
 func (m *Module) Service() *Service { return m.service }

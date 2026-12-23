@@ -1,19 +1,11 @@
 # Android bootstrap
 
-Project-owned startup layer for the pure official APK.
+`BootstrapApplication` runs the embedded Go executable in the main app process. Its loopback listener accepts startup requests on 7901 while Go initializes on 7902. The process runs from Android's extracted ARM64 native library directory.
 
-- `BootstrapApplication` extends the official `TaptapApp`, so the original
-  application initialization still runs.
-- `attachBaseContext` binds `127.0.0.1:7901` before the native client's first
-  connection and relays bytes to 7902.
-- `onCreate` starts `libpybin.so` only from `nativeLibraryDir`; Android's
-  W^X policy rejects exec from files/code_cache under enforcing SELinux.
-- MuMu/Houdini builds place the x86_64 Go payload under `lib/arm64-v8a/`
-  (`-GoAbi mumu`); ARM builds use the arm64 payload.
-- It copies `assets/ff-protocol.json` to `files/jhserver/config/protocol.json`
-  on first launch.
+- Protocol configuration is initialized at `files/ff-backend/config/protocol.json`.
+- Go logs append to `files/ff-backend.log`.
+- SQLite and server-generated state live under `files/ff-backend/data/`.
+- `LocalRecharge` submits virtual purchases to the local Go service and reports completion to the client after the transaction commits.
+- `SaveTransferActivity` uses Android's document picker to import and export portable ZIP saves.
 
-`tools/build-singleplayer.ps1` decodes the official base with apktool, injects
-this class as `android:name`, compiles the DEX, merges the official hot update,
-and embeds the Go server. The stub under `stub/` is compile-only and is never
-packed into the APK.
+The build compiles `stub/` for type checking against the client bridge. Only the project classes under `src/` enter the bootstrap DEX. See the [Android build pipeline](../../docs/android-build-pipeline.md) for packaging and SDK changes.

@@ -2,6 +2,7 @@ package groupfight
 
 import (
 	"net/http"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -11,8 +12,8 @@ func TestModuleContract(t *testing.T) {
 	if got := env.module.Name(); got != "groupfight" {
 		t.Fatalf("Name() = %q, want groupfight", got)
 	}
-	if env.module.Migrations() != nil {
-		t.Fatalf("Migrations() = %v, want nil (state lives in _groupfight)", env.module.Migrations())
+	if env.module.Migrations() == nil {
+		t.Fatal("Migrations() omitted the room and notice schema")
 	}
 	want := map[string]bool{
 		"POST /api/v5/fight_process":        false,
@@ -650,6 +651,46 @@ func TestCronJiulingIdempotent(t *testing.T) {
 	mustData(t, outside.call(t, 42, http.MethodGet, "/api/v5/cron_add_jiubuff", nil))
 	if st := outside.state(t, 42); st.Points != 0 || st.Jiuchou != 1 {
 		t.Fatalf("outside window state = %d points / %d jiuchou, want 0/1", st.Points, st.Jiuchou)
+	}
+}
+
+func TestSinglePlayerSettlesBeforeNextRoom(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "local-settlement.db")
+	clock := newFakeClock()
+	first := openTestEnv(t, dbPath, clock, WithSinglePlayer(true))
+	first.seedRole(t, testAccount, 42, "剑客")
+	first.seedRole(t, testAccount, 43, "侠客")
+	first.join(t, 42)
+	first.join(t, 43)
+	oldRoom := first.state(t, 42).RoomID
+	start := mustData(t, first.call(t, 42, http.MethodPost, "/api/v5/fight_process", map[string]any{
+		"action": "startFight", "opp_userid": "43", "off_line": false,
+	}))
+	if stringAt(start, "name") != "侠客" {
+		t.Fatalf("local fight start did not return the opponent snapshot: %v", start)
+	}
+	first.updateState(t, 42, func(st *state) { st.Points, st.HomeWinTimes = 310, 3 })
+	mustData(t, first.call(t, 42, http.MethodGet, "/api/v5/cron_gen_group_reward", nil))
+	if first.item(t, 42, "libhaoid1") != 0 || first.state(t, 42).RoomID != oldRoom {
+		t.Fatal("a manual trigger closed an active single-player room")
+	}
+	first.stop()
+
+	clock.Set(sessionCycle(clock.Now()).End.Add(4 * time.Hour))
+	second := openTestEnv(t, dbPath, clock, WithSinglePlayer(true))
+	second.join(t, 42)
+	if second.item(t, 42, "libhaoid1") != 1 || second.item(t, 43, "canyujiang") != 1 {
+		t.Fatal("initializing the new round did not settle both saved roles")
+	}
+	if st := second.state(t, 42); st.SID != 2 || st.RoomID == "0" || st.RoomID == oldRoom {
+		t.Fatalf("new round state = %+v", st)
+	}
+	second.stop()
+
+	third := openTestEnv(t, dbPath, clock, WithSinglePlayer(true))
+	third.join(t, 42)
+	if third.item(t, 42, "libhaoid1") != 1 || third.item(t, 43, "canyujiang") != 1 {
+		t.Fatal("reopening the server repeated the round settlement")
 	}
 }
 

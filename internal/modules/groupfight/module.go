@@ -2,6 +2,7 @@ package groupfight
 
 import (
 	"bytes"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,8 +88,17 @@ func New(
 // Name 实现 module.Module。
 func (m *Module) Name() string { return "groupfight" }
 
-// Migrations 实现 module.Module: 状态在角色档 _groupfight, 无独立表。
-func (m *Module) Migrations() fs.FS { return nil }
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
+// Migrations returns the SQLite schema for rooms and pending notices.
+func (m *Module) Migrations() fs.FS {
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
 
 // Service 暴露领域服务供测试与组合根使用。
 func (m *Module) Service() *Service { return m.service }
@@ -133,6 +143,9 @@ func (m *Module) Register(mux *http.ServeMux) {
 		return m.service.CronJiuling(r.Context())
 	}))
 	mux.HandleFunc(pathCronSettlement, m.endpoint(func(r *http.Request, _ map[string]any) (any, error) {
+		if m.service.singlePlayer {
+			return map[string]any{}, nil // The endpoint already settled expired rooms.
+		}
 		return m.service.CronSettlement(r.Context())
 	}))
 }
@@ -164,6 +177,12 @@ func (m *Module) endpoint(fn func(*http.Request, map[string]any) (any, error)) h
 				if _, exists := params[key]; !exists {
 					params[key] = values[0]
 				}
+			}
+		}
+		if m.service.singlePlayer {
+			if err := m.service.settleExpiredRooms(r.Context()); err != nil {
+				m.fail(w, r, err)
+				return
 			}
 		}
 		data, err := fn(r, params)

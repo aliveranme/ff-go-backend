@@ -7,10 +7,9 @@
 [`template/src`](template/src) 的官方元数据、PHP 后台和客户端契约为准：
 
 - 官方路由：769/769 已挂载，未实现端点不再作为正常路径。
-- 核心链路：引导、密钥交换、token/签名、账号/角色、存档、钱包、活动、家园、
-  战斗、支付门禁等已按域实现；剩余是外部支付/Redis/PvP/MQ 等基础设施差距。
-- 单机 APK：官方 2.1.02 底包 + 官方最新热更新 + Go 后端，构建脚本和缓存均在
-  本仓库，不再依赖仓库外项目。
+- 本机排行、PvP 房间、地皮竞拍、战报、邮箱和虚拟充值使用持久化的本地账号数据。当前完成范围见 [接管审计](docs/compat/takeover-audit.md)。
+- 单机 APK 由仓库内的基线包和已校验热更新构建，使用项目的 Android 启动器和 ARM64 Go 后端。
+- `ff-go-save` v3 提供跨安装的 ZIP 导入与导出，覆盖角色、钱包和邮箱。格式见 [存档导入与导出](docs/save-transfer.md)。
 
 替代原 Python + 内嵌 CPython 的实现：没有解释器、没有 cgo、没有外部运行时依赖，不受 Android 系统 Python/ABI 差异影响。存档与账本都在一个 SQLite 文件里，整个服务就是一个可执行文件。
 
@@ -191,6 +190,7 @@ curl -s http://127.0.0.1:7901/healthz
 | --- | --- | --- |
 | `FF_ENV` | `dev` | `dev` / `staging` / `prod`；`prod` 输出 JSON 日志 |
 | `FF_HTTP_ADDR` | `:8080` | HTTP 监听地址；官方客户端接管时通常是 `127.0.0.1:7901` |
+| `FF_SINGLE_PLAYER` | `false` | 启用单机功能。监听、业务和长连接配置须使用回环地址。 |
 | `FF_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `FF_SHUTDOWN_TIMEOUT` | `10s` | 优雅退出等待上限 |
 | `FF_DATA_DIR` | `./data` | 数据目录（SQLite、会话密钥、token、设备 ID） |
@@ -252,7 +252,7 @@ SQLite 侧保持官方语义：
 ## 部署到 Android
 
 ```bash
-mise run build:android        # GOOS=linux GOARCH=arm64 CGO_ENABLED=0，静态二进制
+mise run build:android        # GOOS=android GOARCH=arm64 CGO_ENABLED=0
 file bin/android/ff-go-backend
 
 adb push bin/android/ff-go-backend /data/local/tmp/ff-go-backend
@@ -264,7 +264,7 @@ adb shell "FF_DATA_DIR=/data/local/tmp/ff-data FF_HTTP_ADDR=127.0.0.1:7901 \
 adb forward tcp:7901 tcp:7901
 ```
 
-Android 内核可直接执行该 ARM64 静态二进制；若要随 APK 分发，可放入 `lib/<abi>/` 作为原生库释放后执行。SQLite 驱动使用纯 Go 的 `modernc.org/sqlite`，交叉编译不需要 NDK/cgo。
+Android 构建使用纯 Go SQLite 驱动 `modernc.org/sqlite`。APK 通过启动器从 ARM64 原生目录运行该 PIE 可执行文件。完整步骤见 [单机 APK 构建](docs/android-build-pipeline.md)。
 
 ## mise 任务
 

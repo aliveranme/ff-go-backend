@@ -295,6 +295,10 @@ func (m *Module) handleLogoutAccountURL(w http.ResponseWriter, r *http.Request) 
 	if !m.ensureAccount(w, r, accountID) {
 		return
 	}
+	if m.localInfoURL != "" {
+		m.ok(w, r, map[string]any{"url": m.localInfoURL})
+		return
+	}
 	account, err := m.store.AccountState(r.Context(), accountID)
 	if err != nil {
 		m.log.Error("reading logout url", "account", accountID, "err", err)

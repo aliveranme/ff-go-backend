@@ -106,8 +106,9 @@ type state struct {
 
 	Rewards map[string]rewardPick `json:"rewards,omitempty"`
 
-	LastReport *reportState     `json:"last_report,omitempty"`
-	Settlement *settlementState `json:"settlement,omitempty"`
+	LastReport *reportState           `json:"last_report,omitempty"`
+	Reports    map[string]reportState `json:"reports,omitempty"`
+	Settlement *settlementState       `json:"settlement,omitempty"`
 }
 
 func defaultState() state {

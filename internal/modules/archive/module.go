@@ -39,21 +39,30 @@ var migrationsFS embed.FS
 
 // Module 负责存档位、分区、设备登录与数据清理契约。
 type Module struct {
-	store    *Store
-	accounts *account.Store
-	service  *Service
-	resp     officialapi.Responder
-	proto    *protocol.Store
-	log      *slog.Logger
+	store        *Store
+	accounts     *account.Store
+	service      *Service
+	resp         officialapi.Responder
+	proto        *protocol.Store
+	log          *slog.Logger
+	localInfoURL string
+}
+
+// Option configures archive web links.
+type Option func(*Module)
+
+// WithLocalInfoURL directs the account information link to the local server.
+func WithLocalInfoURL(infoURL string) Option {
+	return func(m *Module) { m.localInfoURL = infoURL }
 }
 
 // New 构造归档模块。存档位/角色档复用 saves.Store，账号元数据复用 account.Store。
-func New(db *sql.DB, savesStore *saves.Store, roles *roledata.Service, proto *protocol.Store, log *slog.Logger) *Module {
+func New(db *sql.DB, savesStore *saves.Store, roles *roledata.Service, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	store := NewStore(db)
 	if roles == nil && savesStore != nil {
 		roles = roledata.New(savesStore)
 	}
-	return &Module{
+	m := &Module{
 		store:    store,
 		accounts: account.NewStore(db),
 		service:  NewService(store, roles, log),
@@ -61,6 +70,10 @@ func New(db *sql.DB, savesStore *saves.Store, roles *roledata.Service, proto *pr
 		proto:    proto,
 		log:      log,
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
 }
 
 // Name 实现 module.Module。

@@ -46,7 +46,6 @@ mise exec -- go run ./tools/routeinventory \
 - `officialapi.InstallAll` 会把官方 **769 条 method+path 全部挂载**；域处理器通过
   `OfficialPatterns` 跳过 fallback。
 - 当前 `App.OfficialCoverage()` 为 769/769，`MissingOfficialRoutes()` 为空。
-- 未覆盖的是外部基础设施（真实支付、Redis 全服榜、跨服地皮、正式 PvP/MQ）
-  和已标注的领域 gap，不是“路由不存在”。
+- 本地排行、群英会房间、地皮竞拍和消息投递的实现与局限见 [接管审计](takeover-audit.md)。
 - `internal/officialapi.Registry.Coverage()` 与接管测试共同校验路由基线。
 

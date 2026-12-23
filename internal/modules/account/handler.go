@@ -202,6 +202,12 @@ func (m *Module) handleWebConfig(w http.ResponseWriter, r *http.Request) {
 			data["PackageChecklist"] = checklist
 		}
 		checklist["guanfang"] = map[string]any{"2.1.02": true}
+		if m.localInfoURL != "" {
+			data["UPLAdsList"] = map[string]any{}
+			data["WeiXinSHareList"] = map[string]bool{"default": false}
+			data["ShiMingList"] = map[string]bool{"default": false}
+			data["FenXiangList"] = map[string]string{"default": m.localInfoURL}
+		}
 	}
 	cfg["rand_t"] = officialapi.RandT()
 	m.resp.Business(w, r, cfg)

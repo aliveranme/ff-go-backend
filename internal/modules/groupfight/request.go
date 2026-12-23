@@ -51,7 +51,7 @@ func parseFightRequest(params map[string]any) (fightRequest, error) {
 	return req, nil
 }
 
-// parseUID 接受官方 channel_userid 或纯数字 id, 取最后一段作为本地角色 id。
+// parseUID accepts a room UID as a number or the final part of a channel_userid string.
 func parseUID(value any) (int64, bool) {
 	text := ""
 	switch typed := value.(type) {

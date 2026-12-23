@@ -85,7 +85,7 @@
 //
 // # 内嵌内容快照 (assets/*.json)
 //
-// 构建期从客户端真表固化, 运行时不读 main-reverse:
+// 运行时加载本模块的数据：
 //
 //	params.json        fistFootConst + liangongParamsConf 关键参数
 //	branches.json      5 分支 × 500 级阅历阈值

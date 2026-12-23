@@ -156,6 +156,7 @@
 //	      "is_change_name": "N|Y"
 //	  }},
 //	  "bids": {"<userid>|<dpId>": {...}},
+//	  "closed_auctions": {"<dpId>|<auction start>": {...}},
 //	  "on_land": {"dpId": "...", "location": "...", "moved_at": 0, "mid": "..."},
 //	  "owned": [...], "storage": {...}, "storage_seq": 0, "tax": {...},
 //	  "lists": {"<npcId>|<mid>": {...}}, "employees": [...],
@@ -175,6 +176,17 @@
 // object responses; array responses (get_affair_list, save_employee_list,
 // get_all_persons, test_homeland/5) carry it on the envelope because the
 // client iterates data directly.
+//
+// The local market reads catalog plot ownership and auctions across the SQLite
+// role saves when WithLandDatabase is set. A single server serializes bids,
+// claims, refunds, moves and recycling through the role write. One shared
+// deadline applies to every bidder. The highest bid reserves the deed until
+// the claim window ends. Each losing or expired bid retains its own escrow
+// for a refund. Closed auction records preserve the outcome after a deed is
+// claimed or the expired winning bid is refunded. Ownership uses the persisted
+// account ID and numeric user ID, which two accounts can share.
+// Existing duplicate deeds resolve in favor of the bound house, earliest
+// recorded acquisition, then the numeric user ID and account ID.
 //
 // Currency follows the repository's split: yinpiao (and other role
 // currencies) are spent/credited inside the same role update through
@@ -226,16 +238,17 @@
 //     revamp_room_attr accepts only desc; update_home_attr requires mid,
 //     validates rooms and charges cost.value in yinpiao; restore_user_map
 //     charges Map::getRestoreHomePoint (10000) and returns remove_point.
-//   - Land: get_land_store_list/bidding_land/get_bidding_land/
-//     get_bidding_return_point/move_home_land/recycle_land use the official
-//     parameter checks and messages. Auctions are one active bid per user,
-//     need a house and no pending 求购, use a 86400s window (extended by 3600s
-//     in the last hour), charge only the price difference and return
-//     remove_point/surplusTime. Claiming needs the auction to be over and the
-//     user to be the high bidder. move_home_land charges the old plot's
-//     unpaid yuanbao tax and returns add_yinpiao/remove_yuanbao.
-//   - Affairs: push_affair requires affair_id/userid/affair_val/biz_type and
-//     the 求购 guards (mid, from_id == uid, no active bid, hired manager).
+//   - get_land_store_list and get_land_info_by_dp expose public auction and
+//     ownership data. query_bidding_info shows the calling role's bid results.
+//     bidding_land requires a house and permits one active bid per role.
+//     Auctions last 86400 seconds and a late bid leaves at least one hour.
+//     A bidder pays only the increase over their previous escrow for that
+//     plot. get_bidding_land awards the deed to the winning role during the
+//     claim window and get_bidding_return_point releases each refund once.
+//     move_home_land transfers the house to the owned plot and settles tax
+//     on the previous plot. recycle_land releases an eligible owned deed.
+//   - Affairs: push_affair checks the home, plot availability, minimum price,
+//     and absence of an active bid before escrowing a local purchase request.
 //     process_affair read/process/other deal_type follows the official switch:
 //     affair 2 charges yuanbao tax, affairs 3/4 charge salary and add loyalty,
 //     affair 5 handles buy requests, other affairs are deleted. processPayAffairs
@@ -309,9 +322,15 @@
 //     jobLimit per room type is approximated by one servant per room, and
 //     dirMark/rotateTime (getLocationRotateTime) are not stored because the
 //     room layouts already come from houses.json.
-//   - 求购 settlement is simplified to claim/refund state transitions; the
-//     official admitBusiness also pays the owner's outstanding land tax and
-//     moves the plot through the public address pool.
+//   - 求购 supports local offers on available catalog plots. The first
+//     successful claim takes the plot. Losing offers can reclaim their escrow.
+//     The official player-to-player sale pays the current owner and moves the
+//     plot through the public address pool. Those steps require shared maps.
+//   - The market reads the current role saves. Replacing a whole role save
+//     through an import or upload can replace that role's market history.
+//     Yuanbao moves and purchase refunds still use the separate wallet ledger.
+//   - The local market uses one server process. Cross-server synchronization
+//     and the official scheduled ground-tax reclamation remain outside it.
 //   - Affair 13 (New Year visit) reward types, affair 14 dispatch reminders,
 //     menke auto-leave and servant trouble timers are not implemented.
 //   - use_homebw reads the treasure count from the role item bag instead of the

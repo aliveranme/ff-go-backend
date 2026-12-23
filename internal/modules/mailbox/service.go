@@ -130,6 +130,9 @@ func (s *Service) List(ctx context.Context, accountID string, userID int64) (Lis
 	if _, err := s.store.EnsureState(ctx, accountID, userID, now); err != nil {
 		return ListResult{}, err
 	}
+	if err := s.retryPendingNotices(ctx, accountID, userID, now); err != nil {
+		s.log.Warn("mailbox notice delivery deferred", "account", accountID, "userid", userID, "err", err)
+	}
 	mails, err := s.store.Mails(ctx, accountID, userID)
 	if err != nil {
 		return ListResult{}, err

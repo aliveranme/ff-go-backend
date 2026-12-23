@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// contentFS 内嵌从官方配表与客户端真表固化的内容快照。运行时不访问 main-reverse。
+// contentFS 内嵌内容补全所需的游戏数据。
 //
 // 数据来源:
 //   - teacher_goods.json: modules/Teacher/TeacherShop.php 的 teachShop_conf 缺省配置

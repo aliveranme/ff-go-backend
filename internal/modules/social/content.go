@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// assets 是 main-reverse 客户端资源表的裁剪快照 (见 doc.go 的"内容快照"一节)。
+// assets 内嵌社交模块使用的内容配置。
 //
 //go:embed assets/*.json
 var assets embed.FS

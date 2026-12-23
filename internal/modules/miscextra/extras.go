@@ -245,51 +245,38 @@ func (s *Service) RechargeReward(ctx context.Context, accountID string, userID i
 		return nil, fail(codeBusiness, "参数异常")
 	}
 
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("miscextra: loading role for recharge reward: %w", err)
-	}
-	st, err := loadState(role)
-	if err != nil {
-		return nil, err
-	}
-	if st.Recharge.TotalRecharge < tier.NeedMoney {
-		return nil, fail(codeBusiness, "本轮累计充值额度不足，奖励领取失败")
-	}
 	key := fmt.Sprint(tier.ID)
-	if _, claimed := st.Recharge.Claims[key]; claimed {
-		return nil, fail(codeBusiness, "奖励已经领取")
-	}
-
-	rewards, err := s.expandTier(tier)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.validateRewards(rewards); err != nil {
-		return nil, err
-	}
-	for _, reward := range rewards {
-		if err := s.grantItem(ctx, accountID, userID, reward.ID, reward.Num); err != nil {
-			return nil, err
+	var version int64
+	rewards := []rewardItem{}
+	err := s.mutate(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+		if st.Recharge.TotalRecharge < tier.NeedMoney {
+			return fail(codeBusiness, "本轮累计充值额度不足，奖励领取失败")
 		}
-	}
-
-	conflict := false
-	version := currencyVersion(role)
-	err = s.mutate(ctx, accountID, userID, func(current *roledata.Role, st *state) error {
-		version = currencyVersion(current)
 		if _, claimed := st.Recharge.Claims[key]; claimed {
-			conflict = true
-			return nil
+			return fail(codeBusiness, "奖励已经领取")
+		}
+		expanded, err := s.expandTier(tier)
+		if err != nil {
+			return err
+		}
+		if err := s.validateRewards(expanded); err != nil {
+			return err
+		}
+		for _, reward := range expanded {
+			itemID := s.content.itemID(reward.ID)
+			before := role.ItemCount(itemID)
+			role.AddItem(itemID, reward.Num)
+			if role.ItemCount(itemID)-before != reward.Num {
+				return fail(codeBusiness, "背包无法接收奖励")
+			}
 		}
 		st.Recharge.Claims[key] = s.now().Unix()
+		version = currencyVersion(role)
+		rewards = expanded
 		return nil
 	})
 	if err != nil {
 		return nil, err
-	}
-	if conflict {
-		return nil, fail(codeBusiness, "奖励已经领取")
 	}
 	data := map[string]any{
 		"reward":          rewardView(rewards),
@@ -297,7 +284,7 @@ func (s *Service) RechargeReward(ctx context.Context, accountID string, userID i
 		"currencyVersion": version,
 	}
 	if isEmail == 1 {
-		data["msg"] = "道具已通过江湖邮驿发放，请前往领取。"
+		data["msg"] = "奖励已发放至背包。"
 	}
 	return data, nil
 }

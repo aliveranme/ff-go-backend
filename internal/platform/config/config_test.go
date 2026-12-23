@@ -83,6 +83,7 @@ func TestLoadInvalid(t *testing.T) {
 		{"bad log level", "FF_LOG_LEVEL", "verbose"},
 		{"bad duration", "FF_SHUTDOWN_TIMEOUT", "ten seconds"},
 		{"non-positive duration", "FF_SHUTDOWN_TIMEOUT", "0s"},
+		{"invalid single player mode", "FF_SINGLE_PLAYER", "local"},
 	}
 
 	for _, tt := range tests {
@@ -99,11 +100,60 @@ func TestLoadInvalid(t *testing.T) {
 	}
 }
 
+func TestLoadSinglePlayer(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_SINGLE_PLAYER", "1")
+	for _, addr := range []string{"127.0.0.1:7901", "[::1]:7901", ":7901", "0.0.0.0:7901"} {
+		t.Run(addr, func(t *testing.T) {
+			t.Setenv("FF_HTTP_ADDR", addr)
+			cfg, err := Load()
+			want := addr == "127.0.0.1:7901" || addr == "[::1]:7901"
+			if want && (err != nil || !cfg.SinglePlayer) {
+				t.Fatalf("loopback single player config: enabled=%t, error=%v", cfg.SinglePlayer, err)
+			}
+			if !want && err == nil {
+				t.Fatalf("allowed a non-loopback address %q", addr)
+			}
+		})
+	}
+}
+
+func TestLoadSinglePlayerHosts(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_PROTOCOL_CONFIG", filepath.Join(t.TempDir(), "protocol.json"))
+	t.Setenv("FF_BOOTSTRAP_KEY_HEX", strings.Repeat("00", 32))
+	t.Setenv("FF_BOOTSTRAP_IV_HEX", strings.Repeat("00", 16))
+	t.Setenv("FF_HTTP_ADDR", "127.0.0.1:7902")
+	t.Setenv("FF_SINGLE_PLAYER", "1")
+	for _, tc := range []struct {
+		backend string
+		socket  string
+		wantErr bool
+	}{
+		{"http://127.0.0.1:7901/", "127.0.0.1:7901", false},
+		{"http://[::1]:7901/", "[::1]:7901", false},
+		{"http://192.0.2.1/", "127.0.0.1:7901", true},
+		{"http://127.0.0.1:7901/", "192.0.2.1:7901", true},
+	} {
+		t.Run(tc.backend+tc.socket, func(t *testing.T) {
+			t.Setenv("FF_BACKEND_HOST", tc.backend)
+			t.Setenv("FF_SOCKET_HOST", tc.socket)
+			if _, err := Load(); (err != nil) != tc.wantErr {
+				t.Fatalf("Load() = %v, want error %t", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func configEnvKeys() []string {
 	return []string{
 		"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT",
 		"FF_DATA_DIR", "FF_DB_PATH", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX",
-		"FF_BACKEND_HOST", "FF_SOCKET_HOST",
+		"FF_BACKEND_HOST", "FF_SOCKET_HOST", "FF_SINGLE_PLAYER",
 	}
 }
 

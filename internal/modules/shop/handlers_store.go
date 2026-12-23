@@ -156,13 +156,20 @@ func (m *Module) handleBuyGoods(endpoint string) http.HandlerFunc {
 	}
 }
 
-// handleAppStoreList 返回充值商店。
-//
-// 没有内嵌充值商品快照 (data/content/recharge.json 不在本模块的资产集里),
-// 也没有支付渠道 ⇒ 按官方"商店已关闭"结构回, 不伪造商品, 不伪造支付成功。
+// handleAppStoreList returns the recharge catalog configured for this server.
 func (m *Module) handleAppStoreList(w http.ResponseWriter, r *http.Request) {
 	if _, err := m.decodeBody(r); err != nil {
 		m.fail(w, r, err)
+		return
+	}
+	if len(m.rechargeCatalog) > 0 {
+		m.ok(w, r, map[string]any{
+			"store_status": "OPEN",
+			"list":         m.rechargeCatalog,
+			"discount":     map[string]any{"1": 1, "2": 1, "3": 1, "4": 1},
+			"title":        "单机充值",
+			"time":         "",
+		})
 		return
 	}
 	m.ok(w, r, map[string]any{

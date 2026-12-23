@@ -21,8 +21,7 @@
 //     (官方 __saveAction 语义)。客户端用 ipairs 读的裸数组应答 (get_group_rank /
 //     get_user_group / get_all_intimacy / get_wish_list / get_qixi_record /
 //     get_teacherBuild_list) 不能加字段, 因此不带 dataVer, 与 Python 一致。
-//   - 内容快照来自 main-reverse 的客户端资源表 (assets/*.json, 运行时不再访问
-//     main-reverse):
+//   - 运行数据来自模块内嵌的 assets/*.json：
 //     family/family.lua (门派中文名 → id)、roleTitle/shengwangtouxian.lua
 //     (rank==0 的师门声望头衔)、others/fgTemplate.lua (可赠送礼物白名单)、
 //     others/bfrw.lua (默认同门候选 NPC)、family/sectLevel.lua (师门等级门槛)、

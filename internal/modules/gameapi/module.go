@@ -17,10 +17,11 @@ type Module struct {
 	proto *protocol.Store
 	log   *slog.Logger
 
-	mu         sync.Mutex
-	exchanged  map[string]bool
-	handshakes map[string]*handshake
-	production bool
+	mu           sync.Mutex
+	exchanged    map[string]bool
+	handshakes   map[string]*handshake
+	production   bool
+	singlePlayer bool
 }
 
 type handshake struct {
@@ -54,6 +55,11 @@ type Option func(*Module)
 // WithProduction 设置生产环境; 更新文件测试路由只对 uuid 含 fzjhtest 放行。
 func WithProduction(production bool) Option {
 	return func(m *Module) { m.production = production }
+}
+
+// WithSinglePlayer disables advertising hints sent to the local client.
+func WithSinglePlayer(enabled bool) Option {
+	return func(m *Module) { m.singlePlayer = enabled }
 }
 
 // Name 实现 module.Module。
@@ -131,12 +137,16 @@ func (m *Module) handleExchange(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleVersionInfo(w http.ResponseWriter, _ *http.Request) {
+	ads := "youmi"
+	if m.singlePlayer {
+		ads = ""
+	}
 	m.writeBootstrap(w, map[string]any{
 		"errcode": 0,
 		"data": map[string]any{
 			"versionCode": 1, "versionName": "2.1.02", "lowestVersionCode": 1,
 			"isOpen": "no", "url": "", "md5": "", "size": 0,
-			"updateWay": "false", "ads": "youmi",
+			"updateWay": "false", "ads": ads,
 		},
 	})
 }

@@ -2,8 +2,10 @@ package fight
 
 import (
 	"net/http"
-	"strings"
 	"testing"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
 )
 
 func TestMessageAndTimes(t *testing.T) {
@@ -24,25 +26,49 @@ func TestMessageAndTimes(t *testing.T) {
 	if got := intAt(t, message, "history_renqi"); got != 0 {
 		t.Fatalf("history_renqi = %d, want 0", got)
 	}
-	if got := intAt(t, message, "watch_cnt"); got < 50 || got > 100 {
-		t.Fatalf("watch_cnt = %d, want 50..100", got)
+	if got := intAt(t, message, "watch_cnt"); got != 0 {
+		t.Fatalf("watch_cnt = %d, want zero active spectators", got)
 	}
-	rawList, ok := message["watch_msg"].([]any)
-	if !ok || len(rawList) != 6 {
-		t.Fatalf("watch_msg = %v, want 6 entries", message["watch_msg"])
+	if rawList, ok := message["watch_msg"].([]any); !ok || len(rawList) != 0 {
+		t.Fatalf("watch_msg = %v, want empty array before the first report", message["watch_msg"])
 	}
-	for _, raw := range rawList {
-		entry, ok := raw.(map[string]any)
-		if !ok {
-			t.Fatalf("watch_msg entry = %T, want object", raw)
-		}
-		msg, ok := entry["msg"].(string)
-		if !ok || strings.TrimSpace(msg) == "" {
-			t.Fatalf("watch_msg entry = %v, want non-empty msg", entry)
-		}
-		if !strings.Contains(msg, "测试侠客") {
-			t.Fatalf("msg = %q, want player name", msg)
-		}
+}
+
+func TestFightMatchesLocalRoleAndReusesSnapshot(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	opponentDoc := []byte(`{"userid":42,"name":"武者乙","qi":4600,"money":12345,"family":{"name":"shaolin"}}`)
+	const opponentAccount = "fight-peer"
+	if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: opponentAccount,
+		UserID:    testUserID,
+		SlotIndex: 1,
+		Document:  opponentDoc,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.module.Service().Join(t.Context(), opponentAccount, testUserID); err != nil {
+		t.Fatal(err)
+	}
+	join := mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight", nil))
+	params := map[string]any{"fid": intAt(t, join, "fid"), "type": 2}
+	created := mustData(t, env.call(t, http.MethodPost, "/api/v5/fight", params))
+	user, ok := created["user"].(map[string]any)
+	if !ok || stringAt(t, user, "name") != "武者乙" || stringAt(t, user, "userType") != "match_user" {
+		t.Fatalf("fight opponent = %v, want the other account's role", created["user"])
+	}
+	if intAt(t, user, "userid") == testUserID || intAt(t, user, "qi") != 4600 || user["money"] != nil {
+		t.Fatalf("opponent snapshot has the wrong identity or fields: %v", user)
+	}
+	if err := env.roles.Update(t.Context(), opponentAccount, testUserID, func(role *roledata.Role) error {
+		role.SetInt("qi", 6000)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	replay := mustData(t, env.call(t, http.MethodPost, "/api/v5/fight", params))
+	if opponent, ok := replay["user"].(map[string]any); !ok || intAt(t, opponent, "qi") != 4600 {
+		t.Fatalf("replayed opponent = %v, want saved match snapshot", replay["user"])
 	}
 }
 

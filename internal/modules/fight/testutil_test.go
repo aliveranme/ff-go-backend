@@ -110,6 +110,7 @@ func newTestEnvWith(t *testing.T, roleDoc string, yuanbao int64) *testEnv {
 	if err := database.Migrate(t.Context(), db,
 		database.Source{Name: savesMod.Name(), FS: savesMod.Migrations()},
 		database.Source{Name: walletMod.Name(), FS: walletMod.Migrations()},
+		database.Source{Name: mod.Name(), FS: mod.Migrations()},
 	); err != nil {
 		t.Fatalf("database.Migrate() error = %v", err)
 	}

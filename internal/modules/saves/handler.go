@@ -148,9 +148,9 @@ func (m *Module) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := m.store.PutRoleSave(r.Context(), RoleSave{
+	if err := m.store.putRoleSave(r.Context(), RoleSave{
 		AccountID: accountID, UserID: userID, Document: plain,
-	}); err != nil {
+	}, doc); err != nil {
 		m.log.Error("writing role save", "err", err)
 		m.writeEncrypted(w, r, map[string]any{"errcode": 1, "errmsg": "保存存档失败"})
 		return

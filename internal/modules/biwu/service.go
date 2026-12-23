@@ -1,19 +1,22 @@
 package biwu
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"maps"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/fight/feed"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
@@ -150,8 +153,6 @@ type profile struct {
 	UserID   int64
 	FamilyID string
 	Menpai   string
-	Skill    string
-	Title    Title
 }
 
 func (s *Service) roleProfile(role *roledata.Role) profile {
@@ -173,10 +174,6 @@ func (s *Service) roleProfile(role *roledata.Role) profile {
 	}
 	familyID := roleFamilyID(role)
 	sect := s.content.sectByID(familyID)
-	title := Title{Text: "江湖新秀", Color: "WHT"}
-	if len(s.content.Titles) > 0 {
-		title = s.content.Titles[int(uint64(role.UserID)%uint64(len(s.content.Titles)))]
-	}
 	return profile{
 		Name:     name,
 		Sex:      sex,
@@ -185,17 +182,11 @@ func (s *Service) roleProfile(role *roledata.Role) profile {
 		UserID:   role.UserID,
 		FamilyID: sect.ID,
 		Menpai:   sect.Name,
-		Skill:    sect.Skill,
-		Title:    title,
 	}
 }
 
 func (s *Service) rosterProfile(index int, entry RosterEntry) profile {
 	sect := s.content.Sects[index%len(s.content.Sects)]
-	title := Title{Text: "江湖新秀", Color: "WHT"}
-	if len(s.content.Titles) > 0 {
-		title = s.content.Titles[index%len(s.content.Titles)]
-	}
 	return profile{
 		Name:     entry.Name,
 		Sex:      entry.Sex,
@@ -204,8 +195,6 @@ func (s *Service) rosterProfile(index int, entry RosterEntry) profile {
 		UserID:   900000000 + int64(hash64(entry.Name, "userid"))%99999999,
 		FamilyID: sect.ID,
 		Menpai:   sect.Name,
-		Skill:    sect.Skill,
-		Title:    title,
 	}
 }
 
@@ -233,8 +222,8 @@ func synthID(parts ...string) int64 {
 
 // row 用玩家自己的真实角色档当模板, 覆盖榜单字段; 客户端 HeadView 需要
 // portrait/equips/skills 等完整字段, 缺字段会在渲染层 index nil。
-func (s *Service) row(role *roledata.Role, p profile, renqi, rank int64, isMine bool, dscPrefix string) map[string]any {
-	row := cloneMap(role.Doc)
+func (s *Service) row(document map[string]any, p profile, renqi, rank int64, isMine bool, dscPrefix string) map[string]any {
+	row := cloneMap(document)
 	if row == nil {
 		row = map[string]any{}
 	}
@@ -249,7 +238,9 @@ func (s *Service) row(role *roledata.Role, p profile, renqi, rank int64, isMine 
 	row["looks"] = json.Number(strconv.FormatInt(p.Looks, 10))
 	row["lv"] = json.Number(strconv.FormatInt(p.Lv, 10))
 	row["menpai"] = p.Menpai
-	row["family"] = map[string]any{"name": p.FamilyID, "level": json.Number("3")}
+	if _, ok := row["family"]; !ok {
+		row["family"] = map[string]any{"name": p.FamilyID, "level": json.Number("3")}
+	}
 	row["dsc"] = dscPrefix + strconv.FormatInt(renqi, 10)
 	row["renqi"] = json.Number(strconv.FormatInt(renqi, 10))
 	row["sort"] = json.Number(strconv.FormatInt(rank, 10))
@@ -324,10 +315,11 @@ func (s *Service) opponent(role *roledata.Role, p profile) map[string]any {
 
 type boardEntry struct {
 	profile profile
+	role    *roledata.Role
 	value   int64
 }
 
-func (s *Service) entries(st *state, kind int64) []boardEntry {
+func (s *Service) aiEntries(st *state, kind int64) []boardEntry {
 	out := make([]boardEntry, 0, len(s.content.Roster))
 	period := "history"
 	if kind == 2 || kind == 3 {
@@ -343,13 +335,39 @@ func (s *Service) entries(st *state, kind int64) []boardEntry {
 		}
 		out = append(out, boardEntry{profile: s.rosterProfile(i, entry), value: value})
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].value != out[j].value {
-			return out[i].value > out[j].value
-		}
-		return out[i].profile.Name < out[j].profile.Name
-	})
 	return out
+}
+
+func (s *Service) ranking(st *state, userID, kind int64, local []localParticipant) []boardEntry {
+	var entries []boardEntry
+	if len(local) == 0 {
+		entries = s.aiEntries(st, kind)
+	} else {
+		entries = make([]boardEntry, 0, len(local))
+		used := map[int64]bool{userID: true}
+		reserved := make(map[int64]bool, len(local))
+		for _, participant := range local {
+			reserved[participant.role.UserID] = true
+		}
+		alias := int64(2_000_000_000)
+		for _, participant := range local {
+			p := s.roleProfile(participant.role)
+			if used[p.UserID] {
+				for used[alias] || reserved[alias] {
+					alias--
+				}
+				p.UserID = alias
+			}
+			used[p.UserID] = true
+			entries = append(entries, boardEntry{
+				profile: p, role: participant.role, value: s.myRenqi(&participant.state, kind),
+			})
+		}
+	}
+	slices.SortStableFunc(entries, func(a, b boardEntry) int {
+		return cmp.Or(cmp.Compare(b.value, a.value), cmp.Compare(a.profile.Name, b.profile.Name))
+	})
+	return entries
 }
 
 func rankOf(renqi int64, entries []boardEntry) int64 {
@@ -369,8 +387,8 @@ func (s *Service) myRenqi(st *state, kind int64) int64 {
 	return st.WeekRenqi
 }
 
-func (s *Service) board(st *state, role *roledata.Role, kind int64) (rows []any, mine map[string]any, rank, people int64) {
-	entries := s.entries(st, kind)
+func (s *Service) board(st *state, role *roledata.Role, kind int64, local []localParticipant) (rows []any, mine map[string]any, rank, people int64) {
+	entries := s.ranking(st, role.UserID, kind, local)
 	myRenqi := s.myRenqi(st, kind)
 	rank = rankOf(myRenqi, entries)
 	people = int64(len(entries) + 1)
@@ -379,13 +397,20 @@ func (s *Service) board(st *state, role *roledata.Role, kind int64) (rows []any,
 	if kind == 2 {
 		prefix = "人"
 	}
-	for i := int64(0); i < s.content.BoardRows && i < int64(len(entries)); i++ {
-		entry := entries[i]
-		entry.profile.UserID = 900000000 + hash64(entry.profile.Name, "userid")%99999999
-		rows = append(rows, s.row(role, entry.profile, entry.value, i+1, false, prefix))
+	for i, entry := range entries[:min(s.content.BoardRows, int64(len(entries)))] {
+		document := role.Doc
+		placement := int64(i + 1)
+		if entry.role != nil {
+			document = entry.role.CombatSnapshot()
+			placement = rankOf(entry.value, entries)
+			if myRenqi > entry.value {
+				placement++
+			}
+		}
+		rows = append(rows, s.row(document, entry.profile, entry.value, placement, false, prefix))
 	}
 	my := s.roleProfile(role)
-	mine = s.row(role, my, myRenqi, rank, true, prefix)
+	mine = s.row(role.Doc, my, myRenqi, rank, true, prefix)
 	return rows, mine, rank, people
 }
 
@@ -394,8 +419,12 @@ func (s *Service) Board(ctx context.Context, accountID string, userID int64, kin
 	if kind != 1 && kind != 2 && kind != 3 {
 		return nil, failf(codeInvalidParam, ErrInvalidRequest, "invalid param")
 	}
+	local, err := s.localParticipants(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
 	out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {
-		rows, mine, rank, people := s.board(st, role, kind)
+		rows, mine, rank, people := s.board(st, role, kind, local)
 		if kind == 2 {
 			st.LastSort = rank
 		}
@@ -416,86 +445,36 @@ func (s *Service) Board(ctx context.Context, accountID string, userID int64, kin
 	return out, nil
 }
 
-func (s *Service) reportMessages(st *state, role *roledata.Role) []map[string]any {
-	roster := s.content.Roster
-	if len(roster) == 0 {
-		return nil
-	}
-	out := make([]map[string]any, 0, 6)
-	for j := int64(0); j < 6; j++ {
-		ai := int((st.MsgSeq*3 + j*5) % int64(len(roster)))
-		bi := int((st.MsgSeq*7 + j*11 + 3) % int64(len(roster)))
-		if ai == bi {
-			bi = (bi + 1) % len(roster)
-		}
-		a := s.rosterProfile(ai, roster[ai])
-		b := s.rosterProfile(bi, roster[bi])
-		tpl := s.content.ReportTemplates[int((st.MsgSeq+j)%int64(len(s.content.ReportTemplates)))]
-		title := a.Title
-		if title.Text == "" {
-			title = Title{Text: "江湖新秀", Color: "WHT"}
-		}
-		msg := strings.NewReplacer(
-			"$A", a.Menpai,
-			"$M", a.Menpai,
-			"$L", b.Menpai,
-			"$T", a.Menpai,
-			"$N", a.Name,
-			"$B", b.Name,
-			"$K", a.Skill,
-			"$C", title.Color+title.Text+"NOR",
-		).Replace(tpl)
-		out = append(out, map[string]any{"msg": msg})
-	}
-	return out
-}
-
-func (s *Service) messageStrings(st *state, role *roledata.Role) []string {
-	msgs := s.reportMessages(st, role)
-	out := make([]string, 0, len(msgs))
-	for _, msg := range msgs {
-		if text, ok := msg["msg"].(string); ok {
-			out = append(out, text)
-		}
-	}
-	return out
-}
-
-func (s *Service) onlineCount(st *state) int64 {
-	now := s.now()
-	base := int64(50) + int64(len(s.content.Roster))/3
-	return base + hash64(st.Day, strconv.Itoa(now.Hour()))%51
-}
-
 // Messages 实现 GET /api/v5/get_fight_msg2。
 func (s *Service) Messages(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
-	out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {
-		msgs := s.reportMessages(st, role)
-		st.MsgSeq++
-		st.WatchCnt = s.onlineCount(st)
-		return map[string]any{
-			"watch_msg":       msgs,
-			"watch_cnt":       st.WatchCnt,
-			"week_renqi":      st.WeekRenqi,
-			"history_renqi":   st.HistoryRenqi,
-			"today_max_point": st.TodayMaxPoint,
-		}, nil
-	})
+	role, st, err := s.load(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
 	}
-	return out.(map[string]any), nil
+	messages, err := feed.Messages(ctx, s.roles)
+	if err != nil {
+		return nil, err
+	}
+	count, err := feed.ActiveWatchers(ctx, s.roles, role, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"watch_msg":       messages,
+		"watch_cnt":       count,
+		"week_renqi":      st.WeekRenqi,
+		"history_renqi":   st.HistoryRenqi,
+		"today_max_point": st.TodayMaxPoint,
+	}, nil
 }
 
-// ChallengeMessages 实现 GET /api/v5/get_chanllenge_msg (顶层数组)。
+// ChallengeMessages returns today's unread reports for the defending spectator.
 func (s *Service) ChallengeMessages(ctx context.Context, accountID string, userID int64) ([]string, error) {
-	out, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (any, error) {
-		return s.messageStrings(st, role), nil
-	})
-	if err != nil {
+	if _, _, err := s.load(ctx, accountID, userID); err != nil {
 		return nil, err
 	}
-	return out.([]string), nil
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	return feed.ReadChallenges(ctx, s.roles, id, s.now())
 }
 
 // ---------------------------------------------------------------------------
@@ -729,8 +708,16 @@ func (s *Service) Fight(ctx context.Context, accountID string, userID, kind int6
 			st.ChallengeCnt++
 		}
 
-		opponent := s.pickOpponent(&st, role, fid, kind == 4)
-		st.LastOpponent = opponent.Name
+		opponent, watcher, err := s.matchOpponent(ctx, &st, role, fid, kind == 4)
+		if err != nil {
+			return err
+		}
+		st.LastOpponent, _ = opponent["name"].(string)
+		st.LocalOpponent = nil
+		st.WatchedOpponent = watcher
+		if opponent["userType"] == "match_user" {
+			st.LocalOpponent = opponent
+		}
 		st.FightRound = pass
 		st.CurrentCnt = pass + 1
 		st.FightID = synthID(strconv.FormatInt(fid, 10), strconv.FormatInt(kind, 10), strconv.FormatInt(st.JoinSeq, 10), strconv.FormatInt(pass, 10))
@@ -742,7 +729,7 @@ func (s *Service) Fight(ctx context.Context, accountID string, userID, kind int6
 		out = map[string]any{
 			"id":              st.FightID,
 			"fid":             st.FID,
-			"user":            s.opponent(role, opponent),
+			"user":            opponent,
 			"win_points":      st.WinPoints,
 			"today_max_point": st.TodayMaxPoint,
 			"current_cnt":     pass,
@@ -759,16 +746,87 @@ func (s *Service) Fight(ctx context.Context, accountID string, userID, kind int6
 	return out, nil
 }
 
-func (s *Service) pickOpponent(st *state, role *roledata.Role, fid int64, reuse bool) profile {
-	if reuse && st.LastOpponent != "" {
+func (s *Service) matchOpponent(ctx context.Context, st *state, role *roledata.Role, fid int64, reuse bool) (map[string]any, *watchedOpponent, error) {
+	if reuse && st.LocalOpponent != nil {
+		return st.LocalOpponent, st.WatchedOpponent, nil
+	}
+	if reuse {
 		for i, entry := range s.content.Roster {
 			if entry.Name == st.LastOpponent {
-				return s.rosterProfile(i, entry)
+				return s.opponent(role, s.rosterProfile(i, entry)), nil, nil
 			}
 		}
 	}
-	index := int(hash64(strconv.FormatInt(fid, 10), strconv.FormatInt(st.JoinSeq, 10), "opp") % int64(len(s.content.Roster)))
-	return s.rosterProfile(index, s.content.Roster[index])
+	seed := hash64(strconv.FormatInt(fid, 10), strconv.FormatInt(st.JoinSeq, 10), "opp")
+	if !reuse {
+		local, err := s.localParticipants(ctx, role.AccountID, role.UserID)
+		if err != nil {
+			return nil, nil, err
+		}
+		now := s.nowUnix()
+		candidates := make([]localParticipant, 0, len(local))
+		for _, candidate := range local {
+			watch := candidate.state.Watch
+			if candidate.state.OnStage || (watch.Active && watch.Expired > now) {
+				candidates = append(candidates, candidate)
+			}
+		}
+		if len(candidates) > 0 {
+			candidate := candidates[seed%int64(len(candidates))]
+			opponent := candidate.role
+			p := s.roleProfile(opponent)
+			doc := defaultRoleFields()
+			maps.Copy(doc, opponent.CombatSnapshot())
+			if opponent.UserID == role.UserID {
+				doc["userid"] = 2_000_000_000
+				if role.UserID == 2_000_000_000 {
+					doc["userid"] = 1_999_999_999
+				}
+			}
+			doc["name"] = p.Name
+			doc["sex"] = p.Sex
+			doc["looks"] = p.Looks
+			doc["lv"] = p.Lv
+			doc["menpai"] = p.Menpai
+			if _, ok := doc["family"]; !ok {
+				doc["family"] = map[string]any{"name": p.FamilyID, "level": 1}
+			}
+			doc["userType"] = "match_user"
+			var watcher *watchedOpponent
+			if watch := candidate.state.Watch; watch.Active && watch.Expired > now {
+				watcher = &watchedOpponent{AccountID: opponent.AccountID, UserID: opponent.UserID}
+			}
+			return doc, watcher, nil
+		}
+	}
+	index := int(seed % int64(len(s.content.Roster)))
+	return s.opponent(role, s.rosterProfile(index, s.content.Roster[index])), nil, nil
+}
+
+type localParticipant struct {
+	role  *roledata.Role
+	state state
+}
+
+func (s *Service) localParticipants(ctx context.Context, accountID string, userID int64) ([]localParticipant, error) {
+	roles, err := s.roles.LocalRoles(ctx, roledata.Identity{AccountID: accountID, UserID: userID})
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	participants := make([]localParticipant, 0, len(roles))
+	for _, role := range roles {
+		if role.String(stateKey) == "" {
+			continue
+		}
+		st, err := loadState(role)
+		if err != nil {
+			continue
+		}
+		st.roll(now)
+		participants = append(participants, localParticipant{role: role, state: st})
+	}
+	return participants, nil
 }
 
 func (s *Service) fightPoints(st *state, pass int64) int64 {
@@ -818,18 +876,24 @@ func (s *Service) Report(ctx context.Context, accountID string, userID int64, pa
 	defer s.writeMu.Unlock()
 
 	sig := fmt.Sprintf("%d|%d|%s", fid, id, result)
+	actor := roledata.Identity{AccountID: accountID, UserID: userID}
+	reportedAt := s.now()
 	out := map[string]any{}
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+	err := s.roles.InTransaction(ctx, []roledata.Identity{actor}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, actor)
+		if err != nil {
+			return err
+		}
 		st, err := loadState(role)
 		if err != nil {
 			return err
 		}
-		st.roll(s.now())
-		now := s.nowUnix()
+		st.roll(reportedAt)
+		now := reportedAt.Unix()
 
 		if st.LastReport != nil && st.LastReport.Sig == sig && now-st.LastReport.At <= maxReportReplay {
 			out = cloneMap(st.LastReport.Data)
-			return saveState(role, st)
+			return nil
 		}
 		if st.FightID != id || st.FID != fid {
 			return failf(codeBusiness, ErrInvalidRequest, "invalid param")
@@ -918,7 +982,19 @@ func (s *Service) Report(ctx context.Context, accountID string, userID int64, pa
 		st.FightID = 0
 		st.CardID = 0
 		st.LastReport = &reportRecord{Sig: sig, At: now, Data: cloneMap(out)}
-		return saveState(role, st)
+		var recipient roledata.Identity
+		if opponent := st.WatchedOpponent; opponent != nil && (result == "lose" || result == "run") {
+			recipient = roledata.Identity{AccountID: opponent.AccountID, UserID: opponent.UserID}
+		}
+		if err := feed.Record(ctx, tx.SQL, feed.Result{
+			Player: role.String("name"), Opponent: st.LastOpponent, Outcome: result, At: reportedAt, Recipient: recipient,
+		}); err != nil {
+			return err
+		}
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		return tx.Save(ctx, role)
 	})
 	if err != nil {
 		return nil, err
@@ -994,7 +1070,6 @@ func (s *Service) Watch(ctx context.Context, accountID string, userID int64) (ma
 		st.Watch.Start = now
 		st.Watch.Expired = now + s.content.WatchSeconds
 		st.Watch.Active = true
-		st.WatchCnt = s.onlineCount(st)
 		return map[string]any{
 			"current_time": now,
 			"expired_time": st.Watch.Expired,
@@ -1077,11 +1152,11 @@ func (s *Service) UseCard(ctx context.Context, accountID string, userID int64, p
 // 奖励
 // ---------------------------------------------------------------------------
 
-func (s *Service) currentRank(st *state, kind int64) int64 {
-	return rankOf(s.myRenqi(st, kind), s.entries(st, kind))
+func (s *Service) currentRank(st *state, userID int64, local []localParticipant) int64 {
+	return rankOf(st.WeekRenqi, s.ranking(st, userID, 2, local))
 }
 
-func (s *Service) lastPair(st *state) (renqi, rank int64) {
+func lastPair(st *state, currentRank int64) (renqi, rank int64) {
 	renqi = st.LastWeekRenqi
 	rank = st.LastWeekSort
 	if renqi <= 0 {
@@ -1089,10 +1164,7 @@ func (s *Service) lastPair(st *state) (renqi, rank int64) {
 		rank = st.LastSort
 	}
 	if rank <= 0 {
-		rank = s.currentRank(st, 2)
-	}
-	if rank < 1 {
-		rank = 1
+		rank = max(1, currentRank)
 	}
 	return renqi, rank
 }
@@ -1105,7 +1177,7 @@ func (s *Service) rewardString(group RewardGroup, tier RewardTier) string {
 			ids = append(ids, id)
 		}
 	}
-	sort.Strings(ids)
+	slices.Sort(ids)
 	for _, id := range ids {
 		name, color := itemName(id)
 		parts = append(parts, fmt.Sprintf("%s%sDWT:x%d", color, name, tier.Items[id]))
@@ -1128,13 +1200,17 @@ func danyaoOf(tier RewardTier) map[string]int64 {
 
 // RewardList 实现 GET /api/v5/get_fight_reward_list。
 func (s *Service) RewardList(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	local, err := s.localParticipants(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
 	out, err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (any, error) {
-		rank := s.currentRank(st, 2)
+		rank := s.currentRank(st, userID, local)
 		st.LastSort = rank
 		if st.Reward.IsGet {
 			return nil, failf(codeBusiness, ErrRewardClaimed, "本周奖励已经领取过了")
 		}
-		renqi, lastRank := s.lastPair(st)
+		renqi, lastRank := lastPair(st, rank)
 		group, tier, ok := s.content.rewardRule(renqi, lastRank)
 		if !ok {
 			return nil, failf(codeBusiness, ErrNoReward, "上轮人气未达到1200，无论剑奖励可领。")
@@ -1182,7 +1258,11 @@ func (s *Service) ClaimReward(ctx context.Context, accountID string, userID int6
 		}
 		return nil, failf(codeBusiness, ErrRewardClaimed, "你没有奖励可领或已经领取。")
 	}
-	renqi, lastRank := s.lastPair(&st)
+	local, err := s.localParticipants(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	renqi, lastRank := lastPair(&st, s.currentRank(&st, userID, local))
 	_, tier, ok := s.content.rewardRule(renqi, lastRank)
 	if !ok {
 		return nil, failf(codeBusiness, ErrNoReward, "你没有奖励可领或已经领取。")
@@ -1198,7 +1278,7 @@ func (s *Service) ClaimReward(ctx context.Context, accountID string, userID int6
 			ids = append(ids, id)
 		}
 	}
-	sort.Strings(ids)
+	slices.Sort(ids)
 	for _, id := range ids {
 		name, _ := itemName(id)
 		lines = append(lines, fmt.Sprintf("获取%s x%d", name, tier.Items[id]))

@@ -2,82 +2,191 @@ package miscextra
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"testing"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
 )
 
 func TestGetBoard(t *testing.T) {
+	t.Parallel()
 	env := newTestEnv(t)
+	peer := roledata.Identity{AccountID: "peer", UserID: 2}
+	seedBoardSave(env, peer, `[{"name":"peer","kongfu":"200.5","money":"2000","yueli":1},{"tail":true}]`)
 
 	data := dataOf(t, env.call("POST", "/api/v5/get_board/1", map[string]any{"page": 1}))
 	if intAt(t, data, "board_type") != 1 || intAt(t, data, "nums") != 10 {
 		t.Fatalf("board meta = %#v", data)
 	}
-	if intAt(t, data, "total_page") != 2 {
-		t.Fatalf("total_page = %v, want 2", data["total_page"])
+	rows := boardRows(t, data, 2)
+	if intAt(t, rows[0], "userid") != 2 || text(rows[0]["name"]) != "peer" || rows[0]["kongfu"] != 200.5 {
+		t.Fatalf("winner = %#v, want peer with kongfu 200.5", rows[0])
 	}
-	if intAt(t, data, "total_nums") < 13 {
-		t.Fatalf("total_nums = %v, want >= 13", data["total_nums"])
+	if intAt(t, rows[0], "sort") != 1 || text(rows[0]["grade"]) != "壹" || text(rows[0]["dsc"]) == "" {
+		t.Fatalf("winner rank fields = %#v", rows[0])
 	}
-	body := objectAt(t, data, "body")
-	list, ok := body["list"].([]any)
-	if !ok || len(list) != 10 {
-		t.Fatalf("body.list = %#v", body["list"])
-	}
-	mine := objectAt(t, body, "mine")
-	if text(mine["name"]) != "tester" {
-		t.Fatalf("mine.name = %v", mine["name"])
-	}
-	if number(mine["sort"]) != 13 {
-		t.Fatalf("mine.sort = %v, want 13 (self kongfu 100 below all seeds)", mine["sort"])
-	}
-	first := list[0].(map[string]any)
-	if number(first["sort"]) != 1 || text(first["grade"]) != "壹" {
-		t.Fatalf("first row = %#v", first)
-	}
-	if text(first["dsc"]) == "" || text(first["menpai"]) == "" {
-		t.Fatalf("first row missing dsc/menpai: %#v", first)
+	mine := objectAt(t, objectAt(t, data, "body"), "mine")
+	if text(mine["name"]) != "tester" || intAt(t, mine, "sort") != 2 {
+		t.Fatalf("mine = %#v, want tester in second place", mine)
 	}
 
-	// 第 2 页 = 剩余 3 行; 越界页被夹到末页。
-	page2 := dataOf(t, env.call("POST", "/api/v5/get_board/1", map[string]any{"page": 2}))
-	if got := len(objectAt(t, page2, "body")["list"].([]any)); got != 3 {
-		t.Fatalf("page 2 rows = %d, want 3", got)
-	}
-	clamped := dataOf(t, env.call("POST", "/api/v5/get_board/1", map[string]any{"page": 99}))
-	if intAt(t, clamped, "page") != 2 {
-		t.Fatalf("page = %v, want 2", clamped["page"])
+	peerData := dataOf(t, env.callAs(peer, "POST", "/api/v5/get_board/1", nil))
+	peerMine := objectAt(t, objectAt(t, peerData, "body"), "mine")
+	if text(peerMine["name"]) != "peer" || intAt(t, peerMine, "sort") != 1 {
+		t.Fatalf("peer mine = %#v, want peer in first place", peerMine)
 	}
 
-	// 5/8/9 面板不带 page: 一次给整表 (客户端本地翻页)。
-	full := dataOf(t, env.call("POST", "/api/v5/get_board/5", nil))
-	fullBody := objectAt(t, full, "body")
-	if got := len(fullBody["list"].([]any)); int64(got) != intAt(t, full, "total_nums") {
-		t.Fatalf("full board rows = %d, total = %v", got, full["total_nums"])
+	wealth := dataOf(t, env.call("POST", "/api/v5/get_board/2", nil))
+	if first := boardRows(t, wealth, 2)[0]; intAt(t, first, "money") != 2000 {
+		t.Fatalf("first wealth row = %#v, want peer's saved silver", first)
+	}
+	if _, err := env.module.Service().eco.GrantCurrencies(t.Context(), "acc", 1, []economy.CurrencyDelta{
+		{Currency: "money", Amount: 1500},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wealth = dataOf(t, env.call("POST", "/api/v5/get_board/2", nil))
+	if first := boardRows(t, wealth, 2)[0]; intAt(t, first, "money") != 2700 || text(first["name"]) != "tester" {
+		t.Fatalf("first wealth row = %#v, want tester's updated silver", first)
+	}
+	fame := dataOf(t, env.call("POST", "/api/v5/get_board/3", nil))
+	if first := boardRows(t, fame, 2)[0]; intAt(t, first, "yueli") != 3000 || text(first["name"]) != "tester" {
+		t.Fatalf("first fame row = %#v, want tester's current experience", first)
+	}
+	failOf(t, env.call("POST", "/api/v5/get_board/7", nil), codeBusiness, "排行榜不存在或已关闭")
+}
+
+func TestBoardSectAndTies(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	peer := roledata.Identity{AccountID: "peer", UserID: 2}
+	seedBoardSave(env, peer, `{"name":"peer","kongfu":100,"family":{"name":"shaolin"}}`)
+	seedBoardSave(env, roledata.Identity{AccountID: "other", UserID: 3}, `{"name":"other","kongfu":999,"family":{"name":"emei"}}`)
+	seedBoardSave(env, roledata.Identity{AccountID: "old", UserID: 4}, `{"name":"old","kongfu":200,"_miscextra":"{\"sect\":{\"familyId\":\"shaolin\"}}"}`)
+	seedBoardSave(env, roledata.Identity{AccountID: "unused", UserID: 5}, `{"name":"unused","kongfu":"NaN"}`)
+	seedBoardSave(env, roledata.Identity{AccountID: "broken", UserID: 6}, `{`)
+
+	noSect := dataOf(t, env.call("POST", "/api/v5/get_board/4", nil))
+	boardRows(t, noSect, 0)
+	if mine := objectAt(t, objectAt(t, noSect, "body"), "mine"); text(mine["sort"]) != "未入榜" {
+		t.Fatalf("mine without a sect = %#v", mine)
 	}
 
-	// 门派榜: 角色档 family.name 是唯一权威。
 	env.seedFamily("shaolin")
-	sect := dataOf(t, env.call("POST", "/api/v5/get_board/4", map[string]any{"page": 1}))
-	if text(sect["title"]) != "少林派" {
-		t.Fatalf("title = %v, want 少林派", sect["title"])
+	sect := dataOf(t, env.callAs(peer, "POST", "/api/v5/get_board/4", map[string]any{"page": 99}))
+	if text(sect["title"]) != "少林派" || intAt(t, sect, "page") != 1 {
+		t.Fatalf("sect metadata = %#v", sect)
 	}
-	rows := objectAt(t, sect, "body")["list"].([]any)
-	if len(rows) != 2 {
-		t.Fatalf("sect rows = %d, want 2 (seed + self)", len(rows))
-	}
-	for _, row := range rows {
-		if text(row.(map[string]any)["menpai"]) != "少林派" {
-			t.Fatalf("sect row menpai = %v", row.(map[string]any)["menpai"])
+	wantNames := []string{"old", "tester", "peer"}
+	for index, row := range boardRows(t, sect, 3) {
+		if text(row["name"]) != wantNames[index] || text(row["menpai"]) != "少林派" || intAt(t, row, "sort") != int64(index+1) {
+			t.Fatalf("sect row %d = %#v, want %s with its list position", index, row, wantNames[index])
 		}
 	}
-	mine = objectAt(t, objectAt(t, sect, "body"), "mine")
-	if number(mine["sort"]) != 2 {
-		t.Fatalf("sect mine.sort = %v, want 2", mine["sort"])
+	mine := objectAt(t, objectAt(t, sect, "body"), "mine")
+	if intAt(t, mine, "sort") != 2 || text(mine["grade"]) != "贰" {
+		t.Fatalf("tied mine = %#v, want shared rank 2", mine)
+	}
+	global := dataOf(t, env.call("POST", "/api/v5/get_board/1", nil))
+	if first := boardRows(t, global, 4)[0]; text(first["name"]) != "other" {
+		t.Fatalf("global winner = %#v, want other", first)
+	}
+}
+
+func TestBoardTieAcrossAccountIDs(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	env.seedDoc("money", int64(1<<53))
+	peer := roledata.Identity{AccountID: "peer", UserID: 1}
+	seedBoardSave(env, peer, `{"name":"peer","money":9007199254740993}`)
+	path := "/api/v5/get_board/2"
+	wealth := dataOf(t, env.callAs(peer, "POST", path, nil))
+	if first := boardRows(t, wealth, 2)[0]; text(first["name"]) != "peer" {
+		t.Fatalf("first = %#v, want peer with one more silver", first)
 	}
 
-	failOf(t, env.call("POST", "/api/v5/get_board/7", nil), codeBusiness, "排行榜不存在或已关闭")
+	env.seedDoc("money", int64(1<<53)+1)
+	wealth = dataOf(t, env.callAs(peer, "POST", path, nil))
+	rows := boardRows(t, wealth, 2)
+	if text(rows[0]["name"]) != "tester" || text(rows[1]["name"]) != "peer" {
+		t.Fatalf("tied rows = %#v, want tester then peer", rows)
+	}
+	mine := objectAt(t, objectAt(t, wealth, "body"), "mine")
+	if intAt(t, mine, "sort") != 1 || text(mine["name"]) != "peer" {
+		t.Fatalf("mine = %#v, want peer at shared rank 1", mine)
+	}
+}
+
+func TestBoardCollectionScores(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	for userID := range int64(11) {
+		id := roledata.Identity{AccountID: fmt.Sprintf("collection-%d", userID), UserID: userID + 2}
+		seedBoardSave(env, id, `{"name":"collector","book_point":2,"collectScore":3,"shenBingItemsNum":4}`)
+	}
+	seedBoardSave(env, roledata.Identity{AccountID: "legacy", UserID: 13},
+		`[{"name":"legacy","literaryBoxNum":"10","weaponScore":5,"armorScore":6,"shenBingItemsNum":9}]`)
+
+	for _, boardType := range []int{5, 8, 9} {
+		t.Run(fmt.Sprintf("board %d", boardType), func(t *testing.T) {
+			path := fmt.Sprintf("/api/v5/get_board/%d", boardType)
+			full := dataOf(t, env.call("POST", path, nil))
+			if first := boardRows(t, full, 12)[0]; text(first["name"]) != "legacy" {
+				t.Fatalf("first row = %#v, want legacy", first)
+			}
+			mine := objectAt(t, objectAt(t, full, "body"), "mine")
+			if text(mine["sort"]) != "未入榜" {
+				t.Fatalf("mine without saved score = %#v", mine)
+			}
+			page := dataOf(t, env.call("POST", path, map[string]any{"page": 99}))
+			if intAt(t, page, "page") != 2 || intAt(t, page, "total_page") != 2 || intAt(t, page, "total_nums") != 12 {
+				t.Fatalf("page metadata = %#v", page)
+			}
+			if first := boardRows(t, page, 2)[0]; intAt(t, first, "sort") != 11 || text(first["grade"]) != "11" {
+				t.Fatalf("second page starts at %#v, want rank 11", first)
+			}
+		})
+	}
+}
+
+func seedBoardSave(env *testEnv, id roledata.Identity, document string) {
+	env.t.Helper()
+	if err := env.saves.PutRoleSave(env.t.Context(), saves.RoleSave{
+		AccountID: id.AccountID,
+		UserID:    id.UserID,
+		SlotIndex: 1,
+		Document:  []byte(document),
+	}); err != nil {
+		env.t.Fatal(err)
+	}
+}
+
+func seedBoardPages(env *testEnv) {
+	env.seedFamily("shaolin")
+	for i := range int64(12) {
+		id := roledata.Identity{AccountID: fmt.Sprintf("ranked-%d", i), UserID: i + 2}
+		seedBoardSave(env, id, `{"name":"ranked","kongfu":200,"yueli":20,"money":30,"family":{"name":"shaolin"}}`)
+	}
+}
+
+func boardRows(t *testing.T, board map[string]any, count int) []map[string]any {
+	t.Helper()
+	list, ok := objectAt(t, board, "body")["list"].([]any)
+	if !ok || len(list) != count {
+		t.Fatalf("body.list = %#v, want %d rows", list, count)
+	}
+	rows := make([]map[string]any, 0, count)
+	for _, value := range list {
+		row, ok := value.(map[string]any)
+		if !ok {
+			t.Fatalf("board row = %#v, want an object", value)
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 func TestRankList4(t *testing.T) {
@@ -140,6 +249,7 @@ func TestRankTabs(t *testing.T) {
 	failOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 1, "row": 0, "total": 10}), codeParam, "参数错误")
 	failOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 1, "row": 10, "total": 0}), codeParam, "参数错误")
 
+	seedBoardPages(env)
 	boards := listOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 2, "row": 5, "total": 12}))
 	if len(boards) != 4 {
 		t.Fatalf("rank_list_3 boards = %d, want 4", len(boards))
@@ -157,9 +267,12 @@ func TestRankTabs(t *testing.T) {
 	if intAt(t, first, "page") != 2 {
 		t.Fatalf("first board page = %v", first["page"])
 	}
-	rows := objectAt(t, first, "body")["list"].([]any)
-	if len(rows) != 5 {
-		t.Fatalf("page 2 rows = %d, want 5", len(rows))
+	rows := boardRows(t, first, 5)
+	if intAt(t, rows[0], "userid") != 7 || intAt(t, rows[0], "sort") != 6 {
+		t.Fatalf("first row on page 2 = %#v, want userid 7 at position 6", rows[0])
+	}
+	if mine := objectAt(t, objectAt(t, first, "body"), "mine"); intAt(t, mine, "sort") != 13 {
+		t.Fatalf("mine = %#v, want full-list rank despite total limit", mine)
 	}
 	// 越界页夹到末页: 12 条里第 3 页只剩 2 条。
 	last := listOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{"page": 99, "row": 5, "total": 12}))
@@ -175,6 +288,14 @@ func TestRankTabs(t *testing.T) {
 	if intAt(t, second, "page") != 1 || intAt(t, second, "nums") != 10 {
 		t.Fatalf("second board paging = %#v", second)
 	}
+	wide := listOf(t, env.call("POST", "/api/v5/get_rank_list_3", map[string]any{
+		"page": 99, "row": int64(1 << 62), "total": math.MaxInt64,
+	}))
+	wideFirst := wide[0].(map[string]any)
+	if intAt(t, wideFirst, "page") != 1 || intAt(t, wideFirst, "total_page") != 1 {
+		t.Fatalf("large page size metadata = %#v, want one page", wideFirst)
+	}
+	boardRows(t, wideFirst, 13)
 }
 
 func TestUserDesignation(t *testing.T) {
@@ -207,10 +328,18 @@ func TestUserDesignation(t *testing.T) {
 	if intAt(t, exam, "guanzhi") != 3 || intAt(t, exam, "zhengji") != 250 {
 		t.Fatalf("exam after update = %#v", exam)
 	}
+
+	env.seedDoc("officialAchievement", "-10")
+	data = dataOf(t, env.call("POST", "/api/v5/get_user_designation", nil))
+	exam = objectAt(t, data, "exam")
+	if intAt(t, exam, "guanzhi") != 3 || intAt(t, exam, "zhengji") != -10 || text(exam["is_normal"]) != "N" {
+		t.Fatalf("exam with negative achievement = %#v", exam)
+	}
 }
 
 func TestMicroBoards(t *testing.T) {
 	env := newTestEnv(t)
+	seedBoardPages(env)
 
 	for _, method := range []string{"GET", "POST"} {
 		boards := listOf(t, env.call(method, "/api/v5/get_micro_all_board", map[string]any{"page": 1}))
@@ -233,8 +362,8 @@ func TestMicroBoards(t *testing.T) {
 		if intAt(t, single, "board_type") != 2 {
 			t.Fatalf("%s single board = %#v", method, single)
 		}
-		if got := len(objectAt(t, single, "body")["list"].([]any)); got != 10 {
-			t.Fatalf("%s single board rows = %d, want 10", method, got)
+		if first := boardRows(t, single, 10)[0]; text(first["name"]) != "tester" || intAt(t, first, "money") != 1200 {
+			t.Fatalf("%s wealth leader = %#v, want tester's saved silver", method, first)
 		}
 	}
 	failOf(t, env.call("GET", "/api/v5/get_micro_single_board/7", nil), codeBusiness, "排行榜不存在或已关闭")

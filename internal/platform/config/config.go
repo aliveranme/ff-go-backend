@@ -7,8 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -54,6 +58,7 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	DataDir         string
 	DBPath          string
+	SinglePlayer    bool
 	Protocol        ProtocolConfig
 }
 
@@ -93,12 +98,43 @@ func Load() (Config, error) {
 
 	cfg.DBPath = getString("FF_DB_PATH", filepath.Join(cfg.DataDir, defaultDBName))
 
+	local, err := strconv.ParseBool(getString("FF_SINGLE_PLAYER", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid FF_SINGLE_PLAYER: %w", err)
+	}
+	if local {
+		host, _, err := net.SplitHostPort(cfg.HTTPAddr)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: invalid FF_HTTP_ADDR: %w", err)
+		}
+		if !isLoopbackIP(host) {
+			return Config{}, errors.New("config: FF_SINGLE_PLAYER requires FF_HTTP_ADDR on loopback")
+		}
+	}
+	cfg.SinglePlayer = local
+
 	protocolCfg, err := loadProtocol(cfg.DataDir)
 	if err != nil {
 		return Config{}, err
 	}
+	if local && protocolCfg.Enabled {
+		backend, err := url.Parse(protocolCfg.BackendHost)
+		if err != nil || backend.Scheme != "http" || backend.User != nil ||
+			!isLoopbackIP(backend.Hostname()) || backend.RawQuery != "" || backend.Fragment != "" {
+			return Config{}, errors.New("config: FF_SINGLE_PLAYER requires FF_BACKEND_HOST over loopback HTTP")
+		}
+		socket, _, err := net.SplitHostPort(protocolCfg.SocketHost)
+		if err != nil || !isLoopbackIP(socket) {
+			return Config{}, errors.New("config: FF_SINGLE_PLAYER requires FF_SOCKET_HOST on loopback")
+		}
+	}
 	cfg.Protocol = protocolCfg
 	return cfg, nil
+}
+
+func isLoopbackIP(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
 }
 
 type protocolFile struct {

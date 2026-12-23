@@ -202,8 +202,10 @@ func (s *Service) userView(ctx context.Context, role *roledata.Role) map[string]
 	doc := role.Doc
 	name := strings.TrimSpace(role.String("name"))
 	if name == "" {
-		if stored, err := s.accounts.RoleName(ctx, role.UserID); err == nil {
-			name = stored
+		if owner, err := s.accounts.RoleAccount(ctx, role.UserID); err == nil && owner == role.AccountID {
+			if stored, err := s.accounts.RoleName(ctx, role.UserID); err == nil {
+				name = stored
+			}
 		}
 	}
 	view := map[string]any{

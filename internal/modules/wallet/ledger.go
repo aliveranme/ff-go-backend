@@ -241,18 +241,20 @@ func bucketFor(accountID, roleID, currency string) (bucket, error) {
 	return bucket{accountID: accountID, roleID: roleID}, nil
 }
 
-func (l *Ledger) apply(ctx context.Context, entry Entry, delta int64) (result Result, err error) {
-	if delta == 0 || entry.Amount <= 0 {
-		return Result{}, ErrInvalidAmount
-	}
-	if strings.TrimSpace(entry.IdempotencyKey) == "" {
-		return Result{}, fmt.Errorf("%w: empty idempotency key", ErrInvalidAmount)
-	}
-	b, err := bucketFor(entry.AccountID, entry.RoleID, entry.Currency)
+// CreditInTx adds currency as part of a caller-owned SQLite transaction.
+func (l *Ledger) CreditInTx(ctx context.Context, tx *sql.Tx, entry Entry) (Result, error) {
+	b, err := entryBucket(entry, entry.Amount)
 	if err != nil {
 		return Result{}, err
 	}
+	return l.applyInTx(ctx, tx, b, entry, entry.Amount)
+}
 
+func (l *Ledger) apply(ctx context.Context, entry Entry, delta int64) (result Result, err error) {
+	b, err := entryBucket(entry, delta)
+	if err != nil {
+		return Result{}, err
+	}
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Result{}, fmt.Errorf("wallet: beginning transaction: %w", err)
@@ -263,6 +265,27 @@ func (l *Ledger) apply(ctx context.Context, entry Entry, delta int64) (result Re
 		}
 	}()
 
+	result, err = l.applyInTx(ctx, tx, b, entry, delta)
+	if err != nil || result.Replayed {
+		return result, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Result{}, fmt.Errorf("wallet: committing: %w", err)
+	}
+	return result, nil
+}
+
+func entryBucket(entry Entry, delta int64) (bucket, error) {
+	if delta == 0 || entry.Amount <= 0 {
+		return bucket{}, ErrInvalidAmount
+	}
+	if strings.TrimSpace(entry.IdempotencyKey) == "" {
+		return bucket{}, fmt.Errorf("%w: empty idempotency key", ErrInvalidAmount)
+	}
+	return bucketFor(entry.AccountID, entry.RoleID, entry.Currency)
+}
+
+func (l *Ledger) applyInTx(ctx context.Context, tx *sql.Tx, b bucket, entry Entry, delta int64) (Result, error) {
 	existing, found, err := lookupTransaction(ctx, tx, entry.IdempotencyKey)
 	if err != nil {
 		return Result{}, err
@@ -321,10 +344,6 @@ func (l *Ledger) apply(ctx context.Context, entry Entry, delta int64) (result Re
 	); err != nil {
 		return Result{}, fmt.Errorf("wallet: recording transaction: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return Result{}, fmt.Errorf("wallet: committing: %w", err)
-	}
-
 	return Result{
 		AccountID: b.accountID,
 		RoleID:    b.roleID,

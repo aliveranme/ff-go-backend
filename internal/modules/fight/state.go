@@ -15,19 +15,18 @@ const (
 	stateVersion = int64(1)
 )
 
-// opponent 是一次匹配到的对手描述。官方把整份 userAttr 写进
-// fzjh:fight:user / fzjh:fight:cacheuser; 这里只保存生成对手所需的少量
-// 字段, 展示时再以玩家角色档为模板补齐, 避免角色档被整份对手数据撑大。
+// opponent keeps a public snapshot for a local role and generation fields for an AI opponent.
 type opponent struct {
-	FID    int64  `json:"fid,omitempty"`
-	UserID int64  `json:"userid"`
-	Name   string `json:"name"`
-	Sex    string `json:"sex"`
-	Looks  int64  `json:"looks"`
-	Lv     int64  `json:"lv"`
-	Family string `json:"family"`
-	Menpai string `json:"menpai"`
-	At     int64  `json:"at,omitempty"`
+	FID      int64          `json:"fid,omitempty"`
+	UserID   int64          `json:"userid"`
+	Name     string         `json:"name"`
+	Sex      string         `json:"sex"`
+	Looks    int64          `json:"looks"`
+	Lv       int64          `json:"lv"`
+	Family   string         `json:"family"`
+	Menpai   string         `json:"menpai"`
+	At       int64          `json:"at,omitempty"`
+	Snapshot map[string]any `json:"snapshot,omitempty"`
 }
 
 // pendingFight 等价于官方 fzjh:fight:<userid> 缓存, 用于重复

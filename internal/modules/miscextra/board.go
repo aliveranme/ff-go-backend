@@ -1,9 +1,11 @@
 package miscextra
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,11 +19,8 @@ type boardMeta struct {
 	Header []string
 }
 
-// boardMetaFor 返回官方 board_type 对应的榜配置; 不支持的 id 回 ok=false。
-//
-// 官方常量: 1 高手 / 2 门派 / 3 财富 / 4 阅历 / 5 藏书 / 8 武藏 / 9 神兵。
-// 客户端另外用 4 表示"我自己的门派榜", 与官方 RANK_TYPE_YUELI=4 冲突 ——
-// 本服按客户端 (fz_api/misc_extra.py) 的口径: 4 = 玩家自己的门派榜。
+// boardMetaFor 按客户端的 board_type 选择榜单。
+// 官方常量将 4 用于阅历榜，客户端用 3 请求名人堂、用 4 请求自己的门派榜。
 func boardMetaFor(boardType int64) (boardMeta, bool) {
 	switch boardType {
 	case 1:
@@ -42,25 +41,87 @@ func boardMetaFor(boardType int64) (boardMeta, bool) {
 	return boardMeta{}, false
 }
 
-// rankScore 是榜单排序键 (官方 MyBoard 逐榜取对应字段)。
-func rankScore(row map[string]any, boardType int64) float64 {
+type boardRole struct {
+	role     *roledata.Role
+	familyID string
+}
+
+type boardPool struct {
+	mine  boardRole
+	roles []boardRole
+}
+
+type boardPage struct {
+	number int64
+	size   int64
+	limit  int64
+	full   bool
+}
+
+type boardScore struct {
+	count    uint64
+	kongfu   float64
+	hasValue bool
+}
+
+func (s boardScore) compare(other boardScore) int {
+	return cmp.Or(cmp.Compare(s.count, other.count), cmp.Compare(s.kongfu, other.kongfu))
+}
+
+func (s boardScore) ratingValue() float64 {
+	return cmp.Or(float64(s.count), s.kongfu)
+}
+
+func scoreCount(role *roledata.Role, key string) boardScore {
+	value := strings.TrimSpace(role.String(key))
+	if count, err := strconv.ParseInt(value, 10, 64); err == nil && count >= 0 {
+		return boardScore{count: uint64(count), hasValue: true}
+	}
+	count, err := strconv.ParseFloat(value, 64)
+	if err == nil && count >= 0 && count < 0x1p63 && count == math.Trunc(count) {
+		return boardScore{count: uint64(count), hasValue: true}
+	}
+	return boardScore{}
+}
+
+func bookScore(role *roledata.Role) boardScore {
+	book := scoreCount(role, "book_point")
+	legacy := scoreCount(role, "literaryBoxNum")
+	if book.count == 0 && legacy.hasValue {
+		return legacy
+	}
+	return book
+}
+
+func rankScore(role *roledata.Role, boardType int64) boardScore {
 	switch boardType {
 	case 2:
-		return float(row["money"])
+		return scoreCount(role, "money")
 	case 3:
-		return float(row["yueli"])
+		return scoreCount(role, "yueli")
 	case 5:
-		return float(row["book_point"])
+		return bookScore(role)
 	case 8:
-		score := float(row["collectScore"])
-		if score == 0 {
-			score = float(row["weaponScore"]) + float(row["armorScore"])
+		collect := scoreCount(role, "collectScore")
+		if collect.count != 0 {
+			return collect
 		}
-		return score
+		weapon := scoreCount(role, "weaponScore")
+		armor := scoreCount(role, "armorScore")
+		return boardScore{
+			count:    weapon.count + armor.count,
+			hasValue: collect.hasValue || weapon.hasValue || armor.hasValue,
+		}
 	case 9:
-		return float(row["shenBingItemsNum"])
+		return scoreCount(role, "shenBingItemsNum")
+	default:
+		value := strings.TrimSpace(role.String("kongfu"))
+		kongfu, err := strconv.ParseFloat(value, 64)
+		if err == nil && kongfu >= 0 && !math.IsInf(kongfu, 0) {
+			return boardScore{kongfu: kongfu, hasValue: true}
+		}
+		return boardScore{}
 	}
-	return float(row["kongfu"])
 }
 
 // ratingTier 返回该榜使用的评价档位表。
@@ -100,97 +161,35 @@ func grade(rank int64) string {
 	return strconv.FormatInt(rank, 10)
 }
 
-// seedRowMap 把一条种子行转成客户端要的榜行。
-func seedRowMap(row seedRow) map[string]any {
-	return map[string]any{
-		"userid":           row.UserID,
-		"name":             row.Name,
-		"sex":              row.Sex,
-		"looks":            row.Looks,
-		"lv":               row.Lv,
-		"menpai":           row.Menpai,
-		"real_menpai":      row.RealMenpai,
-		"kongfu":           row.Kongfu,
-		"money":            row.Money,
-		"yueli":            row.Yueli,
-		"inheritCount":     row.InheritCount,
-		"book_point":       row.BookPoint,
-		"collectScore":     row.CollectScore,
-		"weaponScore":      row.WeaponScore,
-		"armorScore":       row.ArmorScore,
-		"shenBingItemsNum": row.ShenBingItems,
-		"title_id":         row.TitleID,
-		"title_type":       row.TitleType,
-		"head":             "",
-		"portrait":         "",
+func (s *Service) boardRow(entry boardRole) map[string]any {
+	role := entry.role
+	menpai := cmp.Or(s.content.familyName(entry.familyID), "江湖散人")
+	name := cmp.Or(strings.TrimSpace(role.String("name")), "无名侠客")
+	sex := role.String("sex")
+	if sex != "女" {
+		sex = "男"
 	}
-}
-
-// selfRow 按角色档生成"我"这一行 (与 biwu/social 同一份角色档)。
-func (s *Service) selfRow(role *roledata.Role, userID int64, st *state) map[string]any {
-	familyID := familyOf(role, st)
-	menpai := s.content.familyName(familyID)
-	if menpai == "" {
-		menpai = "江湖散人"
-	}
-	name := "无名侠客"
-	if role != nil {
-		if value := strings.TrimSpace(role.String("name")); value != "" {
-			name = value
-		}
-	}
-	sex := "男"
-	looks := int64(20)
-	lv := int64(1)
-	kongfu := float64(0)
-	money := int64(0)
-	yueli := int64(0)
-	inherit := int64(0)
-	book := int64(0)
-	collect := int64(0)
-	weapon := int64(0)
-	armor := int64(0)
-	shenbing := int64(0)
-	if role != nil {
-		if value, ok := role.Doc["sex"].(string); ok && (value == "男" || value == "女") {
-			sex = value
-		}
-		if value := number(role.Doc["looks"]); value > 0 {
-			looks = value
-		}
-		if value := number(role.Doc["lv"]); value > 0 {
-			lv = value
-		}
-		kongfu = float(role.Doc["kongfu"])
-		money = number(role.Doc["money"])
-		yueli = number(role.Doc["yueli"])
-		inherit = number(role.Doc["inheritCount"])
-		book = number(role.Doc["book_point"])
-		if book == 0 {
-			book = number(role.Doc["literaryBoxNum"])
-		}
-		collect = number(role.Doc["collectScore"])
-		weapon = number(role.Doc["weaponScore"])
-		armor = number(role.Doc["armorScore"])
-		shenbing = number(role.Doc["shenBingItemsNum"])
+	looks := role.Int("looks")
+	if looks <= 0 {
+		looks = 20
 	}
 	return map[string]any{
-		"userid":           userID,
+		"userid":           role.UserID,
 		"name":             name,
 		"sex":              sex,
 		"looks":            looks,
-		"lv":               lv,
+		"lv":               max(1, role.Int("lv")),
 		"menpai":           menpai,
 		"real_menpai":      menpai,
-		"kongfu":           kongfu,
-		"money":            money,
-		"yueli":            yueli,
-		"inheritCount":     inherit,
-		"book_point":       book,
-		"collectScore":     collect,
-		"weaponScore":      weapon,
-		"armorScore":       armor,
-		"shenBingItemsNum": shenbing,
+		"kongfu":           rankScore(role, 1).kongfu,
+		"money":            role.Currency("money"),
+		"yueli":            role.Int("yueli"),
+		"inheritCount":     role.Int("inheritCount"),
+		"book_point":       int64(bookScore(role).count),
+		"collectScore":     role.Int("collectScore"),
+		"weaponScore":      role.Int("weaponScore"),
+		"armorScore":       role.Int("armorScore"),
+		"shenBingItemsNum": role.Int("shenBingItemsNum"),
 		"title_id":         int64(160),
 		"title_type":       int64(2),
 		"head":             "",
@@ -198,115 +197,120 @@ func (s *Service) selfRow(role *roledata.Role, userID int64, st *state) map[stri
 	}
 }
 
-// boardObject 生成一张榜的完整应答体 (官方 data 的键)。
-func (s *Service) boardObject(role *roledata.Role, st *state, userID int64, boardType, page int64, full bool) (map[string]any, error) {
-	return s.boardObjectSized(role, st, userID, boardType, page, 10, 0, full)
+func (s *Service) loadBoardPool(ctx context.Context, accountID string, userID int64) (boardPool, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return boardPool{}, fmt.Errorf("miscextra: loading role for rankings: %w", err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return boardPool{}, err
+	}
+	peers, err := s.roles.LocalRoles(ctx, roledata.Identity{AccountID: accountID, UserID: userID})
+	if err != nil {
+		return boardPool{}, fmt.Errorf("miscextra: loading local rankings: %w", err)
+	}
+	pool := boardPool{
+		mine:  boardRole{role: role, familyID: familyOf(role, st)},
+		roles: make([]boardRole, 0, len(peers)+1),
+	}
+	if userID > 0 {
+		pool.roles = append(pool.roles, pool.mine)
+	}
+	seen := make(map[roledata.Identity]struct{}, len(peers))
+	for _, peer := range peers {
+		id := roledata.Identity{AccountID: peer.AccountID, UserID: peer.UserID}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		familyID := familyOf(peer, nil)
+		if familyID == "" {
+			// A missing or invalid sect fallback does not invalidate other scores.
+			if st, err := loadState(peer); err == nil {
+				familyID = familyOf(peer, st)
+			}
+		}
+		pool.roles = append(pool.roles, boardRole{role: peer, familyID: familyID})
+	}
+	return pool, nil
 }
 
-// boardObjectSized 是 boardObject 的可调分页版本; 复用同一份种子/角色行与
-// 评价表, 供 get_rank_list_3 与微服务榜接口使用。
-func (s *Service) boardObjectSized(role *roledata.Role, st *state, userID int64, boardType, page, perPage, limit int64, full bool) (map[string]any, error) {
+type rankedRole struct {
+	entry boardRole
+	score boardScore
+}
+
+func (s *Service) boardObject(pool boardPool, boardType int64, paging boardPage) (map[string]any, error) {
 	meta, ok := boardMetaFor(boardType)
 	if !ok {
 		return nil, fail(codeBusiness, "排行榜不存在或已关闭")
 	}
-	me := s.selfRow(role, userID, st)
-	familyName := ""
-	if boardType == 4 {
-		if name := s.content.familyName(familyOf(role, st)); name != "" {
-			familyName = name
-			meta.Title = name
-		}
+	familyID := pool.mine.familyID
+	familyName := s.content.familyName(familyID)
+	hasSect := familyName != "" && familyID != "youxia" && familyID != "seclusion"
+	if boardType == 4 && hasSect {
+		meta.Title = familyName
 	}
 
-	rows := make([]map[string]any, 0, len(s.content.seedRows)+1)
-	for _, seed := range s.content.seedRows {
-		rows = append(rows, seedRowMap(seed))
-	}
-	rows = append(rows, me)
-
-	if boardType == 4 && familyName != "" {
-		filtered := rows[:0]
-		for _, row := range rows {
-			if text(row["menpai"]) == familyName || text(row["real_menpai"]) == familyName {
-				filtered = append(filtered, row)
-			}
+	rows := make([]rankedRole, 0, len(pool.roles))
+	for _, entry := range pool.roles {
+		if boardType == 4 && (!hasSect || entry.familyID != familyID) {
+			continue
 		}
-		rows = filtered
-	}
-
-	sort.SliceStable(rows, func(i, j int) bool {
-		left, right := rankScore(rows[i], boardType), rankScore(rows[j], boardType)
-		if left != right {
-			return left > right
+		if score := rankScore(entry.role, boardType); score.hasValue {
+			rows = append(rows, rankedRole{entry: entry, score: score})
 		}
-		return number(rows[i]["userid"]) < number(rows[j]["userid"])
+	}
+	slices.SortFunc(rows, func(left, right rankedRole) int {
+		if order := right.score.compare(left.score); order != 0 {
+			return order
+		}
+		a, b := left.entry.role, right.entry.role
+		return cmp.Or(cmp.Compare(a.UserID, b.UserID), cmp.Compare(a.AccountID, b.AccountID))
 	})
-	if perPage <= 0 {
-		perPage = 10
+
+	tiers := s.ratingTier(boardType)
+	mine := s.boardRow(pool.mine)
+	mineScore := rankScore(pool.mine.role, boardType)
+	mine["dsc"] = ""
+	if mineScore.hasValue {
+		mine["dsc"] = pickRating(tiers, mineScore.ratingValue())
 	}
-	// 榜行在 limit 处截断, 但"我"的名次按完整榜计算 (官方 getMineRank 读
-	// 全量 Redis 名次, 不因客户端请求的 total 变小而改变)。
-	ranked := rows
-	if limit > 0 && int64(len(rows)) > limit {
-		rows = rows[:limit]
-	}
-	for index, row := range rows {
-		rank := int64(index + 1)
-		row["sort"] = rank
-		row["grade"] = grade(rank)
-		row["dsc"] = pickRating(s.ratingTier(boardType), rankScore(row, boardType))
+	mine["sort"], mine["grade"] = "未入榜", "未入榜"
+	canRankMine := mineScore.hasValue && pool.mine.role.UserID > 0
+	if canRankMine && (boardType != 4 || hasSect) {
+		// 我的名次按全榜中分数严格更高的人数计算。同分时列表仍有连续序号。
+		index := slices.IndexFunc(rows, func(row rankedRole) bool { return row.score.compare(mineScore) == 0 })
+		if index >= 0 {
+			rank := int64(index + 1)
+			mine["sort"], mine["grade"] = rank, grade(rank)
+		}
 	}
 
 	total := int64(len(rows))
+	if paging.limit > 0 {
+		total = min(total, paging.limit)
+	}
+	perPage := paging.size
 	totalPage := int64(1)
 	if total > 0 {
-		totalPage = (total + perPage - 1) / perPage
+		totalPage = (total-1)/perPage + 1
 	}
-	if page < 1 {
-		page = 1
+	page := min(max(paging.number, 1), totalPage)
+	start, end := int64(0), total
+	if !paging.full {
+		start = (page - 1) * perPage
+		end = start + min(perPage, total-start)
 	}
-	if page > totalPage {
-		page = totalPage
+	chunk := make([]map[string]any, 0, end-start)
+	for index, ranked := range rows[start:end] {
+		rank := start + int64(index) + 1
+		row := s.boardRow(ranked.entry)
+		row["sort"], row["grade"] = rank, grade(rank)
+		row["dsc"] = pickRating(tiers, ranked.score.ratingValue())
+		chunk = append(chunk, row)
 	}
-	start := (page - 1) * perPage
-	end := page * perPage
-	if end > total {
-		end = total
-	}
-	var chunk []map[string]any
-	if full {
-		chunk = rows
-	} else if start < total {
-		chunk = rows[start:end]
-	}
-	if chunk == nil {
-		chunk = []map[string]any{}
-	}
-
-	mine := make(map[string]any, len(me)+4)
-	for key, value := range me {
-		mine[key] = value
-	}
-	mine["dsc"] = pickRating(s.ratingTier(boardType), rankScore(me, boardType))
-	better := int64(0)
-	for _, row := range ranked {
-		if rankScore(row, boardType) > rankScore(me, boardType) {
-			better++
-		}
-	}
-	if boardType == 4 && familyName != "" && text(me["menpai"]) != familyName {
-		better = int64(len(ranked))
-	}
-	if len(ranked) > 0 && better < int64(len(ranked)) {
-		rank := better + 1
-		mine["sort"] = rank
-		mine["grade"] = grade(rank)
-	} else {
-		mine["sort"] = "未入榜"
-		mine["grade"] = "未入榜"
-	}
-
 	return map[string]any{
 		"title":      meta.Title,
 		"type":       meta.Type,
@@ -326,20 +330,12 @@ func (s *Service) boardObjectSized(role *roledata.Role, st *state, userID int64,
 // GetBoard 实现 POST /api/v5/get_board/{board_type}
 // (BoardController::getBoardByType → MyBoard::getBoardByType)。
 func (s *Service) GetBoard(ctx context.Context, accountID string, userID int64, boardType int64, page int64, hasPage bool) (map[string]any, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("miscextra: loading role for board: %w", err)
-	}
-	st, err := loadState(role)
+	pool, err := s.loadBoardPool(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
 	}
 	full := !hasPage && (boardType == 5 || boardType == 8 || boardType == 9)
-	data, err := s.boardObject(role, st, userID, boardType, page, full)
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
+	return s.boardObject(pool, boardType, boardPage{number: page, size: 10, full: full})
 }
 
 // RankList4 实现 POST /api/v5/get_rank_list_4 (BoardController::getAllBoard)。
@@ -391,23 +387,19 @@ func (s *Service) RankList3(ctx context.Context, accountID string, userID int64,
 // rankBoards 生成四页签榜单; page/row/total 只作用于总榜 (官方旧接口口径),
 // 其余三张榜固定第 1 页 10 条; pageAll 时四张榜都用 page (微服务总榜接口)。
 func (s *Service) rankBoards(ctx context.Context, accountID string, userID int64, page, row, total int64, pageAll bool) ([]any, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("miscextra: loading role for rank list: %w", err)
-	}
-	st, err := loadState(role)
+	pool, err := s.loadBoardPool(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
 	}
 	boards := make([]any, 0, 4)
 	for index, boardType := range []int64{1, 4, 2, 3} {
-		boardPage, perPage, limit := int64(1), int64(10), int64(0)
+		paging := boardPage{number: 1, size: 10}
 		if pageAll {
-			boardPage = page
+			paging.number = page
 		} else if index == 0 && row > 0 && total > 0 {
-			boardPage, perPage, limit = page, row, total
+			paging = boardPage{number: page, size: row, limit: total}
 		}
-		data, err := s.boardObjectSized(role, st, userID, boardType, boardPage, perPage, limit, false)
+		data, err := s.boardObject(pool, boardType, paging)
 		if err != nil {
 			return nil, err
 		}
@@ -424,15 +416,7 @@ func (s *Service) MicroAllBoards(ctx context.Context, accountID string, userID i
 
 // MicroSingleBoard 实现微服务单榜接口 getBoardByTypeFromMicroServer。
 func (s *Service) MicroSingleBoard(ctx context.Context, accountID string, userID int64, boardType, page int64) (map[string]any, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("miscextra: loading role for micro board: %w", err)
-	}
-	st, err := loadState(role)
-	if err != nil {
-		return nil, err
-	}
-	return s.boardObject(role, st, userID, boardType, page, false)
+	return s.GetBoard(ctx, accountID, userID, boardType, page, true)
 }
 
 // UserDesignation 实现 GET /api/v5/get_user_designation

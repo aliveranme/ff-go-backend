@@ -7,11 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/fight/feed"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 const (
-	stateKey     = "_biwu"
+	stateKey     = feed.BiwuStateKey
 	stateVersion = int64(1)
 )
 
@@ -23,6 +24,11 @@ type watchState struct {
 	Expired int64 `json:"expired"`
 	Active  bool  `json:"active"`
 	Seconds int64 `json:"seconds"`
+}
+
+type watchedOpponent struct {
+	AccountID string `json:"account_id"`
+	UserID    int64  `json:"user_id"`
 }
 
 // rewardState 是本周论剑奖励的领取状态。
@@ -73,15 +79,15 @@ type state struct {
 	CurWinPoints  int64 `json:"cur_win_points"`
 	CurLosePoints int64 `json:"cur_lose_points"`
 
-	Watch    watchState `json:"watch"`
-	WatchCnt int64      `json:"watch_cnt"`
-	MsgSeq   int64      `json:"msg_seq"`
+	Watch watchState `json:"watch"`
 
-	CardID       int64  `json:"card_id"`
-	CardUsed     int64  `json:"card_used"`
-	CardPass     int64  `json:"card_pass"`
-	JumpPending  bool   `json:"jump_pending"`
-	LastOpponent string `json:"last_opponent,omitempty"`
+	CardID          int64            `json:"card_id"`
+	CardUsed        int64            `json:"card_used"`
+	CardPass        int64            `json:"card_pass"`
+	JumpPending     bool             `json:"jump_pending"`
+	LastOpponent    string           `json:"last_opponent,omitempty"`
+	LocalOpponent   map[string]any   `json:"local_opponent,omitempty"`
+	WatchedOpponent *watchedOpponent `json:"watched_opponent,omitempty"`
 
 	Reward rewardState `json:"reward"`
 
@@ -211,6 +217,8 @@ func (st *state) roll(now time.Time) {
 		st.JumpPending = false
 		st.CardPass = 0
 		st.LastOpponent = ""
+		st.LocalOpponent = nil
+		st.WatchedOpponent = nil
 	}
 	week := gameWeek(now)
 	if st.Week != week {

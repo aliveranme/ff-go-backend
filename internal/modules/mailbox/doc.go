@@ -4,9 +4,10 @@
 //
 // Python 把邮件存在 `work/mailbox_state.json` —— 一个**角色级**状态文件
 // （`fz_api/scopes.py` 的 ROLE_FILES），并不在客户端角色存档里。这里照同样
-// 的归属建两张表：mailbox_state（next_id / currencyVersion）与
-// mailbox_messages（每封邮件一行）。好处是客户端上传存档不会把“读了/领了”
-// 覆盖回去；用 roledata 角色档存邮件反而会丢状态。
+// 的归属用 mailbox_state 记录 next_id 和 currencyVersion，每封邮件写入
+// mailbox_messages。客户端上传存档不会覆盖邮件的已读和已领状态。
+// 游戏通知先写入 mailbox_notices，再与邮件一同提交投递状态。打开邮箱时会重试
+// 收件人尚未投递的通知，每次最多 16 条。邮件删除或过期后，通知记录仍保留，防止重复投递。
 //
 // # 附件发放
 //

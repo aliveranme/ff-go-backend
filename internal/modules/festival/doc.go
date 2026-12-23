@@ -12,7 +12,6 @@
 //     wumen / mibao / nian / smithy / ybconsume / caishenbang), 商品目录来自
 //     activity/shoplist.lua + store/shoplist.lua 的裁剪快照, 客户端 Lua 表
 //     (goodluck / dragonBoat / weekactivity / specialChenHao) 一并内嵌。
-//     运行时不访问 main-reverse。
 //   - dataVer 由注入的 *dataver.Counter 递增, 与客户端 ServerActionSystem 的
 //     会话内版本号语义一致。
 //

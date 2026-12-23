@@ -3,16 +3,18 @@ package savetransfer
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,9 +25,18 @@ var (
 	sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-const archiveReadme = "放置江湖 · SQLite 存档备份（fzjh-save-export v2）\n\n" +
-	"包含：账号存档位清单 + 每个角色的完整角色档（各模块 state 位于角色档命名空间键内）。\n" +
-	"manifest.json 记录每个文件的 sha256；导入前会全量校验并自动留一份 preimport 备份。\n"
+const archiveReadme = "FF Go local save backup (ff-go-save v3)\n\n" +
+	"Includes role saves and slots, role profiles, wallet balances, and mailboxes.\n" +
+	"To restore on another installation, upload this ZIP to /api/v5/save_import_archive\n" +
+	"with the target local account's uuid header. See manifest.json for member checksums.\n"
+
+func isPortable(manifest Manifest) bool {
+	return manifest.Format == formatName && manifest.Version == formatVersion
+}
+
+func isSupported(manifest Manifest) bool {
+	return isPortable(manifest) || (manifest.Format == legacyFormat && manifest.Version == legacyVersion)
+}
 
 // encodeArchive 把账号快照写成 zip：account/account.json + roles/<roleId>/save.json，
 // 最后写 manifest.json。返回的字节与 manifest 一一对应（sha256/大小按实际写入的流计算）。
@@ -34,14 +45,14 @@ func encodeArchive(snapshot accountSnapshot) ([]byte, Manifest, error) {
 		return nil, Manifest{}, err
 	}
 
-	roles := append([]roleSnapshot(nil), snapshot.Roles...)
-	sort.Slice(roles, func(i, j int) bool { return roles[i].SlotIndex < roles[j].SlotIndex })
+	roles := slices.Clone(snapshot.Roles)
+	slices.SortFunc(roles, func(a, b roleSnapshot) int { return cmp.Compare(a.SlotIndex, b.SlotIndex) })
 
 	account := accountDocument{
 		Format:    accountFormat,
 		AccountID: snapshot.AccountID,
 		Active:    snapshot.Active,
-		Slots:     make([]accountSlot, 0, len(roles)),
+		Slots:     make([]accountSlot, 0, len(roles)+len(snapshot.EmptySlots)),
 	}
 	for _, role := range roles {
 		account.Slots = append(account.Slots, accountSlot{
@@ -55,6 +66,10 @@ func encodeArchive(snapshot accountSnapshot) ([]byte, Manifest, error) {
 			account.DisplayUserID = role.UserID
 		}
 	}
+	for _, slot := range snapshot.EmptySlots {
+		account.Slots = append(account.Slots, accountSlot{Index: slot, Active: slot == account.Active})
+	}
+	slices.SortFunc(account.Slots, func(a, b accountSlot) int { return cmp.Compare(a.Index, b.Index) })
 	accountBytes, err := json.MarshalIndent(account, "", "  ")
 	if err != nil {
 		return nil, Manifest{}, fmt.Errorf("%w: encoding account document: %v", ErrManifest, err)
@@ -67,11 +82,24 @@ func encodeArchive(snapshot accountSnapshot) ([]byte, Manifest, error) {
 	entries := make([]entry, 0, len(roles)+1)
 	entries = append(entries, entry{path: accountArc, data: accountBytes})
 	for _, role := range roles {
+		document, err := portableRoleDocument(role.Document, nil, 0)
+		if err != nil {
+			return nil, Manifest{}, fmt.Errorf("%w: filtering role document: %w", ErrState, err)
+		}
 		entries = append(entries, entry{
 			path: "roles/" + role.RoleID + "/save.json",
-			data: role.Document,
+			data: document,
 		})
 	}
+
+	if snapshot.Progress == nil {
+		return nil, Manifest{}, fmt.Errorf("%w: missing portable progress", ErrState)
+	}
+	progressBytes, err := jsonv2.Marshal(snapshot.Progress)
+	if err != nil {
+		return nil, Manifest{}, fmt.Errorf("%w: encoding portable progress: %w", ErrManifest, err)
+	}
+	entries = append(entries, entry{path: progressArc, data: progressBytes})
 
 	manifest := Manifest{
 		Format:    formatName,
@@ -92,6 +120,9 @@ func encodeArchive(snapshot accountSnapshot) ([]byte, Manifest, error) {
 		})
 	}
 	for _, item := range entries {
+		if int64(len(item.data)) > maxFileBytes {
+			return nil, Manifest{}, fmt.Errorf("%w: %s is %d bytes", ErrLimit, item.path, len(item.data))
+		}
 		total += int64(len(item.data))
 		if total > maxTotalBytes {
 			return nil, Manifest{}, fmt.Errorf("%w: snapshot is %d bytes", ErrLimit, total)
@@ -159,6 +190,7 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 	}
 
 	entries := make(map[string]*zip.File, len(reader.File))
+	entryNames := make(map[string]struct{}, len(reader.File))
 	var manifestFile *zip.File
 	dataFiles := 0
 	var declaredTotal int64
@@ -172,17 +204,27 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 		if err := validateArchivePath(check); err != nil {
 			return nil, err
 		}
+		if _, exists := entryNames[check]; exists {
+			return nil, fmt.Errorf("%w: %s", ErrDuplicate, check)
+		}
+		entryNames[check] = struct{}{}
 		if isDir {
+			if file.UncompressedSize64 != 0 {
+				return nil, fmt.Errorf("%w: directory %s contains data", ErrManifest, name)
+			}
 			continue
 		}
-		if _, exists := entries[name]; exists {
-			return nil, fmt.Errorf("%w: %s", ErrDuplicate, name)
+		if !file.Mode().IsRegular() {
+			return nil, fmt.Errorf("%w: non-regular entry %s", ErrManifest, name)
 		}
 		entries[name] = file
 		switch name {
 		case manifestPath:
 			manifestFile = file
 		case readmePath:
+			if _, err := readZipEntry(file, maxManifestBytes); err != nil {
+				return nil, err
+			}
 		default:
 			dataFiles++
 			if dataFiles > maxFiles {
@@ -214,18 +256,23 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 	if err := requireEOF(decoder); err != nil {
 		return nil, fmt.Errorf("%w: trailing manifest data", ErrManifest)
 	}
-	if manifest.Format != formatName {
-		return nil, fmt.Errorf("%w: format %q", ErrManifest, manifest.Format)
+	if !isSupported(manifest) {
+		return nil, fmt.Errorf("%w: format %q version %d", ErrManifest, manifest.Format, manifest.Version)
 	}
-	if manifest.Version != formatVersion {
-		return nil, fmt.Errorf("%w: version %d (want %d)", ErrManifest, manifest.Version, formatVersion)
+	if isPortable(manifest) {
+		manifest = Manifest{}
+		if err := jsonv2.Unmarshal(manifestBytes, &manifest, jsonv2.RejectUnknownMembers(true)); err != nil {
+			return nil, fmt.Errorf("%w: invalid portable manifest: %w", ErrManifest, err)
+		}
+		if manifest.Roles == nil || manifest.Files == nil {
+			return nil, fmt.Errorf("%w: missing manifest collections", ErrManifest)
+		}
 	}
 	createdAt, err := time.Parse(time.RFC3339, strings.TrimSpace(manifest.CreatedAt))
 	if err != nil {
 		return nil, fmt.Errorf("%w: createdAt %q", ErrManifest, manifest.CreatedAt)
 	}
-	if manifest.AccountID == "" || manifest.AccountID != accountID {
-		// 显式拒绝跨账号导入：备份 manifest 的 accountId 必须等于认证账号。
+	if strings.TrimSpace(manifest.AccountID) == "" || (accountID != "" && manifest.AccountID != accountID) {
 		return nil, fmt.Errorf("%w: manifest account %q", ErrAccountMismatch, manifest.AccountID)
 	}
 	if len(manifest.Roles) > maxRoles {
@@ -264,6 +311,9 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 
 	expected := make(map[string]struct{}, len(roles)+1)
 	expected[accountArc] = struct{}{}
+	if isPortable(manifest) {
+		expected[progressArc] = struct{}{}
+	}
 	for roleID := range roles {
 		expected["roles/"+roleID+"/save.json"] = struct{}{}
 	}
@@ -328,10 +378,18 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 	if err != nil {
 		return nil, err
 	}
-	if len(account.Slots) != len(roles) {
-		return nil, fmt.Errorf("%w: account slots %d (manifest roles %d)", ErrManifest, len(account.Slots), len(roles))
-	}
+	occupied := 0
 	for _, slot := range account.Slots {
+		if isPortable(manifest) {
+			active := slot.Index == account.Active
+			if slot.Active != active || (active && account.DisplayUserID != slot.UserID) {
+				return nil, fmt.Errorf("%w: slot %d active flag/userid mismatch", ErrManifest, slot.Index)
+			}
+			if slot.RoleID == "" {
+				continue
+			}
+		}
+		occupied++
 		role, ok := roles[slot.RoleID]
 		if !ok {
 			return nil, fmt.Errorf("%w: account slot role %q not in manifest", ErrManifest, slot.RoleID)
@@ -339,15 +397,26 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 		if role.SlotIndex != slot.Index || role.UserID != slot.UserID {
 			return nil, fmt.Errorf("%w: role %s slot/userid mismatch", ErrManifest, slot.RoleID)
 		}
+		if isPortable(manifest) && role.Active != slot.Active {
+			return nil, fmt.Errorf("%w: manifest role %s active flag mismatch", ErrManifest, slot.RoleID)
+		}
+	}
+	if occupied != len(roles) {
+		return nil, fmt.Errorf("%w: %d occupied slots for %d manifest roles", ErrManifest, occupied, len(roles))
 	}
 
 	snapshot := accountSnapshot{
-		AccountID: accountID,
-		Active:    account.Active,
-		CreatedAt: createdAt,
-		Roles:     make([]roleSnapshot, 0, len(roles)),
+		AccountID:  manifest.AccountID,
+		Active:     account.Active,
+		CreatedAt:  createdAt,
+		Roles:      make([]roleSnapshot, 0, len(roles)),
+		EmptySlots: make([]int, 0, len(account.Slots)-occupied),
 	}
 	for _, slot := range account.Slots {
+		if slot.RoleID == "" {
+			snapshot.EmptySlots = append(snapshot.EmptySlots, slot.Index)
+			continue
+		}
 		arc := "roles/" + slot.RoleID + "/save.json"
 		document := blobs[arc]
 		if _, err := validateRoleDocument(document, slot.UserID); err != nil {
@@ -357,18 +426,20 @@ func parseArchive(data []byte, accountID string, requireRoles bool) (*parsedArch
 			RoleID:    slot.RoleID,
 			UserID:    slot.UserID,
 			SlotIndex: slot.Index,
-			Active:    slot.Index == account.Active,
 			Document:  document,
 		})
 	}
-	sort.Slice(snapshot.Roles, func(i, j int) bool {
-		return snapshot.Roles[i].SlotIndex < snapshot.Roles[j].SlotIndex
-	})
-	if len(snapshot.Roles) > 0 && account.Active == 0 {
-		snapshot.Active = snapshot.Roles[0].SlotIndex
-		snapshot.Roles[0].Active = true
+	slices.SortFunc(snapshot.Roles, func(a, b roleSnapshot) int { return cmp.Compare(a.SlotIndex, b.SlotIndex) })
+	if isPortable(manifest) {
+		snapshot.Progress = new(accountProgress)
+		if err := jsonv2.Unmarshal(blobs[progressArc], snapshot.Progress, jsonv2.RejectUnknownMembers(true)); err != nil {
+			return nil, fmt.Errorf("%w: invalid portable progress: %w", ErrManifest, err)
+		}
 	}
-	return &parsedArchive{Manifest: manifest, Account: account, Snapshot: snapshot}, nil
+	if err := validateSnapshot(snapshot); err != nil {
+		return nil, err
+	}
+	return &parsedArchive{Manifest: manifest, Snapshot: snapshot}, nil
 }
 
 // parseAccountDocument 解析并校验 account/account.json，同时把它与 manifest 的角色清单对齐。
@@ -381,7 +452,16 @@ func parseAccountDocument(raw []byte, manifest Manifest) (accountDocument, error
 	if err := requireEOF(decoder); err != nil {
 		return accountDocument{}, fmt.Errorf("%w: trailing account data", ErrManifest)
 	}
-	if account.Format != "" && account.Format != accountFormat {
+	if isPortable(manifest) {
+		account = accountDocument{}
+		if err := jsonv2.Unmarshal(raw, &account, jsonv2.RejectUnknownMembers(true)); err != nil {
+			return accountDocument{}, fmt.Errorf("%w: invalid portable slot document: %w", ErrManifest, err)
+		}
+		missingActive := len(account.Slots) > 0 && account.Active == 0
+		if account.Format != accountFormat || account.Slots == nil || missingActive {
+			return accountDocument{}, fmt.Errorf("%w: missing portable slot metadata", ErrManifest)
+		}
+	} else if account.Format != "" && account.Format != legacyAccount {
 		return accountDocument{}, fmt.Errorf("%w: account format %q", ErrManifest, account.Format)
 	}
 	if account.AccountID != manifest.AccountID {
@@ -397,22 +477,25 @@ func parseAccountDocument(raw []byte, manifest Manifest) (accountDocument, error
 		if slot.DisplayUserID == 0 {
 			slot.DisplayUserID = slot.UserID
 		}
-		if slot.UserID <= 0 || slot.DisplayUserID != slot.UserID {
-			return accountDocument{}, fmt.Errorf("%w: slot %d userid %d/%d", ErrManifest, slot.Index, slot.UserID, slot.DisplayUserID)
-		}
 		if slot.Index < 1 || slot.Index > maxRoles {
 			return accountDocument{}, fmt.Errorf("%w: slot index %d", ErrManifest, slot.Index)
-		}
-		if !roleIDPattern.MatchString(slot.RoleID) {
-			return accountDocument{}, fmt.Errorf("%w: slot %d role id %q", ErrManifest, slot.Index, slot.RoleID)
 		}
 		if _, dup := indexes[slot.Index]; dup {
 			return accountDocument{}, fmt.Errorf("%w: slot index %d", ErrDuplicate, slot.Index)
 		}
+		indexes[slot.Index] = struct{}{}
+		if isPortable(manifest) && slot.RoleID == "" && slot.UserID == 0 && slot.DisplayUserID == 0 {
+			continue
+		}
+		if slot.UserID <= 0 || slot.DisplayUserID != slot.UserID {
+			return accountDocument{}, fmt.Errorf("%w: slot %d userid %d/%d", ErrManifest, slot.Index, slot.UserID, slot.DisplayUserID)
+		}
+		if !roleIDPattern.MatchString(slot.RoleID) {
+			return accountDocument{}, fmt.Errorf("%w: slot %d role id %q", ErrManifest, slot.Index, slot.RoleID)
+		}
 		if _, dup := roleIDs[slot.RoleID]; dup {
 			return accountDocument{}, fmt.Errorf("%w: role %s", ErrDuplicate, slot.RoleID)
 		}
-		indexes[slot.Index] = struct{}{}
 		roleIDs[slot.RoleID] = struct{}{}
 	}
 	// active 必须指向真实存在的存档位；0 时接受第一个带 active 标记的位（旧备份），
@@ -506,12 +589,22 @@ func validateSnapshot(snapshot accountSnapshot) error {
 	if strings.TrimSpace(snapshot.AccountID) == "" {
 		return fmt.Errorf("%w: empty account id", ErrState)
 	}
-	if len(snapshot.Roles) > maxRoles {
-		return fmt.Errorf("%w: %d roles", ErrLimit, len(snapshot.Roles))
+	slotCount := len(snapshot.Roles) + len(snapshot.EmptySlots)
+	if slotCount > maxRoles {
+		return fmt.Errorf("%w: %d slots", ErrLimit, slotCount)
 	}
 	roleIDs := make(map[string]struct{}, len(snapshot.Roles))
+	userIDs := make(map[int64]struct{}, len(snapshot.Roles))
 	slots := make(map[int]struct{}, len(snapshot.Roles))
-	hasActive := false
+	for _, slot := range snapshot.EmptySlots {
+		if slot < 1 || slot > maxRoles {
+			return fmt.Errorf("%w: invalid empty slot %d", ErrManifest, slot)
+		}
+		if _, dup := slots[slot]; dup {
+			return fmt.Errorf("%w: slot %d", ErrDuplicate, slot)
+		}
+		slots[slot] = struct{}{}
+	}
 	total := int64(0)
 	for _, role := range snapshot.Roles {
 		if !roleIDPattern.MatchString(role.RoleID) {
@@ -529,21 +622,32 @@ func validateSnapshot(snapshot accountSnapshot) error {
 		if _, dup := slots[role.SlotIndex]; dup {
 			return fmt.Errorf("%w: slot %d", ErrDuplicate, role.SlotIndex)
 		}
+		if _, dup := userIDs[role.UserID]; dup {
+			return fmt.Errorf("%w: userid %d", ErrDuplicate, role.UserID)
+		}
 		roleIDs[role.RoleID] = struct{}{}
+		userIDs[role.UserID] = struct{}{}
 		slots[role.SlotIndex] = struct{}{}
-		if role.SlotIndex == snapshot.Active {
-			hasActive = true
+		if int64(len(role.Document)) > maxFileBytes {
+			return fmt.Errorf("%w: role %s is %d bytes", ErrLimit, role.RoleID, len(role.Document))
 		}
 		if _, err := validateRoleDocument(role.Document, role.UserID); err != nil {
 			return err
+		}
+		if snapshot.Progress != nil && !validJSONDocument(role.Document) {
+			return fmt.Errorf("%w: invalid portable role document", ErrManifest)
 		}
 		total += int64(len(role.Document))
 		if total > maxTotalBytes {
 			return fmt.Errorf("%w: snapshot is %d bytes", ErrLimit, total)
 		}
 	}
-	if len(snapshot.Roles) > 0 && !hasActive {
+	_, hasActive := slots[snapshot.Active]
+	if !hasActive && (slotCount > 0 || snapshot.Active != 0) {
 		return fmt.Errorf("%w: active slot %d not present", ErrState, snapshot.Active)
+	}
+	if snapshot.Progress != nil {
+		return validateProgress(snapshot)
 	}
 	return nil
 }
@@ -568,7 +672,7 @@ func validateArchivePath(name string) error {
 	if path.Clean(name) != name {
 		return fmt.Errorf("%w: %q", ErrTraversal, name)
 	}
-	for _, part := range strings.Split(name, "/") {
+	for part := range strings.SplitSeq(name, "/") {
 		if part == "" || part == "." || part == ".." {
 			return fmt.Errorf("%w: %q", ErrTraversal, name)
 		}
@@ -578,8 +682,9 @@ func validateArchivePath(name string) error {
 
 // readZipEntry 在 limit 字节处硬截断，防止压缩炸弹在 manifest 或单文件上打爆内存。
 func readZipEntry(file *zip.File, limit int64) ([]byte, error) {
-	if limit < 0 {
-		limit = 0
+	limit = max(0, limit)
+	if file.UncompressedSize64 > uint64(limit) {
+		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrLimit, file.Name, limit)
 	}
 	reader, err := file.Open()
 	if err != nil {

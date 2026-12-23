@@ -44,6 +44,7 @@ type Module struct {
 	// realNameRequired controls the login idauth gate. Local/offline defaults
 	// false; a cloud deployment can enable it without changing the contract.
 	realNameRequired bool
+	localInfoURL     string
 }
 
 // payTestKeyEnv 是本地支付联调键的配置入口。
@@ -76,6 +77,14 @@ func WithServices(roles *roledata.Service, eco *economy.Service, versions *datav
 func WithRealNameRequired(required bool) Option {
 	return func(m *Module) {
 		m.realNameRequired = required
+	}
+}
+
+// WithLocalFeatures disables channel features that need external services.
+func WithLocalFeatures(infoURL string) Option {
+	return func(m *Module) {
+		m.localInfoURL = infoURL
+		m.realNameRequired = false
 	}
 }
 

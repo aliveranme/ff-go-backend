@@ -1,11 +1,9 @@
 package savetransfer
 
 import (
-	"archive/zip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -178,6 +176,10 @@ func (s *Service) readBackup(accountID, name string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	return readBackupFile(target, name)
+}
+
+func readBackupFile(target, name string) ([]byte, string, error) {
 	info, err := os.Lstat(target)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -235,14 +237,19 @@ func (s *Service) listBackups(accountID string) ([]BackupInfo, error) {
 			Auto:  strings.HasPrefix(name, preimportPrefix),
 			Valid: true,
 		}
-		digest, manifest, scanErr := scanBackup(filepath.Join(dir, name), accountID)
+		data, digest, scanErr := readBackupFile(filepath.Join(dir, name), name)
 		row.SHA256 = digest
+		var parsed *parsedArchive
+		if scanErr == nil {
+			parsed, scanErr = parseArchive(data, accountID, !row.Auto)
+		}
 		if scanErr != nil {
 			row.Valid = false
 			row.Error = "备份文件损坏或不属于当前账号"
 			out = append(out, row)
 			continue
 		}
+		manifest := parsed.Manifest
 		row.CreatedAt = manifest.CreatedAt
 		row.AccountID = manifest.AccountID
 		row.Roles = manifest.Roles
@@ -261,57 +268,6 @@ func (s *Service) listBackups(accountID string) ([]BackupInfo, error) {
 		return out[i].Name > out[j].Name
 	})
 	return out, nil
-}
-
-// scanBackup 读取 zip 内的 manifest.json 并核对归属；返回整个 zip 的 sha256。
-func scanBackup(filename, accountID string) (string, Manifest, error) {
-	reader, err := zip.OpenReader(filename)
-	if err != nil {
-		return "", Manifest{}, err
-	}
-	var manifestBytes []byte
-	seenManifest := false
-	for _, file := range reader.File {
-		if file.Name != manifestPath {
-			continue
-		}
-		if seenManifest {
-			_ = reader.Close()
-			return "", Manifest{}, ErrDuplicate
-		}
-		seenManifest = true
-		manifestBytes, err = readZipEntry(file, maxManifestBytes)
-		if err != nil {
-			_ = reader.Close()
-			return "", Manifest{}, err
-		}
-	}
-	if err := reader.Close(); err != nil {
-		return "", Manifest{}, err
-	}
-	if !seenManifest {
-		return "", Manifest{}, ErrManifest
-	}
-	var manifest Manifest
-	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
-		return "", Manifest{}, err
-	}
-	if manifest.Format != formatName || manifest.Version != formatVersion {
-		return "", Manifest{}, ErrManifest
-	}
-	if manifest.AccountID != accountID {
-		return "", Manifest{}, ErrAccountMismatch
-	}
-	file, err := os.Open(filename)
-	if err != nil {
-		return "", Manifest{}, err
-	}
-	defer func() { _ = file.Close() }()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return "", Manifest{}, err
-	}
-	return hex.EncodeToString(hash.Sum(nil)), manifest, nil
 }
 
 // deleteBackup 只删除当前账号目录下的一个普通文件；可选 sha256 防止删到
@@ -363,8 +319,12 @@ func fileSHA256(filename string) (string, error) {
 	}
 	defer func() { _ = file.Close() }()
 	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
+	size, err := io.Copy(hash, io.LimitReader(file, maxArchiveBytes+1))
+	if err != nil {
 		return "", fmt.Errorf("savetransfer: hashing backup: %w", err)
+	}
+	if size > maxArchiveBytes {
+		return "", ErrLimit
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }

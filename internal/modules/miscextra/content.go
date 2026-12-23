@@ -22,10 +22,7 @@ var assetsFS embed.FS
 //	assets/recharge.json        res/activity/DailyPay{Config,Gift,Goods}.json["Sheet1"]
 //	assets/challenge_tasks.json res/activity/challengetask{HD,PZ,TJ}.json["Sheet1"]
 //	assets/goods_map.json       client_fz/res/script/store/shoplist.lua (goods key → itemId)
-//	assets/boards.json          RankingUI:getTestData 的示例结构 + skill/kongfuDesc.lua 评价表
-//
-// boards.json 的 seedRows 是**稳定种子** (不是从真实用户表读): 官方排行榜在服务端
-// Redis/DB, 本仓库没有那套 admin 表; 角色自己的那一行始终按角色档实时计算。
+//	assets/boards.json          skill/kongfuDesc.lua 等排行榜评价表
 
 // family 是门派表的一行。
 type family struct {
@@ -114,29 +111,6 @@ type goodsRef struct {
 	Name   string `json:"name"`
 }
 
-// seedRow 是排行榜的一条稳定种子行。
-type seedRow struct {
-	UserID        int64   `json:"userid"`
-	Name          string  `json:"name"`
-	Sex           string  `json:"sex"`
-	Looks         int64   `json:"looks"`
-	Lv            int64   `json:"lv"`
-	FamilyID      string  `json:"familyId"`
-	Menpai        string  `json:"menpai"`
-	RealMenpai    string  `json:"real_menpai"`
-	Kongfu        float64 `json:"kongfu"`
-	Money         int64   `json:"money"`
-	Yueli         int64   `json:"yueli"`
-	InheritCount  int64   `json:"inheritCount"`
-	BookPoint     int64   `json:"book_point"`
-	CollectScore  int64   `json:"collectScore"`
-	WeaponScore   int64   `json:"weaponScore"`
-	ArmorScore    int64   `json:"armorScore"`
-	ShenBingItems int64   `json:"shenBingItemsNum"`
-	TitleID       int64   `json:"title_id"`
-	TitleType     int64   `json:"title_type"`
-}
-
 // descTier 是排行榜评价的一档: 达到 Score 即显示 Text (取最高档)。
 type descTier struct {
 	Score int64  `json:"score"`
@@ -162,7 +136,6 @@ type Content struct {
 	tasks          map[int64]*challengeTask
 	conditions     map[int64]*challengeCondition
 	goods          map[string]*goodsRef
-	seedRows       []seedRow
 	kongfuDesc     []descTier
 	moneyDesc      []descTier
 	yueliDesc      []descTier
@@ -308,7 +281,6 @@ func loadContent() (*Content, error) {
 	}
 
 	var boards struct {
-		SeedRows   []seedRow  `json:"seedRows"`
 		KongfuDesc []descTier `json:"kongfuDesc"`
 		MoneyDesc  []descTier `json:"moneyDesc"`
 		YueliDesc  []descTier `json:"yueliDesc"`
@@ -316,7 +288,6 @@ func loadContent() (*Content, error) {
 	if err := readAsset("boards.json", &boards); err != nil {
 		return nil, err
 	}
-	c.seedRows = boards.SeedRows
 	c.kongfuDesc = boards.KongfuDesc
 	c.moneyDesc = boards.MoneyDesc
 	c.yueliDesc = boards.YueliDesc
@@ -341,8 +312,6 @@ func (c *Content) validate() error {
 		return fmt.Errorf("miscextra: empty recharge tables: %w", ErrConfig)
 	case len(c.activities) == 0 || len(c.tasks) == 0 || len(c.conditions) == 0:
 		return fmt.Errorf("miscextra: empty challenge task tables: %w", ErrConfig)
-	case len(c.seedRows) == 0:
-		return fmt.Errorf("miscextra: empty board seed: %w", ErrConfig)
 	case len(c.kongfuDesc) == 0 || len(c.moneyDesc) == 0 || len(c.yueliDesc) == 0:
 		return fmt.Errorf("miscextra: empty board rating tables: %w", ErrConfig)
 	}

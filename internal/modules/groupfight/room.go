@@ -1,29 +1,29 @@
 package groupfight
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
 	"strconv"
 	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
-// 官方的房间/排行榜/段位集合/奖励缓存都在 Redis, 并且会在结算时整体删除。
-// 本模块把这些"对局期"状态放在进程内: 单机部署只有一个战斗服进程, 重启
-// 即开新赛季。角色自己的积分/酒筹/连胜仍落在角色档 _groupfight。
 type cycle struct {
 	Key   string
 	Begin time.Time
 	End   time.Time
 }
 
-// Contains 判断是否处于开战窗口 (按官方意图: 结算后 4 小时再开战, 到结算点)。
 func (c cycle) Contains(now time.Time) bool {
 	return !now.Before(c.Begin) && now.Before(c.End)
 }
 
-// sessionCycle 复现 Reward::getCurrSessionTime 的周期: 两日一结算, 结算点
-// 05:00; 结算后 4 小时 (09:00) 开始下一轮。仓库没有 admin 库的
-// tbl_reward_session, 因此用固定锚点推出确定性的周期边界。
+// Sessions end every two days at 05:00, with a four-hour break before fighting resumes.
 func sessionCycle(now time.Time) cycle {
 	delta := now.Sub(sessionAnchor)
 	index := int64(delta / sessionPeriod)
@@ -39,142 +39,168 @@ func sessionCycle(now time.Time) cycle {
 }
 
 type roomMember struct {
-	Account string
-	UserID  int64
+	roledata.Identity
+	UID int64
 }
 
 type roomState struct {
-	ID             string
-	Name           string
-	SID            int64
-	CreatedAt      int64
-	UpdatedAt      int64
-	HasFirstWinner bool
-	WinnerUID      int64
-	IsFull         bool
-	Members        []roomMember
+	ID        int64
+	Cycle     string
+	Name      string
+	SID       int64
+	CreatedAt int64
+	UpdatedAt int64
+	WinnerUID int64
+	IsFull    bool
+	Members   []roomMember
 }
 
-type segmentBuff struct {
-	IDs       []string
-	ExpiresAt int64
+func (r *roomState) wireID() string {
+	return "room" + time.Unix(r.CreatedAt, 0).Format("060102") + strconv.FormatInt(r.ID, 10)
 }
 
-type cachedReward struct {
-	EquipID   string
-	ExpiresAt int64
-}
-
-// segmentBuffsLocked 复现 Jiuling::getRoomBuff: 每个段位随机取 randNum 个
-// 酒令, 6 小时刷新一次。随机源可注入, 默认内容下甲子段会全部取到。
-func (s *Service) segmentBuffsLocked(sid int64, now time.Time) []string {
-	def, ok := s.content.Segment(sid)
-	if !ok {
-		return nil
-	}
-	cached := s.segBuffs[sid]
-	if cached == nil || cached.ExpiresAt <= now.Unix() {
-		ids := pickBuffs(def.Buffs, def.RandNum, s.random)
-		cached = &segmentBuff{IDs: ids, ExpiresAt: now.Unix() + int64(6*3600)}
-		s.segBuffs[sid] = cached
-	}
-	out := make([]string, len(cached.IDs))
-	copy(out, cached.IDs)
-	return out
-}
-
-func pickBuffs(source []string, count int, random func(int) int) []string {
-	if count <= 0 || len(source) == 0 {
-		return nil
-	}
-	if count > len(source) {
-		count = len(source)
-	}
-	pool := make([]string, len(source))
-	copy(pool, source)
-	for i := range count {
-		j := i
-		if remaining := len(pool) - i; remaining > 0 {
-			j = i + random(remaining)%remaining
-		}
-		pool[i], pool[j] = pool[j], pool[i]
-	}
-	out := make([]string, count)
-	copy(out, pool[:count])
-	return out
-}
-
-func buffsContain(ids []string, want string) bool {
-	for _, id := range ids {
-		if id == want {
-			return true
+func (r *roomState) opponent(home roledata.Identity, uid int64) (roomMember, bool) {
+	if r != nil {
+		for _, member := range r.Members {
+			if member.UID == uid && member.Identity != home {
+				return member, true
+			}
 		}
 	}
-	return false
+	return roomMember{}, false
 }
 
-// joinRoomLocked 复现 Fight::join + Room::addUser: 已有房间直接返回;
-// 否则加入当前段位的临时房间, 满 7 人后封房并开新房间。
-func (s *Service) joinRoomLocked(st *state, account string, now time.Time) *roomState {
-	if st.RoomID != "" && st.RoomID != "0" {
-		if room, ok := s.rooms[st.RoomID]; ok && room.SID == st.SID {
-			return room
+func (r *roomState) availableUID(uid int64) int64 {
+	used := func(uid int64) bool {
+		return slices.ContainsFunc(r.Members, func(member roomMember) bool { return member.UID == uid })
+	}
+	if !used(uid) {
+		return uid
+	}
+	// Keep the alias numeric and within the client's signed 32-bit range.
+	for candidate := int64(2_000_000_000); ; candidate-- {
+		if !used(candidate) {
+			return candidate
 		}
 	}
+}
 
-	// 跨周期惰性重置会把 room_id 清回 "0", 但旧房间可能还在进程里
-	// (例如结算 cron 尚未执行)。先把该角色从旧房间摘掉, 避免重复占位。
-	s.removeMemberLocked(account, memberID(st), now)
+const roomColumns = `r.id, r.cycle, r.segment, r.name, r.created_at, r.updated_at, r.winner_uid, r.is_full`
 
-	current := s.current[st.SID]
-	room := s.rooms[current]
+func readRoom(row *sql.Row) (*roomState, error) {
+	var room roomState
+	err := row.Scan(&room.ID, &room.Cycle, &room.SID, &room.Name,
+		&room.CreatedAt, &room.UpdatedAt, &room.WinnerUID, &room.IsFull)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("groupfight: reading room: %w", err)
+	}
+	return &room, nil
+}
+
+func loadMembers(ctx context.Context, tx *sql.Tx, room *roomState) error {
 	if room == nil {
-		room = s.createRoomLocked(st.SID, now)
+		return nil
 	}
-
-	uid := memberID(st)
-	for _, member := range room.Members {
-		if member.UserID == uid && member.Account == account {
-			st.RoomID = room.ID
-			return room
+	rows, err := tx.QueryContext(ctx, `SELECT account_id, user_id, uid FROM groupfight_members
+		WHERE room_id = ? ORDER BY rowid`, room.ID)
+	if err != nil {
+		return fmt.Errorf("groupfight: reading members: %w", err)
+	}
+	defer rows.Close()
+	room.Members = []roomMember{}
+	for rows.Next() {
+		var member roomMember
+		if err := rows.Scan(&member.AccountID, &member.UserID, &member.UID); err != nil {
+			return fmt.Errorf("groupfight: scanning member: %w", err)
 		}
+		room.Members = append(room.Members, member)
 	}
-	room.Members = append(room.Members, roomMember{Account: account, UserID: uid})
-	st.RoomID = room.ID
-	room.UpdatedAt = now.Unix()
-	if len(room.Members) >= groupSize {
-		room.IsFull = true
-		delete(s.current, st.SID)
-	}
-	return room
+	return rows.Err()
 }
 
-func (s *Service) removeMemberLocked(account string, uid int64, now time.Time) {
-	for id, room := range s.rooms {
-		if room == nil {
-			continue
-		}
-		kept := room.Members[:0]
-		removed := false
+func roomForMember(ctx context.Context, tx *sql.Tx, key string, id roledata.Identity) (*roomState, error) {
+	room, err := readRoom(tx.QueryRowContext(ctx, `SELECT `+roomColumns+` FROM groupfight_members m
+		JOIN groupfight_rooms r ON r.id = m.room_id
+		WHERE m.cycle = ? AND m.account_id = ? AND m.user_id = ? AND r.settled = 0`,
+		key, id.AccountID, id.UserID))
+	if err != nil {
+		return nil, err
+	}
+	return room, loadMembers(ctx, tx, room)
+}
+
+func roomByID(ctx context.Context, tx *sql.Tx, id int64) (*roomState, error) {
+	room, err := readRoom(tx.QueryRowContext(ctx, `SELECT `+roomColumns+` FROM groupfight_rooms r
+		WHERE r.id = ? AND r.settled = 0`, id))
+	if err != nil {
+		return nil, err
+	}
+	return room, loadMembers(ctx, tx, room)
+}
+
+func (s *Service) joinRoom(ctx context.Context, tx *sql.Tx, st *state, id roledata.Identity, now time.Time) (*roomState, error) {
+	room, err := roomForMember(ctx, tx, st.Cycle, id)
+	if err != nil {
+		return nil, err
+	}
+	if room != nil {
 		for _, member := range room.Members {
-			if member.Account == account && member.UserID == uid {
-				removed = true
-				continue
-			}
-			kept = append(kept, member)
-		}
-		if !removed {
-			continue
-		}
-		room.Members = kept
-		room.UpdatedAt = now.Unix()
-		if len(room.Members) == 0 {
-			delete(s.rooms, id)
-			if s.current[room.SID] == id {
-				delete(s.current, room.SID)
+			if member.Identity == id {
+				st.RoomID = room.wireID()
+				st.UID = strconv.FormatInt(member.UID, 10)
+				return room, nil
 			}
 		}
 	}
+
+	room, err = readRoom(tx.QueryRowContext(ctx, `SELECT `+roomColumns+` FROM groupfight_rooms r
+		WHERE r.cycle = ? AND r.segment = ? AND r.is_full = 0 AND r.settled = 0 ORDER BY r.id DESC LIMIT 1`,
+		st.Cycle, st.SID))
+	if err != nil {
+		return nil, err
+	}
+	if room == nil {
+		room, err = s.createRoom(ctx, tx, st, now)
+	} else {
+		err = loadMembers(ctx, tx, room)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if st.RoomID != "0" {
+		// Older role saves only had a room string. Keep earned scores while
+		// discarding opponent references from rooms that predate membership storage.
+		st.LastFightUID = 0
+		st.LastFightTime = 0
+		st.LastReport = nil
+		clear(st.Reports)
+		st.resetContinueWin()
+		st.Wins = nil
+		st.Lose = nil
+	}
+	member := roomMember{Identity: id, UID: room.availableUID(id.UserID)}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO groupfight_members (room_id, cycle, account_id, user_id, uid)
+		VALUES (?, ?, ?, ?, ?)`, room.ID, st.Cycle, id.AccountID, id.UserID, member.UID); err != nil {
+		return nil, fmt.Errorf("groupfight: adding room member: %w", err)
+	}
+	room.Members = append(room.Members, member)
+	room.UpdatedAt = now.Unix()
+	room.IsFull = len(room.Members) == groupSize
+	if _, err := tx.ExecContext(ctx, `UPDATE groupfight_rooms SET updated_at = ?, is_full = ? WHERE id = ?`,
+		room.UpdatedAt, room.IsFull, room.ID); err != nil {
+		return nil, fmt.Errorf("groupfight: updating room occupancy: %w", err)
+	}
+	if room.IsFull {
+		if err := queueRoomFull(ctx, tx, room); err != nil {
+			return nil, err
+		}
+	}
+	st.RoomID = room.wireID()
+	st.UID = strconv.FormatInt(member.UID, 10)
+	return room, nil
 }
 
 func memberID(st *state) int64 {
@@ -182,90 +208,84 @@ func memberID(st *state) int64 {
 	return id
 }
 
-func (s *Service) createRoomLocked(sid int64, now time.Time) *roomState {
-	def, ok := s.content.Segment(sid)
+func (s *Service) createRoom(ctx context.Context, tx *sql.Tx, st *state, now time.Time) (*roomState, error) {
+	def, ok := s.content.Segment(st.SID)
 	if !ok {
 		def, _ = s.content.Segment(1)
 	}
-	names := def.RoomNames
-	total := s.roomCount[sid]
-	var name string
-	if total >= int64(len(names)) {
-		name = names[total%int64(len(names))]
-	} else {
-		name = names[total]
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM groupfight_rooms
+		WHERE cycle = ? AND segment = ? AND settled = 0`, st.Cycle, st.SID).Scan(&count); err != nil {
+		return nil, fmt.Errorf("groupfight: counting segment rooms: %w", err)
 	}
-	s.roomSeq++
-	id := "room" + now.Format("060102") + strconv.FormatInt(s.roomSeq, 10)
 	room := &roomState{
-		ID:        id,
-		Name:      name,
-		SID:       sid,
+		Cycle:     st.Cycle,
+		Name:      def.RoomNames[count%len(def.RoomNames)],
+		SID:       st.SID,
 		CreatedAt: now.Unix(),
 		UpdatedAt: now.Unix(),
+		Members:   []roomMember{},
 	}
-	s.rooms[id] = room
-	s.roomCount[sid] = total + 1
-	s.current[sid] = id
-	return room
+	result, err := tx.ExecContext(ctx, `INSERT INTO groupfight_rooms (cycle, segment, name, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?)`, room.Cycle, room.SID, room.Name, room.CreatedAt, room.UpdatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("groupfight: creating room: %w", err)
+	}
+	room.ID, err = result.LastInsertId()
+	return room, err
 }
 
-func (s *Service) roomInfoLocked(room *roomState, now time.Time) map[string]any {
-	if room == nil {
-		return map[string]any{}
-	}
-	buffs := s.segmentBuffsLocked(room.SID, now)
-	remaining := int64(0)
-	if cached := s.segBuffs[room.SID]; cached != nil {
-		remaining = cached.ExpiresAt - now.Unix()
-		if remaining < 0 {
-			remaining = 0
-		}
-	}
-	winner := "0"
-	if room.HasFirstWinner {
-		winner = strconv.FormatInt(room.WinnerUID, 10)
+func (s *Service) roomInfo(ctx context.Context, tx *sql.Tx, room *roomState, now time.Time) (map[string]any, error) {
+	buffs, err := s.segmentBuffs(ctx, tx, room.SID, now)
+	if err != nil {
+		return nil, err
 	}
 	return map[string]any{
 		"sid":              room.SID,
-		"room_id":          room.ID,
+		"room_id":          room.wireID(),
 		"room_name":        room.Name,
 		"create_at":        room.CreatedAt,
 		"update_at":        room.UpdatedAt,
-		"has_first_winner": boolInt(room.HasFirstWinner),
-		"winner_uid":       winner,
+		"has_first_winner": boolInt(room.WinnerUID != 0),
+		"winner_uid":       strconv.FormatInt(room.WinnerUID, 10),
 		"is_full":          boolInt(room.IsFull),
 		"jiuling": map[string]any{
-			"jiulings":     buffs,
-			"expired_time": remaining,
+			"jiulings":     buffs.IDs,
+			"expired_time": max(0, buffs.ExpiresAt-now.Unix()),
 		},
-	}
+	}, nil
 }
 
-// segmentCountsLocked 统计各段位参赛人数; 参赛者都在某个房间里, 与官方
-// Segment 集合在结算前的成员等价。
-func (s *Service) segmentCountsLocked() map[int64]int64 {
-	counts := make(map[int64]int64, len(s.rooms))
-	for _, room := range s.rooms {
-		counts[room.SID] += int64(len(room.Members))
+func segmentCounts(ctx context.Context, tx *sql.Tx, key string) (map[int64]int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT r.segment, COUNT(*) FROM groupfight_members m
+		JOIN groupfight_rooms r ON r.id = m.room_id WHERE m.cycle = ? AND r.settled = 0 GROUP BY r.segment`, key)
+	if err != nil {
+		return nil, fmt.Errorf("groupfight: reading segment counts: %w", err)
 	}
-	return counts
+	defer rows.Close()
+	counts := map[int64]int64{}
+	for rows.Next() {
+		var sid, count int64
+		if err := rows.Scan(&sid, &count); err != nil {
+			return nil, fmt.Errorf("groupfight: scanning segment count: %w", err)
+		}
+		counts[sid] = count
+	}
+	return counts, rows.Err()
 }
 
-func (s *Service) segmentInfoLocked(st *state) map[string]any {
-	counts := s.segmentCountsLocked()
+func (s *Service) segmentInfo(st *state, counts map[int64]int64) map[string]any {
 	var all int64
 	for _, count := range counts {
 		all += count
 	}
-	cur := counts[st.SID]
 	segName := ""
 	if def, ok := s.content.Segment(st.SID); ok {
 		segName = def.Name
 	}
 	out := map[string]any{
 		"cur": map[string]any{
-			"percent":  percentString(cur, all),
+			"percent":  percentString(counts[st.SID], all),
 			"seg_name": segName,
 			"seg_num":  st.SID,
 		},
@@ -295,111 +315,65 @@ func percentString(part, total int64) string {
 	return strconv.FormatFloat(float64(part)/float64(total)*100, 'f', -1, 64) + "%"
 }
 
-// joinPayload 复现 Fight::getRoomData。
-func (s *Service) joinPayloadLocked(st *state, room *roomState, now time.Time) map[string]any {
-	members := []string{}
-	if room != nil {
-		for _, member := range room.Members {
-			members = append(members, strconv.FormatInt(member.UserID, 10))
-		}
+func countTime(now time.Time) string {
+	return sessionCycle(now).End.Format("2006-01-02 15:04:05")
+}
+
+func (s *Service) joinPayload(ctx context.Context, tx *sql.Tx, st *state, room *roomState, now time.Time) (map[string]any, error) {
+	members := make([]string, 0, len(room.Members))
+	for _, member := range room.Members {
+		members = append(members, strconv.FormatInt(member.UID, 10))
+	}
+	info, err := s.roomInfo(ctx, tx, room, now)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := segmentCounts(ctx, tx, st.Cycle)
+	if err != nil {
+		return nil, err
 	}
 	return map[string]any{
-		"room":       s.roomInfoLocked(room, now),
+		"room":       info,
 		"members":    members,
 		"user":       st.userPayload(),
-		"count_time": sessionCycle(now).End.Format("2006-01-02 15:04:05"),
-		"seg_info":   s.segmentInfoLocked(st),
-	}
+		"count_time": countTime(now),
+		"seg_info":   s.segmentInfo(st, counts),
+	}, nil
 }
 
 type boardEntry struct {
 	Member roomMember
+	Role   *roledata.Role
+	State  state
 	Score  int64
 }
 
-func (s *Service) boardEntriesLocked(ctx context.Context, room *roomState) []boardEntry {
-	if room == nil {
-		return nil
-	}
+func boardEntries(ctx context.Context, tx *roledata.Transaction, room *roomState) ([]boardEntry, error) {
 	entries := make([]boardEntry, 0, len(room.Members))
 	for _, member := range room.Members {
-		st := defaultState()
-		if _, loaded, err := s.loadRawState(ctx, member.Account, member.UserID); err == nil {
-			st = loaded
+		role, err := tx.Load(ctx, member.Identity)
+		if errors.Is(err, roledata.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		st, err := loadState(role)
+		if err != nil {
+			return nil, err
+		}
+		if st.Cycle != room.Cycle || st.RoomID != room.wireID() {
+			continue
 		}
 		entries = append(entries, boardEntry{
 			Member: member,
-			// 官方 getUserScore(jiuchou, wins, points) 里的 wins 字段并未写入,
-			// 因此实际只有 jiuchou*100 + points。
-			Score: st.Jiuchou*100 + st.Points,
+			Role:   role,
+			State:  st,
+			Score:  st.Jiuchou*100 + st.Points,
 		})
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		if entries[i].Score != entries[j].Score {
-			return entries[i].Score > entries[j].Score
-		}
-		return entries[i].Member.UserID < entries[j].Member.UserID
+	slices.SortFunc(entries, func(a, b boardEntry) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Member.UID, b.Member.UID))
 	})
-	return entries
-}
-
-func (s *Service) rankLocked(ctx context.Context, room *roomState, uid int64) int64 {
-	if room == nil {
-		return 0
-	}
-	for index, entry := range s.boardEntriesLocked(ctx, room) {
-		if entry.Member.UserID == uid {
-			return int64(index + 1)
-		}
-	}
-	return 0
-}
-
-func (s *Service) roomHasMember(room *roomState, account string, uid int64) bool {
-	if room == nil {
-		return false
-	}
-	for _, member := range room.Members {
-		if member.UserID == uid && member.Account == account {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *Service) roomOfLocked(roomID string) *roomState {
-	if roomID == "" || roomID == "0" {
-		return nil
-	}
-	return s.rooms[roomID]
-}
-
-// rewardCacheLocked 复现 Reward::setSegRewardByType: 每个段位每种奖励
-// 缓存一件装备, 6 小时过期。随机源可注入。
-func (s *Service) rewardCacheLocked(sid int64, kind string, now time.Time) (string, int64) {
-	def, ok := s.content.Segment(sid)
-	if !ok {
-		return "", 0
-	}
-	pool := def.NorRewards
-	if kind == "headReward" {
-		pool = def.HeadRewards
-	}
-	if s.segRewards[sid] == nil {
-		s.segRewards[sid] = map[string]*cachedReward{}
-	}
-	cached := s.segRewards[sid][kind]
-	if cached == nil || cached.ExpiresAt <= now.Unix() {
-		equip := ""
-		if len(pool) > 0 {
-			equip = pool[s.random(len(pool))%len(pool)]
-		}
-		cached = &cachedReward{EquipID: equip, ExpiresAt: now.Unix() + int64(s.content.refreshExpire/time.Second)}
-		s.segRewards[sid][kind] = cached
-	}
-	ttl := cached.ExpiresAt - now.Unix()
-	if ttl < 0 {
-		ttl = 0
-	}
-	return cached.EquipID, ttl
+	return entries, nil
 }

@@ -7,9 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
+	"mime"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
@@ -17,16 +22,17 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
-// 本地扩展路由：官方 PHP routes.php 没有存档导出/导入，以下 4 条来自
-// Python 本地服 fz_api/save_transfer.py 的 GM 功能，路径统一挂在 /api/v5 下。
+// Local extensions for stored backups and direct ZIP transfer.
 const (
-	pathExport     = "POST /api/v5/save_export"
-	pathImportList = "GET /api/v5/save_import_list"
-	pathImport     = "POST /api/v5/save_import"
-	pathDelete     = "POST /api/v5/save_delete"
+	pathExport        = "POST /api/v5/save_export"
+	pathImportList    = "GET /api/v5/save_import_list"
+	pathImport        = "POST /api/v5/save_import"
+	pathDelete        = "POST /api/v5/save_delete"
+	pathExportArchive = "POST /api/v5/save_export_archive"
+	pathImportArchive = "POST /api/v5/save_import_archive"
 )
 
-// Module 实现存档导出/导入的 4 条本地扩展 HTTP 契约。
+// Module implements the local save transfer routes.
 type Module struct {
 	service  *Service
 	resp     officialapi.Responder
@@ -35,7 +41,7 @@ type Module struct {
 	log      *slog.Logger
 }
 
-// New 构造存档导出/导入模块；proto 为空时只保留服务，不挂路由。
+// New configures save transfer. The named backup routes require protocol keys.
 func New(db *sql.DB, dataDir string, versions *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) (*Module, error) {
 	if log == nil {
 		log = slog.Default()
@@ -66,9 +72,12 @@ func (m *Module) Migrations() fs.FS { return nil }
 // Service 暴露领域服务，供测试与组合根使用。
 func (m *Module) Service() *Service { return m.service }
 
-// Register 挂载 4 条存档导出/导入接口。
+// Register mounts the save transfer routes.
 func (m *Module) Register(mux *http.ServeMux) {
-	if m == nil || m.proto == nil || m.service == nil || mux == nil {
+	if m == nil || m.service == nil || mux == nil {
+		return
+	}
+	if m.proto == nil {
 		return
 	}
 	mux.HandleFunc(pathExport, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
@@ -106,16 +115,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{
-			"restored":        result.Restored,
-			"preimport":       result.Preimport,
-			"preimportSha256": result.PreimportSHA,
-			"accountId":       result.AccountID,
-			"roles":           result.Roles,
-			"files":           result.Files,
-			"need_restart":    result.NeedRestart,
-			"diagnostics":     result.Diagnostics,
-		}, nil
+		return importResponse(result), nil
 	}))
 	mux.HandleFunc(pathDelete, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		result, err := m.service.Delete(r.Context(), officialapi.AccountID(r), stringParam(p, "name"), stringParam(p, "sha256"))
@@ -131,9 +131,118 @@ func (m *Module) Register(mux *http.ServeMux) {
 	}))
 }
 
-// OfficialPatterns 告知 fallback 这些端点已实现（本地扩展，不在官方路由表内）。
+// RegisterLocalArchives exposes raw ZIP transfer over a loopback deployment.
+func (m *Module) RegisterLocalArchives(mux *http.ServeMux) {
+	mux.HandleFunc(pathExportArchive, m.exportArchive)
+	mux.HandleFunc(pathImportArchive, m.importArchive)
+}
+
+// OfficialPatterns reports the registered business-envelope routes.
 func (m *Module) OfficialPatterns() []string {
+	if m.proto == nil {
+		return nil
+	}
 	return []string{pathExport, pathImportList, pathImport, pathDelete}
+}
+
+func importResponse(result ImportResult) map[string]any {
+	return map[string]any{
+		"restored":        result.Restored,
+		"preimport":       result.Preimport,
+		"preimportSha256": result.PreimportSHA,
+		"accountId":       result.AccountID,
+		"roles":           result.Roles,
+		"files":           result.Files,
+		"need_restart":    result.NeedRestart,
+		"diagnostics":     result.Diagnostics,
+	}
+}
+
+// The raw endpoints are local tools. The explicit uuid header selects the
+// destination; the uploaded account ID and incoming userid headers cannot.
+func localTransferAccount(w http.ResponseWriter, r *http.Request) (string, bool) {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		http.Error(w, "save transfer is available only over loopback", http.StatusForbidden)
+		return "", false
+	}
+	accountID := strings.TrimSpace(r.Header.Get("uuid"))
+	if accountID == "" {
+		http.Error(w, "an explicit uuid header is required", http.StatusBadRequest)
+		return "", false
+	}
+	return accountID, true
+}
+
+func (m *Module) exportArchive(w http.ResponseWriter, r *http.Request) {
+	accountID, ok := localTransferAccount(w, r)
+	if !ok {
+		return
+	}
+	result, err := m.service.Export(r.Context(), accountID)
+	if err != nil {
+		m.failArchive(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": result.Name}))
+	w.Header().Set("Content-Length", strconv.FormatInt(result.Size, 10))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Save-SHA256", result.SHA256)
+	if _, err := w.Write(result.Archive); err != nil {
+		m.log.Debug("writing save archive", "err", err)
+	}
+}
+
+func (m *Module) importArchive(w http.ResponseWriter, r *http.Request) {
+	accountID, ok := localTransferAccount(w, r)
+	if !ok {
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/zip" {
+		http.Error(w, "expected application/zip", http.StatusUnsupportedMediaType)
+		return
+	}
+	if r.ContentLength > maxArchiveBytes {
+		m.failArchive(w, ErrLimit)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxArchiveBytes)
+	archive, err := io.ReadAll(r.Body)
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		m.failArchive(w, ErrLimit)
+		return
+	}
+	if err != nil {
+		m.failArchive(w, ErrManifest)
+		return
+	}
+	result, err := m.service.importUploaded(r.Context(), accountID, archive, r.Header.Get("X-Save-SHA256"))
+	if err != nil {
+		m.failArchive(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	m.resp.Plain(w, map[string]any{"errcode": 0, "data": importResponse(result)})
+}
+
+func (m *Module) failArchive(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrAccountMismatch):
+		http.Error(w, "backup or role does not match the destination account", http.StatusConflict)
+	case errors.Is(err, ErrLimit):
+		http.Error(w, "backup exceeds size or file limits", http.StatusRequestEntityTooLarge)
+	case errors.Is(err, ErrEmptyAccount):
+		http.Error(w, "account or backup has no role saves", http.StatusUnprocessableEntity)
+	case errors.Is(err, ErrChecksum):
+		http.Error(w, "backup checksum mismatch", http.StatusUnprocessableEntity)
+	case errors.Is(err, ErrManifest), errors.Is(err, ErrTraversal), errors.Is(err, ErrDuplicate):
+		http.Error(w, "invalid save archive", http.StatusUnprocessableEntity)
+	default:
+		m.log.Error("local save transfer failed", "err", err)
+		http.Error(w, "save transfer failed", http.StatusInternalServerError)
+	}
 }
 
 var _ module.Module = (*Module)(nil)

@@ -86,8 +86,35 @@ func (s *Store) RotatePrimeryKey(ctx context.Context, accountID string, userID i
 
 // PutRoleSave 写入角色档并把该槽位设为当前槽。
 func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
+	return s.putRoleSave(ctx, save, nil)
+}
+
+func (s *Store) putRoleSave(ctx context.Context, save RoleSave, upload *roleDocument) error {
 	if strings.TrimSpace(save.AccountID) == "" {
 		return fmt.Errorf("saves: empty account id")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("saves: beginning role save: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if upload != nil {
+		previous, err := GetRoleInTx(ctx, tx, save.AccountID, save.UserID)
+		if err != nil && !errors.Is(err, ErrNoSave) {
+			return err
+		}
+		if err == nil {
+			save.RoleID = previous.RoleID
+			save.SlotIndex = previous.SlotIndex
+		}
+		if err := upload.mergeServerFields(previous.Document); err != nil {
+			return err
+		}
+		save.Document, err = upload.encode()
+		if err != nil {
+			return fmt.Errorf("saves: encoding client upload: %w", err)
+		}
 	}
 	roleID := save.RoleID
 	if roleID == "" {
@@ -95,7 +122,7 @@ func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
 	}
 	if save.SlotIndex == 0 {
 		var slot int
-		err := s.db.QueryRowContext(ctx,
+		err := tx.QueryRowContext(ctx,
 			`SELECT slot_index FROM account_slots
 			 WHERE account_id = ? AND (role_id = ? OR userid = ?)
 			 ORDER BY active DESC LIMIT 1`,
@@ -105,7 +132,7 @@ func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
 		case err == nil:
 			save.SlotIndex = slot
 		case errors.Is(err, sql.ErrNoRows):
-			free, freeErr := s.firstFreeSlot(ctx, save.AccountID)
+			free, freeErr := firstFreeSlot(ctx, tx, save.AccountID)
 			if freeErr != nil {
 				return freeErr
 			}
@@ -125,12 +152,6 @@ func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
 	}
 	sum := sha256.Sum256(save.Document)
 	now := time.Now().UnixMilli()
-
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("saves: beginning role save: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO role_saves (account_id, role_id, userid, slot_index, document, sha256, updated_at_ms)
@@ -428,8 +449,8 @@ func documentUserID(doc any) int64 {
 	}
 }
 
-func (s *Store) firstFreeSlot(ctx context.Context, accountID string) (int, error) {
-	rows, err := s.db.QueryContext(ctx,
+func firstFreeSlot(ctx context.Context, tx *sql.Tx, accountID string) (int, error) {
+	rows, err := tx.QueryContext(ctx,
 		`SELECT slot_index FROM account_slots WHERE account_id = ?`, accountID,
 	)
 	if err != nil {

@@ -2,14 +2,14 @@ package savetransfer
 
 import "time"
 
-// 备份包格式。官方 PHP 端没有存档导出/导入路由（routes.php 无 save_export /
-// save_import_list / save_import / save_delete）；本模块复刻 Python 本地服的
-// fz_api/save_transfer.py + save_transfer_v2.py 语义，但数据源是 SQLite 里的
-// 当前账号，而不是服务器磁盘上的 JSON 文件。
 const (
-	formatName      = "fzjh-save-export"
-	formatVersion   = 2
-	accountFormat   = "fzjh-save-export-account"
+	formatName      = "ff-go-save"
+	formatVersion   = 3
+	legacyFormat    = "fzjh-save-export"
+	legacyVersion   = 2
+	progressArc     = "account/progress.json"
+	accountFormat   = "ff-go-save-account"
+	legacyAccount   = "fzjh-save-export-account"
 	manifestPath    = "manifest.json"
 	readmePath      = "README.txt"
 	accountArc      = "account/account.json"
@@ -17,8 +17,7 @@ const (
 	exportPrefix    = "fzjh_save_"
 	preimportPrefix = "fzjh_save_preimport_"
 
-	// 上限与 Python 端一致取向，但按 HTTP JSON(base64) 负载收紧：
-	// 64 MiB 解压后总量、16 MiB 单文件、96 MiB 的 zip 文件本身。
+	// Bound both the ZIP and the data read from its members.
 	maxTotalBytes    = int64(64 << 20)
 	maxFileBytes     = int64(16 << 20)
 	maxArchiveBytes  = int64(96 << 20)
@@ -129,21 +128,21 @@ type roleSnapshot struct {
 	RoleID    string
 	UserID    int64
 	SlotIndex int
-	Active    bool
 	Document  []byte
 }
 
 // accountSnapshot 是导出/导入的完整账号进度快照。
 type accountSnapshot struct {
-	AccountID string
-	Active    int
-	Roles     []roleSnapshot
-	CreatedAt time.Time
+	AccountID  string
+	Active     int
+	Roles      []roleSnapshot
+	EmptySlots []int
+	CreatedAt  time.Time
+	Progress   *accountProgress
 }
 
 // parsedArchive 是已通过全部校验、可以进入恢复事务的备份。
 type parsedArchive struct {
 	Manifest Manifest
-	Account  accountDocument
 	Snapshot accountSnapshot
 }

@@ -312,6 +312,23 @@ func TestAffairsPayAndTax(t *testing.T) {
 	}
 }
 
+func TestBidRefundAfterRoleIDRemap(t *testing.T) {
+	env := newTestEnv(t, nil)
+	role := defaultRoleDoc()
+	role[stateKey] = map[string]any{"bids": map[string]*bid{
+		"17|yangzhou070": {DPID: "yangzhou070", UID: "17", Price: 500, BidState: 3, ReturnPoint: 500},
+	}}
+	env.seed(t, role)
+	before := env.yinpiao(t)
+	payload := map[string]any{"dpId": "yangzhou070"}
+	const path = "/api/v5/get_bidding_return_point"
+	returned := mustData(t, env.call(t, http.MethodPost, path, payload))
+	if dataInt(t, returned, "return_point") != 500 || env.yinpiao(t) != before+500 {
+		t.Fatalf("refund after import = %v, balance = %d", returned, env.yinpiao(t))
+	}
+	mustFail(t, env.call(t, http.MethodPost, path, payload))
+}
+
 func TestBiddingReturnLandInfoAndGM(t *testing.T) {
 	env := newTestEnv(t, nil)
 

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
 )
 
 func validUpload(env *testEnv) map[string]any {
@@ -77,6 +78,27 @@ func TestVerifyUserExistingAndAbsent(t *testing.T) {
 		"uuid":     env.account,
 	}
 	failOf(t, env.call(http.MethodPost, pathVerifyUser, body), 1, "platform not exists")
+}
+
+func TestVerifyDoesNotBorrowAnotherAccountsName(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	const otherAccount = "imported-battle-role"
+	if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: otherAccount,
+		UserID:    env.userID,
+		SlotIndex: 1,
+		Document:  []byte(fmt.Sprintf(`{"userid":%d}`, env.userID)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	response := mustOK(t, env.call(http.MethodPost, pathVerifyUser, map[string]any{
+		"uuid": otherAccount, "userid": env.userID, "platform": "android", "channel": testChannel,
+	}))
+	data := dataOf(t, response)
+	if textAt(data, "uuid") != otherAccount || textAt(data, "name") != "" {
+		t.Fatalf("verification crossed account boundaries: %v", data)
+	}
 }
 
 func TestVerifyUser2HeadersAndNameFlag(t *testing.T) {

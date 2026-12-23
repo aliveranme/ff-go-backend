@@ -21,11 +21,12 @@ import (
 )
 
 type httpEnv struct {
-	proto  *protocol.Store
-	server *httptest.Server
-	db     *sql.DB
-	store  *Store
-	saves  *saves.Store
+	proto   *protocol.Store
+	server  *httptest.Server
+	db      *sql.DB
+	store   *Store
+	saves   *saves.Store
+	service *Service
 }
 
 func newHTTPEnv(t *testing.T) *httpEnv {
@@ -74,7 +75,10 @@ func newHTTPEnv(t *testing.T) *httpEnv {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	return &httpEnv{proto: proto, server: server, db: db, store: NewStore(db), saves: savesMod.Store()}
+	return &httpEnv{
+		proto: proto, server: server, db: db, store: NewStore(db),
+		saves: savesMod.Store(), service: mailboxMod.Service(),
+	}
 }
 
 func (e *httpEnv) call(t *testing.T, method, path string, body []byte) map[string]any {
@@ -170,6 +174,48 @@ func numberAt(t *testing.T, object map[string]any, key string) int64 {
 		t.Fatalf("%q is %T, want number", key, value)
 	}
 	return int64(number)
+}
+
+func TestNoticeAppearsUnreadInClientMailbox(t *testing.T) {
+	env := newHTTPEnv(t)
+	const title = "组队通知"
+	const text = "房间已满"
+	if _, err := env.service.EnqueueNotice(t.Context(), Notice{
+		AccountID: testAccount, UserID: testUserID, Key: "room:1:full", Title: title, Text: text,
+	}); err != nil {
+		t.Fatalf("EnqueueNotice() error = %v", err)
+	}
+
+	findNotice := func() map[string]any {
+		t.Helper()
+		response := env.call(t, http.MethodGet, pathGetEmailInfo, nil)
+		if code := errcode(t, response); code != 0 {
+			t.Fatalf("get_email_info errcode = %d (%v)", code, response)
+		}
+		emails := arrayAt(t, dataObject(t, response), "emailList")
+		for _, entry := range emails {
+			mail, ok := entry.(map[string]any)
+			if ok && mail["title"] == title {
+				return mail
+			}
+		}
+		t.Fatalf("notice %q missing from emailList: %v", title, emails)
+		return nil
+	}
+
+	mail := findNotice()
+	if mail["contents"] != text || numberAt(t, mail, "is_read") != Unread || numberAt(t, mail, "is_get") != NotAward {
+		t.Fatalf("mailbox notice = %v, want unread text-only notice", mail)
+	}
+	id := numberAt(t, mail, "id")
+	body := strconv.AppendInt([]byte(`{"id":`), id, 10)
+	read := env.call(t, http.MethodPost, pathReadEmail, append(body, '}'))
+	if code := errcode(t, read); code != 0 {
+		t.Fatalf("read_email errcode = %d (%v)", code, read)
+	}
+	if got := numberAt(t, findNotice(), "is_read"); got != IsRead {
+		t.Fatalf("listed notice is_read = %d, want %d", got, IsRead)
+	}
 }
 
 func TestEncryptedMailboxRoundTrip(t *testing.T) {

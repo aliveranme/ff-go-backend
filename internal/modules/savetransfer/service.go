@@ -2,7 +2,9 @@ package savetransfer
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -151,23 +153,55 @@ func (s *Service) Import(ctx context.Context, accountID, name, sha256Hex string)
 		// 列表刷新后文件被替换：按“备份不存在/内容已变化”处理，避免导入未知内容。
 		return ImportResult{}, fmt.Errorf("%w: %s sha256 changed", ErrBackupNotFound, name)
 	}
-	parsed, err := parseArchive(data, accountID, true)
+	parsed, err := parseArchive(data, accountID, !strings.HasPrefix(name, preimportPrefix))
 	if err != nil {
 		return ImportResult{}, err
 	}
+	if len(parsed.Snapshot.Roles) == 0 && !isPortable(parsed.Manifest) {
+		return ImportResult{}, ErrEmptyAccount
+	}
+	return s.applyImport(ctx, accountID, parsed, importSource{name: name, digest: digest, started: started})
+}
 
-	current, err := s.snapshotAccount(ctx, accountID)
-	if err != nil {
-		return ImportResult{}, fmt.Errorf("%w: %v", ErrBackupFailed, err)
+type importSource struct {
+	name    string
+	digest  string
+	started time.Time
+	upload  bool
+}
+
+func (s *Service) importUploaded(ctx context.Context, accountID string, archive []byte, expectedSHA string) (ImportResult, error) {
+	accountID = strings.TrimSpace(accountID)
+	if accountID == "" {
+		return ImportResult{}, ErrAccountMismatch
 	}
-	preimport, err := s.writeBackup(ctx, accountID, current, preimportPrefix)
-	if err != nil {
-		return ImportResult{}, fmt.Errorf("%w: %v", ErrBackupFailed, err)
+	if int64(len(archive)) > maxArchiveBytes {
+		return ImportResult{}, ErrLimit
 	}
-	if err := s.restoreAccount(ctx, accountID, parsed.Snapshot); err != nil {
-		// 事务已回滚；preimport 备份保留供人工检查/重试。
-		s.log.Warn("save import failed and rolled back",
-			"account", accountID, "backup", name, "preimport", preimport.Name, "err", err)
+	started := time.Now()
+	sum := sha256.Sum256(archive)
+	digest := hex.EncodeToString(sum[:])
+	if expectedSHA = strings.TrimSpace(expectedSHA); expectedSHA != "" && !strings.EqualFold(expectedSHA, digest) {
+		return ImportResult{}, ErrChecksum
+	}
+	parsed, err := parseArchive(archive, "", true)
+	if err != nil {
+		return ImportResult{}, err
+	}
+	if !isPortable(parsed.Manifest) {
+		return ImportResult{}, fmt.Errorf("%w: upload requires a portable archive", ErrManifest)
+	}
+	unlock := s.locks.lock(accountID)
+	defer unlock()
+	return s.applyImport(ctx, accountID, parsed, importSource{digest: digest, started: started, upload: true})
+}
+
+func (s *Service) applyImport(ctx context.Context, accountID string, parsed *parsedArchive, source importSource) (ImportResult, error) {
+	preimport, err := s.restoreAccount(ctx, accountID, parsed.Snapshot, source.upload)
+	if err != nil {
+		if preimport.Name != "" {
+			s.log.Debug("preimport backup retained after rollback", "backup", preimport.Name)
+		}
 		return ImportResult{}, err
 	}
 
@@ -184,15 +218,15 @@ func (s *Service) Import(ctx context.Context, accountID, name, sha256Hex string)
 		PreimportSHA: preimport.SHA256,
 		NeedRestart:  false,
 		Diagnostics: map[string]any{
-			"archive":       name,
-			"archiveSha256": digest,
+			"archive":       source.name,
+			"archiveSha256": source.digest,
 			"formatVersion": parsed.Manifest.Version,
 			"files":         len(parsed.Manifest.Files),
 			"roles":         len(parsed.Manifest.Roles),
 			"preimport":     preimport.Name,
 			"stages":        []string{"validate", "preimport", "transaction", "commit"},
 			"transaction":   "committed",
-			"elapsedMs":     time.Since(started).Milliseconds(),
+			"elapsedMs":     time.Since(source.started).Milliseconds(),
 			"stateSource":   "sqlite",
 		},
 	}, nil

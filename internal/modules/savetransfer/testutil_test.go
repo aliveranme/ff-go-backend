@@ -17,7 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/account"
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
@@ -76,6 +79,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	mux := http.NewServeMux()
 	module.Register(mux)
+	module.RegisterLocalArchives(mux)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return &testEnv{
@@ -89,6 +93,52 @@ func newTestEnv(t *testing.T) *testEnv {
 		dataDir: dir,
 		clock:   clock,
 	}
+}
+
+func newPortableTestEnv(t *testing.T) *testEnv {
+	t.Helper()
+	env := newTestEnv(t)
+	accountModule := account.New(env.db, env.saves, nil, nil, nil)
+	walletModule := wallet.New(env.db)
+	mailboxModule := mailbox.New(env.db, nil, walletModule.Ledger(), nil, nil)
+	if err := database.Migrate(t.Context(), env.db,
+		database.Source{Name: accountModule.Name(), FS: accountModule.Migrations()},
+		database.Source{Name: walletModule.Name(), FS: walletModule.Migrations()},
+		database.Source{Name: mailboxModule.Name(), FS: mailboxModule.Migrations()},
+	); err != nil {
+		t.Fatal(err)
+	}
+	return env
+}
+
+func (e *testEnv) exec(query string, args ...any) {
+	e.t.Helper()
+	if _, err := e.db.ExecContext(e.t.Context(), query, args...); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *testEnv) callRaw(path, accountID, contentType, checksum string, raw []byte) (*http.Response, []byte) {
+	e.t.Helper()
+	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodPost, e.server.URL+path, bytes.NewReader(raw))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Header.Set("uuid", accountID)
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("X-Save-SHA256", checksum)
+	// The raw endpoints must ignore owner selectors outside the uuid header.
+	req.Header.Set("userid", strconv.FormatInt(testUserA, 10))
+	resp, err := e.server.Client().Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return resp, body
 }
 
 func mustProtocol(t *testing.T) *protocol.Store {

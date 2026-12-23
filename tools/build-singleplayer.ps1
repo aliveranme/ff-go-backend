@@ -1,16 +1,13 @@
 param(
     [string]$BaseApk = "third_party/official/base.apk",
     [string]$OutDir = "dist",
-    [string]$Ndk = $env:ANDROID_NDK_HOME,
     [string]$BuildTools = $env:ANDROID_BUILD_TOOLS,
     [string]$AndroidJar = $env:ANDROID_JAR,
-    [ValidateSet("arm64", "mumu")]
-    [string]$GoAbi = "arm64",
     [string]$Apktool = "apktool",
-    [string]$Keystore = (Join-Path $HOME ".fzjh/keystore/gm-debug.keystore"),
-    [string]$KsPass = "android",
-    [string]$KeyPass = "android",
-    [string]$KeyAlias = "gmdebug"
+    [string]$Keystore = $env:FF_ANDROID_KEYSTORE,
+    [string]$KeyAlias = "ff-singleplayer",
+    [string]$KsPass = $env:FF_ANDROID_KEYSTORE_PASSWORD,
+    [string]$KeyPass = $env:FF_ANDROID_KEY_PASSWORD
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,153 +16,229 @@ Set-Location $root
 
 function Log([string]$Message) { Write-Host "[ff-go-backend] $Message" }
 
-if (-not (Test-Path $BaseApk)) { throw "official baseline APK not found: $BaseApk" }
-if (-not $Ndk) { $Ndk = "F:/Android/sdk/ndk/29.0.14206865" }
-if (-not $BuildTools) { $BuildTools = "F:/Android/sdk/build-tools/37.0.0" }
-if (-not $AndroidJar) { $AndroidJar = "F:/Android/sdk/platforms/android-35/android.jar" }
+function LatestSdkDirectory([string]$Parent, [string]$Pattern) {
+    if (-not $Parent -or -not (Test-Path $Parent -PathType Container)) { return }
+    Get-ChildItem $Parent -Directory | Where-Object Name -Match $Pattern |
+        Sort-Object {
+            if ($_.Name -match '^android-(\d+)$') { [version]($Matches[1] + '.0') }
+            else { [version]$_.Name }
+        } -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+
+if (-not (Test-Path $BaseApk -PathType Leaf)) { throw "Baseline APK not found: $BaseApk" }
+$sdkRoot = $env:ANDROID_HOME
+if (-not $sdkRoot) { $sdkRoot = $env:ANDROID_SDK_ROOT }
+if ($sdkRoot -and -not $BuildTools) {
+    $BuildTools = LatestSdkDirectory (Join-Path $sdkRoot "build-tools") '^\d+\.\d+\.\d+$'
+}
+if ($sdkRoot -and -not $AndroidJar) {
+    $platformDir = LatestSdkDirectory (Join-Path $sdkRoot "platforms") '^android-\d+$'
+    if ($platformDir) { $AndroidJar = Join-Path $platformDir "android.jar" }
+}
+if (-not $BuildTools -or -not $AndroidJar) {
+    throw "Set ANDROID_HOME or supply -BuildTools and -AndroidJar."
+}
 $zipalign = Join-Path $BuildTools "zipalign.exe"
 $apksigner = Join-Path $BuildTools "apksigner.bat"
 $d8 = Join-Path $BuildTools "d8.bat"
-foreach ($tool in @($zipalign, $apksigner, $d8, $AndroidJar, $Keystore)) {
-    if (-not (Test-Path $tool)) { throw "required tool/file not found: $tool" }
+foreach ($tool in @($zipalign, $apksigner, $d8, $AndroidJar)) {
+    if (-not (Test-Path $tool -PathType Leaf)) { throw "Required Android SDK file not found: $tool" }
 }
 
-$OutDirAbs = [IO.Path]::GetFullPath((Join-Path $root $OutDir))
-New-Item -ItemType Directory -Force -Path $OutDirAbs | Out-Null
-$cacheRoot = "third_party/official/hotupdate"
+if (-not $Keystore) {
+    $Keystore = Join-Path $root "build/signing/singleplayer-debug.keystore"
+    if (-not $KsPass) { $KsPass = "android" }
+    if (-not $KeyPass) { $KeyPass = $KsPass }
+    if (-not (Test-Path $Keystore -PathType Leaf)) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Keystore) | Out-Null
+        keytool -genkeypair -noprompt -keystore $Keystore -storetype JKS `
+            -storepass $KsPass -keypass $KeyPass -alias $KeyAlias `
+            -dname "CN=ff-go-backend Single Player Debug" -keyalg RSA -keysize 2048 -validity 10000
+        if ($LASTEXITCODE -ne 0) { throw "Could not create the project debug keystore." }
+    }
+}
+if (-not $KeyPass) { $KeyPass = $KsPass }
+if (-not $KsPass -or -not (Test-Path $Keystore -PathType Leaf)) {
+    throw "Supply an existing -Keystore and its password for a custom signature."
+}
 
-Log "checking official hot-update version"
-$updateJson = go run ./tools/officialupdate -hotver 0 -cache $cacheRoot 2>$null | Out-String | ConvertFrom-Json
+$outDirAbs = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+New-Item -ItemType Directory -Force -Path $outDirAbs | Out-Null
+Log "Checking official hot-update version"
+$updateMetadata = go run ./tools/officialupdate -hotver 0 -cache third_party/official/hotupdate
 if ($LASTEXITCODE -ne 0) { throw "officialupdate failed" }
-if (-not $updateJson.path) { throw "official update check did not return a package path" }
-$updatePackage = $updateJson.path
-$version = [int64]$updateJson.version
-$md5 = [string]$updateJson.md5
-Log "hot update: version=$version md5=$md5 cached=$($updateJson.cached)"
+$update = $updateMetadata | Out-String | ConvertFrom-Json
+if (-not $update.path -or $update.version -le 0) { throw "No verified hot-update package was found." }
+Log "Hot update $($update.version), verified cache=$($update.cached)"
 
-$work = "build/singleplayer"
+$work = Join-Path $root "build/singleplayer"
 $decoded = Join-Path $work "decoded"
 $bootstrapClasses = Join-Path $work "bootstrap-classes"
 $stubClasses = Join-Path $work "bootstrap-stub"
 $dexDir = Join-Path $work "bootstrap-dex"
-foreach ($dir in @($decoded, $bootstrapClasses, $stubClasses, $dexDir)) {
+$unpack = Join-Path $work "unpack"
+foreach ($dir in @($decoded, $bootstrapClasses, $stubClasses, $dexDir, $unpack)) {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 
-Log "decoding official baseline APK"
-& $Apktool d -f -s -o $decoded $BaseApk
+Log "Decoding the baseline APK"
+& $Apktool d -f -o $decoded $BaseApk
 if ($LASTEXITCODE -ne 0) { throw "apktool decode failed" }
 
-Log "overlaying official hot update assets"
-go run ./tools/mzip -in $updatePackage -out $decoded -prefix assets -only all
+Log "Merging verified hot-update assets"
+go run ./tools/mzip -in $update.path -out $decoded -prefix assets -only all
 if ($LASTEXITCODE -ne 0) { throw "mzip failed" }
+$embeddedUpdate = Get-Content -LiteralPath (Join-Path $decoded "assets/app.lst") -Raw | ConvertFrom-Json
+if ($embeddedUpdate.version -ne $update.version) {
+    throw "Bundled app.lst version $($embeddedUpdate.version) does not match update $($update.version)."
+}
 
-Log "applying project client overlay"
-$gameOverlay = Join-Path $decoded "assets/src/app/models/game/Game.lua"
-go run ./tools/luacrypt -mode encrypt `
-    -in "overlays/singleplayer/src/app/models/game/Game.lua" `
-    -out $gameOverlay
-if ($LASTEXITCODE -ne 0) { throw "luacrypt failed" }
-
-Log "injecting bootstrap Application and protocol config"
-$manifest = Join-Path $decoded "AndroidManifest.xml"
-$manifestText = Get-Content -Raw $manifest
-$manifestText = [regex]::Replace($manifestText, '(<application\s)([^>]*)(>)', {
-    param($m)
-    $attrs = [regex]::Replace($m.Groups[2].Value, '\s*android:name="[^"]*"', '')
-    return '<application android:name="io.aliveranme.ff.BootstrapApplication" ' + $attrs + '>'
-}, 1)
-$manifestText = $manifestText -replace 'android:extractNativeLibs="false"', 'android:extractNativeLibs="true"'
-Set-Content -Path $manifest -Value $manifestText -NoNewline
+Log "Configuring the single-player client"
+$manifestPath = Join-Path $decoded "AndroidManifest.xml"
+$manifest = New-Object System.Xml.XmlDocument
+$manifest.PreserveWhitespace = $true
+$manifest.Load($manifestPath)
+$android = "http://schemas.android.com/apk/res/android"
+$app = $manifest.SelectSingleNode("/manifest/application")
+if (-not $app) { throw "Baseline manifest has no application element." }
+[void]$app.SetAttribute("name", $android, "io.aliveranme.ff.BootstrapApplication")
+[void]$app.SetAttribute("extractNativeLibs", $android, "true")
+[void]$app.SetAttribute("networkSecurityConfig", $android, "@xml/ff_network_security")
+foreach ($component in $app.SelectNodes("activity|service|receiver|provider")) {
+    $class = $component.GetAttribute("name", $android)
+    if ($class -match '^(com\.bytedance\.|com\.byazt\.|com\.byted\.live\.|com\.ss\.android\.|com\.alipay\.sdk\.|com\.xhtt\.app\.fzjh\.wxapi\.)') {
+        [void]$component.SetAttribute("enabled", $android, "false")
+    }
+}
+$saveActivity = $manifest.CreateElement("activity")
+[void]$saveActivity.SetAttribute("name", $android, "io.aliveranme.ff.SaveTransferActivity")
+[void]$saveActivity.SetAttribute("exported", $android, "true")
+[void]$saveActivity.SetAttribute("label", $android, "@string/ff_save_transfer")
+[void]$saveActivity.SetAttribute("theme", $android, "@android:style/Theme.Material.Light.NoActionBar")
+$launcher = $manifest.CreateElement("intent-filter")
+$action = $manifest.CreateElement("action")
+[void]$action.SetAttribute("name", $android, "android.intent.action.MAIN")
+$category = $manifest.CreateElement("category")
+[void]$category.SetAttribute("name", $android, "android.intent.category.LAUNCHER")
+[void]$launcher.AppendChild($action)
+[void]$launcher.AppendChild($category)
+[void]$saveActivity.AppendChild($launcher)
+[void]$app.AppendChild($saveActivity)
+$manifest.Save($manifestPath)
 Copy-Item "config/protocol.json" (Join-Path $decoded "assets/ff-protocol.json") -Force
+Copy-Item "android/bootstrap/res/*" (Join-Path $decoded "res") -Recurse -Force
 
-Log "compiling Android bootstrap"
-javac -source 8 -target 8 -classpath $AndroidJar -d $stubClasses "android/bootstrap/stub/com/xhtt/app/fzjh/TaptapApp.java"
-javac -source 8 -target 8 -classpath "$AndroidJar;$stubClasses" -d $bootstrapClasses "android/bootstrap/src/io/aliveranme/ff/BootstrapApplication.java"
-& $d8 --lib $AndroidJar --lib $stubClasses --min-api 21 --output $dexDir (Join-Path $bootstrapClasses "io/aliveranme/ff/BootstrapApplication.class")
+# Remove the analytics calls while retaining the game and renderer lifecycle.
+$activities = @(Get-ChildItem $decoded -Directory -Filter "smali*" | ForEach-Object {
+    Join-Path $_.FullName "org/cocos2dx/lua/AppActivity.smali"
+} | Where-Object { Test-Path $_ -PathType Leaf })
+if ($activities.Count -ne 1) { throw "Expected exactly one game activity." }
+$activitySource = [IO.File]::ReadAllText($activities[0])
+$analytics = '(?m)^[ \t]*invoke-static \{[^\r\n]+\}, Lcom/umeng/analytics/mobclick/game/MobClickCppHelper;->(?:init|onPause|onResume)\([^\r\n]*\)V[ \t]*\r?\n'
+if ([regex]::Matches($activitySource, $analytics).Count -ne 3) {
+    throw "Game analytics entry points changed. Review the new baseline before packaging."
+}
+[IO.File]::WriteAllText($activities[0], [regex]::Replace($activitySource, $analytics, ""))
+
+$smaliRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $activities[0])))
+$launcherPath = Join-Path $smaliRoot 'com/xhtt/app/fzjh/activity'
+foreach ($link in @(@{ Suffix = 'c'; Port = 9001 }, @{ Suffix = 'd'; Port = 9002 })) {
+    $path = Join-Path $launcherPath ('LauncherActivity${0}.smali' -f $link.Suffix)
+    $source = [IO.File]::ReadAllText($path)
+    $old = "http://fzjh.xiaohoutiaotiao.com:$($link.Port)"
+    if (-not $source.Contains($old)) { throw "Launcher document link changed: $path" }
+    [IO.File]::WriteAllText($path, $source.Replace($old, "http://127.0.0.1:7901/local/info"))
+}
+
+Log "Compiling the project Android bootstrap"
+$stubs = @(Get-ChildItem "android/bootstrap/stub" -Recurse -Filter *.java | ForEach-Object FullName)
+javac --release 8 -encoding UTF-8 -classpath $AndroidJar -d $stubClasses $stubs
+if ($LASTEXITCODE -ne 0) { throw "bootstrap stub compilation failed" }
+$sources = @(Get-ChildItem "android/bootstrap/src" -Recurse -Filter *.java | ForEach-Object FullName)
+javac --release 8 -encoding UTF-8 -classpath "$AndroidJar;$stubClasses" -d $bootstrapClasses $sources
+if ($LASTEXITCODE -ne 0) { throw "bootstrap compilation failed" }
+$classes = @(Get-ChildItem $bootstrapClasses -Recurse -Filter *.class | ForEach-Object FullName)
+& $d8 --lib $AndroidJar --lib $stubClasses --min-api 21 --output $dexDir $classes
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
-Log "building bootstrap base APK"
+Log "Rebuilding the Android client"
 $baseBuilt = Join-Path $work "base-bootstrap.apk"
 & $Apktool b -f $decoded -o $baseBuilt
 if ($LASTEXITCODE -ne 0) { throw "apktool build failed" }
-
-Log "embedding Go server and bootstrap DEX"
-$stage = Join-Path $work "stage"
-if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item $baseBuilt (Join-Path $stage "base.apk") -Force
-Copy-Item (Join-Path $dexDir "classes.dex") (Join-Path $stage "classes3.dex") -Force
-
-$env:GOOS = "android"
-$env:GOARCH = "arm64"
-$env:CGO_ENABLED = "0"
-go build -buildmode=pie -trimpath -ldflags="-s -w" -o (Join-Path $stage "libffserver-arm64.so") ./cmd/ff-go-backend
-go build -buildmode=pie -trimpath -ldflags="-s -w" -o (Join-Path $stage "libpybin-arm64.so") ./tools/androidshim
-$cc = Join-Path $Ndk "toolchains/llvm/prebuilt/windows-x86_64/bin/x86_64-linux-android21-clang.cmd"
-$env:CC = $cc
-$env:GOARCH = "amd64"
-$env:CGO_ENABLED = "1"
-go build -buildmode=pie -trimpath -ldflags="-s -w" -o (Join-Path $stage "libffserver-x86_64.so") ./cmd/ff-go-backend
-go build -buildmode=pie -trimpath -ldflags="-s -w" -o (Join-Path $stage "libpybin-x86_64.so") ./tools/androidshim
-$env:CGO_ENABLED = "0"
-$env:CC = ""
-$env:GOOS = ""
-$env:GOARCH = ""
-
-New-Item -ItemType Directory -Force -Path (Join-Path $stage "lib/arm64-v8a") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $stage "lib/x86_64") | Out-Null
-Copy-Item (Join-Path $stage "libffserver-arm64.so") (Join-Path $stage "lib/arm64-v8a/libffserver.so") -Force
-Copy-Item (Join-Path $stage "libpybin-arm64.so") (Join-Path $stage "lib/arm64-v8a/libpybin.so") -Force
-Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $stage "lib/x86_64/libffserver.so") -Force
-Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $stage "lib/x86_64/libpybin.so") -Force
-
-$out = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-{1}.apk" -f $version, $GoAbi)
-$unsigned = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-{1}-unsigned.apk" -f $version, $GoAbi)
-foreach ($file in @($out, $unsigned)) { if (Test-Path $file) { Remove-Item -Force $file } }
-$unpack = Join-Path $work "unpack"
-if (Test-Path $unpack) { Remove-Item -Recurse -Force $unpack }
-New-Item -ItemType Directory -Force -Path $unpack | Out-Null
-Log "unpacking bootstrap base into $unpack"
 tar -xf $baseBuilt -C $unpack
-Copy-Item (Join-Path $dexDir "classes.dex") (Join-Path $unpack "classes3.dex") -Force
-New-Item -ItemType Directory -Force -Path (Join-Path $unpack "lib/arm64-v8a") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $unpack "lib/x86_64") | Out-Null
-if ($GoAbi -eq "mumu") {
-    # MuMu/Houdini picks arm64 nativeLibraryDir, but executes on an x86_64
-    # host. Put the x86_64 Go payload under that directory so it runs without
-    # the forbidden code_cache exec.
-    Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $unpack "lib/arm64-v8a/libffserver.so") -Force
-    Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $unpack "lib/arm64-v8a/libpybin.so") -Force
-    Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $unpack "lib/x86_64/libffserver.so") -Force
-    Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $unpack "lib/x86_64/libpybin.so") -Force
-} else {
-    Copy-Item (Join-Path $stage "libffserver-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libffserver.so") -Force
-    Copy-Item (Join-Path $stage "libpybin-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libpybin.so") -Force
-    Remove-Item -Recurse -Force (Join-Path $unpack "lib/x86_64") -ErrorAction SilentlyContinue
-}
-foreach ($removed in @("assets/jhserver.zip", "assets/fz_stamp_py.txt", "assets/fz_stamp_jh.txt", "lib/armeabi-v7a/libpybin.so")) {
-    $path = Join-Path $unpack $removed
+if ($LASTEXITCODE -ne 0) { throw "Could not unpack the rebuilt APK." }
+$dexNumber = 2
+while (Test-Path (Join-Path $unpack "classes$dexNumber.dex")) { $dexNumber++ }
+Copy-Item (Join-Path $dexDir "classes.dex") (Join-Path $unpack "classes$dexNumber.dex")
+
+$libRoot = Join-Path $unpack "lib"
+$arm64 = Join-Path $libRoot "arm64-v8a"
+$cocos = Join-Path $arm64 "libcocos2dlua.so"
+if (-not (Test-Path $cocos -PathType Leaf)) { throw "Baseline APK has no ARM64 game library." }
+Get-ChildItem $libRoot -Directory | Where-Object Name -ne "arm64-v8a" | Remove-Item -Recurse -Force
+foreach ($legacy in @("assets/jhserver.zip", "assets/fz_stamp_py.txt", "assets/fz_stamp_jh.txt", "lib/arm64-v8a/libpybin.so")) {
+    $path = Join-Path $unpack $legacy
     if (Test-Path $path) { Remove-Item -Force $path }
 }
-Log "packing $out"
+
+go run ./tools/nativepatch -in $cocos -out $cocos `
+    -old "https://android.fzjh.xiaohoutiaotiao.com/api/service/get_game_config" `
+    -new "http://127.0.0.1:7901/api/service/get_game_config"
+if ($LASTEXITCODE -ne 0) { throw "Native game configuration URL did not patch." }
+
+Log "Building the Go backend for Android ARM64"
+$oldGOOS = $env:GOOS
+$oldGOARCH = $env:GOARCH
+$oldCGO = $env:CGO_ENABLED
+try {
+    $env:GOOS = "android"
+    $env:GOARCH = "arm64"
+    $env:CGO_ENABLED = "0"
+    go build -buildmode=pie -trimpath -ldflags="-s -w" -o (Join-Path $arm64 "libffserver.so") ./cmd/ff-go-backend
+    if ($LASTEXITCODE -ne 0) { throw "Android Go build failed" }
+} finally {
+    $env:GOOS = $oldGOOS
+    $env:GOARCH = $oldGOARCH
+    $env:CGO_ENABLED = $oldCGO
+}
+
+$out = Join-Path $outDirAbs ("ff-go-backend-singleplayer-{0}-arm64.apk" -f $update.version)
+$unsigned = Join-Path $work "singleplayer-unsigned.apk"
+$signed = Join-Path $work "singleplayer-signed.apk"
+foreach ($file in @($unsigned, $signed)) {
+    if (Test-Path $file) { Remove-Item -Force $file }
+}
+Log "Packing and signing the APK"
 Push-Location $unpack
 try {
-    zip -q -r $unsigned .
-    zip -q -0 -r $unsigned lib
-    zip -q -0 $unsigned resources.arsc
+    zip -q -r $unsigned . -x 'lib/' 'lib/*' 'resources.arsc'
+    if ($LASTEXITCODE -ne 0) { throw "Could not pack APK assets." }
+    zip -q -0 -r $unsigned lib resources.arsc
+    if ($LASTEXITCODE -ne 0) { throw "Could not pack uncompressed native libraries and resources." }
 } finally {
     Pop-Location
 }
-if ($LASTEXITCODE -ne 0) { throw "zip failed" }
+& $zipalign -P 16 -f 4 $unsigned $signed
+if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
+$env:FF_APK_SIGN_STORE_PASSWORD = $KsPass
+$env:FF_APK_SIGN_KEY_PASSWORD = $KeyPass
+try {
+    & $apksigner sign --v4-signing-enabled false --ks $Keystore --ks-key-alias $KeyAlias `
+        --ks-pass env:FF_APK_SIGN_STORE_PASSWORD --key-pass env:FF_APK_SIGN_KEY_PASSWORD $signed
+    if ($LASTEXITCODE -ne 0) { throw "APK signing failed" }
+} finally {
+    Remove-Item Env:FF_APK_SIGN_STORE_PASSWORD, Env:FF_APK_SIGN_KEY_PASSWORD -ErrorAction SilentlyContinue
+}
+& $apksigner verify $signed
+if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed" }
+& $zipalign -c -P 16 4 $signed
+if ($LASTEXITCODE -ne 0) { throw "APK alignment verification failed" }
 
-Log "aligning and signing"
-& $zipalign -p -f 4 $unsigned $out
-& $apksigner sign --ks $Keystore --ks-pass "pass:$KsPass" --key-pass "pass:$KeyPass" --ks-key-alias $KeyAlias $out
-& $apksigner verify --print-certs $out | Select-Object -First 4
-
-$entries = tar -tf $out
+$entries = tar -tf $signed
+if ($LASTEXITCODE -ne 0) { throw "Could not read the signed APK entries." }
 $duplicates = $entries | Group-Object | Where-Object Count -gt 1
-if ($duplicates) { throw "duplicate ZIP entries: $($duplicates.Name -join ', ')" }
-Log "done: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB, hotver $version)"
+if ($duplicates) { throw "Duplicate ZIP entries: $($duplicates.Name -join ', ')" }
+Move-Item $signed $out -Force
+Log "Built $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MiB)"

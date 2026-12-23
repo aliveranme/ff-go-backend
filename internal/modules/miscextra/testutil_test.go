@@ -26,6 +26,7 @@ const testDoc = `{"name":"tester","sex":"男","looks":22,"lv":30,"menpai":"emei"
 type testEnv struct {
 	t      *testing.T
 	module *Module
+	saves  *saves.Store
 	roles  *roledata.Service
 	ledger *wallet.Ledger
 	proto  *protocol.Store
@@ -78,6 +79,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	env := &testEnv{
 		t:      t,
 		module: module,
+		saves:  savesMod.Store(),
 		roles:  roles,
 		ledger: ledger,
 		proto:  proto,
@@ -89,6 +91,11 @@ func newTestEnv(t *testing.T) *testEnv {
 }
 
 func (e *testEnv) call(method, path string, body any) map[string]any {
+	e.t.Helper()
+	return e.callAs(roledata.Identity{AccountID: "acc", UserID: 1}, method, path, body)
+}
+
+func (e *testEnv) callAs(role roledata.Identity, method, path string, body any) map[string]any {
 	e.t.Helper()
 	var reader io.Reader
 	if body != nil {
@@ -106,8 +113,8 @@ func (e *testEnv) call(method, path string, body any) map[string]any {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	req.Header.Set("uuid", "acc")
-	req.Header.Set("userid", "1")
+	req.Header.Set("uuid", role.AccountID)
+	req.Header.Set("userid", strconv.FormatInt(role.UserID, 10))
 	resp, err := e.server.Client().Do(req)
 	if err != nil {
 		e.t.Fatal(err)

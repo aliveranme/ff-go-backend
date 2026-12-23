@@ -43,6 +43,17 @@ func (s *Store) EnsureState(ctx context.Context, accountID string, userID int64,
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	state, err := ensureState(ctx, tx, accountID, userID, now)
+	if err != nil {
+		return State{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return State{}, fmt.Errorf("mailbox: committing mailbox state for %q/%d: %w", accountID, userID, err)
+	}
+	return state, nil
+}
+
+func ensureState(ctx context.Context, tx *sql.Tx, accountID string, userID int64, now int64) (State, error) {
 	result, err := tx.ExecContext(ctx,
 		`INSERT INTO mailbox_state (account_id, user_id, next_id, currency_version, updated_at_ms)
 		 VALUES (?, ?, ?, ?, ?)
@@ -84,9 +95,6 @@ func (s *Store) EnsureState(ctx context.Context, accountID string, userID int64,
 	).Scan(&state.NextID, &state.CurrencyVersion)
 	if err != nil {
 		return State{}, fmt.Errorf("mailbox: reading mailbox state for %q/%d: %w", accountID, userID, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return State{}, fmt.Errorf("mailbox: committing mailbox state for %q/%d: %w", accountID, userID, err)
 	}
 	return state, nil
 }
@@ -147,32 +155,32 @@ func (s *Store) Deliver(ctx context.Context, accountID string, userID int64, mai
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var nextID int64
-	err = tx.QueryRowContext(ctx,
-		`SELECT next_id FROM mailbox_state WHERE account_id = ? AND user_id = ?`,
-		accountID, userID,
-	).Scan(&nextID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("mailbox: delivering mail for %q/%d: %w", accountID, userID, ErrStateMissing)
-	}
+	id, err := insertDeliveredMail(ctx, tx, accountID, userID, mail, now)
 	if err != nil {
-		return 0, fmt.Errorf("mailbox: reading next mail id for %q/%d: %w", accountID, userID, err)
-	}
-
-	mail.ID = nextID
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE mailbox_state
-		 SET next_id = ?, currency_version = currency_version + 1, updated_at_ms = ?
-		 WHERE account_id = ? AND user_id = ?`,
-		nextID+1, now*1000, accountID, userID,
-	); err != nil {
-		return 0, fmt.Errorf("mailbox: allocating mail id for %q/%d: %w", accountID, userID, err)
-	}
-	if err := insertMail(ctx, tx, accountID, userID, mail); err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("mailbox: committing delivery for %q/%d: %w", accountID, userID, err)
+	}
+	return id, nil
+}
+
+func insertDeliveredMail(ctx context.Context, tx *sql.Tx, accountID string, userID int64, mail Mail, now int64) (int64, error) {
+	err := tx.QueryRowContext(ctx,
+		`UPDATE mailbox_state
+		 SET next_id = next_id + 1, currency_version = currency_version + 1, updated_at_ms = ?
+		 WHERE account_id = ? AND user_id = ?
+		 RETURNING next_id - 1`,
+		now*1000, accountID, userID,
+	).Scan(&mail.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("mailbox: delivering mail for %q/%d: %w", accountID, userID, ErrStateMissing)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("mailbox: allocating mail id for %q/%d: %w", accountID, userID, err)
+	}
+	if err := insertMail(ctx, tx, accountID, userID, mail); err != nil {
+		return 0, err
 	}
 	return mail.ID, nil
 }

@@ -98,15 +98,7 @@ func (s *Service) Load(ctx context.Context, accountID string, userID int64) (*Ro
 		return nil, fmt.Errorf("roledata: loading role %q/%d: %w", accountID, userID, err)
 	}
 
-	role, err := decodeRole(saved.Document)
-	if err != nil {
-		return nil, fmt.Errorf("roledata: decoding role %q/%d: %w", accountID, userID, err)
-	}
-	role.AccountID = saved.AccountID
-	role.UserID = userID
-	role.roleID = saved.RoleID
-	role.slotIndex = saved.SlotIndex
-	return role, nil
+	return decodeSavedRole(saved)
 }
 
 // Update loads the role, applies fn, and stores the result. Updates for the

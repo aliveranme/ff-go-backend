@@ -1,6 +1,7 @@
 package homeland
 
 import (
+	"database/sql"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -96,6 +97,12 @@ type Option func(*options)
 
 type options struct {
 	production bool
+	landDB     *sql.DB
+}
+
+// WithLandDatabase makes the land market visible across roles in this database.
+func WithLandDatabase(db *sql.DB) Option {
+	return func(o *options) { o.landDB = db }
 }
 
 // WithProduction injects the official is_production() flag. When true the
@@ -105,8 +112,8 @@ func WithProduction(production bool) Option {
 	return func(o *options) { o.production = production }
 }
 
-// New builds the module. Homestead state lives in the role document; no SQL
-// handle is needed. proto nil keeps the service alive without routes.
+// New builds the module. Homestead state lives in the role document.
+// A nil proto keeps the service alive without routes.
 func New(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Ledger, counter *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	if log == nil {
 		log = slog.Default()
@@ -123,6 +130,7 @@ func New(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Le
 	if err != nil {
 		panic("homeland: constructing service: " + err.Error())
 	}
+	service.landDB = cfg.landDB
 	return &Module{
 		service:    service,
 		resp:       officialapi.NewResponder(proto, log),

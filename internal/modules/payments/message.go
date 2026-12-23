@@ -1,15 +1,17 @@
 package payments
 
 import (
+	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 )
 
-// 官方 MessageController 的队列/支付回调与客户端消息入口。
-// 这些路由是给内部队列/支付回调用的纯文本接口, 不使用 FZJH03 加密。
+// 官方 MessageController 的队列/支付回调。返回纯文本。
 const (
 	pathCheckApplePay    = "POST /api/service/check_apple_pay_message/{id}"
 	pathCheckNotFinished = "GET /api/service/check_not_finished_message"
@@ -18,6 +20,12 @@ const (
 	pathUpdateVersion    = "GET /api/v5/update_game_version"
 	pathUpdateVersionAny = "GET /api/v5/update_game_version/{args...}"
 )
+
+// NoticeQueue reports pending local notices and delivers server-created notices by queue ID.
+type NoticeQueue interface {
+	PendingNotices(ctx context.Context) (int64, error)
+	AcknowledgeNotice(ctx context.Context, id int64) (bool, error)
+}
 
 // messagePassword 是官方 chongzhi 的管理密码; 默认关闭, 只有显式配置才接受。
 func (m *Module) messagePassword() string {
@@ -34,9 +42,18 @@ func (m *Module) handleCheckApplePay(w http.ResponseWriter, r *http.Request) {
 	writeText(w, "fail")
 }
 
-func (m *Module) handleCheckNotFinished(w http.ResponseWriter, _ *http.Request) {
-	// 官方返回 "ok <未处理消息数>"; 本服没有队列, 固定 0。
-	writeText(w, "ok 0")
+func (m *Module) handleCheckNotFinished(w http.ResponseWriter, r *http.Request) {
+	if m.notices == nil {
+		writeText(w, "ok 0")
+		return
+	}
+	pending, err := m.notices.PendingNotices(r.Context())
+	if err != nil {
+		m.log.Error("counting pending local notices", "err", err)
+		writeText(w, "fail")
+		return
+	}
+	writeText(w, "ok "+strconv.FormatInt(pending, 10))
 }
 
 func (m *Module) handleChongzhi(w http.ResponseWriter, r *http.Request) {
@@ -85,22 +102,34 @@ func (m *Module) handleChongzhi(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleMessage(w http.ResponseWriter, r *http.Request) {
-	id := strings.TrimSpace(r.PathValue("id"))
-	if id == "" || id == "0" {
+	id, err := strconv.ParseUint(strings.TrimSpace(r.PathValue("id")), 10, 63)
+	if err != nil || id == 0 || m.notices == nil {
 		writeText(w, "fail")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
-	if err != nil || len(raw) > maxBody || len(strings.TrimSpace(string(raw))) == 0 {
+	if err != nil || len(raw) > maxBody {
 		writeText(w, "fail")
 		return
 	}
-	var body any
-	if err := json.Unmarshal(raw, &body); err != nil || body == nil {
+	var envelope struct {
+		Kind string `json:"kind"`
+	}
+	if err := jsonv2.Unmarshal(raw, &envelope, jsonv2.RejectUnknownMembers(true)); err != nil || envelope.Kind != "local_notice" {
 		writeText(w, "fail")
 		return
 	}
-	// 没有消息队列; 按官方 progress() 的成功分支应答, 不执行额外副作用。
+	// The stored notice supplies the recipient and text. The envelope only signals delivery.
+	acknowledged, err := m.notices.AcknowledgeNotice(r.Context(), int64(id))
+	if err != nil {
+		m.log.Error("delivering queued local notice", "id", id, "err", err)
+		writeText(w, "fail")
+		return
+	}
+	if !acknowledged {
+		writeText(w, "fail")
+		return
+	}
 	writeText(w, "success")
 }
 

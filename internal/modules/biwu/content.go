@@ -62,7 +62,6 @@ type Content struct {
 	Sects              []Sect        `json:"sects"`
 	Titles             []Title       `json:"titles"`
 	Roster             []RosterEntry `json:"roster"`
-	ReportTemplates    []string      `json:"reportTemplates"`
 	Rewards            []RewardGroup `json:"rewards"`
 }
 

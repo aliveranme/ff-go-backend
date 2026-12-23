@@ -110,7 +110,7 @@ func include(name, only string) bool {
 	case "src":
 		return strings.HasPrefix(name, "src/")
 	default:
-		return strings.HasPrefix(name, "res/") || strings.HasPrefix(name, "src/")
+		return name == "app.lst" || strings.HasPrefix(name, "res/") || strings.HasPrefix(name, "src/")
 	}
 }
 

@@ -31,8 +31,7 @@ var classLevelFeats = []int64{0, 70, 180, 430, 720, 1085, 1530}
 // 官方这些接口分散在 BoardController / YuekaController / SectBuildController /
 // SelfcreatedController / UserController / CommonController /
 // ChallengeDungeonController, 状态分别在 Redis、tbl_* 与角色档。本模块把每个
-// 角色自己的那份合并进角色档的 _miscextra; 只有跨角色排行榜使用稳定种子行,
-// 不开新 SQL 表 (见 doc.go)。
+// 角色自己的那份合并进角色档的 _miscextra。排行榜只读本地角色档。
 type Service struct {
 	roles    *roledata.Service
 	eco      *economy.Service
@@ -366,29 +365,6 @@ func number(value any) int64 {
 		}
 		if f, err := strconv.ParseFloat(text, 64); err == nil {
 			return int64(f)
-		}
-	}
-	return 0
-}
-
-// float 把任意 JSON 数字/字符串转成 float64。
-func float(value any) float64 {
-	switch v := value.(type) {
-	case json.Number:
-		if f, err := v.Float64(); err == nil {
-			return f
-		}
-	case float64:
-		return v
-	case float32:
-		return float64(v)
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case string:
-		if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
-			return f
 		}
 	}
 	return 0

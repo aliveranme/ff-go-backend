@@ -59,10 +59,11 @@ type sectState struct {
 	Limit              int64  `json:"limit,omitempty"`
 }
 
-// rechargeState 是累充额度与已领档位。
+// rechargeState 记录累充额度、领取档位和已计入额度的单机订单。
 type rechargeState struct {
-	TotalRecharge int64            `json:"totalRecharge,omitempty"`
+	TotalRecharge int64            `json:"totalRecharge,omitzero"`
 	Claims        map[string]int64 `json:"claims,omitempty"`
+	LocalOrders   map[string]int64 `json:"localOrders,omitempty"`
 }
 
 // challengeState 是挑战地图任务的领奖回执 (task id → 1)。
@@ -155,6 +156,9 @@ func (st *state) normalize() {
 	}
 	if st.Recharge.Claims == nil {
 		st.Recharge.Claims = map[string]int64{}
+	}
+	if st.Recharge.LocalOrders == nil {
+		st.Recharge.LocalOrders = map[string]int64{}
 	}
 	if st.Challenge.Claims == nil {
 		st.Challenge.Claims = map[string]int64{}

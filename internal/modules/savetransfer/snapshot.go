@@ -7,23 +7,34 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 )
 
-// snapshotAccount 在一个 SQLite 读事务里取出账号的全部存档位与角色档。
-// 角色档就是客户端 save 的原始字节，各业务模块的 state 都在其中的命名空间键内，
-// 因此不需要为每个模块单独枚举文件。
+// snapshotAccount reads slot contents and independent gameplay tables from one SQLite snapshot.
 func (s *Service) snapshotAccount(ctx context.Context, accountID string) (accountSnapshot, error) {
 	if strings.TrimSpace(accountID) == "" {
 		return accountSnapshot{}, fmt.Errorf("%w: empty account id", ErrState)
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return accountSnapshot{}, fmt.Errorf("%w: beginning snapshot: %v", ErrState, err)
+		return accountSnapshot{}, fmt.Errorf("%w: beginning snapshot: %w", ErrState, err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer tx.Rollback()
+	tables, err := findProgressTables(ctx, tx)
+	if err != nil {
+		return accountSnapshot{}, fmt.Errorf("%w: %w", ErrState, err)
+	}
+	snapshot, err := s.snapshotInTx(ctx, tx, accountID, tables)
+	if err != nil {
+		return accountSnapshot{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return accountSnapshot{}, fmt.Errorf("%w: committing snapshot: %w", ErrState, err)
+	}
+	return snapshot, nil
+}
 
+func (s *Service) snapshotInTx(ctx context.Context, tx *sql.Tx, accountID string, tables progressTables) (accountSnapshot, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT slot_index, role_id, userid, active
 		 FROM account_slots WHERE account_id = ? ORDER BY slot_index`,
@@ -58,9 +69,17 @@ func (s *Service) snapshotAccount(ctx context.Context, accountID string) (accoun
 	snapshot := accountSnapshot{AccountID: accountID, CreatedAt: s.now().UTC()}
 	seenRoles := make(map[string]struct{}, len(slots))
 	activeSlot := 0
+	var totalSize int64
 	for _, slot := range slots {
+		if slot.active {
+			if activeSlot != 0 {
+				return accountSnapshot{}, fmt.Errorf("%w: multiple active slots %d/%d", ErrState, activeSlot, slot.index)
+			}
+			activeSlot = slot.index
+		}
 		if slot.roleID == "" && slot.userID == 0 {
-			continue // 空存档位不是进度数据
+			snapshot.EmptySlots = append(snapshot.EmptySlots, slot.index)
+			continue
 		}
 		if slot.roleID == "" {
 			return accountSnapshot{}, fmt.Errorf("%w: slot %d has userid without role id", ErrState, slot.index)
@@ -70,18 +89,25 @@ func (s *Service) snapshotAccount(ctx context.Context, accountID string) (accoun
 		}
 		var roleID string
 		var userID int64
-		var slotIndex int
 		var document []byte
+		var size int64
 		err := tx.QueryRowContext(ctx,
-			`SELECT role_id, userid, slot_index, document
+			`SELECT role_id, userid, length(document), CASE WHEN length(document) <= ? THEN document END
 			 FROM role_saves WHERE account_id = ? AND role_id = ?`,
-			accountID, slot.roleID,
-		).Scan(&roleID, &userID, &slotIndex, &document)
+			maxFileBytes, accountID, slot.roleID,
+		).Scan(&roleID, &userID, &size, &document)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			return accountSnapshot{}, fmt.Errorf("%w: slot %d role %s has no save", ErrState, slot.index, slot.roleID)
 		case err != nil:
 			return accountSnapshot{}, fmt.Errorf("%w: reading role %s: %v", ErrState, slot.roleID, err)
+		}
+		if size > maxFileBytes {
+			return accountSnapshot{}, fmt.Errorf("%w: role %s is %d bytes", ErrLimit, roleID, size)
+		}
+		totalSize += size
+		if totalSize > maxTotalBytes {
+			return accountSnapshot{}, fmt.Errorf("%w: account role documents total %d bytes", ErrLimit, totalSize)
 		}
 		if slot.userID > 0 && userID > 0 && slot.userID != userID {
 			return accountSnapshot{}, fmt.Errorf("%w: role %s userid %d (slot %d)", ErrState, roleID, userID, slot.userID)
@@ -96,12 +122,6 @@ func (s *Service) snapshotAccount(ctx context.Context, accountID string) (accoun
 		if _, err := validateRoleDocument(document, effectiveUserID); err != nil {
 			return accountSnapshot{}, fmt.Errorf("%w: slot %d role %s: %v", ErrState, slot.index, roleID, err)
 		}
-		if slot.active {
-			if activeSlot != 0 && activeSlot != slot.index {
-				return accountSnapshot{}, fmt.Errorf("%w: multiple active slots %d/%d", ErrState, activeSlot, slot.index)
-			}
-			activeSlot = slot.index
-		}
 		seenRoles[slot.roleID] = struct{}{}
 		snapshot.Roles = append(snapshot.Roles, roleSnapshot{
 			RoleID:    roleID,
@@ -110,45 +130,33 @@ func (s *Service) snapshotAccount(ctx context.Context, accountID string) (accoun
 			Document:  document,
 		})
 	}
-	sort.Slice(snapshot.Roles, func(i, j int) bool {
-		return snapshot.Roles[i].SlotIndex < snapshot.Roles[j].SlotIndex
-	})
-	if activeSlot == 0 && len(snapshot.Roles) > 0 {
-		activeSlot = snapshot.Roles[0].SlotIndex
+	if activeSlot == 0 && len(slots) != 0 {
+		activeSlot = slots[0].index
 	}
 	snapshot.Active = activeSlot
-	for i := range snapshot.Roles {
-		snapshot.Roles[i].Active = snapshot.Roles[i].SlotIndex == activeSlot
-	}
-	if err := tx.Commit(); err != nil {
-		return accountSnapshot{}, fmt.Errorf("%w: committing snapshot: %v", ErrState, err)
+	if err := readProgress(ctx, tx, &snapshot, tables); err != nil {
+		return accountSnapshot{}, fmt.Errorf("%w: %w", ErrState, err)
 	}
 	return snapshot, nil
 }
 
-// restoreAccount 在一个事务里整体替换账号的 role_saves 与 account_slots：
-// 先删后插，任何一步失败都会回滚，账号保持导入前的状态（幂等）。
-func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot accountSnapshot) error {
-	if snapshot.AccountID != accountID {
-		return fmt.Errorf("%w: snapshot account %q", ErrAccountMismatch, snapshot.AccountID)
-	}
-	if err := validateSnapshot(snapshot); err != nil {
-		return err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("%w: beginning restore: %v", ErrRestore, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
+func writeRoleSaves(ctx context.Context, tx *sql.Tx, plan restorePlan) error {
+	snapshot, now := plan.snapshot, plan.now
+	accountID := snapshot.AccountID
 	if _, err := tx.ExecContext(ctx, `DELETE FROM role_saves WHERE account_id = ?`, accountID); err != nil {
 		return fmt.Errorf("%w: clearing role saves: %v", ErrRestore, err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM account_slots WHERE account_id = ?`, accountID); err != nil {
 		return fmt.Errorf("%w: clearing account slots: %v", ErrRestore, err)
 	}
-	now := s.now().UnixMilli()
-	activeUserID := int64(0)
+	for _, slot := range snapshot.EmptySlots {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO account_slots (account_id, slot_index, active, updated_at_ms) VALUES (?, ?, ?, ?)`,
+			accountID, slot, slot == snapshot.Active, now,
+		); err != nil {
+			return fmt.Errorf("%w: writing empty slot %d: %w", ErrRestore, slot, err)
+		}
+	}
 	for _, role := range snapshot.Roles {
 		sum := sha256.Sum256(role.Document)
 		if _, err := tx.ExecContext(ctx,
@@ -163,7 +171,6 @@ func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot
 		active := 0
 		if role.SlotIndex == snapshot.Active {
 			active = 1
-			activeUserID = role.UserID
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO account_slots
@@ -173,26 +180,6 @@ func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot
 		); err != nil {
 			return fmt.Errorf("%w: writing slot %d: %v", ErrRestore, role.SlotIndex, err)
 		}
-	}
-	// accounts 归 account 模块所有；存在时同步活动角色指针，避免 login(0)
-	// 继续指向已被替换的旧 userid。表不存在时（独立测试/裁剪部署）跳过。
-	var exists int
-	err = tx.QueryRowContext(ctx,
-		`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts' LIMIT 1`,
-	).Scan(&exists)
-	switch {
-	case err == nil && exists == 1 && activeUserID > 0:
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE accounts SET active_userid = ?, updated_at_ms = ? WHERE account_id = ?`,
-			activeUserID, now, accountID,
-		); err != nil {
-			return fmt.Errorf("%w: updating active role: %v", ErrRestore, err)
-		}
-	case err != nil && !errors.Is(err, sql.ErrNoRows):
-		return fmt.Errorf("%w: checking accounts table: %v", ErrRestore, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("%w: committing restore: %v", ErrRestore, err)
 	}
 	return nil
 }

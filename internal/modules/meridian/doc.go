@@ -60,10 +60,8 @@
 //
 // # Content
 //
-// assets/meridian.json and assets/insight.json are trimmed snapshots generated
-// from the official server tables and the client resource tables by
-// assets/gen_assets.py. They are embedded at build time; the module never reads
-// the reverse-engineering workspace at runtime.
+// The module embeds the versioned meridian.json and insight.json tables in
+// its assets directory. Builds and tests consume these repository files.
 //
 // # Deliberate gaps and caveats
 //

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/account"
@@ -120,9 +121,20 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	roleData := roledata.New(savesMod.Store())
 	dataVer := dataver.New(1)
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
-	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log,
-		account.WithServices(roleData, economyMod.Service(), dataVer))
-	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log, shop.WithProduction(cfg.IsProduction()))
+	const localInfoPath = "/local/info"
+	accountOpts := []account.Option{account.WithServices(roleData, economyMod.Service(), dataVer)}
+	var archiveOpts []archive.Option
+	var noticeOpts []notice.Option
+	shopOpts := []shop.Option{shop.WithProduction(cfg.IsProduction())}
+	if cfg.SinglePlayer {
+		infoURL := strings.TrimRight(cfg.Protocol.BackendHost, "/") + localInfoPath
+		accountOpts = append(accountOpts, account.WithLocalFeatures(infoURL))
+		archiveOpts = append(archiveOpts, archive.WithLocalInfoURL(infoURL))
+		noticeOpts = append(noticeOpts, notice.WithHistoryURL(infoURL))
+		shopOpts = append(shopOpts, shop.WithLocalRechargeCatalog(miscextra.LocalRechargeCatalog()))
+	}
+	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log, accountOpts...)
+	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log, shopOpts...)
 	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log, fist.WithDataVer(dataVer))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing fist: %w", err)
@@ -168,9 +180,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		return nil, fmt.Errorf("app: initializing activity: %w", err)
 	}
 
-	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log)
+	archiveMod := archive.New(db, savesMod.Store(), roleData, proto, log, archiveOpts...)
 	socialMod := social.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, social.WithProduction(cfg.IsProduction()))
-	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, homeland.WithProduction(cfg.IsProduction()))
+	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
+		homeland.WithProduction(cfg.IsProduction()), homeland.WithLandDatabase(db))
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, dailymisc.WithProduction(cfg.IsProduction()))
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
@@ -195,7 +208,17 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing hanguptask: %w", err)
 	}
-	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
+	groupFightMod, err := groupfight.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
+		groupfight.WithSinglePlayer(cfg.SinglePlayer),
+		groupfight.WithNotificationSink(func(ctx context.Context, n groupfight.Notification) error {
+			return mailboxMod.Service().DeliverNotice(ctx, mailbox.Notice{
+				AccountID: n.AccountID,
+				UserID:    n.UserID,
+				Key:       n.Key,
+				Title:     n.Title,
+				Text:      n.Text,
+			})
+		}))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing groupfight: %w", err)
 	}
@@ -212,7 +235,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
 		system.New(db, log),
-		payments.New(db, log, payments.WithProduction(cfg.IsProduction())),
+		payments.New(db, log, payments.WithProduction(cfg.IsProduction()), payments.WithNoticeQueue(mailboxMod.Service())),
 		players.New(db, log),
 		walletMod,
 		savesMod,
@@ -248,7 +271,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		biwuMod,
 		shenbingMod,
 		zhenpingeMod,
-		notice.New(proto, log),
+		notice.New(proto, log, noticeOpts...),
 		mailboxMod,
 		advertise.New(db, log),
 		anniversaryMod,
@@ -260,7 +283,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		telemetry.New(proto, log),
 	}
 	if proto != nil {
-		modules = append(modules, gameapi.New(proto, log, gameapi.WithProduction(cfg.IsProduction())))
+		modules = append(modules, gameapi.New(proto, log,
+			gameapi.WithProduction(cfg.IsProduction()), gameapi.WithSinglePlayer(cfg.SinglePlayer)))
 	}
 
 	sources := make([]database.Source, 0, len(modules))
@@ -277,6 +301,16 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	mux := http.NewServeMux()
 	for _, mod := range modules {
 		mod.Register(mux)
+	}
+	if cfg.SinglePlayer {
+		miscExtraMod.RegisterLocalRecharge(mux, account.NewStore(db).ActiveRole)
+		saveTransferMod.RegisterLocalArchives(mux)
+		mux.HandleFunc("GET "+localInfoPath, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			if _, err := w.Write([]byte("本地单机服务\n\n游戏进度、角色和虚拟充值保存在设备上的 SQLite。\n使用 Android 启动器中的本地存档入口可导入或导出备份。")); err != nil {
+				log.Debug("writing local service information", "error", err)
+			}
+		})
 	}
 
 	skip := make(map[string]struct{})

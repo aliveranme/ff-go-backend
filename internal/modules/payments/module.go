@@ -39,6 +39,7 @@ type Module struct {
 	production bool
 	testKey    string
 	now        func() time.Time
+	notices    NoticeQueue
 }
 
 // Option 调整支付模块行为。
@@ -53,6 +54,11 @@ func WithProduction(production bool) Option {
 // WithTestKey 覆盖测试回执密钥 (默认为 FF_PAY_TEST_KEY)。
 func WithTestKey(key string) Option {
 	return func(m *Module) { m.testKey = strings.TrimSpace(key) }
+}
+
+// WithNoticeQueue connects the message callbacks to the local mailbox notice queue.
+func WithNoticeQueue(queue NoticeQueue) Option {
+	return func(m *Module) { m.notices = queue }
 }
 
 // New 构造支付模块。

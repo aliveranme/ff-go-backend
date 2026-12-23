@@ -29,7 +29,7 @@
 | 公钥握手 | get_publickey_2/verify_publickey/verify_publickey_2 3 条 | 官方 KeyController/Key2；本地握手简化，不下发密钥材料；仅本机单机 |
 | 账号状态 | get_account_state/view_account_info 2 条 | 官方路由指向的 LoginController 方法缺失; 本服返回账号/角色元数据 |
 | 安卓支付 | 微信/支付宝订单信息与异步回调 4 条 | 官方 Weixin/ZhifubaoPayController；无商户密钥不生成订单、不伪造成功；回调落事件表并拒绝 |
-| 支付消息 | check_apple_pay/check_not_finished/chongzhi/message/update_game_version 5 条 | 官方 MessageController；纯文本回调；无队列/外部验单不伪造发货 |
+| 消息投递 | check_not_finished/message 等 | SQLite 保存待投递记录，按账号、角色和事件键去重，重启后重试 |
 | 苹果支付 | apple_pay/get_order_id/订单状态/回执/日志/测试回执 6 条 | 官方 ApplePayController2；无外部验单不发钱；FF_PAY_TEST_KEY 仅记录测试回执 |
 | 答题测试 | test_delete_answer_data 1 条 | 官方 AnswerSystemController 测试路由；生产门禁；清答题进度 |
 | 香囊秘阁兑换 | exchange_award_to_sachet_new 1 条 | 官方 SachetAtticNew；顺序解锁/香囊钥匙/幂等发货 |
@@ -41,8 +41,9 @@
 | 散落域 | 榜单/排名2-3/称号/微榜/邮箱白名单/雅士/门派支援/切磋校验/收益日志/累充/挑战任务/商人事件 20 条 | 官方 Board/Yueka/SectBuild/Selfcreated/User/Common/ChallengeDungeon；角色档 _miscextra；11 个 race 测试 |
 | 物品/背包/仓库 | useItem/使用商品(含 _2 别名)/校验/资源计数/兑换/消耗/背包升级/仓库存取删除/银票兑换 12 条 | 官方 Item/Store/Ckitems/User 控制器；角色档 _economy；10 个 race 测试 |
 | 梦境/南柯 | 梦呓商品/购买/楼层/结算/角色上传/事件/南柯奖励/日志/奖励/测试宝箱 16 条 | 官方 DreamController；角色档；dataVer；8 个 race 测试 |
-| 存档导出/导入 | 导出/列表/导入/删除 4 条 | 本地扩展（官方无路由），Python v2 语义；SQLite 账号/角色快照；10 个 race 测试 |
-| 论剑/比武 | 榜单/战报/次数/元宝/奖励/报名/战斗/上报/观战/卡片/记录/离场 17 条 | 官方 FightController2 规则；角色档；dataVer；9 个 race 测试 |
+| 存档导出/导入 | 命名备份及回环 ZIP 下载、上传 | Go 自有 v3 格式，迁移角色槽位、钱包和邮箱。单机和桌面复用同一还原服务，支持读取已有 v2 命名备份 |
+| 论剑/比武 | 榜单/战报/次数/元宝/奖励/报名/战斗/上报/观战/卡片/记录/离场 17 条 | 选择有效本机角色，战报、结果和观战记录保存到 SQLite |
+| 群英会 | 房间/战斗/段位/积分/特殊效果/奖励/晋级 | SQLite 房间和结算，本机快照对战，过期房间按轮次自动补结算 |
 | 挑战副本 | 奇遇/进入/确认消耗/完成/领奖/查验/取消/重进/未完成查询 9 条 | 官方 ChallengeDungeon 状态机；角色档；dataVer |
 | 自创武学 | 书库/创招/完成/学习/删除/颜色/描述系列/技能名后缀/成功率/属性设置 13 条 | 官方 SelfcreatedController；角色档 + 钱包；幂等回放 |
 | 神兵 | 禁词/随机描述/神兵列表/淬炼/锻造/武学突破/元宝扣除/数据状态/升级/招式升级 11 条 | 账号级表 + 角色档；官方 Weapon/ChallengeDungeon 规则 |
@@ -55,7 +56,7 @@
 | 日常/引导 | 日常点数/榜单/奖励/通知/回滚、引导任务、考试、登录元宝、门派红包、端午龙舟、香囊 41 条 | 按官方 Daily/Guidance/Sign 校准；状态 `_dailyMiscState`；周/日重置 |
 | 家园 | 家具/房间/事务/地皮/赵页陪练/房契商店/测试入口 54 条 | 状态 `_homeland`；已按官方 PHP 校正扣费/hid/版本/事务/地皮规则；dataVer |
 | 社交/师门 | 礼物/亲密度/声望/分组排行/心愿/七夕/结缘计数/实名入口 + 师门建造/捐赠/升级/任务 30 条 | 状态 `_social`/`_teacherBuild`；钱包唯一账本；幂等键；dataVer |
-| 公告 | `get_history_notice`、`get_help_document` | aliveranme.io CDN 公告/空帮助 |
+| 公告 | `get_history_notice`、`get_help_document` | 单机公告接到 Go 的本机说明页 |
 | 拳脚/练功 | `create_fist_info`、`getFistFootInFo`、拳脚任务、天赋页、心身、技巧心得、练功体力 等 29 条 | 状态在角色档 `_fist`；技巧/心身/任务原子结算；带 dataVer |
 | 经脉/顿悟 | 隐脉/通脉/破境/引导/修炼/练功/顿悟 28 条 | 状态在角色档 `_meridian`/`_insight`；内嵌经脉/顿悟快照；带 dataVer |
 | 回收 | `get_recycle_activity_info`、`recycle_items` | 画影楼回收面具换纵横 |
@@ -64,11 +65,9 @@
 | 登录奖励 | `get_new_login_reward_Info`、`claim_all_new_login_reward`、`claim_single_new_login_reward` | 官方三张奖励表；循环/累计池；邮件/直发 |
 | 钱包 | 内部账本（无客户端独立端点） | 整数余额、持久流水、幂等键、账号/角色分桶 |
 
-## 待补齐域（按 Python 端点数量）
+## 业务差距
 
-| 域 | 端点数 | 依赖 |
-| --- | ---: | --- |
-| 其余 | ~216 | 门派/战斗/排行/邮件扩展/物品剩余 |
+实时对战传输、公共地皮互访和部分排行榜指标见 [服务接管审计](takeover-audit.md)。
 
 ## 架构约束
 

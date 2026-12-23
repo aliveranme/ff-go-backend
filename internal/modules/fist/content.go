@@ -11,9 +11,7 @@ import (
 
 // 内容层: 只读的拳脚/练功配置快照。
 //
-// 官方真源是客户端 Lua 表 (res/script/fistFoot/*.lua、skill/liangongParamsConf.lua、
-// skill/maxMindUpgrade.lua)。本仓库不在运行时读 main-reverse, 构建期把需要的字段
-// 固化成 assets/*.json 并用 go:embed 打进二进制:
+// 配置参考客户端拳脚、练功和招式表，业务读取本模块内嵌的数据：
 //
 //	assets/params.json        fistFootConst + liangongParamsConf 的关键参数
 //	assets/branches.json      5 条分支各 500 级的阅历阈值 (level = 下标+1)

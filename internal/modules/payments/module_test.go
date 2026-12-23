@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
 )
 
@@ -177,11 +179,77 @@ func TestMessageCallbacks(t *testing.T) {
 	assertText("POST", "/api/service/check_apple_pay_message/0", "", "fail")
 	assertText("POST", "/api/service/check_apple_pay_message/9", "", "fail")
 	assertText("POST", "/api/v5/message/0", "{}", "fail")
-	assertText("POST", "/api/v5/message/1", "{}", "success")
+	assertText("POST", "/api/v5/message/1", `{"kind":"local_notice"}`, "fail")
 	assertText("POST", "/api/v5/message/1", "not-json", "fail")
 	assertText("GET", "/api/v5/update_game_version", "", "fail")
 	assertText("GET", "/api/v5/update_game_version?applib_id=a&app_id=b", "", "success")
 	assertText("POST", "/api/service/chongzhi", `{"list":[]}`, "2")
+}
+
+func TestLocalNoticeCallbacks(t *testing.T) {
+	t.Parallel()
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "notices.db"))
+	if err != nil {
+		t.Fatalf("database.Open() error = %v", err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("closing database: %v", err)
+		}
+	})
+	mailboxMod := mailbox.New(db, nil, nil, nil, nil)
+	if err := database.Migrate(t.Context(), db, database.Source{
+		Name: mailboxMod.Name(), FS: mailboxMod.Migrations(),
+	}); err != nil {
+		t.Fatalf("migrating mailbox: %v", err)
+	}
+	service := mailboxMod.Service()
+	mod := New(db, nil, WithNoticeQueue(service))
+	mux := http.NewServeMux()
+	mod.Register(mux)
+	notice := mailbox.Notice{AccountID: "alice", UserID: 11, Key: "event-1", Title: "notice", Text: "queued"}
+	id, err := service.EnqueueNotice(t.Context(), notice)
+	if err != nil {
+		t.Fatalf("EnqueueNotice() error = %v", err)
+	}
+	const countPath = "/api/service/check_not_finished_message"
+	const callbackBody = `{"kind":"local_notice"}`
+	path := "/api/v5/message/" + strconv.FormatInt(id, 10)
+	assertText := func(method, path, body, want string) {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body)))
+		if rr.Code != http.StatusOK || rr.Body.String() != want {
+			t.Fatalf("%s %s = (%d, %q), want (200, %q)", method, path, rr.Code, rr.Body, want)
+		}
+	}
+
+	assertText(http.MethodGet, countPath, "", "ok 1")
+	assertText(http.MethodPost, path+"0", callbackBody, "fail")
+	assertText(http.MethodPost, "/api/v5/message/9223372036854775808", callbackBody, "fail")
+	assertText(http.MethodPost, path, `{"kind":"local_notice"`, "fail")
+	assertText(http.MethodPost, path, `{"kind":"local_notice","userid":99,"order_id":"unverified"}`, "fail")
+	assertText(http.MethodPost, path, `{"signature":"unverified","time":123}`, "fail")
+	assertText(http.MethodGet, countPath, "", "ok 1")
+	assertText(http.MethodPost, path, callbackBody, "success")
+	assertText(http.MethodPost, path, callbackBody, "success")
+	assertText(http.MethodGet, countPath, "", "ok 0")
+	assertText(http.MethodPost, "/api/service/check_apple_pay_message/"+strconv.FormatInt(id, 10), callbackBody, "fail")
+
+	result, err := service.List(t.Context(), notice.AccountID, notice.UserID)
+	if err != nil {
+		t.Fatalf("listing mailbox: %v", err)
+	}
+	var count int
+	for _, mail := range result.Mails {
+		if mail.Title == notice.Title && mail.Contents == notice.Text && mail.IsRead == mailbox.Unread {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("unread queued notices = %d, want 1 (mailbox: %v)", count, result.Mails)
+	}
 }
 
 func TestChongzhiWithPassword(t *testing.T) {

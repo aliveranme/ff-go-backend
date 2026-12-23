@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/fight/feed"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
@@ -157,6 +159,11 @@ func roleFamily(role *roledata.Role) (string, string) {
 func defaultRoleFields() map[string]any {
 	return map[string]any{
 		"portrait":       map[string]any{"id": "", "lv": json.Number("1")},
+		"sex":            "男",
+		"looks":          20,
+		"lv":             100,
+		"family":         map[string]any{"name": "youxia", "level": 1},
+		"dsc":            "",
 		"equips":         map[string]any{},
 		"items":          []any{},
 		"skills":         map[string]any{},
@@ -177,9 +184,42 @@ func defaultRoleFields() map[string]any {
 	}
 }
 
-// pickOpponent 生成一位稳定可复现的对手。官方从观战队列/玩家档里挑,
-// 本模块没有真实 PvP 队列, 以 fid + 回合 + 类型为种子从名单池选取。
-func (s *Service) pickOpponent(role *roledata.Role, fid, round, kind int64) opponent {
+// pickOpponent prefers saved roles participating in the same local mode.
+func (s *Service) pickOpponent(ctx context.Context, role *roledata.Role, fid, round, kind int64) (opponent, error) {
+	roles, err := s.roles.LocalRoles(ctx, roledata.Identity{AccountID: role.AccountID, UserID: role.UserID})
+	if err != nil {
+		return opponent{}, err
+	}
+	now := s.now()
+	participants := make([]*roledata.Role, 0, len(roles))
+	for _, candidate := range roles {
+		st, err := loadState(candidate)
+		if err != nil {
+			continue
+		}
+		st.roll(now)
+		if st.OnStage && !st.Canceled {
+			participants = append(participants, candidate)
+		}
+	}
+	if len(participants) == 0 {
+		return aiOpponent(role, fid, round, kind), nil
+	}
+	seed := hash64(strconv.FormatInt(fid, 10), strconv.FormatInt(round, 10), strconv.FormatInt(kind, 10))
+	picked := participants[seed%int64(len(participants))]
+	snapshot := picked.CombatSnapshot()
+	uid := picked.UserID
+	if uid == role.UserID {
+		uid = 2_000_000_000
+		if uid == role.UserID {
+			uid--
+		}
+	}
+	return opponent{UserID: uid, Name: roleName(picked), Snapshot: snapshot}, nil
+}
+
+// aiOpponent generates the same deterministic opponent for a lone player.
+func aiOpponent(role *roledata.Role, fid, round, kind int64) opponent {
 	seed := hash64(strconv.FormatInt(fid, 10), strconv.FormatInt(round, 10), strconv.FormatInt(kind, 10))
 	baseLv := role.Int("lv")
 	if baseLv <= 0 {
@@ -207,9 +247,16 @@ func (s *Service) pickOpponent(role *roledata.Role, fid, round, kind int64) oppo
 	}
 }
 
-// opponentDoc 以玩家角色档为模板补齐对手的战斗字段; 客户端战斗层
-// Role:create / HeadViewPresenter 需要 portrait/equips/skills 等完整字段。
+// opponentDoc adds the client defaults missing from the match snapshot.
 func (s *Service) opponentDoc(role *roledata.Role, spec opponent) map[string]any {
+	if spec.Snapshot != nil {
+		doc := defaultRoleFields()
+		maps.Copy(doc, spec.Snapshot)
+		doc["userid"] = spec.UserID
+		doc["name"] = spec.Name
+		doc["userType"] = "match_user"
+		return doc
+	}
 	doc := cloneMap(role.Doc)
 	if doc == nil {
 		doc = map[string]any{}
@@ -249,11 +296,19 @@ func (s *Service) Messages(ctx context.Context, accountID string, userID int64) 
 	if err != nil {
 		return nil, err
 	}
+	messages, err := feed.Messages(ctx, s.roles)
+	if err != nil {
+		return nil, err
+	}
+	count, err := feed.ActiveWatchers(ctx, s.roles, role, s.now())
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"week_renqi":    st.WeekRenqi,
 		"history_renqi": st.HistoryRenqi,
-		"watch_cnt":     watchCount(userID, st.Day),
-		"watch_msg":     watchMessages(roleName(role)),
+		"watch_cnt":     count,
+		"watch_msg":     messages,
 	}, nil
 }
 
@@ -413,7 +468,11 @@ func (s *Service) Fight(
 		} else {
 			round = st.PassCount + 1
 			st.PassCount = round
-			spec = s.pickOpponent(role, st.FID, round, kind)
+			var err error
+			spec, err = s.pickOpponent(ctx, role, st.FID, round, kind)
+			if err != nil {
+				return nil, err
+			}
 		}
 
 		st.BattleSeq++
@@ -502,14 +561,25 @@ func (s *Service) Report(
 	defer s.writeMu.Unlock()
 
 	sig := fmt.Sprintf("%d|%d|%s", fid, id, result)
+	actor := roledata.Identity{AccountID: accountID, UserID: userID}
+	now := s.now()
 	var out map[string]any
-	_, err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (any, error) {
+	err := s.roles.InTransaction(ctx, []roledata.Identity{actor}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, actor)
+		if err != nil {
+			return err
+		}
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		st.roll(now)
 		if st.LastReport != nil && st.LastReport.Sig == sig {
 			out = cloneMap(st.LastReport.Data)
-			return out, nil
+			return nil
 		}
 		if st.Pending == nil || st.Pending.ID != id || st.FID != fid {
-			return nil, failf(codeInvalidParam, ErrInvalidRequest, "invalid param")
+			return failf(codeInvalidParam, ErrInvalidRequest, "invalid param")
 		}
 
 		p := *st.Pending
@@ -579,13 +649,12 @@ func (s *Service) Report(
 			st.LosePoints = total
 			cached := p.Opponent
 			cached.FID = fid
-			cached.At = s.nowUnix()
+			cached.At = now.Unix()
 			st.LastOpponent = &cached
 			if result == "lose" {
-				now := s.nowUnix()
 				out = map[string]any{
-					"current_time": now,
-					"expired_time": now + challengeWindowSeconds,
+					"current_time": now.Unix(),
+					"expired_time": now.Unix() + challengeWindowSeconds,
 					"lose_points":  total,
 					"current_cnt":  pass,
 					"renqi":        st.WeekRenqi,
@@ -603,8 +672,16 @@ func (s *Service) Report(
 		st.FightID = 0
 		st.FightRound = 0
 		st.Pending = nil
-		st.LastReport = &reportRecord{Sig: sig, At: s.nowUnix(), Data: cloneMap(out)}
-		return out, nil
+		st.LastReport = &reportRecord{Sig: sig, At: now.Unix(), Data: cloneMap(out)}
+		if err := feed.Record(ctx, tx.SQL, feed.Result{
+			Player: roleName(role), Opponent: p.Opponent.Name, Outcome: result, At: now,
+		}); err != nil {
+			return err
+		}
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		return tx.Save(ctx, role)
 	})
 	if err != nil {
 		return nil, err

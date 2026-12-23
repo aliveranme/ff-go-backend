@@ -1,47 +1,77 @@
 package io.aliveranme.ff;
 
+import android.app.ActivityManager;
 import android.app.Application;
-import com.xhtt.app.fzjh.TaptapApp;
 import android.content.Context;
 import android.os.Build;
+import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
+
+import com.xhtt.app.fzjh.TaptapApp;
+import com.xhtt.app.fzjh.sdk.AndroidSdkProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
+import java.util.List;
 
 /**
  * Project-owned Android bootstrap for the Go single-player backend.
  *
- * The official APK has no Application subclass and no local-server hook. This
- * class is injected by tools/build-singleplayer.ps1 and becomes
- * android:name in AndroidManifest.xml. It owns 7901 early (the client connects
- * before Lua starts), forwards byte streams to 7902, and starts the Go shim
- * from nativeLibraryDir.
+ * The build registers this Application in the single-player manifest. The
+ * loopback listener accepts startup requests while the Go server initializes.
  */
 public final class BootstrapApplication extends TaptapApp {
-    private static final String TAG = "FFBOOT";
+    private static final String TAG = "FFBoot";
     private static final int GATE_PORT = 7901;
     private static final int SERVER_PORT = 7902;
+    static final String LOCAL_URL = "http://127.0.0.1:" + GATE_PORT + "/";
     private static final long SERVER_WAIT_MS = 90_000L;
     private static boolean gateStarted;
+    private boolean mainProcess;
 
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
-        startGate();
+        mainProcess = getPackageName().equals(processName(base));
+        if (mainProcess) {
+            startGate();
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        if (!mainProcess) {
+            return;
+        }
+        AndroidSdkProvider.setAppActivityLifeCycle(null);
+        AndroidSdkProvider.setPayInstance(new LocalRecharge());
         startServer(this);
+    }
+
+    private static String processName(Context context) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return Application.getProcessName();
+        }
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager != null) {
+            List<ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
+            if (processes != null) {
+                for (ActivityManager.RunningAppProcessInfo info : processes) {
+                    if (info.pid == Process.myPid()) {
+                        return info.processName;
+                    }
+                }
+            }
+        }
+        return context.getPackageName();
     }
 
     private static void log(String message) {
@@ -61,7 +91,7 @@ public final class BootstrapApplication extends TaptapApp {
             ServerSocket server = new ServerSocket();
             server.setReuseAddress(true);
             server.bind(new InetSocketAddress("127.0.0.1", GATE_PORT), 32);
-            log("gate listening on 127.0.0.1:" + GATE_PORT + " -> " + SERVER_PORT
+            Log.i(TAG, "gate listening on 127.0.0.1:" + GATE_PORT + " -> " + SERVER_PORT
                     + (attempt == 0 ? "" : " (retry " + attempt + ")"));
             Thread accept = new Thread(() -> acceptLoop(server), "ff-gate");
             accept.setDaemon(true);
@@ -102,8 +132,8 @@ public final class BootstrapApplication extends TaptapApp {
         Socket upstream = null;
         try {
             client.setTcpNoDelay(true);
-            long deadline = System.currentTimeMillis() + SERVER_WAIT_MS;
-            while (System.currentTimeMillis() < deadline) {
+            long deadline = SystemClock.elapsedRealtime() + SERVER_WAIT_MS;
+            while (SystemClock.elapsedRealtime() < deadline) {
                 try {
                     upstream = new Socket();
                     upstream.setTcpNoDelay(true);
@@ -124,9 +154,8 @@ public final class BootstrapApplication extends TaptapApp {
             Thread back = new Thread(() -> {
                 try {
                     pump(toServer, fromClient);
-                } catch (Throwable error) {
-                    log("gate back pump: " + error);
-                } finally {
+                    fromClient.shutdownOutput();
+                } catch (IOException error) {
                     closeQuietly(fromClient);
                     closeQuietly(toServer);
                 }
@@ -134,7 +163,9 @@ public final class BootstrapApplication extends TaptapApp {
             back.setDaemon(true);
             back.start();
             pump(fromClient, toServer);
-        } catch (Throwable error) {
+            toServer.shutdownOutput();
+            back.join();
+        } catch (IOException | InterruptedException error) {
             log("gate relay failed: " + error);
         } finally {
             closeQuietly(client);
@@ -142,7 +173,7 @@ public final class BootstrapApplication extends TaptapApp {
         }
     }
 
-    private static void pump(Socket in, Socket out) throws Exception {
+    private static void pump(Socket in, Socket out) throws IOException {
         byte[] buffer = new byte[16 * 1024];
         InputStream input = in.getInputStream();
         OutputStream output = out.getOutputStream();
@@ -166,18 +197,6 @@ public final class BootstrapApplication extends TaptapApp {
         }
     }
 
-    // x86_64 emulators such as MuMu advertise arm64 through Houdini, but a Go
-    // arm64 binary cannot survive that translator. Prefer the host CPU ABI and
-    // extract the matching Go payload from the APK ourselves.
-    private static File executableFor(Context context, String abi) {
-        // Android only permits execution from the package's nativeLibraryDir.
-        // The build selects which Go payload (arm64 or x86_64) is placed under
-        // the device's primary native directory; never execute from writable
-        // files/code_cache here.
-        File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
-        return new File(nativeDir, "libpybin.so");
-    }
-
     private static void startServer(Context context) {
         Thread thread = new Thread(() -> launch(context), "ff-server-launch");
         thread.setDaemon(true);
@@ -186,49 +205,75 @@ public final class BootstrapApplication extends TaptapApp {
 
     private static void launch(Context context) {
         try {
-            File root = new File(context.getFilesDir(), "jhserver");
+            File files = context.getFilesDir();
+            File root = new File(files, "ff-backend");
             File config = new File(root, "config");
-            File data = new File(root, "ff-data");
+            File data = new File(root, "data");
             if (!config.isDirectory() && !config.mkdirs()) {
                 log("cannot create " + config);
                 return;
             }
+            migrateDataDirectory(files, data);
             if (!data.isDirectory() && !data.mkdirs()) {
                 log("cannot create " + data);
                 return;
             }
             File protocol = new File(config, "protocol.json");
             if (!protocol.isFile()) {
+                File pending = new File(config, "protocol.json.tmp");
                 try (InputStream input = context.getAssets().open("ff-protocol.json");
-                     OutputStream output = new FileOutputStream(protocol)) {
+                     OutputStream output = new FileOutputStream(pending)) {
                     byte[] buffer = new byte[4096];
                     int read;
                     while ((read = input.read(buffer)) >= 0) {
                         output.write(buffer, 0, read);
                     }
                 }
+                if (!pending.renameTo(protocol)) {
+                    throw new IOException("Could not store the protocol configuration");
+                }
             }
 
-            File executable = executableFor(context, Build.CPU_ABI);
-            if (!executable.isFile()) {
-                log("missing " + executable + " (extractNativeLibs must be true)");
-                return;
-            }
-            File logFile = new File(context.getFilesDir(), "jhserver.log");
-            File tmp = new File(context.getFilesDir(), "tmp");
-            if (!tmp.isDirectory() && !tmp.mkdirs()) {
-                log("cannot create " + tmp);
-                return;
-            }
+            File executable = new File(context.getApplicationInfo().nativeLibraryDir, "libffserver.so");
+            File logFile = new File(files, "ff-backend.log");
             ProcessBuilder builder = new ProcessBuilder(executable.getAbsolutePath());
+            builder.directory(root);
             builder.redirectErrorStream(true);
-            builder.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile));
-            // The shim treats dirname(TMPDIR) as the app files directory.
-            builder.environment().put("TMPDIR", tmp.getAbsolutePath());
-            builder.start();
-            log("started " + executable);
+            builder.environment().put("FF_ENV", "prod");
+            builder.environment().put("FF_SINGLE_PLAYER", "1");
+            builder.environment().put("FF_HTTP_ADDR", "127.0.0.1:" + SERVER_PORT);
+            builder.environment().put("FF_BACKEND_HOST", LOCAL_URL);
+            builder.environment().put("FF_SOCKET_HOST", "127.0.0.1:" + GATE_PORT);
+            builder.environment().put("FF_DATA_DIR", data.getAbsolutePath());
+            builder.environment().put("FF_PROTOCOL_CONFIG", protocol.getAbsolutePath());
+            try (OutputStream logOutput = new FileOutputStream(logFile, true)) {
+                java.lang.Process server = builder.start();
+                Log.i(TAG, "Started " + executable.getName());
+                try (InputStream serverOutput = server.getInputStream()) {
+                    byte[] buffer = new byte[8192];
+                    for (int read; (read = serverOutput.read(buffer)) != -1;) {
+                        logOutput.write(buffer, 0, read);
+                    }
+                }
+                Log.i(TAG, "Go server exited with code " + server.waitFor());
+            }
         } catch (Throwable error) {
             log("server launch failed: " + error);
+        }
+    }
+
+    private static void migrateDataDirectory(File files, File target) throws IOException {
+        if (target.exists()) {
+            return;
+        }
+        for (String path : new String[]{"ff-backend/ff-data", "jhserver/ff-data"}) {
+            File previous = new File(files, path);
+            if (new File(previous, "game.db").isFile()) {
+                if (!previous.renameTo(target)) {
+                    throw new IOException("Could not migrate the existing game data");
+                }
+                return;
+            }
         }
     }
 }

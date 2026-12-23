@@ -14,14 +14,26 @@ const historyURL = "https://cdn.aliveranme.io/notice/history.html"
 
 // Module 是公告/帮助模块。
 type Module struct {
-	resp  officialapi.Responder
-	proto *protocol.Store
-	log   *slog.Logger
+	resp       officialapi.Responder
+	proto      *protocol.Store
+	historyURL string
+}
+
+// Option configures notice publication.
+type Option func(*Module)
+
+// WithHistoryURL sets the URL opened by the game's notice history screen.
+func WithHistoryURL(url string) Option {
+	return func(m *Module) { m.historyURL = url }
 }
 
 // New 构造模块。
-func New(proto *protocol.Store, log *slog.Logger) *Module {
-	return &Module{resp: officialapi.NewResponder(proto, log), proto: proto, log: log}
+func New(proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
+	m := &Module{resp: officialapi.NewResponder(proto, log), proto: proto, historyURL: historyURL}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
 }
 
 // Name 实现 module.Module。
@@ -50,7 +62,7 @@ func (m *Module) OfficialPatterns() []string {
 func (m *Module) handleHistory(w http.ResponseWriter, r *http.Request) {
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
-		"data":    map[string]any{"url": historyURL, "version": 1},
+		"data":    map[string]any{"url": m.historyURL, "version": 1},
 		"rand_t":  officialapi.RandT(),
 	})
 }

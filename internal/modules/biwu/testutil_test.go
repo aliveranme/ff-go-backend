@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/fight"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -79,7 +80,14 @@ func newTestEnv(t *testing.T) *testEnv {
 func newTestEnvWith(t *testing.T, roleDoc string, yuanbao int64) *testEnv {
 	t.Helper()
 
-	db, err := database.Open(filepath.Join(t.TempDir(), "biwu.db"))
+	env := openTestEnv(t, filepath.Join(t.TempDir(), "biwu.db"), newFakeClock())
+	env.seed(t, roleDoc, yuanbao)
+	return env
+}
+
+func openTestEnv(t *testing.T, path string, clock *fakeClock) *testEnv {
+	t.Helper()
+	db, err := database.Open(path)
 	if err != nil {
 		t.Fatalf("database.Open() error = %v", err)
 	}
@@ -101,25 +109,31 @@ func newTestEnvWith(t *testing.T, roleDoc string, yuanbao int64) *testEnv {
 	savesMod := saves.New(db, proto, log)
 	walletMod := wallet.New(db)
 	roles := roledata.New(savesMod.Store())
-	clock := newFakeClock()
 
 	mod, err := New(roles, walletMod.Ledger(), dataver.New(0), proto, log, WithClock(clock.Now))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
+	legacy, err := fight.New(roles, walletMod.Ledger(), dataver.New(0), proto, log, fight.WithClock(clock.Now))
+	if err != nil {
+		t.Fatalf("fight.New() error = %v", err)
+	}
 	if err := database.Migrate(t.Context(), db,
 		database.Source{Name: savesMod.Name(), FS: savesMod.Migrations()},
 		database.Source{Name: walletMod.Name(), FS: walletMod.Migrations()},
+		database.Source{Name: mod.Name(), FS: mod.Migrations()},
+		database.Source{Name: legacy.Name(), FS: legacy.Migrations()},
 	); err != nil {
 		t.Fatalf("database.Migrate() error = %v", err)
 	}
 
 	mux := http.NewServeMux()
 	mod.Register(mux)
+	legacy.Register(mux)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	env := &testEnv{
+	return &testEnv{
 		module: mod,
 		server: server,
 		proto:  proto,
@@ -128,8 +142,6 @@ func newTestEnvWith(t *testing.T, roleDoc string, yuanbao int64) *testEnv {
 		roles:  roles,
 		clock:  clock,
 	}
-	env.seed(t, roleDoc, yuanbao)
-	return env
 }
 
 func (e *testEnv) seed(t *testing.T, roleDoc string, yuanbao int64) {
@@ -158,6 +170,11 @@ func (e *testEnv) seed(t *testing.T, roleDoc string, yuanbao int64) {
 
 func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) map[string]any {
 	t.Helper()
+	return e.callAs(t, testAccount, method, path, body)
+}
+
+func (e *testEnv) callAs(t *testing.T, accountID string, method, path string, body map[string]any) map[string]any {
+	t.Helper()
 	plain := []byte("{}")
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -174,7 +191,7 @@ func (e *testEnv) call(t *testing.T, method, path string, body map[string]any) m
 	if err != nil {
 		t.Fatalf("creating request: %v", err)
 	}
-	req.Header.Set("uuid", testAccount)
+	req.Header.Set("uuid", accountID)
 	req.Header.Set("userid", strconv.FormatInt(testUserID, 10))
 
 	resp, err := e.server.Client().Do(req)

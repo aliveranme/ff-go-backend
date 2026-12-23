@@ -1,6 +1,6 @@
 // Package mapshop 承接 fz_api/map_shop.py 中尚未由 shop/activity/social/homeland
 // 挂载的官方接口 (14 条)。方法与路径逐条照 docs/compat/official-routes.json,
-// 行为以官方 PHP 控制器为准 (main-reverse .../src/controller 与 modules)。
+// 行为参考官方 PHP 的控制器和业务模块。
 //
 // # 已实现 (14)
 //

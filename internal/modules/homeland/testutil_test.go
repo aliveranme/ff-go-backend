@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -88,15 +89,33 @@ func newTestEnvWith(t *testing.T, doc map[string]any, production bool) *testEnv 
 	if doc == nil {
 		doc = defaultRoleDoc()
 	}
-	db, err := database.Open(filepath.Join(t.TempDir(), "homeland.db"))
+	env, _ := openTestEnv(t, filepath.Join(t.TempDir(), "homeland.db"), production)
+	env.seed(t, doc)
+	if _, err := env.ledger.Credit(t.Context(), wallet.Entry{
+		IdempotencyKey: "seed-yuanbao", AccountID: testAccount,
+		RoleID: roleBucket(testUserID), Currency: "yuanbao", Amount: 20000,
+		Reference: "seed",
+	}); err != nil {
+		t.Fatalf("seeding yuanbao: %v", err)
+	}
+	return env
+}
+
+func openTestEnv(t *testing.T, dbPath string, production bool) (*testEnv, func()) {
+	t.Helper()
+	db, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatalf("database.Open() error = %v", err)
 	}
-	t.Cleanup(func() {
-		if err := db.Close(); err != nil {
-			t.Errorf("closing database: %v", err)
-		}
-	})
+	var cleanup sync.Once
+	closeDB := func() {
+		cleanup.Do(func() {
+			if err := db.Close(); err != nil {
+				t.Errorf("closing database: %v", err)
+			}
+		})
+	}
+	t.Cleanup(closeDB)
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	proto, err := protocol.New(protocol.Config{
@@ -111,7 +130,16 @@ func newTestEnvWith(t *testing.T, doc map[string]any, production bool) *testEnv 
 	roles := roledata.New(savesMod.Store())
 	counter := dataver.New(0)
 	economySvc := economy.NewService(roles, walletMod.Ledger())
-	mod := New(roles, economySvc, walletMod.Ledger(), counter, proto, log, WithProduction(production))
+	mod := New(
+		roles,
+		economySvc,
+		walletMod.Ledger(),
+		counter,
+		proto,
+		log,
+		WithProduction(production),
+		WithLandDatabase(db),
+	)
 
 	sources := []database.Source{
 		{Name: savesMod.Name(), FS: savesMod.Migrations()},
@@ -135,15 +163,10 @@ func newTestEnvWith(t *testing.T, doc map[string]any, production bool) *testEnv 
 		service: mod.Service(), now: time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local),
 	}
 	env.service.now = func() time.Time { return env.now }
-	env.seed(t, doc)
-	if _, err := env.ledger.Credit(t.Context(), wallet.Entry{
-		IdempotencyKey: "seed-yuanbao", AccountID: testAccount,
-		RoleID: roleBucket(testUserID), Currency: "yuanbao", Amount: 20000,
-		Reference: "seed",
-	}); err != nil {
-		t.Fatalf("seeding yuanbao: %v", err)
+	return env, func() {
+		server.Close()
+		closeDB()
 	}
-	return env
 }
 
 func (e *testEnv) seedAccount(t *testing.T, account string, doc map[string]any) {

@@ -9,6 +9,10 @@ import (
 // TestHomeland implements test_homeland/{type}. Types 1-5 are GM buttons used
 // by the client's own test panel; 7/8 set the land payment/recycle markers.
 func (s *Service) TestHomeland(ctx context.Context, accountID string, userID int64, kind string, body map[string]any) (any, error) {
+	if kind == "4" {
+		s.landMu.Lock()
+		defer s.landMu.Unlock()
+	}
 	dpID := stringParam(body, "dpId")
 	datime, _, _ := intParam(body, "datime")
 	var result any
@@ -54,7 +58,25 @@ func (s *Service) TestHomeland(ctx context.Context, accountID string, userID int
 			st.bumpVer()
 			result = map[string]any{"type": kind, "count": count}
 		case "4":
+			if len(st.Bids) > 0 {
+				who := landRole{accountID: accountID, userID: userID}
+				market, err := s.readLandMarket(ctx, who, role, st)
+				if err != nil {
+					return err
+				}
+				for _, entry := range st.Bids {
+					if entry == nil || entry.Claimed {
+						continue
+					}
+					key := auctionKey{dpID: entry.DPID, started: entry.AuctionStart}
+					if market.auctions[key].leader == who {
+						market.closeAuction(st, entry)
+					}
+				}
+			}
+			closedAuctions := st.ClosedAuctions
 			*st = *newState()
+			st.ClosedAuctions = closedAuctions
 			setHomeLand(role, "", "")
 			st.bumpVer()
 			result = map[string]any{"type": kind}

@@ -442,22 +442,43 @@ func (s *Service) PushAffair(ctx context.Context, accountID string, userID int64
 			return nil, failf(1, "求购价至少要出到起价的 %d 倍（%d 银票）。", askMinMultiple, land.StartPrice*askMinMultiple)
 		}
 		var result map[string]any
-		charge := number
-		err := s.updateWithCost(ctx, accountID, userID, unit, charge, func(role *roledata.Role, st *state) error {
+		s.landMu.Lock()
+		defer s.landMu.Unlock()
+		err := s.updateWithCost(ctx, accountID, userID, unit, number, func(role *roledata.Role, st *state) error {
 			resolvedMid := resolveMid(role, mid)
+			if !s.ownsHome(role, resolvedMid) {
+				return failf(1, "少侠，此副本异常")
+			}
 			home := st.home(resolvedMid)
-			if st.OnLand != nil && st.OnLand.DPID == dpID {
+			if roleLandID(role, st) == dpID {
 				return failf(1, "这块地就是您自己住的，无需求购。")
 			}
 			if containsString(st.Owned, dpID) {
 				return failf(1, "您已经持有这块地的地契了。")
+			}
+			if home.Asks[dpID] != nil {
+				return failf(1, "您已求购该地皮，请先处理求购结果。")
+			}
+			who := landRole{accountID: accountID, userID: userID}
+			market, err := s.readLandMarket(ctx, who, role, st)
+			if err != nil {
+				return err
+			}
+			if !market.available(dpID) {
+				return failf(1, "该地皮暂不可求购。")
+			}
+			for _, saved := range st.Bids {
+				entry := market.bidResult(who, saved)
+				if entry != nil && !entry.Claimed && (entry.BidState == 1 || entry.BidState == 2) {
+					return failf(1, "您的竞价未结束，请等待结束重试")
+				}
 			}
 			if unit != "yuanbao" {
 				if err := spendRoleCurrency(role, unit, number); err != nil {
 					return err
 				}
 			}
-			buyer := firstNonEmpty(role.String("userid"), stringParam(payload, "from_id"))
+			buyer := strconv.FormatInt(userID, 10)
 			now := s.now()
 			aid := home.nextAffairID()
 			av := map[string]any{
@@ -550,7 +571,11 @@ func (s *Service) askOwnerName(dpID string) string {
 
 // ProcessAffair implements process_affair.
 func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID int64, mid string, aid int64, dealType string, processType *int64) (map[string]any, error) {
+	s.landMu.Lock()
+	defer s.landMu.Unlock()
+
 	var result map[string]any
+	var failure error
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		resolvedMid := resolveMid(role, mid)
 		home := st.home(resolvedMid)
@@ -565,35 +590,40 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 			return nil
 		}
 		if hit.AffairID == 5 {
-			s.settleAsks(st, home)
-			av := hit.AffairVal
-			dpID := stringParam(av, "dpId")
+			dpID := stringParam(hit.AffairVal, "dpId")
 			entry := home.Asks[dpID]
-			if entry == nil {
-				entry = &ask{DPID: dpID, Number: int64At(av, "number", 0), Unit: firstNonEmpty(stringParam(av, "currency"), "yinpiao")}
+			me := strconv.FormatInt(userID, 10)
+			if entry == nil || entry.Aid != aid || entry.FromID != me || hit.FromID != me {
+				return failf(1, "没有这条求购事务")
 			}
-			me := role.String("userid")
-			mine := me != "" && hit.FromID == me
 			pt := int64(-1)
 			if processType != nil {
 				pt = *processType
 			}
-			state := hit.State
-			if mine && pt == 1 && state == 1 {
-				s.claimAsk(role, st, home, entry, hit)
+			if pt == 1 {
+				who := landRole{accountID: accountID, userID: userID}
+				market, err := s.readLandMarket(ctx, who, role, st)
+				if err != nil {
+					return err
+				}
+				s.settleAsks(st, home, market)
+				if hit.State != 1 {
+					failure = failf(1, "求购尚未成功，暂时不能领取地契。")
+					return nil
+				}
+				s.claimAsk(st, home, entry, hit)
 				ver := st.bumpVer()
 				result = map[string]any{"ver": ver, "id": aid, "dpId": dpID}
 				return nil
 			}
-			if mine && (pt == 0 || pt == 2) {
-				back := int64At(av, "number", 0)
-				unit := firstNonEmpty(stringParam(av, "currency"), "yinpiao")
+			if pt == 0 || pt == 2 {
+				back, unit := entry.Number, entry.Unit
 				if unit == "yuanbao" {
 					if err := s.creditYuanbao(ctx, accountID, userID, back); err != nil {
 						return err
 					}
-				} else {
-					addRoleCurrency(role, unit, back)
+				} else if _, err := role.AddCurrency(unit, back, 0); err != nil {
+					return err
 				}
 				home.removeAffair(hit)
 				delete(home.Asks, dpID)
@@ -604,24 +634,9 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 				}
 				return nil
 			}
-			if !mine && pt == 1 {
-				s.claimAsk(role, st, home, entry, hit)
-				if number := entry.Number; number > 0 {
-					if entry.Unit == "yuanbao" {
-						if err := s.creditYuanbao(ctx, accountID, userID, number); err != nil {
-							return err
-						}
-					} else {
-						addRoleCurrency(role, entry.Unit, number)
-					}
-				}
-				ver := st.bumpVer()
-				result = map[string]any{"ver": ver, "id": aid, "dpId": dpID}
-				return nil
-			}
 			hit.IsRead = 1
 			ver := st.bumpVer()
-			result = map[string]any{"ver": ver, "id": aid, "state": state}
+			result = map[string]any{"ver": ver, "id": aid, "state": hit.State}
 			return nil
 		}
 		if hit.AffairID == 2 {
@@ -667,7 +682,7 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 	if err != nil {
 		return nil, err
 	}
-	return result, nil
+	return result, failure
 }
 
 func (h *homeState) findAffair(id int64) *affair {
@@ -689,24 +704,22 @@ func (h *homeState) removeAffair(target *affair) {
 	h.Affairs = out
 }
 
-// settleAsks opens buy requests whose deadline passed.
-func (s *Service) settleAsks(st *state, home *homeState) int {
-	now := s.nowUnix()
+// settleAsks resolves local purchase offers against current plot availability.
+func (s *Service) settleAsks(st *state, home *homeState, market *landMarket) {
 	settled := 0
 	for dpID, entry := range home.Asks {
-		if entry == nil || entry.Settled {
+		if entry == nil || entry.Deadline > market.now {
 			continue
 		}
-		if entry.Deadline > now {
+		land, exists := s.content.LandByID(dpID)
+		accept := exists && entry.Number >= land.StartPrice*askMinMultiple && market.available(dpID)
+		if entry.Settled && (entry.State == 2 || accept) {
 			continue
 		}
-		land, _ := s.content.LandByID(dpID)
-		accept := entry.Number >= land.StartPrice*askMinMultiple
 		entry.Settled = true
+		entry.State = 2
 		if accept {
 			entry.State = 1
-		} else {
-			entry.State = 2
 		}
 		for _, row := range home.Affairs {
 			if row != nil && row.ID == entry.Aid {
@@ -720,10 +733,9 @@ func (s *Service) settleAsks(st *state, home *homeState) int {
 	if settled > 0 {
 		st.bumpVer()
 	}
-	return settled
 }
 
-func (s *Service) claimAsk(role *roledata.Role, st *state, home *homeState, entry *ask, target *affair) {
+func (s *Service) claimAsk(st *state, home *homeState, entry *ask, target *affair) {
 	dpID := entry.DPID
 	if dpID != "" && !containsString(st.Owned, dpID) {
 		st.Owned = append(st.Owned, dpID)
@@ -873,11 +885,21 @@ func (s *Service) paySalaries(ctx context.Context, accountID string, userID int6
 // AffairList implements get_affair_list/{limit}. The data value is a JSON
 // array because the client sorts and iterates it directly.
 func (s *Service) AffairList(ctx context.Context, accountID string, userID int64, mid string, limit, bizType int64) ([]any, error) {
+	s.landMu.Lock()
+	defer s.landMu.Unlock()
+
 	var rows []any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		resolvedMid := resolveMid(role, mid)
 		home := st.home(resolvedMid)
-		s.settleAsks(st, home)
+		if len(home.Asks) > 0 {
+			who := landRole{accountID: accountID, userID: userID}
+			market, err := s.readLandMarket(ctx, who, role, st)
+			if err != nil {
+				return err
+			}
+			s.settleAsks(st, home, market)
+		}
 		s.pushDefaultAffairs(st, home, resolvedMid)
 		if limit <= 0 {
 			limit = 20

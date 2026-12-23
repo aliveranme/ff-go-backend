@@ -87,11 +87,12 @@ var migrationsFS embed.FS
 
 // Module 实现商店域的官方 HTTP 契约。
 type Module struct {
-	service    *Service
-	resp       officialapi.Responder
-	proto      *protocol.Store
-	log        *slog.Logger
-	production bool
+	service         *Service
+	resp            officialapi.Responder
+	proto           *protocol.Store
+	log             *slog.Logger
+	production      bool
+	rechargeCatalog []map[string]any
 }
 
 // New 构造商店模块。依赖由组合根注入; proto 为空时只保留服务, 不挂路由。
@@ -134,6 +135,11 @@ type Option func(*Module)
 // WithProduction 注入运行环境判定; 生产环境只放行 uuid 含 fzjhtest 的测试账号。
 func WithProduction(production bool) Option {
 	return func(m *Module) { m.production = production }
+}
+
+// WithLocalRechargeCatalog exposes the catalog for the loopback single-player profile.
+func WithLocalRechargeCatalog(catalog []map[string]any) Option {
+	return func(m *Module) { m.rechargeCatalog = catalog }
 }
 
 // Name 实现 module.Module。

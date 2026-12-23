@@ -2,8 +2,14 @@ package biwu
 
 import (
 	"net/http"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
 )
 
 func TestJoinFightReportFlow(t *testing.T) {
@@ -259,6 +265,56 @@ func TestWatchFlow(t *testing.T) {
 	mustErr(t, env.call(t, http.MethodPost, "/api/v5/watch_fight", nil), 3)
 }
 
+func TestBoardAndMatchUseLocalParticipant(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	const opponentAccount = "biwu-peer"
+	if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: opponentAccount,
+		UserID:    testUserID,
+		SlotIndex: 1,
+		Document:  []byte(`{"userid":42,"name":"论剑乙","sex":"女","qi":4000,"money":5000}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.module.Service().Watch(t.Context(), opponentAccount, testUserID); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.roles.Update(t.Context(), opponentAccount, testUserID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		st.WeekRenqi = 125
+		return saveState(role, st)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	week := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_board/2", nil))
+	body, ok := week["body"].(map[string]any)
+	if !ok {
+		t.Fatalf("board body = %v, want object", week["body"])
+	}
+	list, ok := body["list"].([]any)
+	if !ok || len(list) != 1 || intAt(body, "sort") != 2 {
+		t.Fatalf("board body = %v, want one opponent and rank 2", body)
+	}
+	row, ok := list[0].(map[string]any)
+	if !ok || stringAt(row, "name") != "论剑乙" || intAt(row, "renqi") != 125 || intAt(row, "userid") == testUserID {
+		t.Fatalf("local board row = %v", list[0])
+	}
+	joined := mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight2", nil))
+	match := mustData(t, env.call(t, http.MethodPost, "/api/v5/fight2/2", map[string]any{"fid": intAt(joined, "fid")}))
+	user, ok := match["user"].(map[string]any)
+	if !ok || stringAt(user, "userType") != "match_user" || stringAt(user, "name") != "论剑乙" {
+		t.Fatalf("local match opponent = %v", match["user"])
+	}
+	if intAt(user, "userid") == testUserID || intAt(user, "qi") != 4000 || user["money"] != nil {
+		t.Fatalf("opponent snapshot has the wrong identity or fields: %v", user)
+	}
+}
+
 func TestBoardAndRank(t *testing.T) {
 	env := newTestEnv(t)
 	env.updateState(t, func(st *state) {
@@ -318,20 +374,121 @@ func TestBoardAndRank(t *testing.T) {
 	mustErr(t, env.call(t, http.MethodGet, "/api/v5/get_fight_board/9", nil), -1)
 }
 
+func TestLocalFightFeedsSurviveRestart(t *testing.T) {
+	t.Parallel()
+	const spectatorAccount = "local-spectator"
+	const outsiderAccount = "local-outsider"
+	const challengePath = "/api/v5/get_chanllenge_msg"
+	path := filepath.Join(t.TempDir(), "legacy-feeds.db")
+	clock := newFakeClock()
+	var firstMessage string
+	var reportParams map[string]any
+	if !t.Run("record the two versions", func(t *testing.T) {
+		env := openTestEnv(t, path, clock)
+		env.seed(t, seededRoleDoc, 1000)
+		for accountID, name := range map[string]string{spectatorAccount: "观战侠客", outsiderAccount: "旁观角色"} {
+			if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
+				AccountID: accountID, UserID: testUserID, SlotIndex: 1,
+				Document: []byte(`{"userid":42,"name":"` + name + `"}`),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, route := range []string{"/api/v5/get_fight_msg", "/api/v5/get_fight_msg2"} {
+			feed := mustData(t, env.call(t, http.MethodGet, route, nil))
+			if recent := feedMessages(t, feed); len(recent) != 0 || intAt(feed, "watch_cnt") != 0 {
+				t.Fatalf("fresh feed %s: %v", route, feed)
+			}
+		}
+		mustData(t, env.callAs(t, spectatorAccount, http.MethodPost, "/api/v5/watch_fight", nil))
+		oldJoin := mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight", nil))
+		oldFID := intAt(oldJoin, "fid")
+		oldMatch := mustData(t, env.call(t, http.MethodPost, "/api/v5/fight/2", map[string]any{"fid": oldFID}))
+		oldOpponent, ok := oldMatch["user"].(map[string]any)
+		if !ok || stringAt(oldOpponent, "name") == "" {
+			t.Fatalf("v1 local fight opponent = %v", oldMatch["user"])
+		}
+		firstMessage = "测试侠客在擂台上战胜了" + stringAt(oldOpponent, "name") + "。"
+		mustData(t, env.call(t, http.MethodPost, "/api/v5/report_fight_result", map[string]any{
+			"fid": oldFID, "id": intAt(oldMatch, "id"), "result": "win",
+		}))
+		fid, id := env.joinAndFight(t)
+		reportParams = map[string]any{"fid": fid, "id": id, "result": "lose"}
+		mustData(t, env.call(t, http.MethodPost, "/api/v5/report_fight_result2", reportParams))
+	}) {
+		return
+	}
+
+	const secondMessage = "测试侠客在擂台上负于观战侠客。"
+	if !t.Run("read shared and targeted reports after restart", func(t *testing.T) {
+		env := openTestEnv(t, path, clock)
+		mustData(t, env.call(t, http.MethodPost, "/api/v5/report_fight_result2", reportParams))
+		for _, route := range []string{"/api/v5/get_fight_msg", "/api/v5/get_fight_msg2"} {
+			feed := mustData(t, env.call(t, http.MethodGet, route, nil))
+			expected := []string{secondMessage, firstMessage}
+			if recent := feedMessages(t, feed); !slices.Equal(recent, expected) || intAt(feed, "watch_cnt") != 1 {
+				t.Fatalf("feed %s after reopen/replay = %v, want messages %v and one active spectator", route, feed, expected)
+			}
+		}
+		for _, accountID := range []string{testAccount, outsiderAccount, spectatorAccount} {
+			response := env.callAs(t, accountID, http.MethodGet, challengePath, nil)
+			data, ok := response["data"].([]any)
+			if !ok || intAt(response, "errcode") != 0 {
+				t.Fatalf("challenge feed for %q did not return an array: %v", accountID, response)
+			}
+			if accountID == spectatorAccount {
+				if len(data) != 1 || data[0] != secondMessage {
+					t.Fatalf("spectator's unread results = %v", data)
+				}
+			} else if len(data) != 0 {
+				t.Fatalf("account %q received another role's challenge: %v", accountID, data)
+			}
+		}
+	}) {
+		return
+	}
+
+	t.Run("read state and watch expiry survive restart", func(t *testing.T) {
+		clock.Advance(3 * time.Hour)
+		env := openTestEnv(t, path, clock)
+		response := env.callAs(t, spectatorAccount, http.MethodGet, challengePath, nil)
+		if data, ok := response["data"].([]any); !ok || len(data) != 0 || intAt(response, "errcode") != 0 {
+			t.Fatalf("consumed result returned after another reopen: %v", response)
+		}
+		feed := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_msg2", nil))
+		if intAt(feed, "watch_cnt") != 0 || len(feedMessages(t, feed)) != 2 {
+			t.Fatalf("watch expiration should leave history intact: %v", feed)
+		}
+	})
+}
+
+func feedMessages(t *testing.T, data map[string]any) []string {
+	t.Helper()
+	rows, ok := data["watch_msg"].([]any)
+	if !ok {
+		t.Fatalf("watch_msg = %v, want array", data["watch_msg"])
+	}
+	messages := make([]string, 0, len(rows))
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok || stringAt(row, "msg") == "" {
+			t.Fatalf("watch_msg row = %v, want an object with a message", raw)
+		}
+		messages = append(messages, stringAt(row, "msg"))
+	}
+	return messages
+}
+
 func TestReadAndUtilityEndpoints(t *testing.T) {
 	env := newTestEnv(t)
 
 	msg := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_msg2", nil))
 	msgs, ok := msg["watch_msg"].([]any)
-	if !ok || len(msgs) != 6 {
-		t.Fatalf("watch_msg = %v, want 6 messages", msg["watch_msg"])
+	if !ok || len(msgs) != 0 {
+		t.Fatalf("watch_msg = %v, want empty array before the first report", msg["watch_msg"])
 	}
-	first, _ := msgs[0].(map[string]any)
-	if stringAt(first, "msg") == "" {
-		t.Fatalf("first message = %v, want msg", msgs[0])
-	}
-	if got := intAt(msg, "watch_cnt"); got < 50 {
-		t.Fatalf("watch_cnt = %d, want >= 50", got)
+	if got := intAt(msg, "watch_cnt"); got != 0 {
+		t.Fatalf("watch_cnt = %d, want zero active spectators", got)
 	}
 
 	challenge := env.call(t, http.MethodGet, "/api/v5/get_chanllenge_msg", nil)
@@ -339,8 +496,8 @@ func TestReadAndUtilityEndpoints(t *testing.T) {
 		t.Fatalf("challenge errcode = %d, want 0", got)
 	}
 	lines, ok := challenge["data"].([]any)
-	if !ok || len(lines) != 6 {
-		t.Fatalf("challenge data = %v, want 6 strings", challenge["data"])
+	if !ok || len(lines) != 0 {
+		t.Fatalf("challenge data = %v, want empty array before the first incoming result", challenge["data"])
 	}
 
 	up := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_yuanbao/1", nil))

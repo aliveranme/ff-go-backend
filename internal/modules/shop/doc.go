@@ -24,8 +24,7 @@
 //
 // # 内容层
 //
-// 官方真源是客户端 Lua 表与服务端 game-data。本仓库运行时不读 main-reverse,
-// 构建期把需要的最小切片固化成 assets/*.json 并经 go:embed 打进二进制:
+// 模块内嵌商品、礼包和货架配置：
 //
 //	store.json          官方 GET /api/v5/get_store_list_4 真实应答 (39 件 / 4 个页签)
 //	limit_package.json  官方 16 档限时礼包 (get_limit_package 原样结构)
@@ -102,8 +101,7 @@
 //     (黑市/游商/声望 = 价×2 或 100×档位, 功绩 100×档位, 门派 60×档位, 续卷 120×档位)。
 //   - 限时礼包按 `limit_num` 做账号级限购, 一次发放礼包 list 的全部内容;
 //     list 里每件的可选加价 (price) 不建模。
-//   - get_applestore_list 没有充值商品快照, 也没有支付渠道, 按官方"商店已关闭"
-//     结构回 (store_status=CLOSED), 不伪造商品与支付成功。
+//   - get_applestore_list 在单机模式显示本机免费商品目录。其他部署返回关闭状态。
 //   - get_jhms_desc 的 canBuy 固定 false (本服不走应用商店内购), 到期时间取本角色账。
 //   - del_buy_npc_time 的碎银由客户端本地扣减 (官方 addChapmanItemCount 语义),
 //     服务端只校验货架并发货, 不重复扣钱。

@@ -129,7 +129,7 @@
 //
 // # 内嵌内容快照 (assets/*.json)
 //
-// 构建期从 main-reverse 的官方配表与客户端真表固化, 运行时不访问 main-reverse:
+// 运行数据来自本模块内嵌的活动配置：
 //
 //	goods.json        activity/shoplist.lua 的 40 件展示商品 (表键→itemId/name/dsc/icon)
 //	store_goods.json  store/shoplist.lua 中本域引用的商品键 (itemId/name/icon/itype)

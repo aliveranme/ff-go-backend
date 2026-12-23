@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/v2"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,14 +28,14 @@ func TestExportListImportRoundTrip(t *testing.T) {
 	if digest, _ := exported["sha256"].(string); len(digest) != 64 {
 		t.Fatalf("sha256 = %q", digest)
 	}
-	if files := intAt(exported, "files"); files != 3 {
-		t.Fatalf("files = %d, want 3 (account + 2 roles)", files)
+	if files := intAt(exported, "files"); files != 4 {
+		t.Fatalf("files = %d, want 4 (slots, progress, and two roles)", files)
 	}
 	manifest := mustManifest(t, archive)
 	if manifest.AccountID != testAccountA || manifest.Version != formatVersion {
 		t.Fatalf("manifest = %+v", manifest)
 	}
-	if len(manifest.Roles) != 2 || len(manifest.Files) != 3 {
+	if len(manifest.Roles) != 2 || len(manifest.Files) != 4 {
 		t.Fatalf("manifest roles/files = %d/%d", len(manifest.Roles), len(manifest.Files))
 	}
 	if !env.backupExists(testAccountA, name) {
@@ -64,7 +67,7 @@ func TestExportListImportRoundTrip(t *testing.T) {
 	if roles := intAt(imported, "roles"); roles != 2 {
 		t.Fatalf("imported roles = %d", roles)
 	}
-	if files := intAt(imported, "files"); files != 3 {
+	if files := intAt(imported, "files"); files != 4 {
 		t.Fatalf("imported files = %d", files)
 	}
 	if got := env.saveBytes(testAccountA, testUserA); !bytes.Equal(got, originalA) {
@@ -103,6 +106,83 @@ func TestExportListImportRoundTrip(t *testing.T) {
 	if got := env.saveBytes(testAccountA, testUserB); !bytes.Equal(got, originalB) {
 		t.Fatalf("repeat import changed role B: %s", got)
 	}
+}
+
+func TestImportLegacyNamedBackupPreservesIndependentProgress(t *testing.T) {
+	t.Parallel()
+	env := newPortableTestEnv(t)
+	env.seedRoles()
+	seedBalance(env, testAccountA, "", "yuanbao", 67)
+	seedMailbox(env, testAccountA, testUserA, "mailbox unchanged", 0)
+	_, archive := env.exportAs(testAccountA, testUserA)
+	entries := slices.DeleteFunc(readZipEntries(t, archive), func(entry testZipEntry) bool {
+		return entry.Name == progressArc
+	})
+	var accountData []byte
+	for _, entry := range entries {
+		if entry.Name == accountArc {
+			accountData = bytes.Replace(entry.Data, []byte(accountFormat), []byte(legacyAccount), 1)
+		}
+	}
+	legacy := replaceArchiveMember(t, writeZipEntries(t, entries), accountArc, accountData)
+	legacy = mutateManifest(t, legacy, func(m *Manifest) {
+		m.Format = legacyFormat
+		m.Version = legacyVersion
+		m.Files = slices.DeleteFunc(m.Files, func(file ManifestFile) bool { return file.Path == progressArc })
+	})
+	name := "fzjh_save_20261222_120000_987654.zip"
+	env.putBackup(testAccountA, name, legacy)
+	env.putRole(testAccountA, testRoleA, testUserA, 1, roleDocument(testUserA, 99, "changed"))
+	resp, _ := env.callRaw("/api/v5/save_import_archive", targetAccount, "application/zip", "", legacy)
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("legacy upload HTTP %d, want 422", resp.StatusCode)
+	}
+	listed := env.listAs(testAccountA, testUserA)
+	if !slices.ContainsFunc(listed, func(row map[string]any) bool {
+		return row["name"] == name && intAt(row, "version") == legacyVersion && row["valid"] == true
+	}) {
+		t.Fatalf("legacy backup missing from list: %v", listed)
+	}
+	mustData(t, env.call("POST", "/api/v5/save_import", map[string]any{"name": name}))
+	if got := env.saveBytes(testAccountA, testUserA); !bytes.Equal(got, roleDocument(testUserA, 100, "alpha")) {
+		t.Fatalf("legacy role not restored: %s", got)
+	}
+	assertSQL(t, env.db, `SELECT balance FROM wallets WHERE account_id = ?`, int64(67), testAccountA)
+	assertSQL(t, env.db, `SELECT title FROM mailbox_messages WHERE account_id = ?`, "mailbox unchanged", testAccountA)
+
+	// A legacy archive that names an existing role on another local account
+	// cannot take ownership even when the archive's account_id matches its path.
+	seedProfile(env, testAccountB, testUserA, "other account", 2)
+	mustErr(t, env.call("POST", "/api/v5/save_import", map[string]any{"name": name}), "其他账号")
+	assertSQL(t, env.db, `SELECT account_id FROM account_roles WHERE userid = ?`, testAccountB, testUserA)
+}
+
+func TestPortableArchiveRestoresActiveEmptySlot(t *testing.T) {
+	t.Parallel()
+	source := newPortableTestEnv(t)
+	source.seedRoles()
+	source.exec(`UPDATE account_slots SET active = 0 WHERE account_id = ?`, testAccountA)
+	source.exec(`INSERT INTO account_slots (account_id, slot_index, active, updated_at_ms) VALUES (?, 4, 1, 0)`, testAccountA)
+	_, archive := source.exportAs(testAccountA, testUserA)
+	target := newPortableTestEnv(t)
+	response, raw := target.callRaw("/api/v5/save_import_archive", targetAccount, "application/zip", "", archive)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("HTTP %d: %s", response.StatusCode, raw)
+	}
+	assertSQL(t, target.db, `SELECT active_userid FROM accounts WHERE account_id = ?`, int64(0), targetAccount)
+	assertSQL(t, target.db, `SELECT slot_index FROM account_slots WHERE account_id = ? AND active = 1`, int64(4), targetAccount)
+	assertSQL(t, target.db, `SELECT COUNT(*) FROM account_roles WHERE account_id = ?`, int64(2), targetAccount)
+	var body struct {
+		Data struct {
+			Preimport string `json:"preimport"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	mustData(t, target.callAs(targetAccount, 0, "POST", "/api/v5/save_import", map[string]any{"name": body.Data.Preimport}))
+	assertSQL(t, target.db, `SELECT COUNT(*) FROM account_slots WHERE account_id = ?`, int64(0), targetAccount)
+	assertSQL(t, target.db, `SELECT COUNT(*) FROM account_roles WHERE account_id = ?`, int64(0), targetAccount)
 }
 
 func TestImportRejectsCorruptSHA256(t *testing.T) {

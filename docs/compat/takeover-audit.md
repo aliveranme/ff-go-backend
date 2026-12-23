@@ -1,74 +1,36 @@
-# 服务接管审查
+# 服务接管审计
 
-审查目标：确认 Go 单体后端能否独立接管官方客户端服务，而不是只有“路由存在”。
+接管分两层验收。路由测试核对客户端方法、路径和响应，业务测试核对数据是否真正写入、是否能跨重启恢复、是否按账号隔离。
 
-## 自动化证据
+## 本机业务
 
-`internal/integration` 使用真实组合根（临时 SQLite、全部模块迁移、协议密钥文件）和真实
-FZJH03/JHHU02 容器，不 mock 模块或数据库。
+| 能力 | 本地实现 | 验证 |
+| --- | --- | --- |
+| 启动和通告 | Go 在回环地址提供游戏配置、版本查询和热更新接口。业务和更新通道使用同一入口 | `TestProtocolHandshakeAndRoleBootstrap`、官方路由遍历 |
+| 账号和角色 | 使用本机持久化账号、角色及槽位。保存客户端会读取的账号和角色字段 | 跨账号读写、登录及存档回归 |
+| 排行 | 从本机所有有效角色的已保存分数计算分页和名次。按门派筛选，同分算法稳定 | 榜单单测覆盖两个账号、同分和分页 |
+| PvP | 群英会房间、成员和胜者持久化。双角色积分与战报待投递记录同时提交。单机对战使用本机角色快照，进入新一轮前自动补结算 | 两账号同编号、重启、跨轮、越界对手、结果重放、失败恢复 |
+| 对战战报 | 两版战报接口共享真实的本机对局记录，观战与未读消息按角色取数 | 跨版本战报、持久化未读和记录上限测试 |
+| 地皮 | 本机账号共享地皮占用、竞价和退款状态，角色私有住址从各自档案读取 | 同地块竞价、唯一归属、竞拍失败退款、重启 |
+| 消息 | 本机投递队列和邮箱存 SQLite，按账号、角色和事件键去重，失败可重试 | 重复投递、账号隔离、重启、邮箱读取 |
+| 单机充值 | 免费档位的元宝、月卡和累计充值额在本机结算。客户端重试沿用订单号 | `TestSinglePlayerRecharge` 覆盖无效商品、角色归属、订单重放、上传和重启 |
+| 可移植存档 | `ff-go-save` v3 保存槽位、角色进度、钱包、邮箱和本地投递记录。导入校验后事务恢复 | 不同 SQLite 实例间的映射、兼容 v2、坏包、回滚 |
 
-| 检查 | 证据 |
-| --- | --- |
-| 官方路由静态覆盖 | `App.OfficialCoverage()` 按 method+pattern 判定，769/769；注册表基线锁定 769 路由/778 pattern |
-| 官方 pattern 黑盒遍历 | 769 条路由展开为 778 个 method+pattern，全部 HTTP 200，响应均非 `接口尚未实现` |
-| 引导协议 | `JHHU02` 配置可解密，包含 `serverList`/`_common` |
-| 业务协议 | 账号/角色/初始存档通过加密请求创建，业务响应可解密 |
-| 响应签名 | `md5(time&nonce&body&token)` 与实际响应头一致 |
-| 持久化 | 存档上传 → 服务重启 → 下载，名称/金额保持不变 |
-| 并发 | 24 并发读取、8 账号并发存档写入、同角色 16 并发积分入账；账目精确，`-race` 无竞争/锁错误 |
-| 异常输入 | 非 hex、错误 magic、截断容器、539 条写路由损坏 JSON、778 条路由缺失角色均无 5xx/fallback |
-| 账号/角色隔离 | 跨账号借 userid 读档被拒绝；同账号双角色存档互不覆盖 |
-| 生产基线 | 生产环境启动、引导、角色信息正常；GM/test 与内部维护路由返回官方 404 |
-| 构建 | 本机与 Android/arm64 静态构建通过 |
+## 路由与协议验收
 
-运行：
+`internal/integration` 启动真实组合根和临时 SQLite。官方清单当前为 769 条路由，展开为 778 个 method+pattern。黑盒测试遍历这些 pattern，并覆盖客户端引导、加密请求与响应、角色存档、多账号并发及异常请求。
 
 ```bash
 mise run test:takeover
 ```
 
-## 本轮发现并修复
+## 范围与剩余差距
 
-路由清单工具原先只按**路径**比对，掩盖了 method 抄错。方法级覆盖检查发现 14 条
-“模块已经写了，但 fallback 仍在接”的路由：
+- 单机排行只覆盖本机有成绩的存档。佳人榜和公子榜仍缺有效计分来源。
+- PvP 房间和离线对手已落本机。实时双端战斗、直播观战和外部录像回放仍缺传输实现。
+- 地皮共享范围是当前 SQLite 实例。公开互访、跨服交易和定时清退另需业务实现。
+- 消息由本机业务和收件场景拉起投递。端外系统通知和后台定时扫描未实现。
+- 存档覆盖角色档和明确列出的账号级数据。活动房间、公共市场运行记录和完整支付流水仍属于原安装。
+- 第三方真实支付与渠道回调没有接入商户。单机充值使用独立的本机虚拟目录。
 
-- 渠道 `dl_notify`/`open4399_notify` 应为 GET；`xs_check_login` 应在 `service_android`。
-- 广告 `record_notify`/`report_ads_info` 应在 `service_android`。
-- 三个 Devote 测试路由应为 GET。
-- 补 `POST /api/v5/fight/{type}`、`GET /api/v5/get_task_list` 别名。
-- 补 cron `count_zhengji`、`gen_exam_reward/{type}`、`set_sole_title`。
-- 补 `POST /api/service_ios/get_order_id`。
-
-修复后重新生成矩阵；`App.OfficialCoverage()` 与黑盒遍历同时为 0 缺口。
-
-## 真机验证（MuMu 12，ARM64 转译）
-
-单机 APK 的构建与签名见 [`android-singleplayer.md`](../android-singleplayer.md)。本轮在
-`127.0.0.1:5557` 上做了两类验证：
-
-- 清数据冷启动，`get_game_user_info_2` 返回官方完整 `account/role`，本地
-  `idauth={}` 关闭实名门槛；首次建角并进入主界面，持续请求
-  `get_ckitems_list`/`get_user_shenbings`。`/v1/checkUpdate`、
-  `/v1/getMd5List` 均 200，未卡文件校验/更新。
-- 覆盖安装必须与已安装包同签名；MuMu 会优先加载 APK 内的 arm64 库，只打
-  x86_64 会继续运行旧服务端；arm64 的 Go 服务端用 `CGO_ENABLED=0`，不要用
-  cgo 构建，否则会段错误。
-
-本地/单机版关闭实名认证；云端启用时再返回 `idauth.isbind/isadult`。
-
-真机暴露并修复的契约问题：`get_game_user_info_2` 曾下发不完整 `role/account`，
-客户端 `initUserDataFromWeb` 读到非空 `account` 后会索引 `account.guanqialimit`，
-缺失时抛 Lua 异常、回调变 `nil`，表现为建角后“网络错误”。现在按官方
-`UserController::getGameUserInfo2` 构造完整字段，并由账号单测、接管测试和
-多账号 cid 测试锁定；不再使用 Python 本地服的空 `account/role` 补丁。
-
-## 仍不能称为“线上全功能”的部分
-
-这些是外部依赖或明确的产品选择，不是路由遗漏：
-
-- 支付/渠道需要商户密钥、验单服务和真实订单表；当前 fail-closed，只生成本地订单号/记录回执，不伪造到账。
-- 官方 Redis 全服榜、跨服地皮、正式 PvP 房间和 MQ 推送没有等价基础设施；相关接口返回空榜/安全 no-op 或明确失败。
-- 20 个 Python-only 端点未实现，逐条判定见 `python-only-disposition.md`。
-- 生产环境测试/GM 路由按官方语义 404；内部维护路由需显式 `FF_COMMON_INTERNAL=1`。
-- 审查修复：`add_currency` 曾用 `Balance` 判断币种注册，未知币种返回 0 导致 500；现用显式币种注册表分流到私服积分账。
-- 服务沿用官方 `uuid`/`userid` 头定位账号，不额外校验客户端请求签名；应只绑定回环或受信网络，公网部署需在反向代理层加认证。
+Android ARM64 APK 的产物与设备限制见 [单机构建](../android-build-pipeline.md) 和 [启动集成](../android-startup-integration.md)。存档格式见 [存档导入与导出](../save-transfer.md)。

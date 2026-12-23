@@ -2,12 +2,14 @@ package homeland
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
@@ -21,7 +23,7 @@ const (
 	zhongChengMax = 4000
 	// bidWindow is the auction window in seconds (single-player server: short).
 	bidWindow = 86400
-	// claimWindow is the deed claim / refund window (3 days, the deed item's life).
+	// claimWindow determines how long the winner can claim a deed before the plot opens again.
 	claimWindow = 86400 * 7
 	// askWindow is the buy-request settlement delay.
 	askWindow = 60
@@ -61,6 +63,9 @@ type Service struct {
 	counter *dataver.Counter
 	log     *slog.Logger
 	now     func() time.Time
+
+	landDB *sql.DB
+	landMu sync.Mutex
 }
 
 // NewService wires the domain. content and roles are required; counter may be
@@ -290,6 +295,11 @@ func setHomeLand(role *roledata.Role, dpID, location string) {
 	}
 	fq["dpId"] = dpID
 	fq["location"] = location
+	if dpID == "" {
+		fq["isbind"] = "N"
+	} else {
+		fq["isbind"] = "Y"
+	}
 	doc["fq"] = fq
 	role.Doc["Homeland"] = doc
 }
@@ -458,9 +468,4 @@ func dateDaysBetween(from, now int64) int64 {
 		return 0
 	}
 	return days
-}
-
-// hasLand reports whether the role currently lives on a plot.
-func (s *Service) hasLand(st *state) bool {
-	return st.OnLand != nil && strings.TrimSpace(st.OnLand.DPID) != ""
 }

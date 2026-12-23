@@ -11,10 +11,9 @@
 // 本服映射:
 //   - 玩家本轮数据 (积分/酒筹/连胜/房间号/奖励选择/晋级票) 全部落在角色档
 //     字段 _groupfight, 与物品/货币写在同一个存档里;
-//   - 房间、排行榜、段位统计、酒令、段位奖励缓存是进程内状态, 结算时整体
-//     清空; 重启即开新赛季 (单机部署只有一个战斗服进程);
-//   - 元宝扣费走 economy (钱包账本 + 角色档投影), 结算奖励通过 economy
-//     直接发到角色物品栏, 不伪造货币;
+//   - 房间、同周期成员、当前酒令和待发通知存入 SQLite, 重启后继续使用;
+//     排行和段位统计在查询时计算, 段位奖励候选缓存在内存;
+//   - 元宝扣费走 economy (钱包账本 + 角色档投影), 结算奖励直接发到角色物品栏;
 //   - 奖励周期没有 admin 库的 tbl_reward_session, 用固定锚点推导两日一结算、
 //     结算点 05:00、结算后 4 小时再开战;
 //   - 配表没有 tbl_group_conf 导数据, 按 Config.php 注释的结构固化了甲子/
@@ -30,17 +29,15 @@
 //	  GroupFightController::fightProcess
 //	  → Fight::beginFight / reportFightResult / User::win / User::lose
 //	  startFight: 自己或对手已晋级、00:00-09:00 休战、对手未参赛、同一对手
-//	  180 分钟内重复挑战均 errcode 1; off_line 为真时返回对手静态属性
+//	  3 分钟内重复挑战均 errcode 1; off_line 为真时返回对手静态属性
 //	  (白名单字段 + buffer)。uploadFight: ret 只接受 win/lose; 胜方 +100 分
 //	  (黄金时间 ×1.5)、按对手酒筹/兽首尊/酒令夺取 1 酒筹, 处理 3/6 连胜
 //	  奖励与六连胜晋级资格; 负方 +5 分、对手 +10 分、连胜清零。60 秒内相同
 //	  (对手, 结果) 上传视为响应丢失重放, 原样返回上次结果且不改档。
 //	  TestFightProcessWinLoseReplay, TestPromotionBySixWins,
 //	  TestCronSettlementIdempotent
-//	  官方把结果与被挑战者状态写 Redis 并用 MQ 推送战报; 本服没有消息模块,
-//	  不发送推送。官方 lose() 把主场的 5 分也加给了对手 (注释写的是"自己
-//	  获得"), 本服按注释意图给自己 5 分、对手 10 分。官方对重复上传没有
-//	  幂等保护, 本服加了 60 秒重放窗口。两个角色档依次落盘, 不是同一事务。
+//	  对手必须是当前同房间的另一位角色, 在线与离线请求同样校验。两个角色档、
+//	  60 秒内的结果重放记录和两位角色的战报在同一 SQLite 事务提交。
 //
 //	GET /api/v5/join_room
 //	  GroupFightController::joinRoom → Fight::initUserData / join / getRoomData
@@ -49,8 +46,9 @@
 //	  seg_info (段位名、本段人数占比、胜率、最长连胜、下一段位); count_time
 //	  与官方一样是 "YYYY-MM-DD HH:MM:SS" 的结算时间字符串。
 //	  TestJoinRoomAndBoard, TestPromotionBySixWins
-//	  官方 members/uid 是 channel_userid, 本服只有数字 userid, 按数字输出;
-//	  没有跨账号角色目录, uid 形如 1001_42 时取最后一段在本账号下解析。
+//	  内部按账号和角色号定位存档。房间内重复的角色号分配持久化数字别名,
+//	  members、uid、winner_uid 和 opp_userid 使用同一房间编号。满员时给
+//	  所有成员生成通知。
 //	  容貌/官职/门派/经脉天赋取角色档现有字段, 缺省 25/N/无门派/空列表。
 //
 //	GET /api/v5/get_roomsort
@@ -105,9 +103,7 @@
 //	  has_first_promotion=1、房间 has_first_winner=1/winner_uid、清票, data 为
 //	  官方字符串 "晋级成功"。
 //	  TestPromotionBySixWins
-//	  官方用 Redis setNx 房间锁; 本服以服务互斥锁串行化。官方六连胜判定使用
-//	  更新前的 continue_win, 实际永远拿不到资格; 本服按“第 6 场全胜且打遍
-//	  同房间所有对手”修正 (见 checkContinueWinTimes 注释)。
+//	  房间赢家和角色晋级同一个事务保存; 第 6 场全胜且打遍同房间的对手时授票。
 //
 //	GET /api/v5/cron_add_jiubuff
 //	  GroupFightController::addJiulingEffect → CrontabJiuling::runCrontabJiuling
@@ -128,13 +124,16 @@
 //	  每个角色每个周期只判定一次; 房间清空后重复调用返回 "没有房间信息"。
 //	  TestCronSettlementIdempotent
 //	  官方写 tbl_reward_base/tbl_reward_detail/tbl_group_room_info/
-//	  tbl_group_user_info 并生成订单, 由领奖/邮件流程发货; 本服在结算时直接
-//	  通过 economy 把奖励物品发到角色物品栏 (仍由 Settlement.Applied 防重)。
-//	  发奖与标记 applied 之间崩溃存在一次重复发放窗口。角色档在跨周期
-//	  首次请求时会惰性重置, 若结算 cron 晚于玩家在新周期的第一次请求,
-//	  该玩家本轮的积分/酒筹已归零, 只能拿到参与奖; 生产应在结算点准时执行。
+//	  tbl_group_user_info 并生成订单。SQLite 将角色物品、结算标记与关房一起提交。
+//	  单机部署在处理新一轮请求前补结算已结束的房间。手动触发也按房间到期时间判断。
 //
-// 未实现 (不在本切片): 官方的 MQ 战报/房间满员通知、tbl_log 购买流水、
-// 群英总榜 (Module:GroupFight:groupBoard)、tbl_group_room_info 等结算报表、
-// /get_static_user_data (官方已注释废弃)、/add_promotion 测试入口。
+// The local notification sink runs after the room or result commit. Join, board,
+// and successful result requests retry pending notices for affected rooms and the
+// caller. Failures are logged and their latest error is recorded. If the process
+// stops after the sink writes but before SQLite acknowledges delivery, the sink
+// receives the same key again and must treat it as idempotent.
+//
+// Single-player starts return the saved opponent snapshot. Live PvP transport,
+// purchase logs, global group ranking, and admin settlement reports remain open.
+// The official static-user route was commented out. The promotion test route is absent.
 package groupfight

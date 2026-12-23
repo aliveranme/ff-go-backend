@@ -87,6 +87,8 @@ type bid struct {
 	Claimed     bool   `json:"claimed"`
 	ClaimTime   int64  `json:"claim_time,omitempty"`
 	DSC         string `json:"dsc"`
+
+	AuctionStart int64 `json:"auction_start,omitzero"`
 }
 
 type onLand struct {
@@ -194,6 +196,8 @@ type state struct {
 	MapList    map[string][]map[string]any     `json:"map_list"`
 	Log        []string                        `json:"log"`
 
+	ClosedAuctions map[string]closedAuction `json:"closed_auctions,omitempty"`
+
 	raw map[string]any
 }
 
@@ -217,6 +221,8 @@ func newState() *state {
 		Address:   map[string]int64{},
 		MapList:   map[string][]map[string]any{},
 		Log:       []string{},
+
+		ClosedAuctions: map[string]closedAuction{},
 	}
 }
 
@@ -255,6 +261,7 @@ func loadState(role *roledata.Role) (*state, error) {
 		return nil, fmt.Errorf("homeland: decoding state: %w", err)
 	}
 	st.normalize()
+	st.rebindBidOwner(role.UserID)
 	return st, nil
 }
 
@@ -264,6 +271,9 @@ func (s *state) normalize() {
 	}
 	if s.Bids == nil {
 		s.Bids = map[string]*bid{}
+	}
+	if s.ClosedAuctions == nil {
+		s.ClosedAuctions = map[string]closedAuction{}
 	}
 	if s.Events == nil {
 		s.Events = []map[string]any{}
