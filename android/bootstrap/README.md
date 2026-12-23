@@ -6,9 +6,10 @@ Project-owned startup layer for the pure official APK.
   application initialization still runs.
 - `attachBaseContext` binds `127.0.0.1:7901` before the native client's first
   connection and relays bytes to 7902.
-- `onCreate` starts `libpybin.so` (Go shim). On x86_64/Houdini hosts the Go
-  payload is extracted from `lib/x86_64/` and executed directly; on ARM the
-  native library directory is used.
+- `onCreate` starts `libpybin.so` only from `nativeLibraryDir`; Android's
+  W^X policy rejects exec from files/code_cache under enforcing SELinux.
+- MuMu/Houdini builds place the x86_64 Go payload under `lib/arm64-v8a/`
+  (`-GoAbi mumu`); ARM builds use the arm64 payload.
 - It copies `assets/ff-protocol.json` to `files/jhserver/config/protocol.json`
   on first launch.
 

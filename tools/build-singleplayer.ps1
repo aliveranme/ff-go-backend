@@ -4,6 +4,8 @@ param(
     [string]$Ndk = $env:ANDROID_NDK_HOME,
     [string]$BuildTools = $env:ANDROID_BUILD_TOOLS,
     [string]$AndroidJar = $env:ANDROID_JAR,
+    [ValidateSet("arm64", "mumu")]
+    [string]$GoAbi = "arm64",
     [string]$Apktool = "apktool",
     [string]$Keystore = (Join-Path $HOME ".fzjh/keystore/gm-debug.keystore"),
     [string]$KsPass = "android",
@@ -119,8 +121,8 @@ Copy-Item (Join-Path $stage "libpybin-arm64.so") (Join-Path $stage "lib/arm64-v8
 Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $stage "lib/x86_64/libffserver.so") -Force
 Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $stage "lib/x86_64/libpybin.so") -Force
 
-$out = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}.apk" -f $version)
-$unsigned = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-unsigned.apk" -f $version)
+$out = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-{1}.apk" -f $version, $GoAbi)
+$unsigned = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-{1}-unsigned.apk" -f $version, $GoAbi)
 foreach ($file in @($out, $unsigned)) { if (Test-Path $file) { Remove-Item -Force $file } }
 $unpack = Join-Path $work "unpack"
 if (Test-Path $unpack) { Remove-Item -Recurse -Force $unpack }
@@ -130,10 +132,19 @@ tar -xf $baseBuilt -C $unpack
 Copy-Item (Join-Path $dexDir "classes.dex") (Join-Path $unpack "classes3.dex") -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $unpack "lib/arm64-v8a") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $unpack "lib/x86_64") | Out-Null
-Copy-Item (Join-Path $stage "libffserver-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libffserver.so") -Force
-Copy-Item (Join-Path $stage "libpybin-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libpybin.so") -Force
-Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $unpack "lib/x86_64/libffserver.so") -Force
-Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $unpack "lib/x86_64/libpybin.so") -Force
+if ($GoAbi -eq "mumu") {
+    # MuMu/Houdini picks arm64 nativeLibraryDir, but executes on an x86_64
+    # host. Put the x86_64 Go payload under that directory so it runs without
+    # the forbidden code_cache exec.
+    Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $unpack "lib/arm64-v8a/libffserver.so") -Force
+    Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $unpack "lib/arm64-v8a/libpybin.so") -Force
+    Copy-Item (Join-Path $stage "libffserver-x86_64.so") (Join-Path $unpack "lib/x86_64/libffserver.so") -Force
+    Copy-Item (Join-Path $stage "libpybin-x86_64.so") (Join-Path $unpack "lib/x86_64/libpybin.so") -Force
+} else {
+    Copy-Item (Join-Path $stage "libffserver-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libffserver.so") -Force
+    Copy-Item (Join-Path $stage "libpybin-arm64.so") (Join-Path $unpack "lib/arm64-v8a/libpybin.so") -Force
+    Remove-Item -Recurse -Force (Join-Path $unpack "lib/x86_64") -ErrorAction SilentlyContinue
+}
 foreach ($removed in @("assets/jhserver.zip", "assets/fz_stamp_py.txt", "assets/fz_stamp_jh.txt", "lib/armeabi-v7a/libpybin.so")) {
     $path = Join-Path $unpack $removed
     if (Test-Path $path) { Remove-Item -Force $path }

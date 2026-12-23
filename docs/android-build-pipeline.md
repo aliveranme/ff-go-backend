@@ -111,7 +111,10 @@ go run ./tools/mzip \
   -out build/single-source -prefix assets
 
 # 3) 一条命令构建（仓库内脚本，包含解包/覆盖/Go 库/打包/签名）
-powershell -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1
+# ARM 真机
+powershell -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1 -GoAbi arm64
+# MuMu x86_64/Houdini（enforcing 可用）
+powershell -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1 -GoAbi mumu
 ```
 
 脚本从 `third_party/official` 取官方底包和热更新缓存，从

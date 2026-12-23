@@ -13,7 +13,6 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.Arrays;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -170,48 +169,13 @@ public final class BootstrapApplication extends TaptapApp {
     // x86_64 emulators such as MuMu advertise arm64 through Houdini, but a Go
     // arm64 binary cannot survive that translator. Prefer the host CPU ABI and
     // extract the matching Go payload from the APK ourselves.
-    private static File executableFor(Context context, String abi) throws Exception {
-        boolean x86Host = false;
-        for (String supported : Build.SUPPORTED_ABIS) {
-            if ("x86_64".equals(supported)) {
-                x86Host = true;
-                break;
-            }
-        }
-        if (x86Host || (abi != null && abi.startsWith("x86"))) {
-            File targetDir = new File(context.getCodeCacheDir(), "ffnative");
-            if (!targetDir.isDirectory() && !targetDir.mkdirs()) {
-                throw new IllegalStateException("cannot create " + targetDir);
-            }
-            File shim = new File(targetDir, "libpybin.so");
-            File server = new File(targetDir, "libffserver.so");
-            extractApkEntry(context, "lib/x86_64/libpybin.so", shim);
-            extractApkEntry(context, "lib/x86_64/libffserver.so", server);
-            if (!shim.setExecutable(true) || !server.setExecutable(true)) {
-                log("setExecutable failed for " + targetDir);
-            }
-            return shim;
-        }
-        // Android's nativeLibraryDir is the only executable path for an app
-        // under W^X; copying ELF files into files/ gets EACCES on exec.
-        return new File(context.getApplicationInfo().nativeLibraryDir, "libpybin.so");
-    }
-
-    private static void extractApkEntry(Context context, String name, File target) throws Exception {
-        try (ZipFile zip = new ZipFile(context.getPackageCodePath())) {
-            ZipEntry entry = zip.getEntry(name);
-            if (entry == null) {
-                throw new IllegalStateException("missing APK entry " + name);
-            }
-            try (InputStream input = zip.getInputStream(entry);
-                 java.io.FileOutputStream output = new java.io.FileOutputStream(target)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = input.read(buffer)) >= 0) {
-                    output.write(buffer, 0, read);
-                }
-            }
-        }
+    private static File executableFor(Context context, String abi) {
+        // Android only permits execution from the package's nativeLibraryDir.
+        // The build selects which Go payload (arm64 or x86_64) is placed under
+        // the device's primary native directory; never execute from writable
+        // files/code_cache here.
+        File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
+        return new File(nativeDir, "libpybin.so");
     }
 
     private static void startServer(Context context) {
