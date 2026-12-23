@@ -31,6 +31,9 @@ type Module struct {
 	releaseDir  string
 	releaseBase string
 	manifest    *release.Manifest
+	versionCode int64
+	versionName string
+	force       bool
 }
 
 type handshake struct {
@@ -91,6 +94,20 @@ func WithRelease(dir, baseURL string) Option {
 	return func(m *Module) {
 		m.releaseDir = strings.TrimSpace(dir)
 		m.releaseBase = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	}
+}
+
+// WithUpdateDefaults controls get_version_info when no release manifest is
+// present, matching FF_UPDATE_VERSION_CODE/FF_UPDATE_VERSION_NAME/FF_UPDATE_FORCE.
+func WithUpdateDefaults(versionCode int64, versionName string, force bool) Option {
+	return func(m *Module) {
+		if versionCode > 0 {
+			m.versionCode = versionCode
+		}
+		if strings.TrimSpace(versionName) != "" {
+			m.versionName = strings.TrimSpace(versionName)
+		}
+		m.force = force
 	}
 }
 
@@ -174,20 +191,31 @@ func (m *Module) handleVersionInfo(w http.ResponseWriter, _ *http.Request) {
 	if m.singlePlayer {
 		ads = ""
 	}
+	versionCode := m.versionCode
+	if versionCode <= 0 {
+		versionCode = 1
+	}
+	versionName := m.versionName
+	if versionName == "" {
+		versionName = "2.1.02"
+	}
 	data := map[string]any{
-		"versionCode": 1, "versionName": "2.1.02", "lowestVersionCode": 1,
+		"versionCode": versionCode, "versionName": versionName, "lowestVersionCode": versionCode,
 		"isOpen": "no", "url": "", "md5": "", "size": 0,
 		"updateWay": "false", "ads": ads,
 	}
 	if m.manifest != nil {
 		data["versionCode"] = m.manifest.Version
-		data["versionName"] = m.manifest.VersionName
+		if m.manifest.VersionName != "" {
+			versionName = m.manifest.VersionName
+		}
+		data["versionName"] = versionName
 		data["lowestVersionCode"] = m.manifest.Version
 		if m.manifest.APK != nil {
 			data["md5"] = m.manifest.APK.MD5
 			data["size"] = m.manifest.APK.Size
 			data["url"] = m.artifactURL(m.manifest.APK.File)
-			if m.manifest.Force {
+			if m.manifest.Force || m.force {
 				data["isOpen"] = "yes"
 				data["updateWay"] = "true"
 			}

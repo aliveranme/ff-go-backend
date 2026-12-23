@@ -128,12 +128,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	var archiveOpts []archive.Option
 	var noticeOpts []notice.Option
 	shopOpts := []shop.Option{shop.WithProduction(cfg.IsProduction())}
+	localPayment := cfg.SinglePlayer && cfg.Payment.Mode != "off"
 	if cfg.SinglePlayer {
 		infoURL := strings.TrimRight(cfg.Protocol.BackendHost, "/") + localInfoPath
 		accountOpts = append(accountOpts, account.WithLocalFeatures(infoURL))
 		archiveOpts = append(archiveOpts, archive.WithLocalInfoURL(infoURL))
 		noticeOpts = append(noticeOpts, notice.WithHistoryURL(infoURL))
-		if cfg.Payment.Mode != "off" {
+		if localPayment {
 			shopOpts = append(shopOpts, shop.WithLocalRechargeCatalog(miscextra.LocalRechargeCatalog()))
 		}
 	}
@@ -235,7 +236,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		return nil, fmt.Errorf("app: initializing miscextra: %w", err)
 	}
 	// 充值短路：check_pay_sign、/local/recharge、首充/每日充值共用同一份本地账。
-	if cfg.Payment.Mode != "off" {
+	if localPayment {
 		accountMod.SetLocalRecharge(miscExtraMod.Service())
 		festivalMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
 		activityMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
@@ -303,7 +304,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		modules = append(modules, gameapi.New(proto, log,
 			gameapi.WithProduction(cfg.IsProduction()),
 			gameapi.WithSinglePlayer(cfg.SinglePlayer),
-			gameapi.WithRelease(cfg.Release.Dir, cfg.Release.BaseURL)))
+			gameapi.WithRelease(cfg.Release.Dir, cfg.Release.BaseURL),
+			gameapi.WithUpdateDefaults(cfg.Release.VersionCode, cfg.Release.VersionName, cfg.Release.Force)))
 	}
 
 	sources := make([]database.Source, 0, len(modules))
@@ -321,7 +323,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	for _, mod := range modules {
 		mod.Register(mux)
 	}
-	if cfg.SinglePlayer && cfg.Payment.Mode != "off" {
+	if localPayment {
 		miscExtraMod.RegisterLocalRecharge(mux, account.NewStore(db).ActiveRole)
 	}
 	if cfg.SinglePlayer {

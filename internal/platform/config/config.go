@@ -178,11 +178,21 @@ func Load() (Config, error) {
 	default:
 		return Config{}, fmt.Errorf("config: FF_AUTH_MODE=%q 无效, 可选值: off|token", cfg.Auth.Mode)
 	}
-	cfg.Payment = PaymentConfig{Mode: getString("FF_PAY_MODE", "short")}
+	if cfg.Auth.Mode == "token" && cfg.Auth.AdminToken == "" {
+		return Config{}, errors.New("config: FF_AUTH_MODE=token requires FF_ADMIN_TOKEN")
+	}
+	defaultPay := "off"
+	if cfg.SinglePlayer {
+		defaultPay = "short"
+	}
+	cfg.Payment = PaymentConfig{Mode: getString("FF_PAY_MODE", defaultPay)}
 	switch cfg.Payment.Mode {
 	case "short", "off":
 	default:
 		return Config{}, fmt.Errorf("config: FF_PAY_MODE=%q 无效, 可选值: short|off", cfg.Payment.Mode)
+	}
+	if cfg.Payment.Mode == "short" && !cfg.SinglePlayer {
+		return Config{}, errors.New("config: FF_PAY_MODE=short requires FF_SINGLE_PLAYER=true")
 	}
 	cfg.GM = GMConfig{Mode: getString("FF_GM_MODE", "test")}
 	switch cfg.GM.Mode {

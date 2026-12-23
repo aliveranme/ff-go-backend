@@ -1,8 +1,9 @@
 # 官方后台 → 单机 Python：改动审计
 
-> 依据：本仓库 `template/src` 的官方 PHP 后台与客户端契约、历史单机 Python
-> 对照快照，以及 `docs/compat/endpoint-matrix.csv`。本文只分析语义差异，不是逐行 diff；
-> 历史 Python 不参与当前构建或运行。
+> 依据：本仓库 `template/src` 的官方 PHP 后台与客户端契约、当前单机 Python
+> 源码扫描（`fz_api/*.py` + `fz_boot_server.py`，694 个端点名；注释/字符串安全扫描），以及
+> `docs/compat/endpoint-matrix.csv`。本文只分析语义差异，不是逐行 diff；
+> Python 仅作对照，不参与当前构建或运行。
 
 ## 1. 接口面
 
@@ -10,10 +11,10 @@
 | --- | ---: |
 | 官方未注释路由（method+path） | **769** |
 | 官方端点名 | **764** |
-| 单机 Python 端点名 | **700** |
-| 双方都有 | **647** |
-| 官方有、Python 无 | **117** |
-| Python 有、官方无 | **53** |
+| 单机 Python 端点名 | **694** |
+| 双方都有 | **644** |
+| 官方有、Python 无 | **120** |
+| Python 有、官方无 | **50** |
 
 官方独有集中在：
 
@@ -29,7 +30,7 @@
 - **账号/后台/调试**：`verify_publickey`、`verify_publickey_2`、`get_publickey_2`、
   `get_account_state`、`view_account_info`、部分 `test_*`、`server_check`。
 
-Python 独有的 53 个端点主要是**私服运营/调试扩展**：
+Python 独有的 50 个端点主要是**私服运营/调试扩展**：
 
 - 存档备份：`save_export`、`save_import`、`save_import_list`、`save_delete`；
 - GM：`gm_*`、`test_*`、`createFistInfo`、`finishFistTask`、`speedUpFistTask` 等；
@@ -38,22 +39,22 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
 - 大小写/别名兼容：`getFistFootInFo`、`getFistTasks` 等客户端实际调用的名字。
 
 > 结论：Python 的功能覆盖是“客户端现役玩法优先”，不是“官方后台全量”。真实客户端
-> 不调的支付/运营/实时战斗路由被有意省略；Go 若要做到与官方**行为级**一致，必须把
-> 这 117 条逐域补齐，不能只以 Python 覆盖率为目标。
+> 不调的支付/运营/实时战斗路由被有意省略；Go 已挂载全部官方路由，但要做到与官方
+> **行为级**一致，仍需把这 120 条逐域补齐，不能只以 Python 覆盖率为目标。
 
 ## 2. 运行形态
 
 | 维度 | 官方 PHP | 单机 Python | 本项目 Go |
 | --- | --- | --- | --- |
 | 部署 | 线上多租户，PHP/Slim + MySQL + Redis | APK 内嵌 CPython（Java 闸门 7901 → 7902） | 单静态二进制（目标 7901） |
-| 账号 | 渠道/分区/多账号，Redis 会话 | 固定本地身份 + 主动角色指针，单账号 | 需补账号/分区模型 |
+| 账号 | 渠道/分区/多账号，Redis 会话 | 固定本地身份 + 主动角色指针，单账号 | 账号/角色/5 槽模型 + 可选 token 多租户鉴权（默认 off） |
 | 角色真源 | 服务端 MySQL | **客户端上传存档** + 服务端 JSON 账 | SQLite 存档 + 账本 |
 | 存储 | MySQL 事务/索引 | 多 JSON 文件 + 原子写；跨文件无事务 | SQLite + 显式事务 |
-| 内容 | DB/配置表 | 运行时解析客户端 Lua（`client_fz/res/script`） | 建议构建期内容包 |
+| 内容 | DB/配置表 | 运行时解析客户端 Lua（`client_fz/res/script`） | 构建期嵌入快照 + 模块内配置 |
 | 路由 | Slim Controller 注册 | 模块自动扫描 + boot 内联 + 宽容兜底 | 官方全量路由表 + 显式 registry |
-| 更新 | CDN + MD5 清单 | `checkUpdate`/`getMd5List` 本地闸门（errcode 5 跳过校验） | 已实现本地闸门 |
-| 支付 | 真实渠道/订单/回调/验签 | `check_pay_sign` 短路开通，无真实订单 | 未接 |
-| GM | Web 后台 22 控制器 + TestController | 游戏内 GM 50 接口 + 私服调试端点 | 未接 |
+| 更新 | CDN + MD5 清单 | `checkUpdate`/`getMd5List` 本地闸门（errcode 5 跳过校验） | 本地 manifest 闸门；APK/热更文件 MD5+大小强制校验 |
+| 支付 | 真实渠道/订单/回调/验签 | `check_pay_sign` 短路开通，无真实订单 | 单机短路发货（钱包/月卡/累计充值，幂等）；生产或 off 保持官方失败 |
+| GM | Web 后台 22 控制器 + TestController | 游戏内 GM 50 接口 + 私服调试端点 | 官方路由 + `FF_GM_MODE=test/all/off`；生产守卫 |
 | 日志 | 线上日志/统计 | `boot_log.txt` + 本地流水 | slog + SQLite 流水 |
 
 ## 3. 协议层改动
@@ -88,9 +89,12 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
 
 仍存在的差异：
 
-- Python 的 5 槽已有完整“空槽建号/切档/传承”流程；Go 只落了槽位与存档，建号/切档未接。
-- Python 的 `role_data` 会做大量字段净化、镜像、对账；Go 目前只按字节保存，业务校验待接。
-- 官方 `create_account`/`create_role`/`get_game_user_info_2` 尚未移植。
+- Python 的 5 槽已有完整“空槽建号/切档/传承”流程；Go 已落槽位、切档、登录和传承接口，
+  与 Python 的差异主要在旧 JSON 迁移路径和部分历史字段净化。
+- Python 的 `role_data` 会做大量字段净化、镜像、对账；Go 按域使用角色档并保护服务端字段，
+  仍非全量镜像。
+- 官方 `create_account`/`create_role`/`get_game_user_info_2` 已移植；剩余差异主要在旧档迁移和
+  个别历史字段的容错口径。
 
 ## 5. 经济与活动
 
@@ -100,7 +104,8 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
   夺宝/珍品阁/历练/丹青等官方规则偏差与旧档迁移缺口。
 - 首充越权在 2026-12-22 已修（面板/领取共用判定），但历史成品 APK 曾内嵌旧服务端，
   交付一致性需要按 `STAMP_JH`/内嵌 zip 字节断言复验。
-- 支付：Python 商品展示 + `check_pay_sign` 短路，无真实订单/回调；Go 目前未接。
+- 支付：Python 商品展示 + `check_pay_sign` 短路，无真实订单/回调；Go 在单机模式复用本地
+  商品目录短路发货并写钱包/月卡/累计充值，生产或 `FF_PAY_MODE=off` 不伪造成功。
 
 ## 6. 安全 / 调试 / 构建
 
@@ -111,15 +116,20 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
 - APK 交付链：Lua 补丁 + 热更层 + `jhserver.zip` + `pyroot` + `STAMP_JH` +
   `fzlocal_md5list.enc`；成品曾出现“APK 内嵌旧服务端”而 14 项闸门全绿，
   原因是审计只做片段断言，未比对内嵌 zip 字节。
-- Go 的客户端兼容路由表已全量入库（769 条），但业务处理器按域逐步实现；
-  未实现端点不会被伪装成成功。
+- Go 的客户端兼容路由表已全量入库（769 条），业务处理器按域逐步实现；POST 优先、
+  未实现端点不会被伪装成成功。默认 `FF_AUTH_MODE=off` 保持官方客户端兼容；开启
+  `token` 后 `/api/v5/*` 需要租户令牌，并由中间件校验角色归属。单机监听回环地址，
+  GM 由 `FF_GM_MODE` 控制，生产默认拒绝。
+- Go APK 走 `tools/build-singleplayer.ps1`：注入 `libffserver.so`、移除 Python 载荷；
+  `ffrelease` 只发布带 `officialupdate` 可信 MD5/size 的 MZIP 和签名 manifest。
 
 ## 7. 对 Go 全量复现的约束
 
-1. **117 条官方独有端点**：支付/回调、组队战、cron、更新分发、后台/调试。要行为级
-   对齐必须逐域实现；其中支付/渠道回调在单机场景需要明确“保留/裁剪”的产品决策。
-2. **53 条 Python 独有端点**：属于私服扩展，不应混入“官方兼容”核心层；Go 里应作为
-   独立可选模块（如 `save_export`/GM），默认关闭。
+1. **120 条官方独有端点**：支付/回调、组队战、cron、更新分发、后台/调试。Go 路由表已全量
+   挂载；行为级对齐仍需逐域实现，其中支付/渠道回调在单机场景需要明确“保留/裁剪”的产品决策。
+2. **50 条 Python 独有端点**：Go 已实现 32 条；剩余 18 条中 8 条是拳脚 camelCase 别名、
+   1 条是上传前缀，实际缺口 9 条（华山批量购买、GM 重置、7 项 GM）。
+   这些应作为独立可选扩展，默认不混入官方兼容核心。
 3. **架构保持模块化**：官方 Controller 只作为语义参考；Go 侧按 domain 包拆
    （account/save/economy/martial/homeland/sect/activity/fight/ops），路由表与处理器分离。
 4. **域名**：源码模块统一 `aliveranme.io/ff-go-backend`；对外服务域名映射见
@@ -133,8 +143,8 @@ Python 独有的 53 个端点主要是**私服运营/调试扩展**：
 - 客户端 `BaseHttp:createGetResponseFunction` 固定把 `responseData.data` 交给业务回调，因此
   `data` 必须是客户端读取的结构。官方部分旧接口（如 `GroupController:getUserIntimacy`）把
   `intimacy` 放在顶层，移植时需以客户端契约为准，统一放进 `data`。
-- 官方 GM/测试路由有守卫：`!is_production() || uuid 以 fzjhtest 开头`；Go 侧 `gm` 域必须复现
-  该守卫，生产环境默认拒绝。
+- 官方 GM/测试路由有守卫：`!is_production() || uuid 以 fzjhtest 开头`；Go 侧 `gm` 域复现
+  该守卫，默认 `FF_GM_MODE=test`，单机/自用可显式切换 `all`，`off` 则全部 404。
 - 官方日常点数/奖励以 Redis + MySQL 实现；单机侧落 SQLite/角色档，但保留官方 errcode、
   每日上限、领取幂等与 board 排序口径。
 - 官方 `Response::success()` 只有 `errcode=0`，客户端会把缺失的 `data` 当 `{}`；需要结构化

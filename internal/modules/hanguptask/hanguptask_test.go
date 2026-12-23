@@ -629,3 +629,57 @@ func TestAbnormalHighVersionSettlesAndResumes(t *testing.T) {
 		}
 	}
 }
+
+func TestInfoReflectsActiveTaskAndClicks(t *testing.T) {
+	env := newTestEnv(t)
+
+	empty := mustOK(t, env.call(http.MethodGet, pathInfo, nil))
+	if empty["task_id"] != "" || intAt(t, empty, "start_time") != 0 || intAt(t, empty, "version") != 0 {
+		t.Fatalf("empty info = %v", empty)
+	}
+
+	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": 0,
+		"extra":   map[string]any{"kongfu": 100, "luck": 2},
+	}))
+	version := intAt(t, start, "version")
+
+	info := mustOK(t, env.call(http.MethodPost, pathInfo, map[string]any{}))
+	if info["task_id"] != "1001" {
+		t.Fatalf("info task_id = %v", info["task_id"])
+	}
+	if got := intAt(t, info, "start_time"); got != intAt(t, start, "start_time") {
+		t.Fatalf("info start_time = %d, want %d", got, intAt(t, start, "start_time"))
+	}
+	if got := intAt(t, info, "version"); got != version {
+		t.Fatalf("info version = %d, want %d", got, version)
+	}
+	extra := objectAt(t, info, "extra")
+	if numberAt(t, extra, "kongfu") != 100 {
+		t.Fatalf("info extra = %v", extra)
+	}
+
+	mustOK(t, env.call(http.MethodPost, pathClick, map[string]any{"task_id": "1001"}))
+	info = mustOK(t, env.call(http.MethodPost, pathInfo, map[string]any{}))
+	click := objectAt(t, info, "click_daily")
+	record, ok := click["1001"].([]any)
+	if !ok || len(record) != 2 {
+		t.Fatalf("click_daily = %v", click)
+	}
+	if record[1] != float64(1) {
+		t.Fatalf("click count = %v, want 1", record[1])
+	}
+
+	mustOK(t, env.call(http.MethodPost, pathStop, map[string]any{
+		"task_id": "1001",
+		"version": version,
+	}))
+	info = mustOK(t, env.call(http.MethodGet, pathInfo, nil))
+	if info["task_id"] != "" || intAt(t, info, "start_time") != 0 {
+		t.Fatalf("info after stop = %v", info)
+	}
+	if got := intAt(t, info, "version"); got != version {
+		t.Fatalf("info version after stop = %d, want %d", got, version)
+	}
+}

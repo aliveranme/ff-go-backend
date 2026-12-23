@@ -9,6 +9,10 @@ import (
 
 func TestPaymentShortCircuitGrantsBusinessState(t *testing.T) {
 	h := newHarness(t)
+	h.cfg.SinglePlayer = true
+	h.cfg.HTTPAddr = "127.0.0.1:0"
+	h.cfg.Payment.Mode = "short"
+	h.restart()
 	balance := func() int64 {
 		t.Helper()
 		amount, err := h.app.Wallet().Balance(t.Context(), h.accountID, "", wallet.AccountCurrency)

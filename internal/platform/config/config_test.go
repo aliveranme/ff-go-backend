@@ -39,6 +39,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.IsProduction() {
 		t.Error("IsProduction() = true, want false")
 	}
+	if cfg.Payment.Mode != "off" {
+		t.Errorf("Payment.Mode = %q, want off outside single-player mode", cfg.Payment.Mode)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -149,11 +152,42 @@ func TestLoadSinglePlayerHosts(t *testing.T) {
 	}
 }
 
+func TestLoadPaymentAndAuthGuards(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_PAY_MODE", "short")
+	if _, err := Load(); err == nil {
+		t.Fatal("payment short-circuit without FF_SINGLE_PLAYER was accepted")
+	}
+	t.Setenv("FF_SINGLE_PLAYER", "1")
+	t.Setenv("FF_HTTP_ADDR", "127.0.0.1:7901")
+	t.Setenv("FF_BACKEND_HOST", "http://127.0.0.1:7901/")
+	t.Setenv("FF_SOCKET_HOST", "127.0.0.1:7901")
+	cfg, err := Load()
+	if err != nil || cfg.Payment.Mode != "short" {
+		t.Fatalf("single-player payment config: mode=%q err=%v", cfg.Payment.Mode, err)
+	}
+
+	t.Setenv("FF_AUTH_MODE", "token")
+	t.Setenv("FF_ADMIN_TOKEN", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("token auth without FF_ADMIN_TOKEN was accepted")
+	}
+	t.Setenv("FF_ADMIN_TOKEN", "admin-secret")
+	if _, err := Load(); err != nil {
+		t.Fatalf("token auth with admin token: %v", err)
+	}
+}
+
 func configEnvKeys() []string {
 	return []string{
 		"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT",
 		"FF_DATA_DIR", "FF_DB_PATH", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX",
 		"FF_BACKEND_HOST", "FF_SOCKET_HOST", "FF_SINGLE_PLAYER",
+		"FF_AUTH_MODE", "FF_AUTH_HEADER", "FF_ADMIN_TOKEN", "FF_GM_MODE", "FF_PAY_MODE",
+		"FF_RELEASE_DIR", "FF_RELEASE_BASE_URL", "FF_UPDATE_VERSION_CODE",
+		"FF_UPDATE_VERSION_NAME", "FF_UPDATE_FORCE",
 	}
 }
 

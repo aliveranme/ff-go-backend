@@ -215,9 +215,9 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_SOCKET_HOST` | `127.0.0.1:7901` | 下发给客户端的 socket host |
 | `FF_AUTH_MODE` | `off` | `off` / `token`；token 模式要求 `/api/v5/*` 带租户令牌 |
 | `FF_AUTH_HEADER` | `X-FF-Token` | 租户令牌头；也接受 `Authorization: Bearer`、`?ff_token=`、Cookie |
-| `FF_ADMIN_TOKEN` | 空 | 管理员引导令牌；用于 `/admin/auth/tenants` 和 GM 管理 |
+| `FF_ADMIN_TOKEN` | 空 | 管理员引导令牌；token 模式必填，用于 `/admin/auth/tenants` 和 GM 管理 |
 | `FF_GM_MODE` | `test` | `test`（官方语义）/ `all`（全放行）/ `off`（全部 404） |
-| `FF_PAY_MODE` | `short` | `short`（点击即发货）/ `off`（保留官方失败信封） |
+| `FF_PAY_MODE` | 单机 `short`，否则 `off` | `short`（点击即发货，仅 `FF_SINGLE_PLAYER=true`）/ `off`（保留官方失败信封） |
 | `FF_RELEASE_DIR` | `$FF_DATA_DIR/release` | 本地 APK/热更目录，读取 `manifest.json` |
 | `FF_RELEASE_BASE_URL` | `FF_BACKEND_HOST` | 更新下载链接前缀 |
 | `FF_UPDATE_VERSION_CODE` | `2102` | 无 manifest 时的版本号 |
@@ -305,7 +305,8 @@ curl -s -X POST http://127.0.0.1:7901/admin/auth/tenants \
 
 ## 支付短路
 
-`POST /api/v5/check_pay_sign` 在本服不调用 IAP/渠道，命中本地商品目录时**当场发货**：
+`POST /api/v5/check_pay_sign` 仅在单机模式（`FF_SINGLE_PLAYER=true` 且 `FF_PAY_MODE=short`）
+不调用 IAP/渠道；命中本地商品目录时**当场发货**，非单机或 `FF_PAY_MODE=off` 保持官方失败信封：
 
 - 元宝入 `wallet` 账号账本；
 - 月卡/雅士写 `_shop.privilege` 的 30 天到期时间；
@@ -379,12 +380,16 @@ Go 版本由 `mise.toml`、`mise.lock`（7 平台校验和）与 `go.mod` 三重
 - **不用 ORM**：SQL 显式可见，便于调试与索引优化。
 - **单写连接**：SQLite 只允许一个写者，WAL + `busy_timeout` 下由连接池排队，避免 `SQLITE_BUSY`。
 - **UUID 与毫秒时间戳**：ID 用标准库 `uuid`，时间统一存 UTC 毫秒整数。
-- **无鉴权**：默认只服务本机回环地址；若要对局域网开放，需自行加 token 校验中间件。
+- **可选多租户鉴权**：默认 `FF_AUTH_MODE=off` 保持官方客户端兼容；`token` 模式要求
+  `/api/v5/*` 携带租户令牌，并校验角色归属。单机模式强制回环监听。
 
 ## 兼容性边界
 
 - 官方 **769 条 method+path / 764 个端点名**已全量入库并挂载（`internal/officialapi/routes_gen.go`）；
-  未实现业务返回显式 `errcode=1, implemented=false`，不伪装成功。
-- 已接行为：启动握手、更新闸门、存档上传/下载、5 槽、备份包、钱包账本。
-- 未接：`create_account`、`get_game_user_info_2`、`getWebConfig` 与登录后的 600+ 业务接口；当前未实现路由返回 404，不做宽容假成功。
+  业务处理器按域实现，未实现官方端点返回显式 `errcode=1, implemented=false`，不伪装成功。
+- 已接行为：启动握手、本地更新闸门、账号/角色/5 槽切档、存档上传/下载与备份包、钱包账本、
+  经济/商店/活动/家园/门派/战斗/排行等官方路由；单机扩展（GM、充值短路、存档导入导出、
+  挂机信息）与官方兼容核心分开。
+- 行为级剩余差距：实时双端 PvP/观战传输、公共地皮互访、部分排行榜指标、第三方支付渠道
+  回调/真实订单、端外消息通知和定时后台任务；详见 [服务接管审计](docs/compat/takeover-audit.md)。
 - 协议密钥集中在 `config/protocol.json`（私有仓库入库）；环境变量可覆盖；对外分发 APK/仓库前必须轮换或剥离。
