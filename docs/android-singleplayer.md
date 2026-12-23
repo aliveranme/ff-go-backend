@@ -84,19 +84,24 @@ F:/Android/sdk/build-tools/37.0.0/apksigner.bat sign \
 ## 首次运行与数据
 
 shim 会把服务端工作目录设为 `files/jhserver`，首次启动自动建库、迁移、
-生成 `session_token.txt` 与配置。客户端首次建号会报“网络错误”的旧问题已修复：
-`get_game_user_info_2` 必须按 Python 本地服契约返回空 `account`/`role`，
-否则客户端 `initUserDataFromWeb` 读取 `account.guanqialimit` 会抛 Lua 异常，
-回调变 `nil`。
+生成 `session_token.txt` 与配置。
+
+`get_game_user_info_2` 现在按官方 `UserController::getGameUserInfo2` 返回完整
+`account/role`：`account.guanqialimit` 始终是 map，`cid`/`createTime`、
+`role.originalCreateTime`/`challengeMapCompleted` 等字段类型与官方一致。
+本地/单机版关闭实名门槛，`idauth` 返回空对象，客户端不再弹实名框。
+账号身份拆成三层：`account_id`（客户端 uuid 头）、`cid`（数值账号 ID）、
+`userid`（角色 ID）。
 
 ## 已验证
 
 | 项 | 结果 |
 | --- | --- |
-| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 冷启动、建号、进入主界面 |
-| `get_game_user_info_2` | HTTP 200，332 字节加密体，客户端正常初始化 |
-| 后续接口 | `get_ckitems_list`、`get_user_shenbings` 等持续 200 |
+| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 清数据冷启动、首次建角、进入主界面 |
+| `get_game_user_info_2` | HTTP 200，官方完整 `account/role`；`idauth={}` 跳过实名 |
 | 客户端文件/更新校验 | `/v1/checkUpdate`、`/v1/getMd5List` 200，未卡更新 |
+| 多账号 | 独立 cid、独立角色；伪造 userid 读写被拒 |
+| 后续接口 | `get_ckitems_list`、`get_user_shenbings` 等持续 200 |
 | SQLite | `files/jhserver/ff-data/game.db` 持久化 |
 
 证据截图在 `bin/android/single/evidence/`（本地产物，不入库）。

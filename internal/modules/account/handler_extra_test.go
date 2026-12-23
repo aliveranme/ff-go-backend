@@ -247,8 +247,11 @@ func TestGetGameUserInfoAndYuanbao(t *testing.T) {
 		t.Fatalf("get_game_user_info keys = %v, want account/role only", data)
 	}
 	account := data["account"].(map[string]any)
-	if int64(num(account["guanqialimit"])) != 10 {
-		t.Fatalf("guanqialimit = %v, want 10", account["guanqialimit"])
+	if _, ok := account["guanqialimit"].(map[string]any); !ok {
+		t.Fatalf("guanqialimit must be a map: %v", account["guanqialimit"])
+	}
+	if int64(num(account["createTime"])) <= 0 {
+		t.Fatalf("account.createTime missing: %v", account)
 	}
 	if int64(num(account["duocundang"])) != 0 {
 		t.Fatalf("duocundang = %v, want 0", account["duocundang"])
@@ -261,16 +264,26 @@ func TestGetGameUserInfoAndYuanbao(t *testing.T) {
 		t.Fatalf("role = %v, want zeroed yueka/baoyuefengshenfu", role)
 	}
 
-	// get_game_user_info_2 follows fz_boot_server.py: empty account/role so the
-	// client keeps its own save instead of dereferencing optional fields such as
-	// account.guanqialimit inside initUserDataFromWeb.
+	// get_game_user_info_2 follows the official account/role contract; the
+	// local deployment disables the real-name gate by returning an empty
+	// idauth object.
 	resp2 := env.call(http.MethodPost, "/api/v5/get_game_user_info_2", accountID, userID, nil)
 	mustCode(t, resp2, 0)
 	data2 := dataOf(t, resp2)
-	if len(data2["account"].(map[string]any)) != 0 || len(data2["role"].(map[string]any)) != 0 {
-		t.Fatalf("get_game_user_info_2 account/role must be empty: %v", data2)
+	account2 := data2["account"].(map[string]any)
+	if _, ok := account2["guanqialimit"].(map[string]any); !ok {
+		t.Fatalf("account.guanqialimit must be a map: %v", account2)
 	}
-	if data2["is_cheat"] != false {
+	if int64(num(account2["cid"])) <= 0 {
+		t.Fatalf("account.cid missing: %v", account2)
+	}
+	if _, ok := data2["role"].(map[string]any); !ok {
+		t.Fatalf("role must be an object: %v", data2["role"])
+	}
+	if got := data2["idauth"].(map[string]any); len(got) != 0 {
+		t.Fatalf("local deployment must not require real-name auth: %v", got)
+	}
+	if int64(num(data2["is_cheat"])) != 0 {
 		t.Fatalf("get_game_user_info_2 is_cheat = %v", data2["is_cheat"])
 	}
 }

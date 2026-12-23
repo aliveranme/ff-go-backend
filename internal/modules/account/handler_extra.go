@@ -72,21 +72,34 @@ func (m *Module) handleGameUserInfoLegacy(w http.ResponseWriter, r *http.Request
 		m.resp.Business(w, r, payload(552, "用户不存在"))
 		return
 	}
-
-	cid := int64(0)
-	if role, err := m.roles.Load(r.Context(), accountID, userID); err == nil {
-		cid = role.Int("cid")
-	} else if !errors.Is(err, roledata.ErrNotFound) {
-		m.log.Error("loading role for user info", "err", err)
-		m.resp.Business(w, r, payload(1, "获取存档失败"))
+	account, err := m.store.EnsureAccountRecord(
+		r.Context(), accountID, r.Header.Get("channel"), r.Header.Get("platform"),
+	)
+	if err != nil {
+		m.log.Error("ensuring account for legacy user info", "err", err)
+		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
+		return
+	}
+	roleMeta, err := m.store.Role(r.Context(), userID)
+	if errors.Is(err, ErrRoleNotFound) || (err == nil && roleMeta.AccountID != accountID) {
+		m.resp.Business(w, r, payload(552, "用户不存在"))
+		return
+	}
+	if err != nil {
+		m.log.Error("reading role for legacy user info", "err", err)
+		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
 		return
 	}
 
+	// UserController::getGameUserInfo (legacy) keeps the same account types as
+	// _2: guanqialimit is a map, cid/createTime are numbers. The client indexes
+	// guanqialimit even when no volume goods are owned.
 	data := map[string]any{
 		"account": map[string]any{
-			"guanqialimit": int64(10),
+			"guanqialimit": map[string]any{},
 			"duocundang":   int64(0),
-			"cid":          cid,
+			"cid":          account.CID,
+			"createTime":   account.CreatedAt.Unix(),
 		},
 		"role": map[string]any{
 			"yueka":            int64(0),

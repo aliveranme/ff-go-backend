@@ -131,13 +131,24 @@ func TestCreateAccountAndRoleFlow(t *testing.T) {
 		t.Fatalf("get_game_user_info_2 errcode = %v", info["errcode"])
 	}
 	data := info["data"].(map[string]any)
-	if len(data["account"].(map[string]any)) != 0 || len(data["role"].(map[string]any)) != 0 {
-		t.Fatalf("get_game_user_info_2 account/role must be empty: %v", data)
+	account := data["account"].(map[string]any)
+	if _, ok := account["guanqialimit"].(map[string]any); !ok {
+		t.Fatalf("account.guanqialimit must be a map: %v", account)
 	}
-	for _, key := range []string{"bag_level", "warehouse_level", "arsenal_level", "weaponhold_level"} {
-		if _, exists := data[key]; exists {
-			t.Errorf("%s must be omitted while the role has no upgrade level, got %v", key, data[key])
+	if int64(num(account["cid"])) <= 0 || int64(num(account["createTime"])) <= 0 {
+		t.Fatalf("account identity missing: %v", account)
+	}
+	rolePayload := data["role"].(map[string]any)
+	for _, key := range []string{"yueka", "yueka_reward", "yashi", "yashiWelfarePoint", "baoyuefengshenfu", "inheritCount", "originalCreateTime"} {
+		if _, ok := rolePayload[key]; !ok {
+			t.Fatalf("role.%s missing: %v", key, rolePayload)
 		}
+	}
+	if _, ok := data["challengeMapCompleted"].([]any); !ok {
+		t.Fatalf("challengeMapCompleted must be an array: %v", data["challengeMapCompleted"])
+	}
+	if idauth, ok := data["idauth"].(map[string]any); !ok || len(idauth) != 0 {
+		t.Fatalf("local deployment must skip real-name auth: %v", data["idauth"])
 	}
 }
 
@@ -152,5 +163,56 @@ func TestWebConfigPackageCheck(t *testing.T) {
 	official, ok := checklist["guanfang"].(map[string]any)
 	if !ok || official["2.1.02"] != true {
 		t.Fatalf("PackageChecklist.guanfang = %v", checklist["guanfang"])
+	}
+}
+
+func TestLoginPayloadIsStableAcrossAccounts(t *testing.T) {
+	proto, server, savesStore := newAccountServer(t)
+	create := func(account string) (int64, map[string]any) {
+		t.Helper()
+		if resp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_account", account, -1, nil); num(resp["errcode"]) != 0 {
+			t.Fatalf("create_account(%s) = %v", account, resp)
+		}
+		resp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_role", account, 0, nil)
+		if num(resp["errcode"]) != 0 {
+			t.Fatalf("create_role(%s) = %v", account, resp)
+		}
+		userID := int64(num(resp["data"].(map[string]any)["userid"]))
+		doc := []byte(`[{"userid":` + strconv.FormatInt(userID, 10) + `,"name":"` + account + `"}]`)
+		if err := savesStore.PutRoleSave(t.Context(), saves.RoleSave{AccountID: account, UserID: userID, SlotIndex: 1, Document: doc}); err != nil {
+			t.Fatalf("put initial save(%s): %v", account, err)
+		}
+		info := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/get_game_user_info_2", account, userID, nil)
+		if num(info["errcode"]) != 0 {
+			t.Fatalf("get_game_user_info_2(%s) = %v", account, info)
+		}
+		return userID, dataOf(t, info)
+	}
+	userA, infoA := create("uuid-multi-a")
+	userB, infoB := create("uuid-multi-b")
+
+	accountA := infoA["account"].(map[string]any)
+	accountB := infoB["account"].(map[string]any)
+	cidA, cidB := int64(num(accountA["cid"])), int64(num(accountB["cid"]))
+	if cidA <= 0 || cidB <= 0 || cidA == cidB {
+		t.Fatalf("cid must be positive and unique: A=%d B=%d", cidA, cidB)
+	}
+	if int64(num(accountA["createTime"])) <= 0 || int64(num(accountB["createTime"])) <= 0 {
+		t.Fatalf("account.createTime missing: A=%v B=%v", accountA, accountB)
+	}
+	if _, ok := accountA["guanqialimit"].(map[string]any); !ok {
+		t.Fatalf("guanqialimit must be a map: %v", accountA)
+	}
+	roleA := infoA["role"].(map[string]any)
+	if int64(num(roleA["originalCreateTime"])) <= 0 {
+		t.Fatalf("role.originalCreateTime missing: %v", roleA)
+	}
+
+	cross := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/get_game_user_info_2", "uuid-multi-a", userB, nil)
+	if got := int64(num(cross["errcode"])); got != 552 {
+		t.Fatalf("cross-account info errcode = %d, want 552 (%v)", got, cross)
+	}
+	if userA == userB {
+		t.Fatalf("userids must differ: %d", userA)
 	}
 }

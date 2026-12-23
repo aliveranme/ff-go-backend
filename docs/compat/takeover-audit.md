@@ -43,20 +43,24 @@ mise run test:takeover
 
 ## 真机验证（MuMu 12，ARM64 转译）
 
-单机 APK 的构建与签名见 [`android-singleplayer.md`](android-singleplayer.md)。本轮在
-`127.0.0.1:5557` 上完成冷启动、建角、进入主界面：
+单机 APK 的构建与签名见 [`android-singleplayer.md`](../android-singleplayer.md)。本轮在
+`127.0.0.1:5557` 上做了两类验证：
 
-- `get_game_user_info_2` 返回 HTTP 200 / 332 字节；`get_ckitems_list`、
-  `get_user_shenbings` 等后续接口持续 200。
-- `/v1/checkUpdate`、`/v1/getMd5List` 均 200，客户端未卡文件校验/更新。
+- 清数据冷启动，`get_game_user_info_2` 返回官方完整 `account/role`，本地
+  `idauth={}` 关闭实名门槛；首次建角并进入主界面，持续请求
+  `get_ckitems_list`/`get_user_shenbings`。`/v1/checkUpdate`、
+  `/v1/getMd5List` 均 200，未卡文件校验/更新。
 - 覆盖安装必须与已安装包同签名；MuMu 会优先加载 APK 内的 arm64 库，只打
-  x86_64 会继续运行旧服务端。
+  x86_64 会继续运行旧服务端；arm64 的 Go 服务端用 `CGO_ENABLED=0`，不要用
+  cgo 构建，否则会段错误。
 
-真机暴露并修复的契约问题：`get_game_user_info_2` 原先下发完整 `role`/`account`，
-但客户端 `initUserDataFromWeb` 只要 `account` 非空就会读 `account.guanqialimit`，
-缺失时抛 Lua 异常、回调变 `nil`，表现为建角后“网络错误”。现按
-`fz_boot_server.py` 返回空 `account`/`role`，只保留
-`usedUiId/jiayuantch/hometch/is_cheat`，并由账号单测与接管测试锁定。
+本地/单机版关闭实名认证；云端启用时再返回 `idauth.isbind/isadult`。
+
+真机暴露并修复的契约问题：`get_game_user_info_2` 曾下发不完整 `role/account`，
+客户端 `initUserDataFromWeb` 读到非空 `account` 后会索引 `account.guanqialimit`，
+缺失时抛 Lua 异常、回调变 `nil`，表现为建角后“网络错误”。现在按官方
+`UserController::getGameUserInfo2` 构造完整字段，并由账号单测、接管测试和
+多账号 cid 测试锁定；不再使用 Python 本地服的空 `account/role` 补丁。
 
 ## 仍不能称为“线上全功能”的部分
 

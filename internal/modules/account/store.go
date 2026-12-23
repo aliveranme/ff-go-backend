@@ -16,22 +16,138 @@ var ErrRoleNotFound = errors.New("account: role not found")
 // Store 是账号与角色元数据的 SQLite 存储。
 type Store struct{ db *sql.DB }
 
+// Account is the account-level identity used by the login contract.
+type Account struct {
+	AccountID string
+	CID       int64
+	Channel   string
+	Platform  string
+	CreatedAt time.Time
+	LastLogin time.Time
+}
+
+// Role is the role-level identity kept outside the client save document.
+type Role struct {
+	UserID    int64
+	AccountID string
+	RoleID    string
+	Name      string
+	CreatedAt time.Time
+}
+
 // NewStore 构造存储。
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
 
 // EnsureAccount 幂等创建账号。
 func (s *Store) EnsureAccount(ctx context.Context, accountID, channel string) error {
-	now := time.Now().UnixMilli()
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO accounts (account_id, channel, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?)
-		 ON CONFLICT(account_id) DO UPDATE SET channel = excluded.channel, updated_at_ms = excluded.updated_at_ms`,
-		accountID, channel, now, now,
-	)
+	_, err := s.EnsureAccountRecord(ctx, accountID, channel, "")
+	return err
+}
+
+// EnsureAccountRecord creates or updates an account and returns its stable
+// public cid. cid mirrors rowid so it is monotonic even when account_id is an
+// opaque UUID; the transaction keeps concurrent first logins from racing on
+// the unique index.
+func (s *Store) EnsureAccountRecord(ctx context.Context, accountID, channel, platform string) (Account, error) {
+	if accountID == "" {
+		return Account{}, errors.New("account: empty account id")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("account: ensuring account %s: %w", accountID, err)
+		return Account{}, fmt.Errorf("account: begin ensure %s: %w", accountID, err)
+	}
+	defer tx.Rollback()
+
+	now := time.Now().UnixMilli()
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO accounts (account_id, channel, platform, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT(account_id) DO UPDATE SET
+		   channel = CASE WHEN excluded.channel <> '' THEN excluded.channel ELSE accounts.channel END,
+		   platform = CASE WHEN excluded.platform <> '' THEN excluded.platform ELSE accounts.platform END,
+		   updated_at_ms = excluded.updated_at_ms`,
+		accountID, channel, platform, now, now,
+	); err != nil {
+		return Account{}, fmt.Errorf("account: ensuring account %s: %w", accountID, err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE accounts SET cid = rowid WHERE account_id = ? AND (cid IS NULL OR cid = 0)`,
+		accountID,
+	); err != nil {
+		return Account{}, fmt.Errorf("account: assigning cid %s: %w", accountID, err)
+	}
+	var (
+		acc       Account
+		createdMS int64
+		lastMS    int64
+	)
+	if err := tx.QueryRowContext(ctx,
+		`SELECT account_id, cid, channel, platform, created_at_ms, last_login_ms
+		   FROM accounts WHERE account_id = ?`, accountID,
+	).Scan(&acc.AccountID, &acc.CID, &acc.Channel, &acc.Platform, &createdMS, &lastMS); err != nil {
+		return Account{}, fmt.Errorf("account: reading account %s: %w", accountID, err)
+	}
+	acc.CreatedAt = time.UnixMilli(createdMS)
+	if lastMS > 0 {
+		acc.LastLogin = time.UnixMilli(lastMS)
+	}
+	if err := tx.Commit(); err != nil {
+		return Account{}, fmt.Errorf("account: commit ensure %s: %w", accountID, err)
+	}
+	return acc, nil
+}
+
+// Account returns a previously created account.
+func (s *Store) Account(ctx context.Context, accountID string) (Account, error) {
+	var (
+		acc       Account
+		createdMS int64
+		lastMS    int64
+	)
+	err := s.db.QueryRowContext(ctx,
+		`SELECT account_id, cid, channel, platform, created_at_ms, last_login_ms
+		   FROM accounts WHERE account_id = ?`, accountID,
+	).Scan(&acc.AccountID, &acc.CID, &acc.Channel, &acc.Platform, &createdMS, &lastMS)
+	if err != nil {
+		return Account{}, fmt.Errorf("account: reading account %s: %w", accountID, err)
+	}
+	acc.CreatedAt = time.UnixMilli(createdMS)
+	if lastMS > 0 {
+		acc.LastLogin = time.UnixMilli(lastMS)
+	}
+	return acc, nil
+}
+
+// TouchAccount records the latest successful login.
+func (s *Store) TouchAccount(ctx context.Context, accountID string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE accounts SET last_login_ms = ? WHERE account_id = ?`,
+		time.Now().UnixMilli(), accountID,
+	); err != nil {
+		return fmt.Errorf("account: touching account %s: %w", accountID, err)
 	}
 	return nil
+}
+
+// Role returns a role's account ownership and creation metadata.
+func (s *Store) Role(ctx context.Context, userID int64) (Role, error) {
+	var (
+		role      Role
+		createdMS int64
+	)
+	err := s.db.QueryRowContext(ctx,
+		`SELECT userid, account_id, role_id, name, created_at_ms
+		   FROM account_roles WHERE userid = ?`, userID,
+	).Scan(&role.UserID, &role.AccountID, &role.RoleID, &role.Name, &createdMS)
+	switch {
+	case err == nil:
+		role.CreatedAt = time.UnixMilli(createdMS)
+		return role, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return Role{}, ErrRoleNotFound
+	default:
+		return Role{}, fmt.Errorf("account: reading role %d: %w", userID, err)
+	}
 }
 
 // CreateRole 分配新的 userid 并写入角色元数据。
