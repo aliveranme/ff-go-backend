@@ -43,6 +43,9 @@ func tokenAlias(currency string) string {
 // knownCurrency 镜像 wallet 包的币种登记表 (wallet.currencies)。
 // wallet 未导出登记表; 这里保持同一份清单, 新增币种时两处都要登记,
 // 否则该币种在 add/update 时会被当成拼写错误拒绝。
+// IsKnownCurrency reports whether currency is registered in the wallet registry.
+func IsKnownCurrency(currency string) bool { return knownCurrency(currency) }
+
 func knownCurrency(currency string) bool {
 	switch currency {
 	case "amartial", "bmartial", "cmartial", "dmartial",

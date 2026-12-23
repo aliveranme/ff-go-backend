@@ -4,7 +4,7 @@ package integration_test
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"log/slog"
 	"net/http"
@@ -250,9 +250,6 @@ func num(value any) float64 {
 		return float64(v)
 	case int:
 		return float64(v)
-	case json.Number:
-		f, _ := v.Float64()
-		return f
 	default:
 		return 0
 	}

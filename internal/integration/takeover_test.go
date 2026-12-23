@@ -2,7 +2,7 @@ package integration_test
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -219,9 +219,7 @@ func TestConcurrentEncryptedRequests(t *testing.T) {
 	errs := make(chan string, workers)
 	var wg sync.WaitGroup
 	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			path := "/api/v5/get_hidden_meridian_info"
 			status, raw := h.do(http.MethodGet, path, nil, headers)
 			if status != http.StatusOK {
@@ -231,7 +229,7 @@ func TestConcurrentEncryptedRequests(t *testing.T) {
 			if isUnimplemented(h, raw) {
 				errs <- path + ": fallback"
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)
@@ -337,9 +335,7 @@ func TestConcurrentCrossAccountWrites(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan string, accounts)
 	for i := range accounts {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+		wg.Go(func() {
 			plain := []byte(`[{"userid":` + strconv.FormatInt(users[i], 10) + `,"name":"Concurrent"}]`)
 			encrypted, err := protocol.EncryptContainer(plain, protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
 			if err != nil {
@@ -352,7 +348,7 @@ func TestConcurrentCrossAccountWrites(t *testing.T) {
 			if status != http.StatusOK {
 				errs <- "status " + strconv.Itoa(status) + ": " + string(raw)
 			}
-		}(i)
+		})
 	}
 	wg.Wait()
 	close(errs)
@@ -444,4 +440,58 @@ func TestAccountIsolation(t *testing.T) {
 	if num(own["errcode"]) != 0 {
 		t.Fatalf("second own download = %v", own)
 	}
+}
+
+func TestSameRoleConcurrentWrites(t *testing.T) {
+	h := newHarness(t)
+	const attempts = 16
+	var wg sync.WaitGroup
+	errs := make(chan string, attempts)
+	for range attempts {
+		wg.Go(func() {
+			payload, err := json.Marshal(map[string]any{"shop_id": "concurrency_points", "number": 1})
+			if err != nil {
+				errs <- err.Error()
+				return
+			}
+			encrypted, err := protocol.EncryptContainer(payload, protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+			if err != nil {
+				errs <- err.Error()
+				return
+			}
+			status, raw := h.do(http.MethodPost, "/api/v5/add_currency", encrypted, map[string]string{
+				"uuid":   h.accountID,
+				"userid": strconv.FormatInt(h.userID, 10),
+			})
+			if status != http.StatusOK || isUnimplemented(h, raw) {
+				errs <- "concurrent add_currency failed"
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for msg := range errs {
+		t.Fatal(msg)
+	}
+	doc := h.downloadDoc(t)
+	shop, _ := doc["_shop"].(map[string]any)
+	add, _ := shop["add"].(map[string]any)
+	if got := num(add["concurrency_points"]); got != attempts {
+		t.Fatalf("concurrent points = %v, want %d; doc=%v", got, attempts, doc)
+	}
+}
+
+func (h *harness) downloadDoc(t *testing.T) map[string]any {
+	t.Helper()
+	res := h.callPlain(http.MethodGet, "/api/v5/download_user_file_2", nil, h.accountID, h.userID)
+	data, _ := res["data"].(string)
+	plain, err := protocol.DecryptContainer([]byte(data), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+	if err != nil {
+		t.Fatalf("decrypt save: %v", err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(plain, &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("parse save: %v %s", err, plain)
+	}
+	return rows[0]
 }

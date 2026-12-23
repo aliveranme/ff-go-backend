@@ -687,13 +687,12 @@ func (m *Module) handleAddCurrency(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) addShopCurrency(ctx context.Context, accountID string, userID int64, currency string, amount int64) (int64, error) {
-	if amount == 0 {
-		return s.Balance(ctx, accountID, userID, currency)
-	}
-	_, err := s.Balance(ctx, accountID, userID, currency)
-	if err != nil {
+	if !economy.IsKnownCurrency(currency) {
 		// 未注册币种: 按私服积分账处理, 不伪造钱包余额。
 		return s.addPrivateCurrency(ctx, accountID, userID, currency, amount)
+	}
+	if amount == 0 {
+		return s.Balance(ctx, accountID, userID, currency)
 	}
 	if amount > 0 {
 		return s.GrantCurrency(ctx, accountID, userID, currency, amount)
