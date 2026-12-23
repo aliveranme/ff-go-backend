@@ -41,6 +41,23 @@ mise run test:takeover
 
 修复后重新生成矩阵；`App.OfficialCoverage()` 与黑盒遍历同时为 0 缺口。
 
+## 真机验证（MuMu 12，ARM64 转译）
+
+单机 APK 的构建与签名见 [`android-singleplayer.md`](android-singleplayer.md)。本轮在
+`127.0.0.1:5557` 上完成冷启动、建角、进入主界面：
+
+- `get_game_user_info_2` 返回 HTTP 200 / 332 字节；`get_ckitems_list`、
+  `get_user_shenbings` 等后续接口持续 200。
+- `/v1/checkUpdate`、`/v1/getMd5List` 均 200，客户端未卡文件校验/更新。
+- 覆盖安装必须与已安装包同签名；MuMu 会优先加载 APK 内的 arm64 库，只打
+  x86_64 会继续运行旧服务端。
+
+真机暴露并修复的契约问题：`get_game_user_info_2` 原先下发完整 `role`/`account`，
+但客户端 `initUserDataFromWeb` 只要 `account` 非空就会读 `account.guanqialimit`，
+缺失时抛 Lua 异常、回调变 `nil`，表现为建角后“网络错误”。现按
+`fz_boot_server.py` 返回空 `account`/`role`，只保留
+`usedUiId/jiayuantch/hometch/is_cheat`，并由账号单测与接管测试锁定。
+
 ## 仍不能称为“线上全功能”的部分
 
 这些是外部依赖或明确的产品选择，不是路由遗漏：
