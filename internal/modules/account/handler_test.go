@@ -131,12 +131,13 @@ func TestCreateAccountAndRoleFlow(t *testing.T) {
 		t.Fatalf("get_game_user_info_2 errcode = %v", info["errcode"])
 	}
 	data := info["data"].(map[string]any)
-	roleData := data["role"].(map[string]any)
-	if roleData["name"] != "Alice" {
-		t.Fatalf("role name = %v", roleData["name"])
+	if len(data["account"].(map[string]any)) != 0 || len(data["role"].(map[string]any)) != 0 {
+		t.Fatalf("get_game_user_info_2 account/role must be empty: %v", data)
 	}
-	if int64(roleData["userid"].(float64)) != newID {
-		t.Fatalf("role userid = %v, want %d", roleData["userid"], newID)
+	for _, key := range []string{"bag_level", "warehouse_level", "arsenal_level", "weaponhold_level"} {
+		if _, exists := data[key]; exists {
+			t.Errorf("%s must be omitted while the role has no upgrade level, got %v", key, data[key])
+		}
 	}
 }
 

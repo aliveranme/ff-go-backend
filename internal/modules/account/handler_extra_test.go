@@ -261,15 +261,17 @@ func TestGetGameUserInfoAndYuanbao(t *testing.T) {
 		t.Fatalf("role = %v, want zeroed yueka/baoyuefengshenfu", role)
 	}
 
-	// get_game_user_info_2 仍是完整角色档, 两条接口结构不同。
+	// get_game_user_info_2 follows fz_boot_server.py: empty account/role so the
+	// client keeps its own save instead of dereferencing optional fields such as
+	// account.guanqialimit inside initUserDataFromWeb.
 	resp2 := env.call(http.MethodPost, "/api/v5/get_game_user_info_2", accountID, userID, nil)
 	mustCode(t, resp2, 0)
 	data2 := dataOf(t, resp2)
-	if data2["role"].(map[string]any)["name"] != "Alice" {
-		t.Fatalf("get_game_user_info_2 role.name = %v", data2["role"].(map[string]any)["name"])
+	if len(data2["account"].(map[string]any)) != 0 || len(data2["role"].(map[string]any)) != 0 {
+		t.Fatalf("get_game_user_info_2 account/role must be empty: %v", data2)
 	}
-	if _, ok := data2["role"].(map[string]any)["userid"]; !ok {
-		t.Fatalf("get_game_user_info_2 should carry the full role document: %v", data2["role"])
+	if data2["is_cheat"] != false {
+		t.Fatalf("get_game_user_info_2 is_cheat = %v", data2["is_cheat"])
 	}
 }
 

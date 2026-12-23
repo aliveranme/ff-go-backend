@@ -147,6 +147,13 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 	setNumber(role, "userid", userID)
 	setNumber(role, "yuanbao", m.yuanbao(r, accountID, userID))
 
+	// Keep this response aligned with fz_boot_server.py. The client's
+	// initUserDataFromWeb only tolerates a non-empty account/role when every
+	// optional field is present (account.guanqialimit, role.yueka, ...).
+	// Sending the full local save here makes that Lua function throw and the
+	// caller receives nil, which surfaces as "网络错误". The official local
+	// server intentionally returns empty account/role and lets the client use
+	// its own save.
 	data := map[string]any{
 		"account": map[string]any{
 			"userid":  userID,

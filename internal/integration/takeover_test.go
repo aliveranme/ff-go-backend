@@ -55,7 +55,8 @@ func TestProtocolHandshakeAndRoleBootstrap(t *testing.T) {
 	if num(info["errcode"]) != 0 {
 		t.Fatalf("get_game_user_info_2 = %v", info)
 	}
-	if data := dataMap(t, info); len(data) == 0 {
+	data := dataMap(t, info)
+	if len(data) == 0 {
 		t.Fatalf("get_game_user_info_2 data is empty: %v", info)
 	}
 
