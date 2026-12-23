@@ -32,8 +32,8 @@ type Artifact struct {
 	URL  string `json:"url,omitempty"`
 	// Format is "mzip" for an official client updatePackage. Empty means an APK.
 	Format string `json:"format,omitempty"`
-	// Verified means the package came from tools/officialupdate and its MD5 was
-	// checked; the update gate never publishes unverified client payloads.
+	// Verified is set only after the package matched the trusted MD5/size from
+	// tools/officialupdate; the update gate never publishes unverified payloads.
 	Verified bool `json:"verified,omitempty"`
 }
 
@@ -66,6 +66,12 @@ func Load(dir string) (*Manifest, error) {
 		if manifest.HotUpdate.Format != "mzip" || !manifest.HotUpdate.Verified {
 			return nil, errors.New("release: hot_update must be a verified mzip updatePackage")
 		}
+		if !isMD5Hex(manifest.HotUpdate.MD5) || manifest.HotUpdate.Size <= 0 {
+			return nil, errors.New("release: hot_update is missing its trusted md5/size")
+		}
+	}
+	if manifest.APK != nil && (!isMD5Hex(manifest.APK.MD5) || manifest.APK.Size <= 0) {
+		return nil, errors.New("release: apk is missing its trusted md5/size")
 	}
 	return &manifest, nil
 }
@@ -118,6 +124,9 @@ func ValidateArtifacts(dir string, manifest *Manifest) error {
 		if artifact == manifest.HotUpdate && (artifact.Format != "mzip" || !artifact.Verified) {
 			return errors.New("release: hot update is not a verified mzip package")
 		}
+		if !isMD5Hex(artifact.MD5) || artifact.Size <= 0 {
+			return fmt.Errorf("release: artifact %s has no valid md5/size", artifact.File)
+		}
 		clean, err := SafeName(artifact.File)
 		if err != nil {
 			return err
@@ -127,14 +136,26 @@ func ValidateArtifacts(dir string, manifest *Manifest) error {
 		if err != nil {
 			return fmt.Errorf("release: artifact %s: %w", artifact.File, err)
 		}
-		if artifact.MD5 != "" && artifact.MD5 != md5sum {
+		if !strings.EqualFold(artifact.MD5, md5sum) {
 			return fmt.Errorf("release: artifact %s md5 mismatch", artifact.File)
 		}
-		if artifact.Size > 0 && artifact.Size != size {
+		if artifact.Size != size {
 			return fmt.Errorf("release: artifact %s size mismatch", artifact.File)
 		}
 	}
 	return nil
+}
+
+func isMD5Hex(value string) bool {
+	if len(value) != 32 {
+		return false
+	}
+	for _, r := range value {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 // SafeName rejects absolute or parent-traversing archive paths.

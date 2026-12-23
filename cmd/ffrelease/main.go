@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/platform/release"
@@ -119,9 +120,12 @@ func buildAPK(args []string) error {
 
 func clientUpdate(args []string) error {
 	fs := flag.NewFlagSet("client-update", flag.ContinueOnError)
-	pkg := fs.String("package", "", "verified official updatePackage (MZIP)")
+	pkg := fs.String("package", "", "verified official updatePackage (MZIP); defaults to officialupdate path")
 	out := fs.String("out", "", "release directory")
-	version := fs.Int64("version", 0, "hot-update version from tools/officialupdate")
+	official := fs.String("officialupdate", "", "JSON result from tools/officialupdate")
+	expectedMD5 := fs.String("expected-md5", "", "trusted MD5 from official update metadata")
+	expectedSize := fs.Int64("expected-size", 0, "trusted size from official update metadata")
+	version := fs.Int64("version", 0, "hot-update version (defaults to officialupdate version)")
 	name := fs.String("name", "", "version name")
 	force := fs.Bool("force", false, "force update")
 	key := fs.String("key", "", "Ed25519 private key PEM (optional)")
@@ -130,10 +134,50 @@ func clientUpdate(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *pkg == "" || *out == "" || *version <= 0 {
-		return errors.New("client-update: -package, -out and a positive -version are required")
+	if *out == "" {
+		return errors.New("client-update: -out is required")
 	}
-	manifest, err := release.AdoptClientUpdate(*pkg, *out, *version, *name, *force)
+	var expected release.ClientUpdateExpectation
+	if *official != "" {
+		parsed, err := release.LoadOfficialUpdate(*official)
+		if err != nil {
+			return err
+		}
+		expected = parsed
+	}
+	if *pkg == "" {
+		*pkg = expected.Path
+	}
+	if *pkg == "" {
+		return errors.New("client-update: -package or officialupdate path is required")
+	}
+	if *version == 0 {
+		*version = expected.Version
+	}
+	if *version <= 0 {
+		return errors.New("client-update: -version must be positive or provided by -officialupdate")
+	}
+	if expected.Version == 0 {
+		expected.Version = *version
+	} else if expected.Version != *version {
+		return fmt.Errorf("client-update: -version %d does not match officialupdate %d", *version, expected.Version)
+	}
+	if *expectedMD5 != "" {
+		if expected.MD5 != "" && !strings.EqualFold(expected.MD5, *expectedMD5) {
+			return errors.New("client-update: -expected-md5 does not match officialupdate md5")
+		}
+		expected.MD5 = *expectedMD5
+	}
+	if *expectedSize > 0 {
+		if expected.Size > 0 && expected.Size != *expectedSize {
+			return errors.New("client-update: -expected-size does not match officialupdate size")
+		}
+		expected.Size = *expectedSize
+	}
+	if expected.MD5 == "" || expected.Size <= 0 {
+		return errors.New("client-update: provide -officialupdate or both -expected-md5 and -expected-size")
+	}
+	manifest, err := release.AdoptClientUpdate(*pkg, *out, *version, *name, *force, expected)
 	if err != nil {
 		return err
 	}

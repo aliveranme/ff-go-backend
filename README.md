@@ -261,11 +261,12 @@ go run ./cmd/ffrelease keygen -private config/release_ed25519.pem -public config
 # 2) 构建 Go APK（委托 tools/build-singleplayer.ps1），并静态验证
 go run ./cmd/ffrelease build-apk -out-dir dist -keystore build/signing/singleplayer-debug.keystore
 
-# 3) 只发布 tools/officialupdate 验证过的官方 MZIP 客户端热更包
-#    版本与 MD5 来自 officialupdate 的输出；普通 ZIP 会被拒绝
+# 3) 先让 tools/officialupdate 取得官方 updatePackage 的可信 version/md5/size，
+#    再发布；普通 ZIP、伪造 MZIP 或 MD5/大小不匹配都会被拒绝
+go run ./tools/officialupdate -cache third_party/official/hotupdate > officialupdate.json
 go run ./cmd/ffrelease client-update \
-  -package third_party/official/hotupdate/<version>-<md5>/updatePackage \
-  -out data/release -version <version> -key config/release_ed25519.pem \
+  -officialupdate officialupdate.json \
+  -out data/release -key config/release_ed25519.pem \
   -apk dist/ff-go-backend-singleplayer-<version>-arm64.apk -base-url http://127.0.0.1:7901
 
 # 4) 真机安装/启动验收
@@ -274,8 +275,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-singleplayer-ap
 ```
 
 - `build-apk` 会检查 APK 必须含 `lib/arm64-v8a/libffserver.so`、`assets/ff-protocol.json`，且不得含 `assets/jhserver.zip`、`libpybin.so`、Python 戳记。
-- `client-update` 只接受 `MZIP` 头且带 `officialupdate` 校验结果的 `updatePackage`；manifest 写入 `format=mzip, verified=true`。
-- 服务端启动时重新校验 manifest 的文件存在性、MD5、大小；不合法就不启用更新闸门。
+- `client-update` 必须读取 `-officialupdate` 的 `version/md5/size`（或同时提供 `-expected-md5`、`-expected-size`），并校验实际文件 MD5、大小和 `MZIP` 头；仅 `MZIP` 魔数不会通过，manifest 写入 `format=mzip, verified=true`。
+- 服务端启动时必须重新校验 manifest 的文件存在性、MD5、大小（不可省略）；不合法就不启用更新闸门。
 - `GET /local/update/{file}` 只放行 manifest 中登记的 APK/updatePackage，不暴露目录内其它文件。
 - `verify-singleplayer-apk.ps1` 做静态检查；带 `-Install` 时执行 `adb install`、启动客户端、等待内嵌 Go 服务 `/healthz` 并可查进程。
 

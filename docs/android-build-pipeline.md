@@ -33,6 +33,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-singleplayer-ap
 
 连上真机或模拟器后加 `-Install`：脚本会 `adb install -r`、启动客户端、等待内嵌 Go 服务 `http://127.0.0.1:7901/healthz` 返回 `status=ok`，并检查客户端进程仍在运行。没有设备时静态检查仍会执行。
 
-更新闸门只发布 `tools/officialupdate` 校验过的官方 MZIP `updatePackage`；`ffrelease client-update` 会校验 MZIP 头、复制原始字节并写入 `format=mzip, verified=true` 的 manifest。普通 ZIP 不会进入客户端更新通道。
+更新闸门只发布 `tools/officialupdate` 校验过的官方 MZIP `updatePackage`：`tools/officialupdate` 输出可信的 `version/md5/size`，`ffrelease client-update` 必须读取该结果（`-officialupdate`，或显式提供 `-expected-md5` 与 `-expected-size`），核对实际文件的 `MZIP` 头、MD5 和大小后才写入 `format=mzip, verified=true` 的 manifest。普通 ZIP、只有 `MZIP` 魔数的伪包以及 MD5/大小不匹配的包都会被拒绝；服务端启用更新闸门前也会重新核对 manifest 中的 MD5/大小。
 
 [Android 单机运行](android-singleplayer.md) · [启动集成](android-startup-integration.md)

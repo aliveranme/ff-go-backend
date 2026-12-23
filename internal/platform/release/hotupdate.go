@@ -11,17 +11,58 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-// AdoptClientUpdate publishes an already-verified official updatePackage.
+// ClientUpdateExpectation is the trusted metadata emitted by tools/officialupdate.
+// AdoptClientUpdate refuses to mark a package Verified without a matching
+// Version, MD5 and Size from that source.
+type ClientUpdateExpectation struct {
+	Version int64  `json:"version"`
+	MD5     string `json:"md5"`
+	Size    int64  `json:"size"`
+	Path    string `json:"path,omitempty"`
+	Cached  bool   `json:"cached"`
+}
+
+// LoadOfficialUpdate reads the JSON result emitted by tools/officialupdate.
+func LoadOfficialUpdate(path string) (ClientUpdateExpectation, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ClientUpdateExpectation{}, fmt.Errorf("release: reading officialupdate result: %w", err)
+	}
+	var expected ClientUpdateExpectation
+	if err := json.Unmarshal(raw, &expected); err != nil {
+		return ClientUpdateExpectation{}, fmt.Errorf("release: decoding officialupdate result: %w", err)
+	}
+	if expected.Version <= 0 {
+		return ClientUpdateExpectation{}, errors.New("release: officialupdate result has no version")
+	}
+	if !isMD5Hex(expected.MD5) {
+		return ClientUpdateExpectation{}, errors.New("release: officialupdate result has no valid md5")
+	}
+	if expected.Size <= 0 {
+		return ClientUpdateExpectation{}, errors.New("release: officialupdate result has no size")
+	}
+	return expected, nil
+}
+
+// AdoptClientUpdate publishes an updatePackage that matches the trusted
+// metadata from tools/officialupdate.
 //
 // It never manufactures a client hot update: the input must be the MZIP package
-// downloaded and MD5-checked by tools/officialupdate. The server then serves the
-// exact bytes the official client understands.
-func AdoptClientUpdate(packagePath, outDir string, version int64, versionName string, force bool) (*Manifest, error) {
-	if version <= 0 {
-		return nil, errors.New("release: version must be positive")
+// downloaded and MD5/size-checked by tools/officialupdate. The server then
+// serves the exact bytes the official client understands.
+func AdoptClientUpdate(packagePath, outDir string, version int64, versionName string, force bool, expected ClientUpdateExpectation) (*Manifest, error) {
+	if version <= 0 || expected.Version != version {
+		return nil, errors.New("release: version must be positive and match officialupdate")
+	}
+	if !isMD5Hex(expected.MD5) {
+		return nil, errors.New("release: trusted expected MD5 is required")
+	}
+	if expected.Size <= 0 {
+		return nil, errors.New("release: trusted expected size is required")
 	}
 	if versionName == "" {
 		versionName = fmt.Sprintf("%d", version)
@@ -42,6 +83,12 @@ func AdoptClientUpdate(packagePath, outDir string, version int64, versionName st
 	md5sum, size, err := FileMD5(packagePath)
 	if err != nil {
 		return nil, err
+	}
+	if !strings.EqualFold(md5sum, expected.MD5) {
+		return nil, fmt.Errorf("release: updatePackage md5 mismatch: got %s want %s", md5sum, expected.MD5)
+	}
+	if size != expected.Size {
+		return nil, fmt.Errorf("release: updatePackage size mismatch: got %d want %d", size, expected.Size)
 	}
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return nil, err

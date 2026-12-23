@@ -22,12 +22,20 @@ func TestLocalReleaseGate(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.apk"), []byte("apk"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	apkMD5, apkSize, err := release.FileMD5(filepath.Join(dir, "app.apk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	updateMD5, updateSize, err := release.FileMD5(filepath.Join(dir, "update.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	manifest := release.Manifest{
 		Version:     2103,
 		VersionName: "2.1.03",
 		Force:       true,
-		APK:         &release.Artifact{File: "app.apk", Size: 3},
-		HotUpdate:   &release.Artifact{File: "update.zip", Size: 4, Format: "mzip", Verified: true},
+		APK:         &release.Artifact{File: "app.apk", MD5: apkMD5, Size: apkSize},
+		HotUpdate:   &release.Artifact{File: "update.zip", MD5: updateMD5, Size: updateSize, Format: "mzip", Verified: true},
 	}
 	if err := manifest.Save(dir); err != nil {
 		t.Fatal(err)
