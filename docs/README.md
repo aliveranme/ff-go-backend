@@ -9,6 +9,7 @@
 | [`account-model.md`](account-model.md) | 账号/角色/存档三层身份、cid、登录契约、多用户隔离 |
 | [`android-build-pipeline.md`](android-build-pipeline.md) | 官方底包 + 最新热更新 + 项目修改层 + Go 后端的构建流水线 |
 | [`android-singleplayer.md`](android-singleplayer.md) | 单机 APK 的启动链、ABI、签名、真机运行方式 |
+| [`android-startup-integration.md`](android-startup-integration.md) | 为什么纯官方底包缺启动入口，以及项目内 bootstrap 的要求 |
 | [`official-metadata.md`](official-metadata.md) | `template/src` 官方元数据的目录、来源和使用边界 |
 | [`compat/README.md`](compat/README.md) | 官方路由复现、覆盖矩阵与第三方行为对比 |
 | [`compat/domains.md`](compat/domains.md) | 官方域名到 `aliveranme.io` 的映射 |

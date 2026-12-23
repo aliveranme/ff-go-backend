@@ -97,7 +97,7 @@ shim 会把服务端工作目录设为 `files/jhserver`，首次启动自动建�
 
 | 项 | 结果 |
 | --- | --- |
-| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | Go 服务端可启动；账号/角色登录链路已验证 |
+| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 旧嵌入启动层包可启动；纯官方底包 + ELF 不启动 Go（阻塞） |
 | `get_game_user_info_2` | 官方完整 `account/role`；`idauth={}` 跳过实名 |
 | 多账号 | 独立 cid、独立角色；伪造 userid 读写被拒 |
 | 后续接口 | `get_ckitems_list`、`get_user_shenbings` 等持续 200 |

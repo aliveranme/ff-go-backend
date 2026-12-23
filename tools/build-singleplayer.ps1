@@ -59,16 +59,8 @@ tar -xf $BaseApk -C $stage
 Log "overlaying official hot update assets"
 go run ./tools/mzip -in $updatePackage -out $stage -prefix assets -only all
 
-# 4. project modification layer (after hot update). This suppresses the
-#    official external update check for the offline build.
-Log "applying single-player update-layer patch"
-$updateLua = Join-Path $stage "assets/src/app/views/UpdateLayer.lua"
-go run ./tools/luacrypt -mode encrypt `
-    -in "overlays/singleplayer/src/app/views/UpdateLayer.lua" `
-    -out $updateLua `
-    -replace-old 'if list.data[1].canUpdate ==' `
-    -replace-new 'if false then --'
-if ($LASTEXITCODE -ne 0) { throw "luacrypt failed" }
+# 4. Startup integration is intentionally absent here. The pure official base
+#    does not call libpybin/libffserver; see docs/android-startup-integration.md.
 
 # 5. remove the Python runtime and embed the Go shim/server.
 Log "embedding ff-go-backend Go server"
@@ -94,8 +86,8 @@ $env:CGO_ENABLED = "0"
 $env:CC = ""
 
 # 6. build a fresh archive; never append to the baseline APK.
-$out = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}.apk" -f $version)
-$unsigned = Join-Path $OutDirAbs ("ff-go-backend-singleplayer-{0}-unsigned.apk" -f $version)
+$out = Join-Path $OutDirAbs ("ff-go-backend-content-{0}.apk" -f $version)
+$unsigned = Join-Path $OutDirAbs ("ff-go-backend-content-{0}-unsigned.apk" -f $version)
 if (Test-Path $out) { Remove-Item -Force $out }
 if (Test-Path $unsigned) { Remove-Item -Force $unsigned }
 Log "packing $out"
@@ -123,4 +115,5 @@ $duplicates = $entries | Group-Object | Where-Object Count -gt 1
 if ($duplicates) {
     throw "duplicate ZIP entries: $($duplicates.Name -join ', ')"
 }
-Log "done: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB, hotver $version)"
+Log "content package done: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB, hotver $version)"
+Log "WARNING: not a runnable single-player APK until the project-owned Android bootstrap is added"
