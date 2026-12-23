@@ -59,6 +59,19 @@ func TestProtocolHandshakeAndRoleBootstrap(t *testing.T) {
 	if len(data) == 0 {
 		t.Fatalf("get_game_user_info_2 data is empty: %v", info)
 	}
+	// The real client's initUserDataFromWeb only accepts a non-empty
+	// account/role when every optional field exists. Match fz_boot_server.py
+	// and keep both maps empty so the client keeps its local save.
+	account, _ := data["account"].(map[string]any)
+	role, _ := data["role"].(map[string]any)
+	if len(account) != 0 || len(role) != 0 {
+		t.Fatalf("get_game_user_info_2 must return empty account/role: %v", data)
+	}
+	for _, key := range []string{"bag_level", "warehouse_level", "arsenal_level", "weaponhold_level"} {
+		if _, exists := data[key]; exists {
+			t.Fatalf("%s must be omitted for a fresh role: %v", key, data)
+		}
+	}
 
 	// 响应签名: 官方客户端会校验 md5(time&nonce&body&token)。
 	encrypted, err := protocol.EncryptContainer([]byte(`{}`), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)

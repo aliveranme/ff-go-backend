@@ -155,29 +155,12 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 	// server intentionally returns empty account/role and lets the client use
 	// its own save.
 	data := map[string]any{
-		"account": map[string]any{
-			"userid":  userID,
-			"yuanbao": m.yuanbao(r, accountID, userID),
-		},
-		"role":                  role,
-		"notice":                []any{},
-		"is_cheat":              0,
-		"jiayuantch":            false,
-		"hometch":               map[string]any{"switchs": 0},
-		"task":                  map[string]any{},
-		"selfCreateSkill":       []any{},
-		"redDot":                map[string]any{},
-		"bag_level":             0,
-		"warehouse_level":       0,
-		"arsenal_level":         0,
-		"weaponhold_level":      0,
-		"usedUiId":              "default",
-		"flag_4399":             false,
-		"isWhiteList":           false,
-		"transferSign":          "",
-		"mcmrestrictId":         0,
-		"meridianTalentPage":    meridianTalentPage(role),
-		"challengeMapCompleted": challengeMapCompleted(role),
+		"account":    map[string]any{},
+		"role":       map[string]any{},
+		"usedUiId":   "default",
+		"jiayuantch": false,
+		"hometch":    map[string]any{"switchs": 0},
+		"is_cheat":   false,
 	}
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
@@ -298,42 +281,6 @@ func roleName(doc []byte) string {
 	}
 	name, _ := obj["name"].(string)
 	return name
-}
-
-// meridianTalentPage returns the numeric page count expected by
-// MeridianRoleSystemImpl:repairMeridianData. Official JmSkillPage starts at one;
-// GM-created pages are contiguous, so the largest numeric key is the count.
-func meridianTalentPage(role map[string]any) int64 {
-	count := int64(1)
-	imprintings, ok := role["m_meridianImprintings"].(map[string]any)
-	if !ok {
-		return count
-	}
-	switch pages := imprintings["mPageList"].(type) {
-	case map[string]any:
-		for raw := range pages {
-			page, err := strconv.ParseInt(raw, 10, 64)
-			if err == nil && page > count {
-				count = page
-			}
-		}
-	case []any:
-		if int64(len(pages)) > count {
-			count = int64(len(pages))
-		}
-	}
-	return count
-}
-
-// challengeMapCompleted keeps the official array shape. The challenge domain is
-// not mounted yet; preserve an uploaded array when present and otherwise return
-// the same empty array as the official login response instead of numeric zero.
-func challengeMapCompleted(role map[string]any) []any {
-	completed, ok := role["challengeMapCompleted"].([]any)
-	if !ok || completed == nil {
-		return []any{}
-	}
-	return completed
 }
 
 func setNumber(obj map[string]any, key string, value int64) {
