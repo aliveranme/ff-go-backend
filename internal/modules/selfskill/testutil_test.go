@@ -264,17 +264,6 @@ func (e *testEnv) role() *roledata.Role {
 	return role
 }
 
-// state 读取 (必要时初始化) _selfskill。
-func (e *testEnv) state() map[string]any {
-	e.t.Helper()
-	role := e.role()
-	st, err := loadState(role)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return st.doc
-}
-
 // mutate 修改 _selfskill 文档。
 func (e *testEnv) mutate(fn func(map[string]any)) {
 	e.t.Helper()

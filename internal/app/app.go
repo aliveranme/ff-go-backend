@@ -61,6 +61,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/worldmap"
 	"aliveranme.io/ff-go-backend/internal/modules/zhenpinge"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
+	"aliveranme.io/ff-go-backend/internal/platform/auth"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
@@ -106,6 +107,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 			PrivateUUID:    cfg.Protocol.PrivateUUID,
 			BackendHost:    cfg.Protocol.BackendHost,
 			SocketHost:     cfg.Protocol.SocketHost,
+			UpdateHost:     cfg.Release.BaseURL,
 			SessionKeyFile: cfg.Protocol.SessionKeyFile,
 			ClientKeyFile:  cfg.Protocol.ClientKeyFile,
 			TokenFile:      cfg.Protocol.TokenFile,
@@ -131,7 +133,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 		accountOpts = append(accountOpts, account.WithLocalFeatures(infoURL))
 		archiveOpts = append(archiveOpts, archive.WithLocalInfoURL(infoURL))
 		noticeOpts = append(noticeOpts, notice.WithHistoryURL(infoURL))
-		shopOpts = append(shopOpts, shop.WithLocalRechargeCatalog(miscextra.LocalRechargeCatalog()))
+		if cfg.Payment.Mode != "off" {
+			shopOpts = append(shopOpts, shop.WithLocalRechargeCatalog(miscextra.LocalRechargeCatalog()))
+		}
 	}
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log, accountOpts...)
 	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log, shopOpts...)
@@ -185,7 +189,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
 		homeland.WithProduction(cfg.IsProduction()), homeland.WithLandDatabase(db))
 	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, dailymisc.WithProduction(cfg.IsProduction()))
-	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, gm.WithProduction(cfg.IsProduction()))
+	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
+		gm.WithProduction(cfg.IsProduction()),
+		gm.WithAllowAll(cfg.GM.Mode == "all"),
+		gm.WithDisabled(cfg.GM.Mode == "off"))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
 	luckyMod := lucky.New(roleData, economyMod.Service(), dataVer, proto, log, lucky.WithProduction(cfg.IsProduction()))
 	commonMod, err := common.New(roleData, dataVer, walletMod.Ledger(), proto, log)
@@ -227,15 +234,25 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing miscextra: %w", err)
 	}
+	// 充值短路：check_pay_sign、/local/recharge、首充/每日充值共用同一份本地账。
+	if cfg.Payment.Mode != "off" {
+		accountMod.SetLocalRecharge(miscExtraMod.Service())
+		festivalMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+		activityMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+	}
 	saveTransferMod, err := savetransfer.New(db, cfg.DataDir, dataVer, proto, log)
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing savetransfer: %w", err)
 	}
+	paymentsMod := payments.New(db, log,
+		payments.WithProduction(cfg.IsProduction()),
+		payments.WithNoticeQueue(mailboxMod.Service()))
+	accountMod.SetPaymentRecorder(paymentsMod)
 
 	// 模块列表就是单体的全部业务边界, 新增模块在这里注册一次。
 	modules := []module.Module{
 		system.New(db, log),
-		payments.New(db, log, payments.WithProduction(cfg.IsProduction()), payments.WithNoticeQueue(mailboxMod.Service())),
+		paymentsMod,
 		players.New(db, log),
 		walletMod,
 		savesMod,
@@ -284,7 +301,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	if proto != nil {
 		modules = append(modules, gameapi.New(proto, log,
-			gameapi.WithProduction(cfg.IsProduction()), gameapi.WithSinglePlayer(cfg.SinglePlayer)))
+			gameapi.WithProduction(cfg.IsProduction()),
+			gameapi.WithSinglePlayer(cfg.SinglePlayer),
+			gameapi.WithRelease(cfg.Release.Dir, cfg.Release.BaseURL)))
 	}
 
 	sources := make([]database.Source, 0, len(modules))
@@ -302,8 +321,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	for _, mod := range modules {
 		mod.Register(mux)
 	}
-	if cfg.SinglePlayer {
+	if cfg.SinglePlayer && cfg.Payment.Mode != "off" {
 		miscExtraMod.RegisterLocalRecharge(mux, account.NewStore(db).ActiveRole)
+	}
+	if cfg.SinglePlayer {
 		saveTransferMod.RegisterLocalArchives(mux)
 		mux.HandleFunc("GET "+localInfoPath, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -311,6 +332,27 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 				log.Debug("writing local service information", "error", err)
 			}
 		})
+	}
+
+	authStore := auth.NewStore(db)
+	if err := authStore.Migrate(ctx); err != nil {
+		return nil, fmt.Errorf("app: migrating auth store: %w", err)
+	}
+	accountStore := account.NewStore(db)
+	authMW := auth.New(auth.Config{
+		Mode:       cfg.Auth.Mode,
+		HeaderName: cfg.Auth.HeaderName,
+		AdminToken: cfg.Auth.AdminToken,
+		Store:      authStore,
+		Log:        log,
+		Validator: func(ctx context.Context, accountID string, userID int64) bool {
+			owner, err := accountStore.RoleAccount(ctx, userID)
+			return err == nil && owner == accountID
+		},
+		ActiveUser: accountStore.ActiveRole,
+	})
+	if cfg.Auth.Mode == "token" {
+		mux.Handle("/admin/auth/", authMW.AdminHandler())
 	}
 
 	skip := make(map[string]struct{})
@@ -329,7 +371,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	return &App{
 		db:               db,
-		handler:          web.NewHandler(log, mux),
+		handler:          web.NewHandler(log, authMW.Wrap(mux)),
 		ledger:           walletMod.Ledger(),
 		roleData:         roleData,
 		dataVer:          dataVer,

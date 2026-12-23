@@ -109,12 +109,15 @@ internal/
 │   ├── officialapi/          官方 769 条路由表 + Registry + Responder
 │   ├── gameapi/              官方启动/握手/更新契约
 │   ├── account/              账号/角色/登录数据/WebConfig
+│   ├── advertise/            广告转化/统计上报
 │   ├── archive/              5 槽切档/登录/设备与分区
 │   ├── anniversary/          十载共此约登录奖励
+│   ├── battle/               PVP 服务器校验/战报上传
 │   ├── economy/              币种/物品基础接口
 │   ├── shop/                 商城/黑市/游商/门派兑换
 │   ├── fist/                 拳脚任务/天赋/心身/练功
 │   ├── meridian/             经脉/通脉/破境/顿悟
+│   ├── miscextra/            易物堂/月卡/散落面板接口
 │   ├── activity/             夺宝/藏经阁/宝库/日常等活动
 │   ├── festival/             节日/抽奖/返利/周年活动
 │   ├── homeland/             家园/地皮/门客
@@ -124,10 +127,12 @@ internal/
 │   ├── miscsystems/          面具/绑定/观影/官职
 │   ├── contentfill/          师门商店/节日内容
 │   ├── inheritskin/          传承/皮肤/洗髓
+│   ├── lucky/                好运来礼盒
 │   ├── zhenpinge/            珍品阁抽奖/兑换
 │   ├── shenbing/             神兵锻造/淬炼/升级
 │   ├── selfskill/            自创武学
 │   ├── challengemap/          挑战副本/奇遇
+│   ├── channels/              渠道回调/客户端静态数据
 │   ├── biwu/                  论剑/比武
 │   ├── groupfight/            组队战
 │   ├── worldmap/              世界地图
@@ -135,10 +140,13 @@ internal/
 │   ├── hanguptask/            挂机任务
 │   ├── intelligence/          情报系统
 │   ├── common/                通用散落接口
+│   ├── cron/                  官方 /api/cron 维护入口
+│   ├── diagnostics/           健康检查/测试与错误上报道具
 │   ├── dreamworld/            梦境/南柯
 │   ├── savetransfer/          存档备份
-│   ├── social/               社交/师门建设
+│   ├── social/                社交/师门建设
 │   ├── notice/               公告/帮助
+│   ├── payments/             支付回执/订单状态
 │   ├── recycle/              画影楼物品回收
 │   ├── mailbox/              邮件与附件领取
 │   ├── telemetry/            官方日志/统计上报
@@ -146,6 +154,7 @@ internal/
 │   ├── saves/                官方存档上传下载 + 5 槽 + 备份包
 │   ├── wallet/               钱包账本
 │   ├── system/               健康检查与版本
+│   ├── tasksystem/           任务系统/师门指派
 │   └── players/              本地示例模块
 ├── platform/
 │   ├── protocol/             容器加解密、响应签名、会话密钥持久化
@@ -204,6 +213,16 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_PRIVATE_UUID` | 配置值 | 覆盖本地设备 UUID（32 字符） |
 | `FF_BACKEND_HOST` | `http://127.0.0.1:7901/` | 下发给客户端的业务/更新 host |
 | `FF_SOCKET_HOST` | `127.0.0.1:7901` | 下发给客户端的 socket host |
+| `FF_AUTH_MODE` | `off` | `off` / `token`；token 模式要求 `/api/v5/*` 带租户令牌 |
+| `FF_AUTH_HEADER` | `X-FF-Token` | 租户令牌头；也接受 `Authorization: Bearer`、`?ff_token=`、Cookie |
+| `FF_ADMIN_TOKEN` | 空 | 管理员引导令牌；用于 `/admin/auth/tenants` 和 GM 管理 |
+| `FF_GM_MODE` | `test` | `test`（官方语义）/ `all`（全放行）/ `off`（全部 404） |
+| `FF_PAY_MODE` | `short` | `short`（点击即发货）/ `off`（保留官方失败信封） |
+| `FF_RELEASE_DIR` | `$FF_DATA_DIR/release` | 本地 APK/热更目录，读取 `manifest.json` |
+| `FF_RELEASE_BASE_URL` | `FF_BACKEND_HOST` | 更新下载链接前缀 |
+| `FF_UPDATE_VERSION_CODE` | `2102` | 无 manifest 时的版本号 |
+| `FF_UPDATE_VERSION_NAME` | `2.1.02` | 版本名 |
+| `FF_UPDATE_FORCE` | `false` | 有 manifest 时是否强制更新 |
 
 ## 协议与官方契约
 
@@ -211,10 +230,10 @@ curl -s http://127.0.0.1:7901/healthz
 | --- | --- | --- | --- |
 | GET | `/api/service/get_game_config` | JHHU02 | 三层嵌套：`{errcode,data:"<渠道分键 JSON>"}` |
 | POST | `/api/service/exchange_publickey` | JHHU02 | 下发 `FZJH02`（client key）、`FZJH03`（会话 key + IV）、`FXXF03` |
-| POST | `/api/service_android/get_version_info` | JHHU02 | `versionCode=1,isOpen=no`，阻止客户端走官方更新 |
+| POST | `/api/service_android/get_version_info` | JHHU02 | 无 release manifest 时 `versionCode=1,isOpen=no`；有 manifest 时回本地 APK 的 `url/md5/size` |
 | GET | `/api/service_android/get_uuid` | JHHU02 | 签发本地 32 位设备 UUID |
 | POST | `/api/service_android/update_uuid` | JHHU02 | 确认并落盘 |
-| GET | `/v1/checkUpdate` | JHHU02 | `errcode=1`（官方同义） |
+| GET | `/v1/checkUpdate` | JHHU02 | 有 release manifest 时回本地热更 `new_ver/md5/cdn/size`；否则 `errcode=1`（官方同义） |
 | GET | `/v1/getMd5List` | JHHU02 | `errcode=5`，跳过全量 MD5 校验 |
 | GET | `/api/v5/get_time` | FZJH03 | 服务器秒级时间 |
 | GET | `/api/v5/get_token` | FZJH03 | 32 位 token，后续响应签名使用 |
@@ -230,6 +249,69 @@ SQLite 侧保持官方语义：
 - 角色档按 `(account_id, userid)` 保存，槽位表保留 1..5 槽与 active 标记。
 - `upload_user_file_4/5` 原文进 `save_quarantine`，绝不覆盖活档。
 - v1/v2 备份包校验 manifest、路径、大小、SHA-256；拒绝 zip slip、未登记条目和重复路径。
+
+## 本地更新 / APK / 签名链
+
+APK 组装只走现有 `tools/build-singleplayer.ps1`：它解码官方基线、合入**已验证的官方 updatePackage**、注入 Go `lib/arm64-v8a/libffserver.so`、清理 Python `jhserver.zip`/pybin、再对齐签名。`ffrelease` 负责验证产物和发布更新清单，不重复实现注入。
+
+```bash
+# 1) 生成 manifest 签名密钥
+go run ./cmd/ffrelease keygen -private config/release_ed25519.pem -public config/release_ed25519.pub.pem
+
+# 2) 构建 Go APK（委托 tools/build-singleplayer.ps1），并静态验证
+go run ./cmd/ffrelease build-apk -out-dir dist -keystore build/signing/singleplayer-debug.keystore
+
+# 3) 只发布 tools/officialupdate 验证过的官方 MZIP 客户端热更包
+#    版本与 MD5 来自 officialupdate 的输出；普通 ZIP 会被拒绝
+go run ./cmd/ffrelease client-update \
+  -package third_party/official/hotupdate/<version>-<md5>/updatePackage \
+  -out data/release -version <version> -key config/release_ed25519.pem \
+  -apk dist/ff-go-backend-singleplayer-<version>-arm64.apk -base-url http://127.0.0.1:7901
+
+# 4) 真机安装/启动验收
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-singleplayer-apk.ps1 \
+  -Apk dist/ff-go-backend-singleplayer-<version>-arm64.apk -Install
+```
+
+- `build-apk` 会检查 APK 必须含 `lib/arm64-v8a/libffserver.so`、`assets/ff-protocol.json`，且不得含 `assets/jhserver.zip`、`libpybin.so`、Python 戳记。
+- `client-update` 只接受 `MZIP` 头且带 `officialupdate` 校验结果的 `updatePackage`；manifest 写入 `format=mzip, verified=true`。
+- 服务端启动时重新校验 manifest 的文件存在性、MD5、大小；不合法就不启用更新闸门。
+- `GET /local/update/{file}` 只放行 manifest 中登记的 APK/updatePackage，不暴露目录内其它文件。
+- `verify-singleplayer-apk.ps1` 做静态检查；带 `-Install` 时执行 `adb install`、启动客户端、等待内嵌 Go 服务 `/healthz` 并可查进程。
+
+## 多租户鉴权
+
+`FF_AUTH_MODE=token` 时，`/api/v5/*` 业务请求必须带租户令牌；引导、时间、token、更新、健康检查仍然公开。推荐流程：
+
+```bash
+# 管理员引导令牌创建租户（返回的 token 只显示一次）
+curl -s -X POST http://127.0.0.1:7901/admin/auth/tenants \
+  -H 'Authorization: Bearer $FF_ADMIN_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"account_id":"tenant-a","role":"player"}'
+```
+
+- 租户令牌会被哈希保存到 `tenant_tokens`，撤销后立即失效。
+- 中间件会校验 `userid` 是否属于该账号，并把 `uuid/userid` 规范化为鉴权结果，防止跨租户读写。
+- 客户端接入方式：APK/启动器注入 `X-FF-Token`（或 `Authorization: Bearer` / `ff_token` query）。单机默认 `off`，不改变原客户端行为。
+
+## GM / 测试接口
+
+- `FF_GM_MODE=test`：官方语义，生产环境只放行 `uuid` 含 `fzjhtest` 的请求。
+- `FF_GM_MODE=all`：单机/自用部署全放行。
+- `FF_GM_MODE=off`：全部 404。
+- `FF_AUTH_MODE=token` 下，管理员令牌（`FF_ADMIN_TOKEN` 或 admin 租户）可直接调用 GM，不需要 `fzjhtest`。
+
+## 支付短路
+
+`POST /api/v5/check_pay_sign` 在本服不调用 IAP/渠道，命中本地商品目录时**当场发货**：
+
+- 元宝入 `wallet` 账号账本；
+- 月卡/雅士写 `_shop.privilege` 的 30 天到期时间；
+- `points` 累加 `_recharge.totalRecharge`，首充/每日充值/累计充值活动直接读取；
+- 带 `order_id/trans_id` 时幂等，重试不会重复发货；未知商品仍回失败，避免“点了成功但没发货”。
+
+本地商品目录与 `/local/recharge` 共用：`com.mkjump.fzjha.product1..5`、`product124`。
 
 ## 钱包
 
@@ -273,6 +355,7 @@ Android 构建使用纯 Go SQLite 驱动 `modernc.org/sqlite`。APK 通过启动
 | `mise run build` | 编译本机可执行文件到 `bin/` |
 | `mise run build:android` | 交叉编译 Android/arm64 到 `bin/android/` |
 | `mise run run` | 本地运行 |
+| `go run ./cmd/ffrelease` | APK 验证/官方热更发布/签名工具 |
 | `mise run test` / `test-race` | 单元测试 / 竞态检测 |
 | `mise run test:takeover` | 真实组合根 + 加密协议的官方路由接管测试 |
 | `mise run vet` / `fmt` / `tidy` | 静态检查 / 格式化 / 依赖整理 |

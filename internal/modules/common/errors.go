@@ -2,7 +2,6 @@ package common
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -55,8 +54,4 @@ func boundedMessage(err error) string {
 		return message[:200] + "…"
 	}
 	return message
-}
-
-func wrapf(prefix string, err error) error {
-	return fmt.Errorf("%s: %w", prefix, err)
 }

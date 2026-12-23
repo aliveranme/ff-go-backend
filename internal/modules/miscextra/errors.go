@@ -2,7 +2,6 @@ package miscextra
 
 import (
 	"errors"
-	"fmt"
 )
 
 // 官方 errcode (BoardController / YuekaController / SectBuildController /
@@ -44,9 +43,4 @@ func faultInfo(err error) (code int, message string, ok bool) {
 		return rejection.code, rejection.message, true
 	}
 	return 0, "", false
-}
-
-// wrapf 给内部错误附加上下文, 保留 underlying (roledata/wallet 错误用 errors.Is 匹配)。
-func wrapf(prefix string, err error) error {
-	return fmt.Errorf("%s: %w", prefix, err)
 }

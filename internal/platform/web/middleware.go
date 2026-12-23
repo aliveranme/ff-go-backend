@@ -22,7 +22,7 @@ func RequestID(ctx context.Context) string {
 
 // NewHandler 依次挂上 panic 恢复、request-id 与访问日志。
 func NewHandler(log *slog.Logger, routes http.Handler) http.Handler {
-	var h http.Handler = routes
+	h := routes
 	h = accessLog(log, h)
 	h = requestID(h)
 	h = recoverPanic(log, h)

@@ -22,4 +22,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1
 
 默认首次生成项目自己的调试签名，保存在 Git 忽略的 `build/signing/singleplayer-debug.keystore`。固定使用同一签名可覆盖安装本项目后续构建。已有签名可通过 `-Keystore` 和 `-KeyAlias` 指定，密码从 `FF_ANDROID_KEYSTORE_PASSWORD` 和 `FF_ANDROID_KEY_PASSWORD` 读取。签名文件与密码应保存在本机配置中。
 
+## 产物验收
+
+静态检查必须确认 APK 含 `lib/arm64-v8a/libffserver.so` 与 `assets/ff-protocol.json`，且不含 Python `assets/jhserver.zip`、`libpybin.so`、`fz_stamp_py/jh`：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-singleplayer-apk.ps1 `
+  -Apk dist/ff-go-backend-singleplayer-<版本>-arm64.apk
+```
+
+连上真机或模拟器后加 `-Install`：脚本会 `adb install -r`、启动客户端、等待内嵌 Go 服务 `http://127.0.0.1:7901/healthz` 返回 `status=ok`，并检查客户端进程仍在运行。没有设备时静态检查仍会执行。
+
+更新闸门只发布 `tools/officialupdate` 校验过的官方 MZIP `updatePackage`；`ffrelease client-update` 会校验 MZIP 头、复制原始字节并写入 `format=mzip, verified=true` 的 manifest。普通 ZIP 不会进入客户端更新通道。
+
 [Android 单机运行](android-singleplayer.md) · [启动集成](android-startup-integration.md)

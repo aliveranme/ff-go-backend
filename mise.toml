@@ -46,6 +46,10 @@ run = "go mod tidy"
 description = "提交前检查: vet + test"
 depends = ["vet", "test", "test:takeover"]
 
+[tasks.release]
+description = "本地 APK/热更/签名发布工具"
+run = "go run ./cmd/ffrelease"
+
 [tasks.clean]
 description = "清理构建产物"
 run = "rm -rf bin"

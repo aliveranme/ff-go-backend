@@ -36,10 +36,5 @@ func failData(code int, message string, data map[string]any) error {
 	return &fault{Code: code, Msg: message, Data: data}
 }
 
-func isFault(err error) bool {
-	var target *fault
-	return errors.As(err, &target)
-}
-
 // 官方 get_fail_info 的默认错误码是 1。
 func fail(message string) error { return failf(1, message) }

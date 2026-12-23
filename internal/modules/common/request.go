@@ -84,28 +84,6 @@ func positiveParam(params map[string]any, names ...string) (int64, bool) {
 	return value, true
 }
 
-// boolish 认 Y/true/1 三种开关写法。
-func boolish(value any) bool {
-	switch typed := value.(type) {
-	case bool:
-		return typed
-	case string:
-		switch strings.ToLower(strings.TrimSpace(typed)) {
-		case "y", "yes", "true", "1", "on":
-			return true
-		}
-	case json.Number:
-		return typed.String() == "1"
-	case float64:
-		return typed == 1
-	case int:
-		return typed == 1
-	case int64:
-		return typed == 1
-	}
-	return false
-}
-
 // boundedID 校验配置里的 id 形态, 防止把任意长文本写进状态。
 func boundedID(id string, max int) string {
 	trimmed := strings.TrimSpace(id)

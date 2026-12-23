@@ -308,10 +308,6 @@ func roleName(doc []byte) string {
 	return name
 }
 
-func setNumber(obj map[string]any, key string, value int64) {
-	obj[key] = value
-}
-
 func (m *Module) handleReportCheat(w http.ResponseWriter, r *http.Request) {
 	m.resp.Business(w, r, payload(0, ""))
 }

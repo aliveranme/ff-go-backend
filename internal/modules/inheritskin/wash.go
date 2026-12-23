@@ -12,7 +12,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
-// washPayload 是 get_attribute_times / remove_attribute_point 的 data。
+// WashInfo 是 get_attribute_times / remove_attribute_point 的 data。
 //
 // 客户端读 num / remove / cooltime / point / yuanbao / count (官方 getAttrbute)。
 type WashInfo struct {

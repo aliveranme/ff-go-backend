@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/platform/auth"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
@@ -123,8 +124,12 @@ func RandT() float64 { return randT() }
 
 func randT() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 
-// AccountID 读取 uuid 头；单机部署缺省为 local。
+// AccountID 读取鉴权上下文中的账号；没有中间件时回退到 uuid 头。
+// 单机部署缺省为 local。
 func AccountID(req *http.Request) string {
+	if id, ok := auth.FromContext(req.Context()); ok && id.AccountID != "" {
+		return id.AccountID
+	}
 	uuid := strings.TrimSpace(req.Header.Get("uuid"))
 	if uuid == "" {
 		return "local"
@@ -132,8 +137,11 @@ func AccountID(req *http.Request) string {
 	return uuid
 }
 
-// UserID 读取 userid 头（也兼容 query），缺省 0。
+// UserID 读取鉴权上下文中的角色；没有中间件时回退到 userid 头/query。
 func UserID(req *http.Request) int64 {
+	if id, ok := auth.FromContext(req.Context()); ok && id.UserID > 0 {
+		return id.UserID
+	}
 	raw := strings.TrimSpace(req.Header.Get("userid"))
 	if raw == "" {
 		raw = strings.TrimSpace(req.URL.Query().Get("userid"))

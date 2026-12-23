@@ -180,11 +180,11 @@ func markNumbers(mark string) []int64 {
 	return out
 }
 
-func (st *state) addressKey(itype int64) string { return strconv.FormatInt(itype, 10) }
+func (s *state) addressKey(itype int64) string { return strconv.FormatInt(itype, 10) }
 
 // surplusLocations is the number of unused address marks of one itype.
-func (st *state) surplusLocations(itype int64) int64 {
-	used := st.Address[st.addressKey(itype)]
+func (s *state) surplusLocations(itype int64) int64 {
+	used := s.Address[s.addressKey(itype)]
 	total := int64(addressCityCount * addressPerCity)
 	if used < 0 {
 		used = 0
@@ -194,11 +194,11 @@ func (st *state) surplusLocations(itype int64) int64 {
 
 // storeNextCost is HomeHouseStoreBase::getNowReduceYuanbao: 50 for the first
 // refresh of the day, +10 for each following one, capped at 150.
-func (st *state) storeNextCost() int64 {
-	if st.Store.Cost < storeFirstCost {
+func (s *state) storeNextCost() int64 {
+	if s.Store.Cost < storeFirstCost {
 		return storeFirstCost
 	}
-	next := st.Store.Cost + storeStepCost
+	next := s.Store.Cost + storeStepCost
 	if next > storeMaxCost {
 		next = storeMaxCost
 	}
@@ -603,13 +603,13 @@ func registerHomeName(names []string, name, previous string) []string {
 	return append(names, name)
 }
 
-func (st *state) nextHomeID(role *roledata.Role) string {
-	st.MidSeq++
+func (s *state) nextHomeID(role *roledata.Role) string {
+	s.MidSeq++
 	uid := userRoleID(role)
 	if uid <= 0 {
 		uid = 1
 	}
-	return strconv.FormatInt(uid*1000+st.MidSeq, 10)
+	return strconv.FormatInt(uid*1000+s.MidSeq, 10)
 }
 
 // setHomeFields writes keys into Homeland.fq, preserving every other field.

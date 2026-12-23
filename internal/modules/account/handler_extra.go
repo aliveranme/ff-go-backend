@@ -471,9 +471,9 @@ func (m *Module) handleUploadAttrLog(w http.ResponseWriter, r *http.Request) {
 
 // handleCheckPaySign 实现 POST /api/v5/check_pay_sign。
 //
-// 官方只做活动订单/渠道订单校验。本服没有 IAP/渠道回调, 也没有订单表,
-// 因此默认按官方失败信封拒绝; 只有显式配置 FF_ACCOUNT_PAY_TEST_KEY 且商品键
-// 完全匹配时才回成功, 且绝不发放任何货币或商品。
+// 单机/自用部署不接 IAP：商品键命中本地充值目录时当场发货（元宝入钱包、
+// 月卡/雅士续期、累计充值入账），并按 order_id 幂等；未知商品仍按官方失败
+// 信封拒绝，避免"点了成功但没发货"。
 func (m *Module) handleCheckPaySign(w http.ResponseWriter, r *http.Request) {
 	body, err := m.decodeObject(r)
 	if err != nil {
@@ -485,11 +485,14 @@ func (m *Module) handleCheckPaySign(w http.ResponseWriter, r *http.Request) {
 		m.resp.Business(w, r, payload(1, "缺少商品key"))
 		return
 	}
+	activityID := ""
 	if value, present := body["activity_id"]; present && value != nil {
-		if _, ok := objectText(value); !ok {
+		parsed, ok := objectText(value)
+		if !ok {
 			m.resp.Business(w, r, payload(1, "参数异常"))
 			return
 		}
+		activityID = parsed
 	}
 	if value, present := body["dataVer"]; present && value != nil {
 		if _, ok := objectInt(value); !ok {
@@ -504,12 +507,56 @@ func (m *Module) handleCheckPaySign(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	orderID := ""
+	for _, name := range []string{"order_id", "orderId", "trans_id", "transaction_id"} {
+		if value, present := body[name]; present && value != nil {
+			if parsed, ok := objectText(value); ok {
+				orderID = parsed
+				break
+			}
+		}
+	}
+
+	accountID := officialapi.AccountID(r)
+	userID := officialapi.UserID(r)
+	if m.localRecharge != nil && userID > 0 {
+		receipt, handled, grantErr := m.localRecharge.GrantLocalRecharge(r.Context(), accountID, userID, orderID, key)
+		if grantErr != nil {
+			m.log.ErrorContext(r.Context(), "account: payment short-circuit failed",
+				"account", accountID, "user", userID, "key", key, "err", grantErr)
+			m.resp.Business(w, r, payload(1, "充值发货失败，请重试"))
+			return
+		}
+		if handled {
+			if m.paymentRecords != nil {
+				if err := m.paymentRecords.RecordShortCircuit(r.Context(), accountID, userID,
+					textOf(receipt["order_id"]), key, receipt); err != nil {
+					m.log.ErrorContext(r.Context(), "account: recording short-circuit payment",
+						"account", accountID, "user", userID, "err", err)
+				}
+			}
+			data := map[string]any{
+				"key": key, "activity_id": activityID, "mock_unlock": true,
+			}
+			for name, value := range receipt {
+				data[name] = value
+			}
+			m.respondData(w, r, data)
+			return
+		}
+	}
+
 	if m.payTestKey != "" && key == m.payTestKey {
-		// 本地联调键: 只表示"签名形状可接受", 不是支付成功, 不发货币/商品。
+		// 兼容旧的本地联调键: 只表示形状可接受, 不发货币/商品。
 		m.respondData(w, r, map[string]any{"test_channel": true})
 		return
 	}
-	m.resp.Business(w, r, payload(1, "本服未接入支付渠道，无法校验支付签名"))
+	m.resp.Business(w, r, payload(1, "该商品未配置本地充值"))
+}
+
+func textOf(value any) string {
+	text, _ := objectText(value)
+	return text
 }
 
 // handleDeleteLoginYuanbaoCache 实现 GET /api/v5/delete_login_yuanbao_cache。

@@ -310,9 +310,7 @@ func (s *Service) TeacherFlag(ctx context.Context, accountID string, userID int6
 			return err
 		}
 		current := make([]string, 0, len(st.Flags)+len(add))
-		for _, flag := range st.Flags {
-			current = append(current, flag)
-		}
+		current = append(current, st.Flags...)
 		for _, flag := range add {
 			if !containsString(current, flag) {
 				current = append(current, flag)

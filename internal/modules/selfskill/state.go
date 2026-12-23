@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -184,7 +183,7 @@ func (s *state) setBooks(books []map[string]any) {
 
 func (s *state) creating() map[string]any {
 	book, _ := s.doc["creating"].(map[string]any)
-	if book == nil || len(book) == 0 {
+	if len(book) == 0 {
 		return nil
 	}
 	return book
@@ -505,10 +504,4 @@ func toFloat64(value any) (float64, bool) {
 	default:
 		return 0, false
 	}
-}
-
-func sortedIDs[T any](items []T, id func(T) int64) []T {
-	out := append([]T(nil), items...)
-	sort.SliceStable(out, func(i, j int) bool { return id(out[i]) < id(out[j]) })
-	return out
 }

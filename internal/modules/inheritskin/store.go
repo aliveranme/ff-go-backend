@@ -56,7 +56,7 @@ type ChainStep struct {
 	FinishedAtMS int64
 }
 
-// Theme 是已拥有的 UI 皮肤。
+// PurchasedTheme 是已拥有的 UI 皮肤。
 type PurchasedTheme struct {
 	UIID          string
 	Name          string

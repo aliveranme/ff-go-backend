@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"io/fs"
@@ -45,6 +46,23 @@ type Module struct {
 	// false; a cloud deployment can enable it without changing the contract.
 	realNameRequired bool
 	localInfoURL     string
+
+	localRecharge  LocalRechargeGranter
+	paymentRecords PaymentRecorder
+}
+
+// LocalRechargeGranter is the business grant behind the payment short-circuit.
+// The miscextra local recharge service implements it; account only needs the
+// interface so the account package does not depend on the shop feature.
+type LocalRechargeGranter interface {
+	// GrantLocalRecharge returns handled=false when the product is not in the
+	// local catalog; the caller then falls back to the official failure envelope.
+	GrantLocalRecharge(ctx context.Context, accountID string, userID int64, orderID, productKey string) (receipt map[string]any, handled bool, err error)
+}
+
+// PaymentRecorder persists completed short-circuit payments for audit.
+type PaymentRecorder interface {
+	RecordShortCircuit(ctx context.Context, accountID string, userID int64, orderID, productKey string, receipt map[string]any) error
 }
 
 // payTestKeyEnv 是本地支付联调键的配置入口。
@@ -80,6 +98,24 @@ func WithRealNameRequired(required bool) Option {
 	}
 }
 
+// WithLocalRecharge injects the instant-grant service used by check_pay_sign.
+func WithLocalRecharge(granter LocalRechargeGranter) Option {
+	return func(m *Module) {
+		if granter != nil {
+			m.localRecharge = granter
+		}
+	}
+}
+
+// WithPaymentRecorder injects the completed-payment audit sink.
+func WithPaymentRecorder(recorder PaymentRecorder) Option {
+	return func(m *Module) {
+		if recorder != nil {
+			m.paymentRecords = recorder
+		}
+	}
+}
+
 // WithLocalFeatures disables channel features that need external services.
 func WithLocalFeatures(infoURL string) Option {
 	return func(m *Module) {
@@ -109,6 +145,21 @@ func New(db *sql.DB, savesStore *saves.Store, ledger *wallet.Ledger, proto *prot
 		opt(m)
 	}
 	return m
+}
+
+// SetLocalRecharge wires the instant-grant service after construction; the
+// composition root builds the shop/miscextra modules after account.
+func (m *Module) SetLocalRecharge(granter LocalRechargeGranter) {
+	if granter != nil {
+		m.localRecharge = granter
+	}
+}
+
+// SetPaymentRecorder wires the audit sink after construction.
+func (m *Module) SetPaymentRecorder(recorder PaymentRecorder) {
+	if recorder != nil {
+		m.paymentRecords = recorder
+	}
 }
 
 // Name 实现 module.Module。

@@ -24,8 +24,7 @@ import (
 //   - feats.json: family/featInfo.json + family/featClassLevel.json。
 //   - pursue.json: family/pursueEffectConfig.json + family/familyStateConfig.json。
 //   - activities.json: fz_boot_server.py 上架清单 (名字逐字命中客户端 funcTab)。
-type contentFS struct{}
-
+//
 //go:embed assets/*.json
 var assetsFS embed.FS
 

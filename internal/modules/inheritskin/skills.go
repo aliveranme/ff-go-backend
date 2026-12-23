@@ -16,12 +16,6 @@ var currencyNames = map[string]string{
 	"bmartial": "武学心得",
 }
 
-// 先贤书案的两种花费类型 (官方 SkillsRecord::TYPE_RECORD / TYPE_LEARN)。
-const (
-	skillsRecord int64 = 1
-	skillsLearn  int64 = 2
-)
-
 // CostInfo 是 get_record_skills 应答里的花费对象。
 type CostInfo struct {
 	CurrencyType string

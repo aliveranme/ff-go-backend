@@ -196,35 +196,6 @@ func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID i
 	return result, nil
 }
 
-func roomAttrs(room *roomState) map[string]any {
-	out := map[string]any{}
-	for key, value := range room.Attrs {
-		out[key] = value
-	}
-	if room.RoomType != "" {
-		out["roomType"] = room.RoomType
-	}
-	if room.RoomID != "" {
-		out["roomid"] = room.RoomID
-	}
-	if room.RoomName != "" {
-		out["roomname"] = room.RoomName
-	}
-	if room.RoomDSC != "" {
-		out["roomdsc"] = room.RoomDSC
-	}
-	if room.Desc != "" {
-		out["desc"] = room.Desc
-	}
-	if room.DSC != "" {
-		out["dsc"] = room.DSC
-	}
-	if room.FurnitureLimit > 0 {
-		out["furniturelimit"] = room.FurnitureLimit
-	}
-	return out
-}
-
 // TransformRoom implements transform_room. Official charges the client's
 // point (required, > 0), keeps player furniture, replaces only the room's
 // initial furniture and returns remove_point + specialFurn.
@@ -304,14 +275,6 @@ func (s *Service) TransformRoom(ctx context.Context, accountID string, userID in
 	return result, nil
 }
 
-func (s *Service) roomKind(role *roledata.Role, st *state, mid string, room HouseRoom) string {
-	roomType := s.effectiveRoomType(role, st, mid, room.FjID)
-	if tpl, ok := s.content.RoomByID(roomType); ok {
-		return tpl.Kind()
-	}
-	return ""
-}
-
 func removeFurnitureIn(rows []furniture, roomID string) []furniture {
 	out := rows[:0]
 	for _, row := range rows {
@@ -320,21 +283,6 @@ func removeFurnitureIn(rows []furniture, roomID string) []furniture {
 		}
 	}
 	return out
-}
-
-func (s *Service) refundFurniture(role *roledata.Role, home *homeState, records []furniture) int64 {
-	var refunded int64
-	for _, record := range records {
-		if record.Builtin || home.FurnBuiltin[record.FID] {
-			continue
-		}
-		if !record.Paid && !home.FurnPaid[record.FID] {
-			continue
-		}
-		role.AddItem(record.JJID, 1)
-		refunded++
-	}
-	return refunded
 }
 
 // UpdateHomeAttr implements update_home_attr. Official checks ownership, that

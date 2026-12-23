@@ -84,6 +84,20 @@ func (d *roleDocument) withPrimeryKey(key string) ([]byte, error) {
 	return copy.encode()
 }
 
+// serverOwnedFields are the role-document fields written by server modules.
+// A client upload may rewrite the playable save, but it must never erase or
+// forge receipts/ledgers/state kept under these keys.
+var serverOwnedFields = []string{
+	"_groupfight", "_biwu", "_fight", "_battle",
+	"_shop", "_homeland", "_miscextra", "_economy", "_economyGrants",
+	"_account", "_dailyMiscState", "_activity", "_anniversaryLogin",
+	"_challengemap", "_anecdote", "_common", "_contentFill", "_dreamworld",
+	"_fist", "_festivalState", "_hangup", "_inheritskin", "_intelligence",
+	"_lucky", "_mapshop", "_itemRecycle", "_selfskill", "_tasksystem", "_map",
+	"_zhenpinge", "_meridian", "_teacherBuild", "_mailbox", "_mailboxClaims",
+	"_payments", "_recharge",
+}
+
 func (d *roleDocument) mergeServerFields(stored []byte) error {
 	var previous map[string]json.RawMessage
 	if len(stored) > 0 {
@@ -93,10 +107,7 @@ func (d *roleDocument) mergeServerFields(stored []byte) error {
 		}
 		previous = doc.fields
 	}
-	for _, key := range []string{
-		"_groupfight", "_biwu", "_fight", "_battle", "_miscextra",
-		"_shop", "_homeland", "_mailboxClaims", "_economyGrants",
-	} {
+	for _, key := range serverOwnedFields {
 		if field, ok := previous[key]; ok {
 			d.fields[key] = field
 		} else {

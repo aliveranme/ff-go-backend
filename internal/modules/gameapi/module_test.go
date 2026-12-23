@@ -69,6 +69,10 @@ func TestGameConfigAndExchange(t *testing.T) {
 	if !bytes.Contains([]byte(inner), []byte("serverList")) || !bytes.Contains([]byte(inner), []byte("_common")) {
 		t.Fatalf("unexpected inner config: %s", inner)
 	}
+	if !bytes.Contains([]byte(inner), []byte("http://127.0.0.1:7901/")) ||
+		!bytes.Contains([]byte(inner), []byte("127.0.0.1:7901")) {
+		t.Fatalf("bootstrap hosts are not local: %s", inner)
+	}
 
 	resp, err := client.Post(server.URL+"/api/service/exchange_publickey", "application/json", bytes.NewReader(nil))
 	if err != nil {

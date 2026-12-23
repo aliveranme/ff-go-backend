@@ -3,7 +3,6 @@ package hanguptask
 import (
 	"context"
 	"errors"
-	"math"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -61,9 +60,12 @@ func (s *Service) Start(ctx context.Context, accountID string, userID int64, req
 			}
 			return fail(codeBusiness, "已有进行中的挂机任务")
 		}
+		if st.NextVersion < 0 || st.NextVersion >= maxTaskVersion {
+			return fail(codeBusiness, "任务版本已耗尽")
+		}
 		version := st.NextVersion + 1
 		if req.Version >= version {
-			if req.Version >= math.MaxInt64 {
+			if req.Version >= maxTaskVersion {
 				return fail(codeBusiness, "参数错误")
 			}
 			version = req.Version + 1
@@ -240,6 +242,9 @@ func (s *Service) RecordClick(ctx context.Context, accountID string, userID int6
 // taskStartTime 不是未来时间; 已有不同任务在跑时拒绝覆盖。
 func (s *Service) UploadAbnormal(ctx context.Context, accountID string, userID int64, req abnormalRequest) (map[string]any, error) {
 	if req.StartTime > s.now().Unix()+abnormalFutureSkew {
+		return nil, fail(codeBusiness, "参数异常")
+	}
+	if req.Version >= maxTaskVersion {
 		return nil, fail(codeBusiness, "参数异常")
 	}
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {

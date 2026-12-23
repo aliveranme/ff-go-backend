@@ -226,13 +226,3 @@ func (c *content) good(key string) (goods, bool) {
 	item, ok := c.Goods[key]
 	return item, ok
 }
-
-// taskConf 返回某任务在配置里的那一行。
-func (c *content) taskConf(now time.Time, id int64) (task, bool) {
-	for _, item := range c.tasksInWindow(now) {
-		if item.ID == id {
-			return item, true
-		}
-	}
-	return task{}, false
-}

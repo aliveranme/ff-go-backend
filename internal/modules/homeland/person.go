@@ -19,8 +19,6 @@ var fidelityLevels = []struct {
 	{0, 1}, {200, 2}, {500, 3}, {800, 4}, {1200, 5}, {1800, 6}, {2700, 7},
 }
 
-var baowuZC = map[string]float64{"homebw1": 50, "homebw2": 35, "homebw3": 25, "homebw4": 15}
-
 var menkeSpecialMobans = map[string]struct{}{
 	"moban150": {}, "moban151": {}, "moban152": {},
 	"moban153": {}, "moban154": {}, "moban155": {},

@@ -42,7 +42,6 @@ func (m *Module) Migrations() fs.FS {
 	return sub
 }
 
-// Register 实现 module.Module。
 // OfficialPatterns 返回本模块已实现的官方路由，供 officialapi.InstallAll 跳过 fallback。
 func (m *Module) OfficialPatterns() []string {
 	var out []string

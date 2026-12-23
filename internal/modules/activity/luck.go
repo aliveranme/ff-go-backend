@@ -112,11 +112,11 @@ func (s *Service) luckRoll(cfg LuckConfig, family string) ([]luckRow, float64) {
 }
 
 // luckAct 取（或创建）某奇盒活动状态。
-func (l *luckState) activity(activityID string) *luckActState {
-	act := l.Activities[activityID]
+func (s *luckState) activity(activityID string) *luckActState {
+	act := s.Activities[activityID]
 	if act == nil {
 		act = &luckActState{Discount: 1}
-		l.Activities[activityID] = act
+		s.Activities[activityID] = act
 	}
 	return act
 }

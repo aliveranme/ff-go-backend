@@ -57,8 +57,8 @@ func (s *Service) dailypayPick(ids []int64, key string) int64 {
 	return rows[len(rows)-1].id
 }
 
-// dailypayBase 构造官方每日充值 4 档礼包内容（total 依赖充值账, 本仓库无该账）。
-func (s *Service) dailypayBase(activityID string) (map[string]any, int64) {
+// dailypayBase 构造官方每日充值 4 档礼包内容；total 来自注入的充值账。
+func (s *Service) dailypayBase(activityID string, total int64) (map[string]any, int64) {
 	base := map[string]any{}
 	day := s.now().Format("20060102")
 	for _, tier := range s.content.Dailypay.Tiers {
@@ -99,22 +99,23 @@ func (s *Service) dailypayBase(activityID string) (map[string]any, int64) {
 		}
 		base[strconv.FormatInt(tier.Money, 10)] = items
 	}
-	return base, 0
+	return base, total
 }
 
 // SpendPlanList 实现 GET /api/v5/get_spend_plan_gift_list/{action}。
 func (s *Service) SpendPlanList(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	activityID := strParam(params, "action", "activityId", "activity_id")
+	total := s.rechargeTotalOf(ctx, accountID, userID)
 	return s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (map[string]any, error) {
-		return s.spendPlanBody(st, activityID), nil
+		return s.spendPlanBody(st, activityID, total), nil
 	})
 }
 
 // spendPlanBody 按 activityId 分派两套契约。
-func (s *Service) spendPlanBody(st *state, activityID string) map[string]any {
+func (s *Service) spendPlanBody(st *state, activityID string, rechargeTotal int64) map[string]any {
 	switch activityID {
 	case "dailyPay1":
-		base, total := s.dailypayBase(activityID)
+		base, total := s.dailypayBase(activityID, rechargeTotal)
 		list := map[string]any{}
 		for key := range base {
 			money, _ := strconv.ParseInt(key, 10, 64)
@@ -204,9 +205,10 @@ func (s *Service) spendPlanBody(st *state, activityID string) map[string]any {
 func (s *Service) SpendPlanClaim(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	activityID := strParam(params, "action", "activityId", "activity_id")
 	level := intParam(params, 0, "reward_lv", "idNum")
+	rechargeTotal := s.rechargeTotalOf(ctx, accountID, userID)
 	return s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (map[string]any, error) {
 		if activityID == "dailyPay1" {
-			base, total := s.dailypayBase(activityID)
+			base, total := s.dailypayBase(activityID, rechargeTotal)
 			if len(base) > 0 {
 				keys := make([]int64, 0, len(base))
 				for key := range base {

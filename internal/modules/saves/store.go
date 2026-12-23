@@ -202,6 +202,12 @@ func (s *Store) GetRoleSave(ctx context.Context, accountID string, userID int64)
 	if err != nil {
 		return RoleSave{}, fmt.Errorf("saves: reading role save: %w", err)
 	}
+	if out.SHA256 != "" {
+		sum := sha256.Sum256(out.Document)
+		if hex.EncodeToString(sum[:]) != out.SHA256 {
+			return RoleSave{}, fmt.Errorf("saves: role save checksum mismatch for %s/%d", accountID, userID)
+		}
+	}
 	out.UpdatedAt = time.UnixMilli(updatedAtMS).UTC()
 	return out, nil
 }

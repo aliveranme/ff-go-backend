@@ -16,12 +16,6 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 )
 
-// sectCurrencies / sectAttrs 是官方易物堂记账的两类 id:
-// 真货币在货币管理表, 建材/贡献在本服的钱包账本里 (social 同口径)。
-var sectCurrencies = []string{"amartial", "bmartial", "cmartial", "dmartial", "money", "yinpiao", "yuanbao"}
-var sectAttrs = []string{"donate", "renown", "sgbpoint", "gbpoint", "reputation",
-	"bmaterials1", "bmaterials2", "bmaterials3", "bmaterials4", "bmaterials5", "bmaterials6"}
-
 // classLevelFeats 是 family/featClassLevel.lua 的通用名衔门槛:
 // classlevel 1..7 分别需要 0/70/180/430/720/1085/1530 点功绩。
 var classLevelFeats = []int64{0, 70, 180, 430, 720, 1085, 1530}

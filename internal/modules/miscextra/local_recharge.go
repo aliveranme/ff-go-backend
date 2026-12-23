@@ -2,6 +2,8 @@ package miscextra
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -120,13 +122,8 @@ func (m *Module) handleLocalRecharge(w http.ResponseWriter, r *http.Request, acc
 		m.resp.Plain(w, map[string]any{"errcode": 1, "errmsg": "充值参数无效"})
 		return
 	}
-	product, ok := findLocalRechargeProduct(request.Product)
-	if !ok {
-		m.resp.Plain(w, map[string]any{"errcode": 1, "errmsg": "此商品暂无单机配置"})
-		return
-	}
-	id := roledata.Identity{AccountID: accountID, UserID: userID}
-	if err := m.service.completeLocalRecharge(r.Context(), id, request.OrderID, product); err != nil {
+	receipt, handled, err := m.service.GrantLocalRecharge(r.Context(), accountID, userID, request.OrderID, request.Product)
+	if err != nil {
 		message := "充值失败，请重试"
 		switch {
 		case errors.Is(err, roledata.ErrNotFound):
@@ -139,10 +136,77 @@ func (m *Module) handleLocalRecharge(w http.ResponseWriter, r *http.Request, acc
 		m.resp.Plain(w, map[string]any{"errcode": 1, "errmsg": message})
 		return
 	}
-	m.resp.Plain(w, map[string]any{
-		"errcode": 0,
-		"data":    map[string]any{"status": "completed", "order_id": request.OrderID},
-	})
+	if !handled {
+		m.resp.Plain(w, map[string]any{"errcode": 1, "errmsg": "此商品暂无单机配置"})
+		return
+	}
+	receipt["status"] = "completed"
+	m.resp.Plain(w, map[string]any{"errcode": 0, "data": receipt})
+}
+
+// GrantLocalRecharge 是支付短路/本地充值共用的业务入口。
+//
+// orderID 为空时生成一次性订单号；客户端重试带同一 orderID 时按角色档里的
+// LocalOrders 幂等回放，不会重复加元宝/续期。
+func (s *Service) GrantLocalRecharge(ctx context.Context, accountID string, userID int64, orderID, productKey string) (map[string]any, bool, error) {
+	product, ok := findLocalRechargeProduct(productKey)
+	if !ok {
+		return nil, false, nil
+	}
+	orderID = strings.TrimSpace(orderID)
+	if orderID == "" {
+		generated, err := newLocalOrderID()
+		if err != nil {
+			return nil, true, err
+		}
+		orderID = generated
+	}
+	if !localOrderID.MatchString(orderID) {
+		return nil, true, fmt.Errorf("miscextra: invalid local order id")
+	}
+	if userID <= 0 {
+		return nil, true, roledata.ErrNotFound
+	}
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	if err := s.completeLocalRecharge(ctx, id, orderID, product); err != nil {
+		return nil, true, err
+	}
+	return map[string]any{
+		"order_id": orderID,
+		"key":      productKey,
+		"name":     product.name,
+		"points":   product.points,
+		"yuanbao":  product.yuanbao,
+		"days":     perkDays(product),
+	}, true, nil
+}
+
+// RechargeTotal 返回角色累计充值点数 (元)，供活动/首充门槛使用。
+func (s *Service) RechargeTotal(ctx context.Context, accountID string, userID int64) (int64, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return 0, err
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return 0, err
+	}
+	return st.Recharge.TotalRecharge, nil
+}
+
+func newLocalOrderID() (string, error) {
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("miscextra: generating order id: %w", err)
+	}
+	return "ffpay_" + hex.EncodeToString(buf), nil
+}
+
+func perkDays(product rechargeProduct) int64 {
+	if product.perk == "" {
+		return 0
+	}
+	return 30
 }
 
 func findLocalRechargeProduct(key string) (rechargeProduct, bool) {
@@ -195,7 +259,7 @@ func (s *Service) completeLocalRecharge(ctx context.Context, id roledata.Identit
 		}
 		if product.perk != "" {
 			privilege := objectField(objectField(role.Doc, "_shop"), "privilege")
-			privilege[product.perk] = max(number(privilege[product.perk]), s.now().Unix()) + 30*24*3600
+			privilege[product.perk] = max(number(privilege[product.perk]), s.now().Unix()) + perkDays(product)*24*3600
 		}
 		st.Recharge.LocalOrders[orderID] = product.id
 		st.Recharge.TotalRecharge += product.points

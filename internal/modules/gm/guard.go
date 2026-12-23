@@ -3,6 +3,8 @@ package gm
 import (
 	"net/http"
 	"strings"
+
+	"aliveranme.io/ff-go-backend/internal/platform/auth"
 )
 
 // guard 复刻官方 routes.php 的测试块门禁:
@@ -14,10 +16,18 @@ import (
 // 403 或加密错误体。
 func (m *Module) guard(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+		if m.disabled {
 			http.NotFound(w, r)
 			return
 		}
-		next(w, r)
+		if m.allowAll || auth.IsAdmin(r) || !m.production {
+			next(w, r)
+			return
+		}
+		if strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+			next(w, r)
+			return
+		}
+		http.NotFound(w, r)
 	}
 }

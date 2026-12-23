@@ -94,23 +94,6 @@ func (s *store) applyCuilian(ctx context.Context, accountID string, userID int64
 	return nil
 }
 
-// dataState 返回已保存的数据状态。
-func (s *store) dataState(ctx context.Context, accountID string, userID int64, dataID string) (int64, error) {
-	var state int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT state FROM shenbing_data_state
-		 WHERE account_id = ? AND user_id = ? AND data_id = ?`,
-		accountID, userID, dataID,
-	).Scan(&state)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fmt.Errorf("shenbing: reading data state: %w", err)
-	}
-	return state, nil
-}
-
 // putDataState 写入/覆盖数据状态（官方 ClientData::updateDataState）。
 func (s *store) putDataState(ctx context.Context, accountID string, userID int64, dataID string, state int64, now int64) error {
 	_, err := s.db.ExecContext(ctx,

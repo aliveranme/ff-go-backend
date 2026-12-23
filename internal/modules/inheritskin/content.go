@@ -152,7 +152,7 @@ func (c *Content) Theme(uiID string) (Theme, bool) {
 	return theme, ok
 }
 
-// Themes 按官方配置顺序返回全部皮肤。
+// ThemeList 按官方配置顺序返回全部皮肤。
 func (c *Content) ThemeList() []Theme { return c.Themes }
 
 // DefaultTheme 返回官方 type==3 的默认皮肤(开局即拥有并装备)。

@@ -34,6 +34,12 @@ const (
 	maxClickTasks = 64
 	maxTaskIDLen  = 64
 
+	// maxTaskVersion 是服务端可发放的最大挂机版本号: 2^53 仍能被客户端
+	// Lua number (IEEE-754 double) 精确表示。客户端回传的版本必须小于
+	// 它, 保证 +1 不丢精度也不溢出; NextVersion 到达该值后再次开始报
+	// "任务版本已耗尽"。
+	maxTaskVersion int64 = 1 << 53
+
 	// clickDayLayout 复现官方 date("Ymd"), 按服务器本地日历日换日。
 	clickDayLayout = "20060102"
 )

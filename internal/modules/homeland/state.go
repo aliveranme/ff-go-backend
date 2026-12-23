@@ -167,8 +167,6 @@ type homeState struct {
 	FurnBuiltin    map[string]bool       `json:"furn_builtin"`
 	BuiltinRemoved map[string]int64      `json:"builtin_removed"`
 	PrUpdate       map[string]string     `json:"pr_update"`
-
-	raw map[string]any
 }
 
 // state is all homestead state that lives in the role document.
@@ -507,16 +505,6 @@ func (h *homeState) findFurniture(fid string) *furniture {
 	return nil
 }
 
-func (h *homeState) furnitureIn(roomID string) []furniture {
-	out := make([]furniture, 0)
-	for _, row := range h.Furniture {
-		if row.FjID == roomID {
-			out = append(out, row)
-		}
-	}
-	return out
-}
-
 func (h *homeState) removeFurniture(fid string) {
 	out := h.Furniture[:0]
 	for _, row := range h.Furniture {
@@ -611,8 +599,6 @@ func (s *state) nextEmployeeIndex() int64 {
 	return maxIndex + 1
 }
 
-func (s *state) employeeByID(id string) map[string]any { return s.findEmployee(id) }
-
 func (s *state) employeesForMid(mid string) []map[string]any {
 	want := strings.TrimSpace(mid)
 	out := make([]map[string]any, 0, len(s.Employees))
@@ -638,11 +624,6 @@ func empString(emp map[string]any, keys ...string) string {
 func empInt(emp map[string]any, key string) int64 {
 	n, _ := toInt64(emp[key])
 	return n
-}
-
-func empBool(emp map[string]any, key string) bool {
-	value, ok := emp[key].(bool)
-	return ok && value
 }
 
 // valueString renders scalar values the way the client expects them.
@@ -737,5 +718,3 @@ func toFloat64(value any) (float64, bool) {
 	}
 	return 0, false
 }
-
-func intNumber(value int64) json.Number { return json.Number(strconv.FormatInt(value, 10)) }

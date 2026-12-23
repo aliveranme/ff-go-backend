@@ -97,11 +97,3 @@ func floatParam(params map[string]any, key string) float64 {
 	}
 	return 0
 }
-
-func pathInt(value string) int64 {
-	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-	if err != nil {
-		return 0
-	}
-	return n
-}

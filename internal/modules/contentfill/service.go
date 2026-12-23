@@ -31,11 +31,6 @@ const (
 	teacherBuildKey = "_teacherBuild"
 	// pursueBuildingID 是官方 SectBuilding::REVITALIZE_SECT_BUILDING_ID。
 	pursueBuildingID = "115"
-	// devoteDailyCap 是客户端写死的师门任务贡献点每日上限 (/4000)。
-	devoteDailyCap = 4000
-	// devoteGreetGift / devoteGreetGiftMingshi 是请安的贡献点 (普通/江湖名士)。
-	devoteGreetGift        = 500
-	devoteGreetGiftMingshi = 2500
 	// freshTaskFreeTimes 是客户端 setRefreshButton 的免费刷新次数。
 	freshTaskFreeTimes = 3
 	// freshTaskMaxCost 是客户端 math.min((count-2)*10,100) 的封顶。
@@ -336,22 +331,4 @@ func asString(value any) string {
 	default:
 		return strings.TrimSpace(fmt.Sprint(value))
 	}
-}
-
-// asStringList 把 []any 转成字符串列表 (跳过空值)。
-func asStringList(value any) []string {
-	rows, ok := value.([]any)
-	if !ok {
-		if typed, ok := value.([]string); ok {
-			return typed
-		}
-		return nil
-	}
-	out := make([]string, 0, len(rows))
-	for _, row := range rows {
-		if text := asString(row); text != "" {
-			out = append(out, text)
-		}
-	}
-	return out
 }

@@ -20,7 +20,7 @@
 //
 // 全部在角色档 `_hangup` (version=1):
 //
-//	next_version  下一个可发放的挂机版本令牌
+//	next_version  下一个可发放的挂机版本令牌 (上限 2^53, 避免 Lua number 丢精度)
 //	tasks         [{task_id,version,start_time,end_time1,end_time2,state,extra,reward,abnormal}]
 //	              state 0=进行中, 1=已结算, 2=作废; 只保留最近 16 条
 //	last          {task_id,version,start_time,finish_time,elapsed,reward} 上次停止结算
