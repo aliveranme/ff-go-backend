@@ -495,3 +495,64 @@ func (h *harness) downloadDoc(t *testing.T) map[string]any {
 	}
 	return rows[0]
 }
+
+func TestMalformedJSONAcrossOfficialWrites(t *testing.T) {
+	h := newHarness(t)
+	encrypted, err := protocol.EncryptContainer([]byte(`{"broken":`), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+	if err != nil {
+		t.Fatalf("encrypt malformed body: %v", err)
+	}
+	var checked int
+	for _, route := range officialapi.Routes {
+		switch route.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch:
+		default:
+			continue
+		}
+		for _, pattern := range route.Patterns {
+			path := routeParam.ReplaceAllString(pattern, "1")
+			status, raw := h.do(route.Method, path, encrypted, map[string]string{
+				"uuid":   h.accountID,
+				"userid": strconv.FormatInt(h.userID, 10),
+			})
+			checked++
+			if status >= http.StatusInternalServerError {
+				t.Errorf("malformed body %s %s -> %d", route.Method, pattern, status)
+			}
+			if isUnimplemented(h, raw) {
+				t.Errorf("malformed body hit fallback: %s %s", route.Method, pattern)
+			}
+		}
+	}
+	t.Logf("checked %d write routes with malformed JSON", checked)
+}
+
+func TestMissingRoleAcrossOfficialRoutes(t *testing.T) {
+	h := newHarness(t)
+	var checked int
+	for _, route := range officialapi.Routes {
+		for _, pattern := range route.Patterns {
+			path := routeParam.ReplaceAllString(pattern, "1")
+			var body []byte
+			if route.Method != http.MethodGet {
+				encrypted, err := protocol.EncryptContainer([]byte(`{}`), protocol.DefaultSessionMagic, h.sessionKey, h.bootstrapIV)
+				if err != nil {
+					t.Fatalf("encrypt body: %v", err)
+				}
+				body = encrypted
+			}
+			status, raw := h.do(route.Method, path, body, map[string]string{
+				"uuid":   h.accountID,
+				"userid": "999999",
+			})
+			checked++
+			if status >= http.StatusInternalServerError {
+				t.Errorf("missing role %s %s -> %d", route.Method, pattern, status)
+			}
+			if isUnimplemented(h, raw) {
+				t.Errorf("missing role hit fallback: %s %s", route.Method, pattern)
+			}
+		}
+	}
+	t.Logf("checked %d routes with missing role", checked)
+}
