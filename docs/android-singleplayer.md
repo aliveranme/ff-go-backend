@@ -97,11 +97,11 @@ shim 会把服务端工作目录设为 `files/jhserver`，首次启动自动建�
 
 | 项 | 结果 |
 | --- | --- |
-| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | 清数据冷启动、首次建角、进入主界面 |
-| `get_game_user_info_2` | HTTP 200，官方完整 `account/role`；`idauth={}` 跳过实名 |
-| 客户端文件/更新校验 | `/v1/checkUpdate`、`/v1/getMd5List` 200，未卡更新 |
+| MuMu 12（adb 127.0.0.1:5557，ARM64 转译） | Go 服务端可启动；账号/角色登录链路已验证 |
+| `get_game_user_info_2` | 官方完整 `account/role`；`idauth={}` 跳过实名 |
 | 多账号 | 独立 cid、独立角色；伪造 userid 读写被拒 |
 | 后续接口 | `get_ckitems_list`、`get_user_shenbings` 等持续 200 |
 | SQLite | `files/jhserver/ff-data/game.db` 持久化 |
+| 启动更新检查 | **未关闭**：官方客户端在 Lua 前仍走自己的更新入口，真机观察到 `updatePackage` 下载；不能用“嵌入热更新”代替更新闸门 |
 
 证据截图在 `bin/android/single/evidence/`（本地产物，不入库）。

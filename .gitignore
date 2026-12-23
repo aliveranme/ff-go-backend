@@ -43,3 +43,10 @@ coverage.*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# 官方输入缓存/大文件（本地保留，不入库）
+/third_party/official/*.apk
+/third_party/official/hotupdate/
+/template/
+/build/
+/overlays/singleplayer/assets/

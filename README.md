@@ -2,14 +2,21 @@
 
 面向 **Android 单机游戏**的本地服务器后端：**Go + SQLite + 模块化单体**，编译为单个静态二进制，直接运行在游戏所在设备上。
 
-当前阶段的目标是 **先完整兼容官方客户端接口**，再考虑单机本地化改动。协议、存档与钱包的实现均以官方 PHP 后台源码和客户端契约（`main-reverse/ARCHIVE/...`）为参照：
+目标是 **完整接管官方客户端接口**，并保持本地 SQLite 与未来云端部署共用同一套
+账号、角色、存档和协议契约。官方字段与业务规则以本仓库
+[`template/src`](template/src) 的官方元数据、PHP 后台和客户端契约为准：
 
-- 已实现：启动引导、密钥交换、时间/token、更新闸门、存档上传/下载、5 槽存档、v1/v2 备份包、钱包账本。
-- 尚未实现：`create_account`、登录后的 600+ 业务接口；未实现路由默认 404，绝不伪造成功。
+- 官方路由：769/769 已挂载，未实现端点不再作为正常路径。
+- 核心链路：引导、密钥交换、token/签名、账号/角色、存档、钱包、活动、家园、
+  战斗、支付门禁等已按域实现；剩余是外部支付/Redis/PvP/MQ 等基础设施差距。
+- 单机 APK：官方 2.1.02 底包 + 官方最新热更新 + Go 后端，构建脚本和缓存均在
+  本仓库，不再依赖仓库外项目。
 
 替代原 Python + 内嵌 CPython 的实现：没有解释器、没有 cgo、没有外部运行时依赖，不受 Android 系统 Python/ABI 差异影响。存档与账本都在一个 SQLite 文件里，整个服务就是一个可执行文件。
 
 ## 架构
+
+文档索引见 [`docs/README.md`](docs/README.md)；账号模型见 [`docs/account-model.md`](docs/account-model.md)，单机构建见 [`docs/android-build-pipeline.md`](docs/android-build-pipeline.md)。
 
 ```mermaid
 flowchart LR

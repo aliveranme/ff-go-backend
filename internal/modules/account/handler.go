@@ -183,7 +183,7 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
-		"data":    officialLoginData(account, roleMeta, role, state, time.Now()),
+		"data":    officialLoginData(account, roleMeta, role, state, time.Now(), m.realNameRequired),
 		"rand_t":  officialapi.RandT(),
 	})
 }

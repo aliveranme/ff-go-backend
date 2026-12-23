@@ -27,7 +27,7 @@ flowchart TB
 | 角色档基础 | `internal/modules/roledata` | UseNumber 保精度、保留未知字段、按角色串行化 Update | 在锁内做跨服务长事务 |
 | 账本 | `internal/modules/wallet` | 账号/角色分桶、持久幂等键、整数余额 | 业务模块各自维护第二份余额 |
 | 存档 | `internal/modules/saves` | 角色档、5 槽、v1/v2 备份包 | 绕过槽位/主键直接覆盖 |
-| 内容 | 各域 `assets/`（`go:embed`） | 官方内容快照，构建期固定 | 运行时读 `main-reverse` |
+| 内容 | 各域 `assets/`（`go:embed`） | 官方内容快照，构建期固定 | 运行时扫描 `template/src` |
 
 ## 并发与一致性
 
@@ -42,10 +42,12 @@ flowchart TB
 
 ## 内容与官方参考
 
-- 官方 PHP：`main-reverse/ARCHIVE/unpacked/game-server-109/...`，用于业务面（字段、errcode、成本、限制）。
-- 单机 Python：`main-reverse/analysis/m1/jhserver/fz_api`，仅作行为补充/抓包验证。
+- 官方 PHP：`template/src/game-server-109/...`，用于业务面（字段、errcode、成本、限制）。
+- 官方元数据：`template/src/game-data`、`pkg107`、`microservice*`，见
+  [`official-metadata.md`](official-metadata.md)。
 - 客户端 Lua：最终响应形状以客户端 `BaseHttp`（固定取 `responseData.data`）与调用方为准。
-- 内容表以客户端快照/官方配置生成 `assets/*.json`，随二进制分发；不在运行期扫描客户端目录。
+- 内容表以模板/官方配置生成模块 `assets/*.json`，随二进制分发；运行期不扫描
+  `template/src` 或外部客户端目录。
 
 ## 新增域清单
 

@@ -1,8 +1,8 @@
 # 官方后台 → 单机 Python：改动审计
 
-> 依据：官方 PHP 后台（`ARCHIVE/unpacked/game-server-109`）、单机 Python 服务端
-> （`analysis/m1/jhserver`）、路由清单生成器（`analysis/plan/server_endpoints.txt`），
-> 以及本项目 `docs/compat/endpoint-matrix.csv`。本文分析的是**语义改动**，不是逐行 diff。
+> 依据：本仓库 `template/src` 的官方 PHP 后台与客户端契约、历史单机 Python
+> 对照快照，以及 `docs/compat/endpoint-matrix.csv`。本文只分析语义差异，不是逐行 diff；
+> 历史 Python 不参与当前构建或运行。
 
 ## 1. 接口面
 

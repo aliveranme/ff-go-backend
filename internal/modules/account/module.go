@@ -40,10 +40,17 @@ type Module struct {
 	// 校验; 本服没有 IAP 通道, 只有显式配置了这个键才回成功 (且不发任何
 	// 货币/商品), 其余一律按官方失败信封拒绝。
 	payTestKey string
+
+	// realNameRequired controls the login idauth gate. Local/offline defaults
+	// false; a cloud deployment can enable it without changing the contract.
+	realNameRequired bool
 }
 
 // payTestKeyEnv 是本地支付联调键的配置入口。
 const payTestKeyEnv = "FF_ACCOUNT_PAY_TEST_KEY"
+
+// realNameEnv 控制登录是否下发实名认证状态；默认关闭，云端显式开启。
+const realNameEnv = "FF_ACCOUNT_REALNAME_REQUIRED"
 
 // Option 调整账号模块的共享依赖，便于组合根复用同一套角色/经济版本计数器。
 type Option func(*Module)
@@ -64,21 +71,30 @@ func WithServices(roles *roledata.Service, eco *economy.Service, versions *datav
 	}
 }
 
+// WithRealNameRequired enables the official real-name gate. The local
+// deployment leaves it off; cloud deployments opt in explicitly.
+func WithRealNameRequired(required bool) Option {
+	return func(m *Module) {
+		m.realNameRequired = required
+	}
+}
+
 // New 构造账号模块。
 func New(db *sql.DB, savesStore *saves.Store, ledger *wallet.Ledger, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	roles := roledata.New(savesStore)
 	m := &Module{
-		store:      NewStore(db),
-		saves:      savesStore,
-		wallet:     ledger,
-		roles:      roles,
-		eco:        economy.NewService(roles, ledger),
-		versions:   dataver.New(1),
-		resp:       officialapi.NewResponder(proto, log),
-		proto:      proto,
-		log:        log,
-		now:        time.Now,
-		payTestKey: os.Getenv(payTestKeyEnv),
+		store:            NewStore(db),
+		saves:            savesStore,
+		wallet:           ledger,
+		roles:            roles,
+		eco:              economy.NewService(roles, ledger),
+		versions:         dataver.New(1),
+		resp:             officialapi.NewResponder(proto, log),
+		proto:            proto,
+		log:              log,
+		now:              time.Now,
+		payTestKey:       os.Getenv(payTestKeyEnv),
+		realNameRequired: os.Getenv(realNameEnv) == "1",
 	}
 	for _, opt := range opts {
 		opt(m)

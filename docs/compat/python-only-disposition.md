@@ -1,8 +1,8 @@
 # Python-only 端点逐条判定
 
-`endpoint-matrix.csv` 里 `go` 为空、`python` 有值的行来自
-`main-reverse/analysis/m1/jhserver/fz_api`。其中一部分是 Python 侧的函数名，
-不是客户端 HTTP 路径；另一部分是私服 GM/调试辅助。逐条结论如下。
+`endpoint-matrix.csv` 里 `go` 为空、`python` 有值的行来自历史单机 Python
+对照快照。该快照不参与当前构建/运行；其中一部分只是 Python 函数名，不是客户端
+HTTP 路径，另一部分是私服 GM/调试辅助。逐条结论如下。
 
 | Python 名称 | 判定 | Go 对应 / 说明 |
 | --- | --- | --- |

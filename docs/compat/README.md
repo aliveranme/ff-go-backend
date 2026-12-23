@@ -3,28 +3,30 @@
 本目录由 `tools/routeinventory` 生成/维护，用来回答两件事：
 
 1. 官方 PHP 后台到底注册了哪些接口；
-2. 我们的单机 Python 后端改了哪些，Go 又覆盖了多少。
+2. 我们的 Go 单机后端覆盖了多少、还剩哪些外部依赖。
 
 ## 文件
 
 | 文件 | 内容 |
 | --- | --- |
 | `official-routes.json` | 官方全量路由（769 条 method+path，含 controller/action/source） |
-| `endpoint-matrix.csv` | 官方 × 单机 Python × Go 的逐端点矩阵 |
+| `endpoint-matrix.csv` | 官方端点与 Go 实现的逐项矩阵（历史 Python 列仅作对照） |
 | `endpoint-matrix.md` | 矩阵摘要与差异清单 |
-| `official-vs-singleplayer.md` | 语义层改动分析（协议/存档/经济/安全/构建） |
+| `official-vs-singleplayer.md` | 语义层差异（协议/存档/经济/安全/构建） |
 | `domains.md` | 官方域名到 `aliveranme.io` 的映射 |
 
 ## 复现命令
 
 ```bash
 mise exec -- go run ./tools/routeinventory \
-  -official 'F:/Projects/main-reverse/ARCHIVE/unpacked/game-server-109/fzjh.android.app.production/src' \
-  -python-endpoints 'F:/Projects/main-reverse/analysis/plan/server_endpoints.txt' \
+  -official 'template/src/game-server-109/fzjh.android.app.production/src' \
   -go-root . \
   -out docs/compat \
   -go-out internal/officialapi/routes_gen.go
 ```
+
+官方路由源在本仓库 `template/src`，不需要外部 checkout。Python 端点清单是
+历史输入；不作为构建或运行依赖。
 
 生成物中的 `internal/officialapi/routes_gen.go` 是官方路由的 Go 侧唯一事实来源；
 `internal/officialapi/registry.go` 按 `method+pattern` 注册我们的业务处理器。业务按域拆分，
@@ -41,10 +43,10 @@ mise exec -- go run ./tools/routeinventory \
 
 ## Go 侧当前状态
 
-- 协议启用时，`officialapi.InstallAll` 会把官方 **769 条 method+path 全部挂载**；
-  已实现的域处理器通过 `OfficialPatterns` 跳过 fallback。
-- 目前实现的行为：握手/引导/时间/token、存档上传下载、钱包账本（见核心 README）。
-- 其余官方路由返回显式的 `errcode=1, implemented=false`，**不是**假成功；业务行为按域继续移植。
-- `internal/officialapi.Registry.Coverage()` 可计算行为覆盖率；`routes_gen.go` 的
-  `ExpectedRouteCount` 是路由面基线。
+- `officialapi.InstallAll` 会把官方 **769 条 method+path 全部挂载**；域处理器通过
+  `OfficialPatterns` 跳过 fallback。
+- 当前 `App.OfficialCoverage()` 为 769/769，`MissingOfficialRoutes()` 为空。
+- 未覆盖的是外部基础设施（真实支付、Redis 全服榜、跨服地皮、正式 PvP/MQ）
+  和已标注的领域 gap，不是“路由不存在”。
+- `internal/officialapi.Registry.Coverage()` 与接管测试共同校验路由基线。
 

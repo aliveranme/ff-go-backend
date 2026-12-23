@@ -15,7 +15,7 @@ import (
 //
 // Keep this authoritative for both local and cloud deployments: the local
 // server is not allowed to return a different "minimal" contract.
-func officialLoginData(acc Account, roleMeta Role, role map[string]any, state *accountState, now time.Time) map[string]any {
+func officialLoginData(acc Account, roleMeta Role, role map[string]any, state *accountState, now time.Time, realNameRequired bool) map[string]any {
 	created := roleMeta.CreatedAt
 	if created.IsZero() {
 		created = acc.CreatedAt
@@ -27,11 +27,14 @@ func officialLoginData(acc Account, roleMeta Role, role map[string]any, state *a
 		hometch["switchs"] = int64(1)
 	}
 
-	// Real-name verification is disabled for the local/offline deployment.
-	// The official client skips its real-name dialog when idauth is empty;
-	// the real-name endpoints remain available for cloud deployments that
-	// enable the gate, but no account is blocked here.
+	// Local/offline defaults to an empty idauth so the client skips the
+	// real-name dialog. Cloud can enable the same official gate by config;
+	// the state and endpoint contract do not change.
 	idauth := map[string]any{}
+	if realNameRequired && state != nil && state.RealName != nil {
+		idauth["isbind"] = true
+		idauth["isadult"] = state.RealName.Adult
+	}
 
 	isChangeName := false
 	if state != nil {
