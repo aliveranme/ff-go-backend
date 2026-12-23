@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -128,6 +129,30 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 		m.resp.Business(w, r, payload(552, "用户不存在"))
 		return
 	}
+
+	account, err := m.store.EnsureAccountRecord(
+		r.Context(), accountID, r.Header.Get("channel"), r.Header.Get("platform"),
+	)
+	if err != nil {
+		m.log.Error("ensuring account for login", "err", err)
+		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
+		return
+	}
+	roleMeta, err := m.store.Role(r.Context(), userID)
+	switch {
+	case errors.Is(err, ErrRoleNotFound):
+		m.resp.Business(w, r, payload(552, "用户不存在"))
+		return
+	case err != nil:
+		m.log.Error("reading role metadata", "err", err)
+		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
+		return
+	}
+	if roleMeta.AccountID != accountID {
+		m.resp.Business(w, r, payload(552, "用户不存在"))
+		return
+	}
+
 	save, err := m.saves.GetRoleSave(r.Context(), accountID, userID)
 	if err != nil {
 		if errors.Is(err, saves.ErrNoSave) {
@@ -144,27 +169,21 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 		m.resp.Business(w, r, payload(1, "获取存档失败"))
 		return
 	}
-	setNumber(role, "userid", userID)
-	setNumber(role, "yuanbao", m.yuanbao(r, accountID, userID))
 
-	// Keep this response aligned with fz_boot_server.py. The client's
-	// initUserDataFromWeb only tolerates a non-empty account/role when every
-	// optional field is present (account.guanqialimit, role.yueka, ...).
-	// Sending the full local save here makes that Lua function throw and the
-	// caller receives nil, which surfaces as "网络错误". The official local
-	// server intentionally returns empty account/role and lets the client use
-	// its own save.
-	data := map[string]any{
-		"account":    map[string]any{},
-		"role":       map[string]any{},
-		"usedUiId":   "default",
-		"jiayuantch": false,
-		"hometch":    map[string]any{"switchs": 0},
-		"is_cheat":   false,
+	state := newAccountState()
+	if stored, loadErr := m.roles.Load(r.Context(), accountID, userID); loadErr == nil {
+		if parsed, parseErr := loadAccountState(stored); parseErr == nil {
+			state = parsed
+		} else {
+			m.log.Error("reading account state", "err", parseErr)
+		}
+	}
+	if err := m.store.TouchAccount(r.Context(), accountID); err != nil {
+		m.log.Warn("touching account login", "err", err)
 	}
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
-		"data":    data,
+		"data":    officialLoginData(account, roleMeta, role, state, time.Now()),
 		"rand_t":  officialapi.RandT(),
 	})
 }

@@ -59,18 +59,26 @@ func TestProtocolHandshakeAndRoleBootstrap(t *testing.T) {
 	if len(data) == 0 {
 		t.Fatalf("get_game_user_info_2 data is empty: %v", info)
 	}
-	// The real client's initUserDataFromWeb only accepts a non-empty
-	// account/role when every optional field exists. Match fz_boot_server.py
-	// and keep both maps empty so the client keeps its local save.
-	account, _ := data["account"].(map[string]any)
-	role, _ := data["role"].(map[string]any)
-	if len(account) != 0 || len(role) != 0 {
-		t.Fatalf("get_game_user_info_2 must return empty account/role: %v", data)
+	// Official UserController::getGameUserInfo2 contract. The client indexes
+	// account.guanqialimit and the role fields without nil checks.
+	account := data["account"].(map[string]any)
+	if _, ok := account["guanqialimit"].(map[string]any); !ok {
+		t.Fatalf("account.guanqialimit must be a map: %v", account)
 	}
-	for _, key := range []string{"bag_level", "warehouse_level", "arsenal_level", "weaponhold_level"} {
-		if _, exists := data[key]; exists {
-			t.Fatalf("%s must be omitted for a fresh role: %v", key, data)
+	if num(account["cid"]) <= 0 || num(account["createTime"]) <= 0 {
+		t.Fatalf("account identity missing: %v", account)
+	}
+	role := data["role"].(map[string]any)
+	for _, key := range []string{"yueka", "yueka_reward", "yashi", "baoyuefengshenfu", "inheritCount", "originalCreateTime"} {
+		if _, ok := role[key]; !ok {
+			t.Fatalf("role.%s missing: %v", key, role)
 		}
+	}
+	if _, ok := data["challengeMapCompleted"].([]any); !ok {
+		t.Fatalf("challengeMapCompleted must be an array: %v", data["challengeMapCompleted"])
+	}
+	if idauth, ok := data["idauth"].(map[string]any); !ok || len(idauth) != 0 {
+		t.Fatalf("local deployment must skip real-name auth: %v", data["idauth"])
 	}
 
 	// 响应签名: 官方客户端会校验 md5(time&nonce&body&token)。
