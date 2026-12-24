@@ -37,6 +37,7 @@ type Value struct {
 	Required []string          `json:"required,omitempty"`
 	Values   *Value            `json:"values,omitempty"` // map-like object: arbitrary keys, shared value schema
 	Items    *Value            `json:"items,omitempty"`
+	Tuple    []*Value          `json:"tuple,omitempty"` // fixed-length heterogeneous array positions
 }
 
 // mapLikeThreshold switches wide id-keyed tables to a shared value schema so
@@ -88,7 +89,7 @@ func (s Schema) Validate() error {
 
 func validateValueSchema(value *Value) error {
 	switch value.Type {
-	case "object", "array", "string", "number", "boolean", "null", "any":
+	case "object", "array", "tuple", "string", "number", "boolean", "null", "any":
 	default:
 		return fmt.Errorf("unknown type %q", value.Type)
 	}
@@ -118,6 +119,19 @@ func validateValueSchema(value *Value) error {
 	if value.Type == "array" && value.Items != nil {
 		if err := validateValueSchema(value.Items); err != nil {
 			return fmt.Errorf("items: %w", err)
+		}
+	}
+	if value.Type == "tuple" {
+		if len(value.Tuple) < 2 {
+			return fmt.Errorf("tuple needs at least two positions, got %d", len(value.Tuple))
+		}
+		for i, item := range value.Tuple {
+			if item == nil {
+				return fmt.Errorf("tuple position %d is null", i)
+			}
+			if err := validateValueSchema(item); err != nil {
+				return fmt.Errorf("tuple[%d]: %w", i, err)
+			}
 		}
 	}
 	return nil
@@ -211,6 +225,11 @@ func inferValue(value any, depth int) *Value {
 		for _, element := range v {
 			item = mergeValues(item, inferValue(element, depth+1))
 		}
+		if item != nil && item.Type == "any" {
+			if tuple := inferTuple(v, depth+1); tuple != nil {
+				return tuple
+			}
+		}
 		return &Value{Type: "array", Items: item}
 	case map[string]any:
 		if len(v) == 0 {
@@ -240,6 +259,23 @@ func inferValue(value any, depth int) *Value {
 	}
 }
 
+// inferTuple describes a fixed-length heterogeneous JSON array position by
+// position (for example ["300142", 2] or [1, "2", 5]). It is only used when
+// merging the array's elements produces "any".
+func inferTuple(elements []any, depth int) *Value {
+	if len(elements) < 2 || depth >= maxSchemaDepth {
+		return nil
+	}
+	parts := make([]*Value, len(elements))
+	for i, element := range elements {
+		parts[i] = inferValue(element, depth)
+		if parts[i] == nil || parts[i].Type == "any" {
+			return nil
+		}
+	}
+	return &Value{Type: "tuple", Tuple: parts}
+}
+
 func mergeValues(a, b *Value) *Value {
 	if a == nil {
 		return b
@@ -256,6 +292,15 @@ func mergeValues(a, b *Value) *Value {
 	switch a.Type {
 	case "array":
 		return &Value{Type: "array", Items: mergeValues(a.Items, b.Items)}
+	case "tuple":
+		if len(a.Tuple) != len(b.Tuple) {
+			return &Value{Type: "any"}
+		}
+		parts := make([]*Value, len(a.Tuple))
+		for i := range a.Tuple {
+			parts[i] = mergeValues(a.Tuple[i], b.Tuple[i])
+		}
+		return &Value{Type: "tuple", Tuple: parts}
 	case "object":
 		if a.Values != nil || b.Values != nil {
 			return &Value{Type: "object", Values: mergeValues(objectValueSchema(a), objectValueSchema(b))}
@@ -343,6 +388,17 @@ func validateValue(expected *Value, value any, path, where string) error {
 		}
 		return nil
 	case []any:
+		if expected.Type == "tuple" {
+			if len(typed) != len(expected.Tuple) {
+				return fmt.Errorf("%s: got %d tuple elements, want %d", where, len(typed), len(expected.Tuple))
+			}
+			for i, item := range typed {
+				if err := validateValue(expected.Tuple[i], item, path, where+"["+strconv.Itoa(i)+"]"); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 		if expected.Type != "array" {
 			return fmt.Errorf("%s: got array, want %s", where, expected.Type)
 		}

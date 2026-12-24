@@ -29,7 +29,7 @@ func decodeMeridianTyped(raw []byte) (meridianFile, error) {
 		if err != nil {
 			return meridianFile{}, fmt.Errorf("chart %s time: %w", item.Id, err)
 		}
-		resource, err := typedCosts(item.Resource)
+		resource, err := typedCostsTuples(item.Resource)
 		if err != nil {
 			return meridianFile{}, fmt.Errorf("chart %s resource: %w", item.Id, err)
 		}
@@ -73,7 +73,7 @@ func decodeMeridianTyped(raw []byte) (meridianFile, error) {
 		if err != nil {
 			return meridianFile{}, fmt.Errorf("link %s type: %w", item.Id, err)
 		}
-		resource, err := typedCosts(item.Resource)
+		resource, err := typedCostsTuples(item.Resource)
 		if err != nil {
 			return meridianFile{}, fmt.Errorf("link %s resource: %w", item.Id, err)
 		}
@@ -164,7 +164,7 @@ func decodeInsightTyped(raw []byte) (insightFile, error) {
 		}
 		cost := make([]Cost, 0, len(item.Cost))
 		for _, pair := range item.Cost {
-			converted, err := typedCost(pair)
+			converted, err := typedCostTuple(pair)
 			if err != nil {
 				return insightFile{}, fmt.Errorf("level %d cost: %w", level, err)
 			}
@@ -219,6 +219,29 @@ func typedCostsAny(items []any) ([]Cost, error) {
 		pairs = append(pairs, pair)
 	}
 	return typedCosts(pairs)
+}
+
+func typedCostTuple(pair contentmeta.Tuple2[string, json.Number]) (Cost, error) {
+	if pair.First == "" {
+		return Cost{}, fmt.Errorf("cost pair id is empty: %v", pair)
+	}
+	amount, err := pair.Second.Int64()
+	if err != nil {
+		return Cost{}, fmt.Errorf("cost pair amount is not a number: %v", pair)
+	}
+	return Cost{ID: pair.First, Amount: amount}, nil
+}
+
+func typedCostsTuples(pairs []contentmeta.Tuple2[string, json.Number]) ([]Cost, error) {
+	out := make([]Cost, 0, len(pairs))
+	for _, pair := range pairs {
+		cost, err := typedCostTuple(pair)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, cost)
+	}
+	return out, nil
 }
 
 func typedCosts(pairs [][]any) ([]Cost, error) {

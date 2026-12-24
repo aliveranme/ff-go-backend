@@ -1,7 +1,6 @@
 package inheritskin
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -97,9 +96,9 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inheritskin: reading embedded content: %w", err)
 	}
-	var content Content
-	if err := json.Unmarshal(raw, &content); err != nil {
-		return nil, fmt.Errorf("inheritskin: decoding embedded content: %w", err)
+	content, err := decodeContent(raw)
+	if err != nil {
+		return nil, fmt.Errorf("inheritskin: %w", err)
 	}
 	if err := content.prepare(); err != nil {
 		return nil, err

@@ -80,6 +80,15 @@ func goType(value *contentmeta.Value, depth int) string {
 			return "[]any"
 		}
 		return "[]" + goType(value.Items, depth+1)
+	case "tuple":
+		if len(value.Tuple) < 2 || len(value.Tuple) > 6 {
+			return "any"
+		}
+		args := make([]string, 0, len(value.Tuple))
+		for _, item := range value.Tuple {
+			args = append(args, goType(item, depth+1))
+		}
+		return fmt.Sprintf("Tuple%d[%s]", len(value.Tuple), strings.Join(args, ", "))
 	case "object":
 		if value.Values != nil {
 			return "map[string]" + goType(value.Values, depth+1)

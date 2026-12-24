@@ -24,7 +24,7 @@ type TableActivityCuilian struct {
 		NeedIntegra json.Number `json:"needIntegra"`
 		NeedYuanbao json.Number `json:"needYuanbao"`
 		OriginalPrice json.Number `json:"originalPrice"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Type string `json:"type"`
 		WhetherSell json.Number `json:"whetherSell"`
 	} `json:"gifts"`
@@ -135,7 +135,7 @@ func DecodeTableActivityDailyTasks(raw []byte) (TableActivityDailyTasks, error) 
 type TableActivityDailygift []struct {
 		Id json.Number `json:"id"`
 		Needpoints json.Number `json:"needpoints"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	}
 
 func DecodeTableActivityDailygift(raw []byte) (TableActivityDailygift, error) {
@@ -280,7 +280,7 @@ type TableActivityDanqing struct {
 		Type json.Number `json:"type"`
 	} `json:"gifts"`
 		Pools []struct {
-		Gifts [][]any `json:"gifts"`
+		Gifts []Tuple2[string, json.Number] `json:"gifts"`
 		JackpotId string `json:"jackpotId"`
 		Rid json.Number `json:"rid"`
 		Weight json.Number `json:"weight"`
@@ -314,7 +314,7 @@ type TableActivityDuobao struct {
 		Level json.Number `json:"level"`
 		Num json.Number `json:"num"`
 		RewardType json.Number `json:"rewardType"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Rid json.Number `json:"rid"`
 		Text string `json:"text"`
 		Weight json.Number `json:"weight"`
@@ -350,7 +350,7 @@ type TableActivityFistshop struct {
 		Maxlimit json.Number `json:"maxlimit"`
 		Minlimit json.Number `json:"minlimit"`
 		Multiple json.Number `json:"multiple"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"cost"`
 		Days struct {
 		Field31 struct {
@@ -358,49 +358,49 @@ type TableActivityFistshop struct {
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"1"`
 		Field32 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"2"`
 		Field33 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"3"`
 		Field34 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"4"`
 		Field35 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"5"`
 		Field36 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"6"`
 		Field37 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"7"`
 	} `json:"days"`
 		Rewards struct {
@@ -623,7 +623,7 @@ type TableActivitySachet struct {
 		Id json.Number `json:"id"`
 		Level json.Number `json:"level"`
 		Price json.Number `json:"price"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Text string `json:"text"`
 	} `json:"gifts"`
 		Levels []struct {
@@ -838,29 +838,29 @@ type TableActivityTraining struct {
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
 		Gifts struct {
-		Field31303030 [][]any `json:"1000"`
-		Field31303031 [][]any `json:"1001"`
-		Field31303032 [][]any `json:"1002"`
-		Field31303033 [][]any `json:"1003"`
-		Field31303034 [][]any `json:"1004"`
-		Field31303035 [][]any `json:"1005"`
-		Field31303036 [][]any `json:"1006"`
-		Field31303037 [][]any `json:"1007"`
-		Field31303038 [][]any `json:"1008"`
-		Field31303039 [][]any `json:"1009"`
-		Field32303030 [][]any `json:"2000"`
-		Field32303031 [][]any `json:"2001"`
-		Field32303032 [][]any `json:"2002"`
-		Field32303033 [][]any `json:"2003"`
-		Field32303034 [][]any `json:"2004"`
-		Field32303035 [][]any `json:"2005"`
-		Field32303036 [][]any `json:"2006"`
-		Field32303037 [][]any `json:"2007"`
-		Field32303038 [][]any `json:"2008"`
-		Field32303039 [][]any `json:"2009"`
-		Field32303130 [][]any `json:"2010"`
-		Field32303131 [][]any `json:"2011"`
-		Field32303132 [][]any `json:"2012"`
+		Field31303030 []Tuple2[string, json.Number] `json:"1000"`
+		Field31303031 []Tuple2[string, json.Number] `json:"1001"`
+		Field31303032 []Tuple2[string, json.Number] `json:"1002"`
+		Field31303033 []Tuple2[string, json.Number] `json:"1003"`
+		Field31303034 []Tuple2[string, json.Number] `json:"1004"`
+		Field31303035 []Tuple2[string, json.Number] `json:"1005"`
+		Field31303036 []Tuple2[string, json.Number] `json:"1006"`
+		Field31303037 []Tuple2[string, json.Number] `json:"1007"`
+		Field31303038 []Tuple2[string, json.Number] `json:"1008"`
+		Field31303039 []Tuple2[string, json.Number] `json:"1009"`
+		Field32303030 []Tuple2[string, json.Number] `json:"2000"`
+		Field32303031 []Tuple2[string, json.Number] `json:"2001"`
+		Field32303032 []Tuple2[string, json.Number] `json:"2002"`
+		Field32303033 []Tuple2[string, json.Number] `json:"2003"`
+		Field32303034 []Tuple2[string, json.Number] `json:"2004"`
+		Field32303035 []Tuple2[string, json.Number] `json:"2005"`
+		Field32303036 []Tuple2[string, json.Number] `json:"2006"`
+		Field32303037 []Tuple2[string, json.Number] `json:"2007"`
+		Field32303038 []Tuple2[string, json.Number] `json:"2008"`
+		Field32303039 []Tuple2[string, json.Number] `json:"2009"`
+		Field32303130 []Tuple2[string, json.Number] `json:"2010"`
+		Field32303131 []Tuple2[string, json.Number] `json:"2011"`
+		Field32303132 []Tuple2[string, json.Number] `json:"2012"`
 	} `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`
@@ -897,12 +897,12 @@ func DecodeTableActivityTraining(raw []byte) (TableActivityTraining, error) {
 type TableActivityTreasury struct {
 		Progress []struct {
 		Condition json.Number `json:"condition"`
-		Gift []any `json:"gift"`
+		Gift Tuple2[string, json.Number] `json:"gift"`
 		Id json.Number `json:"id"`
 	} `json:"progress"`
 		Random []struct {
 		Comment string `json:"comment"`
-		Gift []any `json:"gift"`
+		Gift any `json:"gift"`
 		Gifttype json.Number `json:"gifttype"`
 		Id json.Number `json:"id"`
 		Jackpottype json.Number `json:"jackpottype"`
@@ -989,7 +989,7 @@ type TableChallengemapMaps map[string]struct {
 		Level json.Number `json:"level"`
 		Name string `json:"name"`
 		Notcleaningtime any `json:"notcleaningtime"`
-		Rsesources [][]any `json:"rsesources"`
+		Rsesources []Tuple2[string, json.Number] `json:"rsesources"`
 		Section []json.Number `json:"section"`
 		Sign any `json:"sign"`
 		StartTime string `json:"startTime"`
@@ -1251,7 +1251,7 @@ type TableContentfillFeats struct {
 		Number json.Number `json:"number"`
 	} `json:"awards"`
 		Camp json.Number `json:"camp"`
-		Completion []any `json:"completion"`
+		Completion Tuple2[string, json.Number] `json:"completion"`
 		Id string `json:"id"`
 		Label json.Number `json:"label"`
 		Text string `json:"text"`
@@ -1563,12 +1563,12 @@ func DecodeTableContentfillFestivalProducts(raw []byte) (TableContentfillFestiva
 type TableContentfillPursue struct {
 		Effects struct {
 		Field32333030 struct {
-		BuildCondition [][]any `json:"buildCondition"`
+		BuildCondition []Tuple2[string, json.Number] `json:"buildCondition"`
 		BuildGetRewardNum json.Number `json:"buildGetRewardNum"`
-		BuildReward [][]any `json:"buildReward"`
+		BuildReward []Tuple2[string, json.Number] `json:"buildReward"`
 		Buildtext string `json:"buildtext"`
 		CondilevelCondition []any `json:"condilevelCondition"`
-		Eligibility [][]any `json:"eligibility"`
+		Eligibility []Tuple2[string, json.Number] `json:"eligibility"`
 		FunctionId json.Number `json:"functionId"`
 	} `json:"2300"`
 	} `json:"effects"`
@@ -2366,7 +2366,7 @@ type TableFestivalConfig struct {
 		PayType json.Number `json:"payType"`
 		Price string `json:"price"`
 		ProductKey string `json:"productKey"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Rid json.Number `json:"rid"`
 	} `json:"gifts"`
 		Windows []struct {
@@ -2378,12 +2378,12 @@ type TableFestivalConfig struct {
 	} `json:"windows"`
 	} `json:"mibao"`
 		Mingshi struct {
-		Gifts map[string][][]any `json:"gifts"`
+		Gifts map[string][]Tuple2[string, json.Number] `json:"gifts"`
 		Pools []struct {
 		Dailyreward [][]json.Number `json:"dailyreward"`
 		Lockdesc string `json:"lockdesc"`
 		Poolid json.Number `json:"poolid"`
-		Poollock []any `json:"poollock"`
+		Poollock any `json:"poollock"`
 		Poolname string `json:"poolname"`
 	} `json:"pools"`
 		Windows []struct {
@@ -2513,13 +2513,13 @@ type TableFestivalConfig struct {
 		Type json.Number `json:"type"`
 	} `json:"fields"`
 		Gifts []struct {
-		ConditionNumber []any `json:"conditionNumber"`
+		ConditionNumber Tuple2[string, json.Number] `json:"conditionNumber"`
 		ConditionType json.Number `json:"conditionType"`
 		GiftText string `json:"giftText"`
 		Id json.Number `json:"id"`
 		JackpotId string `json:"jackpotId"`
 		JackpotName string `json:"jackpotName"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		SkillId string `json:"skillId"`
 		Text string `json:"text"`
 	} `json:"gifts"`
@@ -2560,7 +2560,7 @@ type TableFestivalConfig struct {
 	} `json:"pools"`
 	} `json:"waking"`
 		Wumen []struct {
-		Conditions [][]any `json:"conditions"`
+		Conditions []Tuple3[json.Number, string, json.Number] `json:"conditions"`
 		Gift []struct {
 		Id string `json:"id"`
 		Name string `json:"name"`
@@ -2577,7 +2577,7 @@ type TableFestivalConfig struct {
 		Ybconsume []struct {
 		Consume json.Number `json:"consume"`
 		Id json.Number `json:"id"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 	} `json:"ybconsume"`
 	}
 
@@ -3359,7 +3359,7 @@ type TableMeridianInsight struct {
 		Levels []struct {
 		CanyePower json.Number `json:"canyePower"`
 		CanyeProf json.Number `json:"canyeProf"`
-		Cost [][]any `json:"cost"`
+		Cost []Tuple2[string, json.Number] `json:"cost"`
 		Level json.Number `json:"level"`
 		NeedSkills [][]json.Number `json:"needSkills"`
 		NeedTotal json.Number `json:"needTotal"`
@@ -3402,14 +3402,14 @@ type TableMeridianMeridian struct {
 	} `json:"grooves"`
 		Id string `json:"id"`
 		Name string `json:"name"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 		Time json.Number `json:"time"`
 	} `json:"charts"`
 		Links []struct {
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Name string `json:"name"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 		Type json.Number `json:"type"`
 	} `json:"links"`
 	}
@@ -3431,11 +3431,11 @@ func DecodeTableMeridianMeridian(raw []byte) (TableMeridianMeridian, error) {
 type TableMiscextraBarter struct {
 		Commodities []struct {
 		Commodity json.Number `json:"commodity"`
-		ConsList [][]any `json:"consList"`
+		ConsList []Tuple2[string, json.Number] `json:"consList"`
 		ContentText string `json:"contentText"`
-		GetList [][]any `json:"getList"`
+		GetList []Tuple2[string, json.Number] `json:"getList"`
 		TitleText string `json:"titleText"`
-		UnlockCondition [][]any `json:"unlockCondition"`
+		UnlockCondition []Tuple2[string, json.Number] `json:"unlockCondition"`
 		UnlockText string `json:"unlockText"`
 	} `json:"commodities"`
 		Shelves []struct {
@@ -3503,10 +3503,10 @@ type TableMiscextraChallengeTasks struct {
 		Times json.Number `json:"times"`
 	} `json:"conditions"`
 		Tasks []struct {
-		Condition []any `json:"condition"`
+		Condition any `json:"condition"`
 		Desc string `json:"desc"`
 		Id json.Number `json:"id"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Title string `json:"title"`
 	} `json:"tasks"`
 	}
@@ -3957,7 +3957,7 @@ type TableMiscsystemsMiscsystems struct {
 		GoodsId string `json:"goodsId"`
 		Id json.Number `json:"id"`
 		Limit json.Number `json:"limit"`
-		Rewards [][]any `json:"rewards"`
+		Rewards []Tuple2[string, json.Number] `json:"rewards"`
 		Rewardsdays json.Number `json:"rewardsdays"`
 	} `json:"maskGifts"`
 		MaskRandomGroups []struct {
@@ -4009,7 +4009,7 @@ type TableMiscsystemsMiscsystems struct {
 		Count json.Number `json:"count"`
 		Id json.Number `json:"id"`
 		Mcmrestrict json.Number `json:"mcmrestrict"`
-		Unlockcondition [][]any `json:"unlockcondition"`
+		Unlockcondition []Tuple2[string, json.Number] `json:"unlockcondition"`
 	} `json:"youxiaLevels"`
 	}
 
@@ -4277,70 +4277,70 @@ type TableShenbingSkillBreak struct {
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100002"`
 		Field313030303033 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100003"`
 		Field313030303034 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100004"`
 		Field313030303035 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100005"`
 		Field313030303036 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100006"`
 		Field313030303037 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100007"`
 		Field313030303038 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100008"`
 		Field313030303039 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100009"`
 		Field313030303130 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100010"`
 		Field313030303131 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
-		Resource [][]any `json:"resource"`
+		Resource []Tuple2[string, json.Number] `json:"resource"`
 	} `json:"100011"`
 	}
 
@@ -4536,7 +4536,7 @@ type TableShenbingZhaoBreak map[string]struct {
 		ActiveSkillType json.Number `json:"activeSkillType"`
 		Blevel json.Number `json:"blevel"`
 		Id string `json:"id"`
-		Reitem [][]any `json:"reitem"`
+		Reitem []Tuple2[string, json.Number] `json:"reitem"`
 		Skill json.Number `json:"skill"`
 	}
 
@@ -4915,33 +4915,33 @@ type TableShopMeritStore struct {
 		Quantity json.Number `json:"quantity"`
 		Shelf string `json:"shelf"`
 		Stock json.Number `json:"stock"`
-		Threshold [][]any `json:"threshold"`
+		Threshold []Tuple2[string, json.Number] `json:"threshold"`
 		ThresholdText string `json:"thresholdText"`
 	} `json:"goods"`
 		Tiers struct {
 		Field313030 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
-		Quantity [][]any `json:"quantity"`
+		Quantity []Tuple2[string, json.Number] `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
 	} `json:"100"`
 		Field313031 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
-		Quantity [][]any `json:"quantity"`
+		Quantity []Tuple2[string, json.Number] `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
 	} `json:"101"`
 		Field313032 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
-		Quantity [][]any `json:"quantity"`
+		Quantity []Tuple2[string, json.Number] `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
 	} `json:"102"`
 		Field313033 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
-		Quantity [][]any `json:"quantity"`
+		Quantity []Tuple2[string, json.Number] `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
 	} `json:"103"`
 		Field313034 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
-		Quantity [][]any `json:"quantity"`
+		Quantity []Tuple2[string, json.Number] `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
 	} `json:"104"`
 	} `json:"tiers"`
@@ -5054,11 +5054,11 @@ func DecodeTableShopPrivilege(raw []byte) (TableShopPrivilege, error) {
 // TableShopSectExchange is the typed row shape for shop/assets/sect_exchange.json.
 type TableShopSectExchange struct {
 		Entries []struct {
-		Cost []any `json:"cost"`
-		Goods []any `json:"goods"`
+		Cost Tuple2[string, json.Number] `json:"cost"`
+		Goods Tuple2[string, json.Number] `json:"goods"`
 		Id string `json:"id"`
 		Stock json.Number `json:"stock"`
-		Unlock [][]any `json:"unlock"`
+		Unlock []Tuple2[string, json.Number] `json:"unlock"`
 		UnlockText string `json:"unlockText"`
 	} `json:"entries"`
 	}
@@ -5322,7 +5322,7 @@ func DecodeTableSocialSectBuildings(raw []byte) (TableSocialSectBuildings, error
 // TableSocialSectDonations is the typed row shape for social/assets/sect_donations.json.
 type TableSocialSectDonations struct {
 		Donations []struct {
-		Conditions [][]any `json:"conditions"`
+		Conditions []Tuple2[string, json.Number] `json:"conditions"`
 		Donate json.Number `json:"donate"`
 		DonateText string `json:"donateText"`
 		Id string `json:"id"`
@@ -5390,13 +5390,13 @@ func DecodeTableSocialSectLevels(raw []byte) (TableSocialSectLevels, error) {
 // TableSocialSectTasks is the typed row shape for social/assets/sect_tasks.json.
 type TableSocialSectTasks struct {
 		Tasks []struct {
-		Awards [][]any `json:"awards"`
+		Awards []Tuple2[string, json.Number] `json:"awards"`
 		Hours json.Number `json:"hours"`
 		Id string `json:"id"`
 		Name string `json:"name"`
 		Sign []string `json:"sign"`
 		Type json.Number `json:"type"`
-		Unlock [][]any `json:"unlock"`
+		Unlock []Tuple2[string, json.Number] `json:"unlock"`
 	} `json:"tasks"`
 	}
 
@@ -5450,29 +5450,29 @@ type TableTasksystemConfig struct {
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
 		Gifts struct {
-		Field31303030 [][]any `json:"1000"`
-		Field31303031 [][]any `json:"1001"`
-		Field31303032 [][]any `json:"1002"`
-		Field31303033 [][]any `json:"1003"`
-		Field31303034 [][]any `json:"1004"`
-		Field31303035 [][]any `json:"1005"`
-		Field31303036 [][]any `json:"1006"`
-		Field31303037 [][]any `json:"1007"`
-		Field31303038 [][]any `json:"1008"`
-		Field31303039 [][]any `json:"1009"`
-		Field32303030 [][]any `json:"2000"`
-		Field32303031 [][]any `json:"2001"`
-		Field32303032 [][]any `json:"2002"`
-		Field32303033 [][]any `json:"2003"`
-		Field32303034 [][]any `json:"2004"`
-		Field32303035 [][]any `json:"2005"`
-		Field32303036 [][]any `json:"2006"`
-		Field32303037 [][]any `json:"2007"`
-		Field32303038 [][]any `json:"2008"`
-		Field32303039 [][]any `json:"2009"`
-		Field32303130 [][]any `json:"2010"`
-		Field32303131 [][]any `json:"2011"`
-		Field32303132 [][]any `json:"2012"`
+		Field31303030 []Tuple2[string, json.Number] `json:"1000"`
+		Field31303031 []Tuple2[string, json.Number] `json:"1001"`
+		Field31303032 []Tuple2[string, json.Number] `json:"1002"`
+		Field31303033 []Tuple2[string, json.Number] `json:"1003"`
+		Field31303034 []Tuple2[string, json.Number] `json:"1004"`
+		Field31303035 []Tuple2[string, json.Number] `json:"1005"`
+		Field31303036 []Tuple2[string, json.Number] `json:"1006"`
+		Field31303037 []Tuple2[string, json.Number] `json:"1007"`
+		Field31303038 []Tuple2[string, json.Number] `json:"1008"`
+		Field31303039 []Tuple2[string, json.Number] `json:"1009"`
+		Field32303030 []Tuple2[string, json.Number] `json:"2000"`
+		Field32303031 []Tuple2[string, json.Number] `json:"2001"`
+		Field32303032 []Tuple2[string, json.Number] `json:"2002"`
+		Field32303033 []Tuple2[string, json.Number] `json:"2003"`
+		Field32303034 []Tuple2[string, json.Number] `json:"2004"`
+		Field32303035 []Tuple2[string, json.Number] `json:"2005"`
+		Field32303036 []Tuple2[string, json.Number] `json:"2006"`
+		Field32303037 []Tuple2[string, json.Number] `json:"2007"`
+		Field32303038 []Tuple2[string, json.Number] `json:"2008"`
+		Field32303039 []Tuple2[string, json.Number] `json:"2009"`
+		Field32303130 []Tuple2[string, json.Number] `json:"2010"`
+		Field32303131 []Tuple2[string, json.Number] `json:"2011"`
+		Field32303132 []Tuple2[string, json.Number] `json:"2012"`
 	} `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`

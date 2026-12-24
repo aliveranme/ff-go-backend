@@ -1,7 +1,6 @@
 package contentfill
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -156,51 +155,71 @@ type activityEntry struct {
 	Name       string `json:"name"`
 }
 
-// loadContent 解析内嵌资产; 失败是构建缺陷。
+// loadContent 解析内嵌资产; 失败是构建缺陷。所有快照都先经过生成的
+// contentmeta 强类型解码器 (拒绝未知字段与结构漂移) 再转换为领域结构。
 func loadContent() (*Content, error) {
 	c := &Content{}
-	read := func(name string, dst any) error {
+	read := func(name string) ([]byte, error) {
 		raw, err := assetsFS.ReadFile("assets/" + name)
 		if err != nil {
-			return fmt.Errorf("contentfill: reading %s: %w", name, err)
+			return nil, fmt.Errorf("contentfill: reading %s: %w", name, err)
 		}
-		if err := json.Unmarshal(raw, dst); err != nil {
-			return fmt.Errorf("contentfill: parsing %s: %w", name, err)
-		}
-		return nil
+		return raw, nil
 	}
-	if err := read("teacher_goods.json", &c.teacher); err != nil {
+	raw, err := read("teacher_goods.json")
+	if err != nil {
 		return nil, err
 	}
-	if err := read("festival_gifts.json", &c.gifts); err != nil {
+	if c.teacher, err = decodeTeacherGoods(raw); err != nil {
 		return nil, err
 	}
-	if err := read("festival_maps.json", &c.maps); err != nil {
+	raw, err = read("festival_gifts.json")
+	if err != nil {
 		return nil, err
 	}
-	if err := read("sect_buildings.json", &c.buildings); err != nil {
+	if c.gifts, err = decodeFestivalGifts(raw); err != nil {
 		return nil, err
 	}
-	var feats struct {
-		Feats      []featEntry       `json:"feats"`
-		ClassLevel []classLevelEntry `json:"classLevels"`
-	}
-	if err := read("feats.json", &feats); err != nil {
+	raw, err = read("festival_maps.json")
+	if err != nil {
 		return nil, err
 	}
-	c.feats, c.classLevel = feats.Feats, feats.ClassLevel
-	var pursue struct {
-		Effects map[string]pursueEffect      `json:"effects"`
-		States  map[string]familyStateConfig `json:"states"`
-	}
-	if err := read("pursue.json", &pursue); err != nil {
+	if c.maps, err = decodeFestivalMaps(raw); err != nil {
 		return nil, err
 	}
-	c.effects, c.states = pursue.Effects, pursue.States
-	if err := read("activities.json", &c.activities); err != nil {
+	raw, err = read("sect_buildings.json")
+	if err != nil {
 		return nil, err
 	}
-	if err := read("festival_products.json", &c.products); err != nil {
+	if c.buildings, err = decodeSectBuildings(raw); err != nil {
+		return nil, err
+	}
+	raw, err = read("feats.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.feats, c.classLevel, err = decodeFeats(raw); err != nil {
+		return nil, err
+	}
+	raw, err = read("pursue.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.effects, c.states, err = decodePursue(raw); err != nil {
+		return nil, err
+	}
+	raw, err = read("activities.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.activities, err = decodeActivities(raw); err != nil {
+		return nil, err
+	}
+	raw, err = read("festival_products.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.products, err = decodeFestivalProducts(raw); err != nil {
 		return nil, err
 	}
 	return c, nil

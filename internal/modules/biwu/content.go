@@ -1,7 +1,6 @@
 package biwu
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -70,11 +69,9 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("biwu: reading content: %w", ErrConfig)
 	}
-	decoder := json.NewDecoder(strings.NewReader(string(raw)))
-	decoder.UseNumber()
-	var content Content
-	if err := decoder.Decode(&content); err != nil {
-		return nil, fmt.Errorf("biwu: decoding content: %w", ErrConfig)
+	content, err := decodeContent(raw)
+	if err != nil {
+		return nil, fmt.Errorf("biwu: decoding content: %v: %w", err, ErrConfig)
 	}
 	if err := content.validate(); err != nil {
 		return nil, err

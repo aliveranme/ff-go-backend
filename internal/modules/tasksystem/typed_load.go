@@ -138,21 +138,37 @@ func giftsFromTyped(value any) (map[string][][2]json.RawMessage, error) {
 		if key == "" || key == "-" {
 			continue
 		}
-		rows := rv.Field(i).Interface().([][]any)
-		converted := make([][2]json.RawMessage, 0, len(rows))
-		for _, row := range rows {
-			if len(row) < 2 {
-				return nil, fmt.Errorf("gift %s row needs two elements: %v", key, row)
-			}
-			var pair [2]json.RawMessage
-			for index := 0; index < 2; index++ {
-				raw, err := json.Marshal(row[index])
+		converted := make([][2]json.RawMessage, 0)
+		switch rows := rv.Field(i).Interface().(type) {
+		case []contentmeta.Tuple2[string, json.Number]:
+			for _, row := range rows {
+				first, err := json.Marshal(row.First)
 				if err != nil {
 					return nil, fmt.Errorf("gift %s pair: %w", key, err)
 				}
-				pair[index] = raw
+				second, err := json.Marshal(row.Second)
+				if err != nil {
+					return nil, fmt.Errorf("gift %s pair: %w", key, err)
+				}
+				converted = append(converted, [2]json.RawMessage{first, second})
 			}
-			converted = append(converted, pair)
+		case [][]any:
+			for _, row := range rows {
+				if len(row) < 2 {
+					return nil, fmt.Errorf("gift %s row needs two elements: %v", key, row)
+				}
+				var pair [2]json.RawMessage
+				for index := 0; index < 2; index++ {
+					raw, err := json.Marshal(row[index])
+					if err != nil {
+						return nil, fmt.Errorf("gift %s pair: %w", key, err)
+					}
+					pair[index] = raw
+				}
+				converted = append(converted, pair)
+			}
+		default:
+			return nil, fmt.Errorf("gift %s has unsupported generated type %T", key, rows)
 		}
 		out[key] = converted
 	}
