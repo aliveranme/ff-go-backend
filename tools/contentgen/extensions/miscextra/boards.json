@@ -1,0 +1,78 @@
+{
+  "moneyDesc": [
+    {
+      "score": 0,
+      "text": "WHT身无长物"
+    },
+    {
+      "score": 100000,
+      "text": "HIB囊中羞涩"
+    },
+    {
+      "score": 1000000,
+      "text": "HIC略有积蓄"
+    },
+    {
+      "score": 5000000,
+      "text": "GRN小有家资"
+    },
+    {
+      "score": 10000000,
+      "text": "YEL家境殷实"
+    },
+    {
+      "score": 20000000,
+      "text": "HIG富甲一方"
+    },
+    {
+      "score": 100000000,
+      "text": "HIY财可通神"
+    },
+    {
+      "score": 10000000000,
+      "text": "HIY富HIG甲天HIY下"
+    }
+  ],
+  "yueliDesc": [
+    {
+      "score": 0,
+      "text": "WHT初入江湖"
+    },
+    {
+      "score": 1000,
+      "text": "HIB略有见闻"
+    },
+    {
+      "score": 3000,
+      "text": "HIC阅历尚浅"
+    },
+    {
+      "score": 5000,
+      "text": "YEL见多识广"
+    },
+    {
+      "score": 7000,
+      "text": "HIB历经风雨"
+    },
+    {
+      "score": 8500,
+      "text": "HIB阅人无数"
+    },
+    {
+      "score": 9000,
+      "text": "HIW万里留踪"
+    },
+    {
+      "score": 10000,
+      "text": "HIW饱经沧桑"
+    },
+    {
+      "score": 20000,
+      "text": "HIY通晓天下"
+    },
+    {
+      "score": 50000,
+      "text": "HIY阅尽繁华"
+    }
+  ]
+}

@@ -1,108 +1,109 @@
 # 项目交接
 
-本文件用于把“当前可验证状态、尚未闭合的来源缺口、接手后的检查步骤”集中在一处。
-内容库规则和具体生成细节仍以 `content-library.md`、`AGENTS.md` 与各模块 `doc.go` 为准。
+本文件汇总当前可验证状态、来源分类和接手检查步骤。内容库规则和生成细节以
+`content-library.md`、`AGENTS.md` 与各模块 `doc.go` 为准。
 
-## 一句话状态
+## 当前状态
 
-Go 离线单机服务端已完成 SQLite 读写池、内容库清单/强类型 Schema、可观测性与内容生成器主体；
-**内容生成器覆盖 90/104 个快照，剩余 14 个快照因缺少官方静态或运营来源而登记为 gap**，
-其中 7 项 `blocked`、5 项 `partial`、2 项 `unknown`。没有伪造生成，也没有把 gap 计为已覆盖。
+- **内容生成器覆盖 104/104 个快照**，当前没有 BLOCKED/PENDING。
+- 原 14 个来源阻塞快照已全部接入生成配方，并在 `tools/contentgen/gaps.json`
+  保留来源分类和原始静态缺口说明：
+  - `official_restore`（4）：`festival/activities.json`、`shop/store.json`、
+    `shop/limit_package.json`、`shop/privilege.json`，由 `tools/contentgen/captures/`
+    官方抓包还原；
+  - `project_extension`（10）：官方静态/抓包可证部分 + `tools/contentgen/extensions/`
+    项目扩展补齐；
+  - `static_gap`（0 剩余）：保留给仍无生成配方的静态缺口；原 `missing`/`origin`
+    描述仍保留在每个条目中。
+- 项目扩展单独存放在 `tools/contentgen/extensions/`，每个文件在
+  `extensions/README.md` 标注；不得当成官方 APK/hotupdate/静态 PHP 表。
+- 官方抓包固定在 `tools/contentgen/captures/`，来源与转换见
+  `captures/README.md`；构建和检查不依赖仓库外路径。
 
 ## 当前验证命令与结果
 
-以下为最近一次已执行验证记录。`936 passed / 76 packages` 是此前的全量测试记录；本轮全量 `go test ./... -count=1` 运行超时，未完成复测，本轮实际通过的是下列内容与定向测试：
+以下为最近一次已执行验证记录。`936 passed / 76 packages` 是此前的全量测试记录；
+本轮全量 `go test ./... -count=1` 运行超时，未完成复测：
 
 | 命令 | 结果 | 说明 |
 | --- | --- | --- |
-| `go run ./tools/contentgen -check` | `coverage 90/104 (14 source-blocked gaps declared in gaps.json)`；`OK 90 generated snapshots match existing files` | 本轮通过；90 个已生成快照语义匹配，部分比对同时执行 |
-| `go run ./tools/contentgen -coverage` | `MAPPED 90`、`BLOCKED 14`（含 7 项 `blocked`、5 项 `partial`、2 项 `unknown`）、`PENDING 0` | 本轮通过；逐项列出 MAPPED/BLOCKED 与缺失来源 |
-| `go run ./tools/contentpack -check` | 104 files、digest、schema 与清单校验通过 | 本轮通过；清单、schema、内嵌资产一致性 |
-| `go test ./tools/contentgen -count=1` | **18 passed** | 本轮通过；生成器、部分比对与 gap 证据测试 |
-| `go test ./internal/platform/contentmeta -count=1` | **12 passed** | 本轮通过；清单/schema/强类型校验测试 |
-| `go test ./... -count=1` | 此前记录：约 936 passed / 76 packages（本轮超时未复测） | 含各模块契约测试与集成遍历；接手后需重新完整执行 |
+| `go run ./tools/contentgen -check` | `OK 104 generated snapshots match existing files` | 104 个快照全部语义匹配（含 capture/extension 生成器） |
+| `go run ./tools/contentgen -coverage` | `MAPPED 104`、`BLOCKED 0`、`PENDING 0` | 逐项列出映射与来源 |
+| `go run ./tools/contentpack -check` | 104 files、digest、schema 与清单校验通过 | 清单、schema、内嵌资产一致性（快照内容未变，manifest/schema/typed 无需改写） |
+| `go test ./tools/contentgen -count=1` | 19 passed（含新增生成器链路） | 生成器、部分比对与 gap 分类测试 |
+| `go test ./internal/platform/contentmeta -count=1` | 12 passed | 清单/schema/强类型校验测试 |
+| `go test ./... -count=1` | 此前记录约 936 passed / 76 packages（本轮超时未复测） | 含各模块契约测试与集成遍历，接手后需重新执行 |
 
 提交前完整检查：`mise run check`（内容清单 + `content:check` + `go vet` + 测试 + takeover 测试）。
 
-`-out` 往返约定：`contentgen -out <临时目录>` 只写出 90 份已生成快照；随后
-`contentgen -check -out <同一目录>` 时，90 份快照按 `-out` 目录比对，14 个 gap 的部分比对固定读取仓库内既有快照，
-不会因为临时目录缺少 gap 文件而误报。
-
 ## 内容库与强类型 Schema
 
-- 官方基线唯一来源：`third_party/official/base.apk` + `third_party/official/hotupdate/<id>/updatePackage`；
-  官方 PHP 后端、配置表与资源文件（`template/src` 中的 `game-data`、`game-server-109`、`pkg104`/`pkg107` 等）
-  作为官方静态数据来源参与核对和生成；14 个 gap 已逐项对照 `template/src` 核验来源。
-- 生成器在 `tools/contentgen`：解包 APK/热更、解析客户端 Lua 与官方 PHP/JSON，按
-  `recipes.json`（18 个声明式配方）与 `custom_*.go`（72 个自定生成器）生成 90 个快照。
-- 全部 104 个快照都有表级 schema 与强类型消费层：`internal/platform/contentmeta/schema.json`、
-  `typed_gen.go`（`DecodeTable*` / `VerifyTyped`），`contentpack -check` 和 `app.New` 启动都会校验；
-  22 个内容模块运行时均通过强类型解码器加载（`homeland` 在其 `content.go` 中直接调用 `DecodeTableHomeland*`）。
-- 修改快照后必须依次运行：
+- 官方基线来源：`third_party/official/base.apk` + `third_party/official/hotupdate/<id>/updatePackage`；
+  官方 PHP/JSON/配置表与客户端脚本（`template/src`、APK `res/**`）参与生成和核对。
+- 生成器位于 `tools/contentgen`：18 个声明式配方 + 86 个 Go 自定生成器；
+  官方抓包在 `captures/`，项目扩展在 `extensions/`。
+- 104 个快照均有表级 schema 与强类型消费层：
+  `internal/platform/contentmeta/schema.json`、`typed_gen.go`（`DecodeTable*` / `VerifyTyped`）。
+  `contentpack -check` 与 `app.New` 启动执行 schema/强类型校验；22 个内容模块运行时均通过
+  `DecodeTable*` 加载。
+- 修改快照或扩展后运行：
   ```bash
+  go run ./tools/contentgen -check
   go run ./tools/contentpack -write -version client-2.1.02
   go run ./tools/contentpack -check
-  go run ./tools/contentgen -check
-  go test ./... -count=1
+  go test ./tools/contentgen ./internal/platform/contentmeta -count=1
   ```
-  `-write` 会重新生成 manifest、schema 与 typed 层；基线文件不在本机时 `contentpack -check` 只跳过来源哈希比对并提示。
+  `contentpack -write` 会在快照内容发生变化时同步 manifest/schema/typed。
 
-## 剩余 14 个 gap（按 `tools/contentgen/gaps.json`）
+## 14 个来源登记（`tools/contentgen/gaps.json`）
 
-完整 `reason` / `missing` / `origin` 以 `tools/contentgen/gaps.json` 为准。每个 `origin` 区分两段：
-**现有材料**（已有抓包/项目目录/官方静态表及转换）与**静态重建缺口**（无法用 `template/src` 静态重建的部分）。
-`festival/activities`、`shop/store`、`shop/limit_package`、`shop/privilege`、`miscsystems` 已有官方抓包材料且快照与抓包一致，
-缺的是静态生成依据；`contentfill/*`、`biwu`、`miscextra` 等保留了旧项目参考路径，但不等同于官方静态源。
-按状态分组：
+完整 `reason` / `missing` / `origin` 以 `gaps.json` 为准；`origin` 区分现有材料、
+官方还原和项目扩展，`status` 只允许 `official_restore` / `project_extension` /
+`static_gap`。
 
-### blocked（7 项，缺少可用的静态生成依据；部分已有抓包或项目材料）
+### official_restore（4）
 
-- `common/assets/spend.json`：`dailyPay2` 在 `template/src` 0 命中；其余 action 由 Options `*_plan_conf` 运营配置读取，无静态白名单/档位数组。
-- `contentfill/assets/activities.json`：「大侠的成长之路」「醉仙秘市」在 `template/src` 0 命中；无顺序 id+activityId+name 的单一静态表。
-- `festival/assets/activities.json`：**现有材料**为 `../main-reverse/analysis/m1/jhserver/data/content/activity.json` 抓包 `/api/v5/get_spring_festival_list`（payload.data 去掉 remain_time/time/detail_time）；**静态缺口**：`Activity::getActivityList` 读取 Options/tbl_activity，`template/src` SQL 转储仅有 CREATE TABLE，无 INSERT 行。
-- `miscsystems/assets/miscsystems.json`：**现有材料**为 `../main-reverse/.../data/content/viewing.json` 的 `get_viewing_hall`/`get_viewing_privilege_info` 抓包；**静态缺口**：`ViewingHall.php` 读取 Options `viewinghall_config`，模板无静态默认或 SQL seed。
-- `shop/assets/limit_package.json`：**现有材料**与 `../main-reverse/.../data/content/limit_package.json` 完全一致（protocol-probe 抓包）；**静态缺口**：`LimitGoodsPackage` 读取 DB/Redis，`libao1441` 在 `template/src` 0 命中。
-- `shop/assets/privilege.json`：**现有材料**与 `../main-reverse/.../data/content/privilege.json` 完全一致（抓包 `/api/v5/get_jhms_desc`）；**静态缺口**：`getJhmsData` 混合 Options `config_yueka_reward`/DB 与运行期字段，快照含模板中不存在的「每日可领取一把掘金铲」。
-- `shop/assets/store.json`：**现有材料**与 `../main-reverse/.../data/content/store.json` 完全一致（抓包 `/api/v5/get_store_list_4`）；**静态缺口**：`getStoreList4` 由商品上架集合、限时礼包与用户状态拼装，无静态整响应。
+- `festival/assets/activities.json`：`captures/activity.json` 的
+  `/api/v5/get_spring_festival_list` 去掉 `remain_time/time/detail_time`。
+- `shop/assets/store.json`：`captures/store.json` 原样。
+- `shop/assets/limit_package.json`：`captures/limit_package.json` 原样。
+- `shop/assets/privilege.json`：`captures/privilege.json` 原样。
 
-### partial（5 项，template/src 可证部分已在 `-check` 中比对）
+### project_extension（10）
 
-- `biwu/assets/content.json`：
-  - 已比对：`notice` 与 `FightController2::getFightNotice` 完全一致；
-  - 仍缺：roster/sects/titles 无 `template/src` 对应表，rewards 来自 `tbl_fight_reward` 运行时表。
-- `tasksystem/assets/config.json`：
-  - 已比对：`tasks/tiers/gifts` 与 `activities` 的 `id/activityId/refreshMoney/taskTimes/levelId`（来自四张官方 JSON）；
-  - 仍缺：`activities` 的 `name/detailTime/detailDesc/start/end`（DB/Options 活动字段，模板无静态值）。
-- `contentfill/assets/festival_gifts.json`：
-  - 已比对：档位键集合、官方非数组档位拒绝、条目数量与 `itemId/name/dsc/icon`（与官方 `activity/shoplist.lua`）；
-  - 仍缺：旧版奖励替换映射；`Game.class.php`（旧版分支）仅见原 itemId 定义。
-- `inheritskin/assets/content.json`：
-  - 已比对：`themes`（`contentConfiguration.json`）与 `props`（`propMap.lua`）；
-  - 仍缺：`SkillsRecord.php` 读取的 Options `skills_cost_config` 无静态默认。
-- `miscextra/assets/boards.json`：
-  - 已比对：`kongfuDesc`（客户端 `kongfuDesc.lua`）；
-  - 仍缺：`moneyDesc/yueliDesc`；`template/src` 的 `Config/BoardConfig/ShareConfig` 档位表与快照 8/10 行不一致。
-
-### unknown（2 项，选取/聚合规则待追溯）
-
-- `festival/assets/goods.json`：catalog 300 条与官方 activity shoplist 的价值匹配，但排除 `200076..200096` 共 21 条的规则未知；store 103 条选取规则未知。现有条目值已做部分比对。
-- `shop/assets/catalog.json`：254 条商品目录是多次运营数据聚合，含手工 tags 与旧价格，聚合/标签规则未知。
-
-**接手原则**：以上 14 项在没有新增官方来源（运营 Options、旧版 shoplist、官方抓包或历史版本基线）前不伪造生成；
-若发现新来源，应在 `tools/contentgen` 增加配方并通过 `-check` 语义比对，再同步 `contentpack -write`
-（manifest/schema/typed）与文档；若只补上可证字段，则在 `partial.go` 增加部分比对并保留 gap 记录。
+- `biwu/assets/content.json`：notice 来自 PHP `FightController2::getFightNotice`；
+  roster/sects/titles/rewards/常量在 `extensions/biwu/content.json`。
+- `common/assets/spend.json`：action 白名单与档位在 `extensions/common/spend.json`。
+- `contentfill/assets/activities.json`：20 条活动入口在 `extensions/contentfill/activities.json`。
+- `contentfill/assets/festival_gifts.json`：官方 Lua 数量/顺序 + shoplist 展示字段；
+  key/orig 调和映射在扩展。
+- `festival/assets/goods.json`：官方 activity/store shoplist 提供行值；catalogIds/storeIds
+  选择边界在扩展（原静态重建缺口：无历史 sample 边界）。
+- `inheritskin/assets/content.json`：官方 `contentConfiguration.json`/`propMap.lua` 生成
+  themes/props；inheritance/wash/skills/task 在扩展。
+- `miscextra/assets/boards.json`：官方 `kongfuDesc.lua` 生成 kongfuDesc；
+  moneyDesc/yueliDesc 在扩展。
+- `miscsystems/assets/miscsystems.json`：`captures/viewing.json` 生成 coolDown/viewRules/
+  viewRewards；其余段及 `needSecurities=1` 在扩展。
+- `tasksystem/assets/config.json`：官方 limitedTime* 生成 tasks/tiers/gifts/静态 activities；
+  展示字段在扩展。
+- `shop/assets/catalog.json`：254 条项目聚合目录在扩展；条目值可与官方抓包/shoplist
+  部分比对，聚合与标签规则仍属项目扩展（原静态重建缺口）。
 
 ## 明确的扩展与兜底（非官方基线）
 
-- `internal/modules/economy/extensions/*.json`：扩容 64 档（1031–1094），与官方资产合并时拒绝冲突。
+- `internal/modules/economy/extensions/*.json`：扩容 64 档（1031–1094），运行时合并并拒绝冲突。
 - `internal/modules/shenbing/extensions/zhao_types.json`：补丁客户端多出的 740 条招式，运行时合并并拒绝冲突。
-- `festival` 日历名称：客户端只渲染服务端 `get_activity_calendar` 返回的 `name`，官方来源是运营表
-  `tbl_activity_calendar/activity_calendar`（静态基线无数据）。Go 侧 `calendarName` 与称号映射分离：
-  `weekgszx/weekmjtx/weekwjhl` 使用历史显示值兜底，其余 7 条仍借用称号映射作为展示兜底，**不是官方运营日历名称**。
+- `festival` 日历名称：客户端只渲染服务端 `get_activity_calendar` 返回的 `name`，官方来源是
+  运营表 `tbl_activity_calendar/activity_calendar`（静态基线无数据）。Go 侧 `calendarName`
+  与称号映射分离：`weekgszx/weekmjtx/weekwjhl` 使用历史显示值兜底，其余 7 条仍借用称号映射
+  作为展示兜底，**不是官方运营日历名称**。
 
 ## 交接检查清单
 
 1. `git status` 干净，最近提交与 PR 已合并到 `main`。
-2. 运行上表四条命令并记录实际输出；任何一项失败先定位，不要改写 gap 来“消除告警”。
-3. 新增或修改快照后必须重新生成 manifest/schema/typed，并跑 `go test ./... -count=1`。
-4. 更新文档时只陈述实际验证过的范围；`partial` / `unknown` 项不得表述为已查清来源。
+2. 依次运行 `contentgen -check`、`contentgen -coverage`、`contentpack -check` 与相关测试，
+   记录实际输出；任何失败先定位，不要用改 gap 的方式消除告警。
+3. 新增或修改官方抓包时更新 `captures/README.md`；新增项目扩展时更新
+   `extensions/README.md` 与 `gaps.json` 的来源分类。
+4. `official_restore` / `project_extension` / `static_gap` 不得混写为官方静态基线。

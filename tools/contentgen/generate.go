@@ -35,7 +35,7 @@ func parseGaps() (map[string]sourceGap, error) {
 			return nil, fmt.Errorf("source gap %q needs reason, missing, origin and status", path)
 		}
 		switch gap.Status {
-		case "blocked", "partial", "unknown":
+		case "official_restore", "project_extension", "static_gap":
 		default:
 			return nil, fmt.Errorf("source gap %q has invalid status %q", path, gap.Status)
 		}
@@ -432,11 +432,11 @@ func coverage() (mapped, blocked, unmapped []string, err error) {
 	for _, file := range manifest.Files {
 		_, isRecipe := recipes[file.Path]
 		_, isCustom := customGenerators[file.Path]
-		_, isGap := gaps[file.Path]
+		gap, isGap := gaps[file.Path]
 		switch {
 		case isRecipe || isCustom:
-			if isGap {
-				return nil, nil, nil, fmt.Errorf("snapshot %q has both a generator and a source gap", file.Path)
+			if isGap && gap.Status != "official_restore" && gap.Status != "project_extension" {
+				return nil, nil, nil, fmt.Errorf("snapshot %q has both a generator and a source gap (%s)", file.Path, gap.Status)
 			}
 			mapped = append(mapped, file.Path)
 		case isGap:

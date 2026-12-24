@@ -1,0 +1,164 @@
+{
+ "_captured_at_utc": "2026-10-20T22:53:53Z",
+ "_source": "fz_official_capture (protocol-probe)",
+ "endpoints": {
+  "/api/v5/get_viewing_hall": {
+   "captured_at_utc": "2026-10-20T22:53:53Z",
+   "host": "android.fzjh.xiaohoutiaotiao.com",
+   "method": "GET",
+   "payload": {
+    "errcode": 0,
+    "data": {
+     "guanyingquan": 0,
+     "rewards": [
+      {
+       "id": 1,
+       "awardType": 1,
+       "name": "元宝",
+       "itemId": "yuanbao",
+       "itemType": 3,
+       "number": 10,
+       "maxTimes": 5,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/SignInUI/yuanbao-5.png",
+       "getTimes": 0
+      },
+      {
+       "id": 2,
+       "awardType": 1,
+       "name": "潜能丹",
+       "itemId": "qiannengdan",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 1,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/qiannengdan.png",
+       "getTimes": 0
+      },
+      {
+       "id": 3,
+       "awardType": 1,
+       "name": "真气丹",
+       "itemId": "jingmai101",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 1,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/zhuzi.png",
+       "getTimes": 0
+      },
+      {
+       "id": 4,
+       "awardType": 1,
+       "name": "经脉丹",
+       "itemId": "jingmai103",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 1,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/zhuzi.png",
+       "getTimes": 0
+      },
+      {
+       "id": 5,
+       "awardType": 1,
+       "name": "江湖令",
+       "itemId": "yxjianghuling1",
+       "itemType": 4,
+       "number": 5,
+       "maxTimes": 1,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/lingpai2.png",
+       "getTimes": 0
+      },
+      {
+       "id": 6,
+       "awardType": 1,
+       "name": "醒身丸",
+       "itemId": "jingmai102",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 1,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/zhuzi.png",
+       "getTimes": 0
+      },
+      {
+       "id": 7,
+       "awardType": 1,
+       "name": "分身符",
+       "itemId": "fenshenfu",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 5,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/fenshenfu.png",
+       "getTimes": 0
+      },
+      {
+       "id": 8,
+       "awardType": 1,
+       "name": "遁地符",
+       "itemId": "dundifu",
+       "itemType": 1,
+       "number": 1,
+       "maxTimes": 5,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/dundifu.png",
+       "getTimes": 0
+      },
+      {
+       "id": 9,
+       "awardType": 1,
+       "name": "碎银",
+       "itemId": "money",
+       "itemType": 2,
+       "number": 100,
+       "maxTimes": 80,
+       "startTime": "",
+       "endTime": "",
+       "icon": "Image/UI/StoreUI/xiangzi.png",
+       "getTimes": 0
+      }
+     ],
+     "lastViewTime": 0,
+     "coolDown": 60,
+     "isReachLimit": false,
+     "ruleDesc": [
+      "1.点击任意道具观看广告即可获得该道具奖励，每种道具有每日观看上限次数，达到上限次数无法继续观看。",
+      "2.每日0点刷新每种道具的每日观看上限次数。拥有观影堂特权时，同时刷新每日跳过广告直接领取奖励次数，未使用的次数将不保留。",
+      "3.申请一次观影堂特权可持续14天。可叠加购买，最大可显示时间为730天，超过730天时仅显示730天，当天数低于730天时便恢复。",
+      "4.特权时间到期后，未使用的跳过次数将清空。请玩家注意特权到期时间。",
+      "5.观影堂特权的每日跳过广告直接领取奖励次数可跳过广告冷却时间，使用后可以直接获得奖励，但广告冷却时间重置。",
+      "6.使用观影券可跳过一次广告直接领取奖励。",
+      "7.双存档互不影响。",
+      "8.传承保留活动进度，保留获取的奖励和元宝，保留观影券，保留观影堂特权剩余天数。",
+      "9.重置保留活动进度，不保留获取的奖励，不保留观影券，保留获取的元宝，保留观影堂特权剩余天数。"
+     ],
+     "isPromotionActive": 0,
+     "privilege_expired_time": 0,
+     "privilege_remaining_watches": 0
+    },
+    "rand_t": 1792536839.6181
+   }
+  },
+  "/api/v5/get_viewing_privilege_info": {
+   "captured_at_utc": "2026-10-20T22:53:53Z",
+   "host": "android.fzjh.xiaohoutiaotiao.com",
+   "method": "GET",
+   "payload": {
+    "errcode": 1,
+    "errmsg": "活动未开始或已结束",
+    "rand_t": 1792536840.0818
+   }
+  }
+ }
+}
