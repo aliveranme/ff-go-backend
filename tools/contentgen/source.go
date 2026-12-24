@@ -61,6 +61,9 @@ func collectOfficialSources(baseAPK, hotupdatePackage string, keys protocolKeys)
 	if err := collectBackendRes(files); err != nil {
 		return nil, err
 	}
+	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/sql/tbl_fuben_data.sql"); err == nil {
+		files["sql/tbl_fuben_data.sql"] = raw
+	}
 	for name, raw := range files {
 		plain, err := decryptIfNeeded(raw, keys)
 		if err != nil {

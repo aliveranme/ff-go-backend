@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -187,8 +189,130 @@ func genHomelandHouses(files map[string][]byte, loader *luaLoader) (any, error) 
 	return out, nil
 }
 
+var fubenInsertPattern = regexp.MustCompile("(?s)INSERT INTO `tbl_fuben`\\s*\\(([^)]*)\\)\\s*VALUES\\s*\\(")
+
+// genWorldFuben extracts the fbId column from every tbl_fuben INSERT seed row.
+func genWorldFuben(files map[string][]byte, _ *luaLoader) (any, error) {
+	raw, ok := files["sql/tbl_fuben_data.sql"]
+	if !ok {
+		return nil, fmt.Errorf("missing SQL seed sql/tbl_fuben_data.sql")
+	}
+	sqlText := string(raw)
+	seen := map[string]struct{}{}
+	for _, match := range fubenInsertPattern.FindAllStringSubmatchIndex(sqlText, -1) {
+		columns := splitSQLLabels(sqlText[match[2]:match[3]])
+		index := -1
+		for i, column := range columns {
+			if column == "fbId" {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return nil, fmt.Errorf("tbl_fuben INSERT without fbId column")
+		}
+		fields, err := parseSQLTuple(sqlText, match[1])
+		if err != nil {
+			return nil, err
+		}
+		if index >= len(fields) {
+			return nil, fmt.Errorf("tbl_fuben row has %d fields, want fbId index %d", len(fields), index)
+		}
+		fbID := unquoteSQL(fields[index])
+		if fbID == "" {
+			return nil, fmt.Errorf("tbl_fuben row has empty fbId")
+		}
+		seen[fbID] = struct{}{}
+	}
+	if len(seen) == 0 {
+		return nil, fmt.Errorf("no tbl_fuben rows found")
+	}
+	ids := make([]string, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]any, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func splitSQLLabels(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, strings.Trim(strings.TrimSpace(part), "`"))
+	}
+	return out
+}
+
+func parseSQLTuple(sqlText string, start int) ([]string, error) {
+	fields := make([]string, 0)
+	var current strings.Builder
+	inQuote := false
+	depth := 0
+	for i := start; i < len(sqlText); i++ {
+		ch := sqlText[i]
+		if inQuote {
+			if ch == '\\' && i+1 < len(sqlText) {
+				current.WriteByte(ch)
+				i++
+				current.WriteByte(sqlText[i])
+				continue
+			}
+			if ch == '\'' {
+				if i+1 < len(sqlText) && sqlText[i+1] == '\'' {
+					current.WriteString("''")
+					i++
+					continue
+				}
+				inQuote = false
+				continue
+			}
+			current.WriteByte(ch)
+			continue
+		}
+		switch ch {
+		case '\'':
+			inQuote = true
+		case '(':
+			depth++
+			current.WriteByte(ch)
+		case ')':
+			if depth == 0 {
+				fields = append(fields, strings.TrimSpace(current.String()))
+				return fields, nil
+			}
+			depth--
+			current.WriteByte(ch)
+		case ',':
+			if depth == 0 {
+				fields = append(fields, strings.TrimSpace(current.String()))
+				current.Reset()
+				continue
+			}
+			current.WriteByte(ch)
+		default:
+			current.WriteByte(ch)
+		}
+	}
+	return nil, fmt.Errorf("unterminated SQL tuple")
+}
+
+func unquoteSQL(raw string) string {
+	value := strings.TrimSpace(raw)
+	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
+		value = value[1 : len(value)-1]
+		value = strings.ReplaceAll(value, "''", "'")
+	}
+	return value
+}
+
 func init() {
 	customGenerators["worldmap/assets/furniture.json"] = genWorldFurniture
+	customGenerators["worldmap/assets/fuben.json"] = genWorldFuben
 	customGenerators["worldmap/assets/rooms.json"] = genWorldRooms
 	customGenerators["worldmap/assets/jobs.json"] = genWorldJobs
 	customGenerators["worldmap/assets/deeds.json"] = genWorldDeeds
