@@ -10,7 +10,7 @@ Go 服务端的内容快照位于 `internal/modules/*/assets/*.json`，由各模
 - `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest、内容版本，以及清单写入时选择的官方基线输入（`source`：`base_apk_sha256`、`hotupdate_id`、`hotupdate_md5`、`hotupdate_size`）；这是输入记录，不是生成器输出的证明；
 - `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值；
 - 所有模块共享 `internal/modules` 根包的一份 `//go:embed */assets/*.json`（`modules.ContentFS()` / `modules.ModuleFS(name)`）；`app.New` 启动时用 `Manifest.Verify(modules.ContentFS())` 把嵌入清单与实际嵌入资产逐文件比对，不一致直接启动失败（文件集合、大小、SHA-256、总 digest）。
-- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema）描述，推断深度上限 16。同时生成强类型 Go 消费层 `internal/platform/contentmeta/typed_gen.go`（104 张表的命名类型 + 未知字段拒绝解码器 + `VerifyTyped`），`contentpack -check` 与 `app.New` 启动都会执行 schema 校验与强类型解码，字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema/类型才能通过。
+- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema；键超过 32 个或含非 ASCII/非标识符键时按 map 推断）描述，推断深度上限 16。同时生成强类型 Go 消费层 `internal/platform/contentmeta/typed_gen.go`（104 张表的命名类型 + 未知字段拒绝解码器 + `VerifyTyped`），`contentpack -check` 与 `app.New` 启动都会执行 schema 校验与强类型解码，字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema/类型才能通过。
 - `internal/platform/contentmeta` 与 `internal/modules` 的测试同样会比对清单、schema 与 `internal/modules/*/assets/*.json`。
 
 缓存目录可以按版本保留多个热更包，清单用 `source.hotupdate_id` 指向其中一个。
@@ -86,7 +86,7 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 ## 当前边界
 
 - 生成器在仓库内：`tools/contentgen` 会解包官方 base APK 与热更 MZIP，使用 `config/protocol.json` 的 JHHU02 密钥解密脚本，解析官方 `res/**`（含 `require`、`local`、长字符串，兼容无括号 require）与官方 PHP 后端 `template/src/.../res/**/*.json`，并按 `tools/contentgen/recipes.json` 与 `tools/contentgen/custom_*.go` 生成快照（`-check` 语义比对、`-parse-report`、`-dump-dir`、`-extract-dir`）。
-- 当前覆盖 13 个快照：11 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`shenbing/skill_break` 与 `zhao_break`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry` 与 `shenbing_hold`）+ 2 个 Go 自定生成器（`meridian/meridian.json` 由官方 HiddenMeridian 配置生成，`meridian/insight.json` 由官方 skill 配置与 Lua 生成）；其余 91 个快照来自配置合并与派生规则，尚无配方/生成器，仍按模块内分析维护，属于显式 gap。
+- 当前覆盖 15 个快照：13 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods` 与 `rewards`、`shenbing/skill_break`、`zhao_break` 与 `takeoff`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry` 与 `shenbing_hold`）+ 2 个 Go 自定生成器（`meridian/meridian.json`、`meridian/insight.json`）；其余 89 个快照仍待逐模块补配方，属于显式 gap。
 - `contentgen -check` 默认 fail-closed：只要清单里有快照没有配方就报错退出；`-coverage` 输出每个快照的 MAPPED/PENDING 清单，`-allow-unmapped` 仅用于当前缺口下做已覆盖部分的语义校验。
 - 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。

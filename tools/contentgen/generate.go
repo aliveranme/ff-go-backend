@@ -30,6 +30,7 @@ type fieldOp struct {
 	Const     json.RawMessage `json:"const,omitempty"`
 	OmitEmpty bool            `json:"omitEmpty,omitempty"`
 	As        string          `json:"as,omitempty"`
+	Key       bool            `json:"key,omitempty"`
 }
 
 type recipeFile struct {
@@ -241,7 +242,7 @@ func projectTable(table any, rc recipe) (any, error) {
 			if !ok {
 				return nil, fmt.Errorf("missing source row %q", key)
 			}
-			projected, err := projectRow(row, rc)
+			projected, err := projectRow(row, rc, key)
 			if err != nil {
 				return nil, fmt.Errorf("row %q: %w", key, err)
 			}
@@ -263,7 +264,7 @@ func projectTable(table any, rc recipe) (any, error) {
 			if !ok {
 				return nil, fmt.Errorf("missing source row %q", key)
 			}
-			projected, err := projectRow(row, rc)
+			projected, err := projectRow(row, rc, key)
 			if err != nil {
 				return nil, fmt.Errorf("row %q: %w", key, err)
 			}
@@ -282,7 +283,7 @@ func projectTable(table any, rc recipe) (any, error) {
 		sort.Slice(keys, func(i, j int) bool { return lessNatural(keys[i], keys[j]) })
 		out := make([]any, 0, len(keys))
 		for _, key := range keys {
-			projected, err := projectRow(rows[key], rc)
+			projected, err := projectRow(rows[key], rc, key)
 			if err != nil {
 				return nil, fmt.Errorf("row %q: %w", key, err)
 			}
@@ -294,7 +295,7 @@ func projectTable(table any, rc recipe) (any, error) {
 	}
 }
 
-func projectRow(row any, rc recipe) (orderedFields, error) {
+func projectRow(row any, rc recipe, sourceKey string) (orderedFields, error) {
 	source, ok := row.(map[string]any)
 	if !ok {
 		return orderedFields{}, fmt.Errorf("source row is %T, want object", row)
@@ -312,8 +313,16 @@ func projectRow(row any, rc recipe) (orderedFields, error) {
 			values[name] = value
 			continue
 		}
+		if op.Key {
+			keys = append(keys, name)
+			values[name] = sourceKey
+			continue
+		}
 		value, ok := source[op.From]
 		if !ok {
+			if op.OmitEmpty {
+				continue
+			}
 			return orderedFields{}, fmt.Errorf("missing source field %q for %q", op.From, name)
 		}
 		if op.OmitEmpty && isEmptyValue(value) {
@@ -325,6 +334,9 @@ func projectRow(row any, rc recipe) (orderedFields, error) {
 				return orderedFields{}, fmt.Errorf("field %q: %w", name, err)
 			}
 			value = converted
+		}
+		if op.As == "string" {
+			value = strOf(value)
 		}
 		if op.Trunc > 0 {
 			if text, ok := value.(string); ok {
