@@ -24,7 +24,12 @@ func dumpParsed(dir string, files map[string][]byte) error {
 		}
 		value, err := loader.parse(name)
 		if err != nil {
-			return fmt.Errorf("parsing %s: %w", name, err)
+			// UI/code modules under res/Layer are not data tables; skip them so
+			// the dump only contains parseable content sources.
+			continue
+		}
+		if _, ok := loader.cache[name]; !ok {
+			continue
 		}
 		raw, err := json.Marshal(value)
 		if err != nil {

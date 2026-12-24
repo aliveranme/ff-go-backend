@@ -184,20 +184,22 @@ func (p *parser) parseValue() (any, error) {
 		name := p.consumeIdent()
 		if name == "require" {
 			p.skipSpace()
-			if p.peek() != '(' {
-				return nil, p.errorf("expected '(' after require")
+			parenthesized := p.peek() == '('
+			if parenthesized {
+				p.pos++
+				p.skipSpace()
 			}
-			p.pos++
-			p.skipSpace()
 			path, err := p.parseQuotedString()
 			if err != nil {
 				return nil, err
 			}
-			p.skipSpace()
-			if p.peek() != ')' {
-				return nil, p.errorf("expected ')' after require path")
+			if parenthesized {
+				p.skipSpace()
+				if p.peek() != ')' {
+					return nil, p.errorf("expected ')' after require path")
+				}
+				p.pos++
 			}
-			p.pos++
 			if p.loader == nil {
 				return nil, p.errorf("require(%q) is not available in this context", path)
 			}

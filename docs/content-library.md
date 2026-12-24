@@ -85,8 +85,8 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 
 ## 当前边界
 
-- 生成器在仓库内：`tools/contentgen` 会解包官方 base APK 与热更 MZIP，使用 `config/protocol.json` 的 JHHU02 密钥解密脚本，解析 `res/script/**/*.lua`（含 `require`、`local`、长字符串）与官方 PHP 后端 `template/src/.../res/**/*.json`，并按 `tools/contentgen/recipes.json` 生成快照（`-check` 语义比对、`-parse-report`、`-dump-dir`、`-extract-dir`）。
-- 当前配方覆盖 11 个可直接投影的快照（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`shenbing/skill_break` 与 `zhao_break`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry` 与 `shenbing_hold`）；其余 93 个快照来自配置合并与派生规则，尚无声明式配方，仍按模块内分析维护，属于显式 gap。
+- 生成器在仓库内：`tools/contentgen` 会解包官方 base APK 与热更 MZIP，使用 `config/protocol.json` 的 JHHU02 密钥解密脚本，解析官方 `res/**`（含 `require`、`local`、长字符串，兼容无括号 require）与官方 PHP 后端 `template/src/.../res/**/*.json`，并按 `tools/contentgen/recipes.json` 与 `tools/contentgen/custom_*.go` 生成快照（`-check` 语义比对、`-parse-report`、`-dump-dir`、`-extract-dir`）。
+- 当前覆盖 13 个快照：11 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`shenbing/skill_break` 与 `zhao_break`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry` 与 `shenbing_hold`）+ 2 个 Go 自定生成器（`meridian/meridian.json` 由官方 HiddenMeridian 配置生成，`meridian/insight.json` 由官方 skill 配置与 Lua 生成）；其余 91 个快照来自配置合并与派生规则，尚无配方/生成器，仍按模块内分析维护，属于显式 gap。
 - `contentgen -check` 默认 fail-closed：只要清单里有快照没有配方就报错退出；`-coverage` 输出每个快照的 MAPPED/PENDING 清单，`-allow-unmapped` 仅用于当前缺口下做已覆盖部分的语义校验。
 - 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。

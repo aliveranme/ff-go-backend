@@ -174,10 +174,11 @@ func readUpdatePackage(pkgPath string, files sourceFiles) error {
 	return nil
 }
 
-// sourceName keeps only res/script text files (Lua/JSON) that can hold tables.
+// sourceName keeps official res/** Lua/JSON files (scripts, Layer UI tables,
+// sentence/config JSON) that can hold content tables.
 func sourceName(name string) (string, bool) {
 	clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
-	if !strings.HasPrefix(clean, "res/script/") {
+	if !strings.HasPrefix(clean, "res/") || strings.HasPrefix(clean, "res/Image/") || strings.HasPrefix(clean, "res/Anim/") || strings.HasPrefix(clean, "res/OtherImage/") {
 		return "", false
 	}
 	switch strings.ToLower(path.Ext(clean)) {
