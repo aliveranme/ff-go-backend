@@ -156,6 +156,9 @@ func main() {
 		changed++
 	}
 	if *check {
+		if err := verifyPartialGaps(*out, files, blocked); err != nil {
+			fail(err)
+		}
 		fmt.Printf("contentgen: OK %d generated snapshots match existing files\n", len(generated))
 		return
 	}

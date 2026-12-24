@@ -80,7 +80,7 @@
   "tasksystem/assets/config.json": {
     "reason": "tasks/tiers/gifts 可由 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 生成，但 activities 的 name/detailTime/detailDesc/start/end 来自 tbl_activity/活动选项，静态文件 limitedTimeActivity 只有 id/refreshMoney/taskTimes/levelId。",
     "missing": "tbl_activity/活动详情文案",
-    "origin": "部分匹配：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；这些字段来源待追溯。",
+    "origin": "部分匹配：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；这些字段来源待追溯。 当前 contentgen -check 已对 tasks/tiers/gifts 全量及 activities 的 id/activityId/refreshMoney/taskTimes/levelId 做部分比对；运行时展示字段仍保留为 gap。",
     "status": "partial"
   }
 }
