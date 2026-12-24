@@ -185,7 +185,11 @@ func readUpdatePackage(pkgPath string, files sourceFiles) error {
 // model file that defines the furniture type labels.
 func sourceName(name string) (string, bool) {
 	clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
-	if clean == "src/app/models/HomelandModel/FurnitureModel/FurnitureModel.lua" {
+	switch clean {
+	case "src/app/models/HomelandModel/FurnitureModel/FurnitureModel.lua",
+		"src/app/Helper.lua",
+		"src/app/models/HomelandModel/HomelandRoleModel/PuRenModel.lua",
+		"src/app/models/HomelandModel/HomelandRoleUtil.lua":
 		return clean, true
 	}
 	if !strings.HasPrefix(clean, "res/") || strings.HasPrefix(clean, "res/Image/") || strings.HasPrefix(clean, "res/Anim/") || strings.HasPrefix(clean, "res/OtherImage/") {

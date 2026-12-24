@@ -5,11 +5,14 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"aliveranme.io/ff-go-backend/internal/platform/luaparse"
 )
 
 func init() {
 	customGenerators["homeland/assets/land.json"] = genHomelandLand
 	customGenerators["homeland/assets/home.json"] = genHomelandHome
+	customGenerators["homeland/assets/person.json"] = genHomelandPerson
 }
 
 func normCRLF(text string) string {
@@ -210,5 +213,231 @@ func genHomelandHome(files map[string][]byte, loader *luaLoader) (any, error) {
 	return map[string]any{
 		"couplets": couplets, "doors": doors, "furniture": furniture,
 		"itypes": itypes, "rooms": rooms,
+	}, nil
+}
+
+func copyRow(row map[string]any) map[string]any {
+	out := make(map[string]any, len(row))
+	for key, value := range row {
+		out[key] = value
+	}
+	return out
+}
+
+func sortedRowsBy(table map[string]any, field string) []any {
+	rows := make([]map[string]any, 0, len(table))
+	for _, raw := range table {
+		rows = append(rows, asMap(raw))
+	}
+	sort.Slice(rows, func(i, j int) bool { return strOf(rows[i][field]) < strOf(rows[j][field]) })
+	out := make([]any, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, copyRow(row))
+	}
+	return out
+}
+
+func extractLuaTableLiteral(text string, start int) (string, error) {
+	if start >= len(text) || text[start] != '{' {
+		return "", fmt.Errorf("expected '{' at %d", start)
+	}
+	depth := 0
+	var quote byte
+	escaped := false
+	for i := start; i < len(text); i++ {
+		ch := text[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch ch {
+		case '"', '\'':
+			quote = ch
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return text[start : i+1], nil
+			}
+		}
+	}
+	return "", fmt.Errorf("unterminated table literal")
+}
+
+func extractLuaArrayAssignment(text, variable string) ([]any, error) {
+	pattern := regexp.MustCompile(`(?m)\b` + regexp.QuoteMeta(variable) + `\s*=\s*\{`)
+	loc := pattern.FindStringIndex(text)
+	if loc == nil {
+		return nil, fmt.Errorf("assignment %s not found", variable)
+	}
+	brace := loc[1] - 1
+	literal, err := extractLuaTableLiteral(text, brace)
+	if err != nil {
+		return nil, err
+	}
+	value, err := luaparse.Parse([]byte("return " + literal))
+	if err != nil {
+		return nil, err
+	}
+	items, ok := value.([]any)
+	if !ok {
+		return nil, fmt.Errorf("assignment %s is %T, want array", variable, value)
+	}
+	return items, nil
+}
+
+func extractLuaArrayAssignmentInRegion(region, variable string) ([]any, error) {
+	pattern := regexp.MustCompile(`\b` + regexp.QuoteMeta(variable) + `\s*=\s*\{`)
+	matches := pattern.FindAllStringIndex(region, -1)
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("assignment %s not found in region", variable)
+	}
+	for i := len(matches) - 1; i >= 0; i-- {
+		literal, err := extractLuaTableLiteral(region, matches[i][1]-1)
+		if err != nil {
+			return nil, err
+		}
+		value, err := luaparse.Parse([]byte("return " + literal))
+		if err != nil {
+			return nil, err
+		}
+		items, ok := value.([]any)
+		if !ok {
+			return nil, fmt.Errorf("assignment %s is %T, want array", variable, value)
+		}
+		if len(items) > 0 {
+			return items, nil
+		}
+	}
+	return []any{}, nil
+}
+
+func genHomelandPerson(files map[string][]byte, loader *luaLoader) (any, error) {
+	fl, err := familyList(loader)
+	if err != nil {
+		return nil, err
+	}
+	specialValue, err := loader.parse("res/script/others/familyspecial.lua")
+	if err != nil {
+		return nil, err
+	}
+	special := asMap(specialValue)
+	lives := sortedRowsBy(asMap(special["Life"]), "id")
+	traits := sortedRowsBy(asMap(special["trait"]), "id")
+	characters := sortedRowsBy(asMap(special["character"]), "id")
+	careers := sortedRowsBy(asMap(special["career"]), "charactertype")
+	jobs := sortedRowsBy(asMap(fl["人物类型"]), "peopletYpe")
+	mobans := sortedRowsBy(asMap(fl["人物模板设计"]), "mobanid")
+	menke := sortedRowsBy(asMap(fl["高级门客招募需求"]), "mobanid")
+
+	characterNames := map[string]any{}
+	for _, raw := range asMap(special["character"]) {
+		row := asMap(raw)
+		characterNames[strOf(row["id"])] = strings.TrimSpace(strOf(row["character"]))
+	}
+
+	roleUtil, ok := files["src/app/models/HomelandModel/HomelandRoleUtil.lua"]
+	if !ok {
+		return nil, fmt.Errorf("missing official client file HomelandRoleUtil.lua")
+	}
+	roleText := string(roleUtil)
+	start := strings.Index(roleText, "function HomelandRoleUtil:getCHAJobTypeName")
+	if start < 0 {
+		return nil, fmt.Errorf("HomelandRoleUtil.lua missing getCHAJobTypeName")
+	}
+	region := roleText[start:]
+	if next := strings.Index(region[len("function"):], "\nfunction "); next >= 0 {
+		region = region[:len("function")+next]
+	}
+	jobNamePattern := regexp.MustCompile(`([a-zA-Z0-9_]+001)\s*=\s*"([^"]+)"`)
+	jobNames := map[string]any{}
+	for _, match := range jobNamePattern.FindAllStringSubmatch(region, -1) {
+		jobNames[match[1]] = match[2]
+	}
+	if len(jobNames) == 0 {
+		return nil, fmt.Errorf("HomelandRoleUtil.lua produced no job names")
+	}
+
+	itemTypes := map[string]any{}
+	itemsValue, err := loader.parse("res/script/map/mapItemAttr.lua")
+	if err != nil {
+		return nil, err
+	}
+	items := asMap(asMap(itemsValue)["Items"])
+	for _, id := range []string{"homebw1", "homebw2", "homebw3", "homebw4", "menkecard1"} {
+		row := asMap(items[id])
+		if row == nil {
+			return nil, fmt.Errorf("mapItemAttr Items missing %s", id)
+		}
+		itemTypes[id] = strOf(row["type"])
+	}
+
+	helperRaw, ok := files["src/app/Helper.lua"]
+	if !ok {
+		return nil, fmt.Errorf("missing official Helper.lua")
+	}
+	helperText := string(helperRaw)
+	surnames, err := extractLuaArrayAssignment(helperText, "xing")
+	if err != nil {
+		return nil, fmt.Errorf("Helper.lua xing: %w", err)
+	}
+	male, err := extractLuaArrayAssignment(helperText, "nanMing")
+	if err != nil {
+		return nil, fmt.Errorf("Helper.lua nanMing: %w", err)
+	}
+	female, err := extractLuaArrayAssignment(helperText, "nvMing")
+	if err != nil {
+		return nil, fmt.Errorf("Helper.lua nvMing: %w", err)
+	}
+	purenRaw, ok := files["src/app/models/HomelandModel/HomelandRoleModel/PuRenModel.lua"]
+	if !ok {
+		return nil, fmt.Errorf("missing official PuRenModel.lua")
+	}
+	purenText := string(purenRaw)
+	purenStart := strings.Index(purenText, "function PuRenModel:getNamebySex")
+	if purenStart < 0 {
+		return nil, fmt.Errorf("PuRenModel.lua missing getNamebySex")
+	}
+	purenRegion := purenText[purenStart:]
+	if next := strings.Index(purenRegion[len("function"):], "\nfunction "); next >= 0 {
+		purenRegion = purenRegion[:len("function")+next]
+	}
+	purenA, err := extractLuaArrayAssignmentInRegion(purenRegion, "A")
+	if err != nil {
+		return nil, err
+	}
+	purenB, err := extractLuaArrayAssignmentInRegion(purenRegion, "B")
+	if err != nil {
+		return nil, err
+	}
+	purenC, err := extractLuaArrayAssignmentInRegion(purenRegion, "C")
+	if err != nil {
+		return nil, err
+	}
+	purenD, err := extractLuaArrayAssignmentInRegion(purenRegion, "D")
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"careers": careers, "characterNames": characterNames, "characters": characters,
+		"itemTypes": itemTypes, "jobNames": jobNames, "jobs": jobs, "lives": lives,
+		"menkeDemands": menke, "mobans": mobans,
+		"names": map[string]any{
+			"female": female, "male": male, "surnames": surnames,
+			"purenFemaleNames": purenD, "purenFemaleSurnames": purenC,
+			"purenMaleNames": purenB, "purenMaleSurnames": purenA,
+		},
+		"traits": traits,
 	}, nil
 }
