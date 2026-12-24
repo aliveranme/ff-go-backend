@@ -1396,5 +1396,47 @@
         "emptyAs": {}
       }
     }
+  },
+  "economy/assets/bag_upgrade.json": {
+    "source": "res/script/others/bagUpgrade.lua",
+    "table": [
+      "背包"
+    ],
+    "rows": "map",
+    "fields": {
+      "bagcount": {
+        "from": "bagcount"
+      },
+      "count": {
+        "from": "count"
+      },
+      "currency": {
+        "from": "currency"
+      },
+      "id": {
+        "from": "id"
+      }
+    }
+  },
+  "economy/assets/warehouse_upgrade.json": {
+    "source": "res/script/others/wareHouseUpgrade.lua",
+    "table": [
+      "仓库"
+    ],
+    "rows": "map",
+    "fields": {
+      "bagcount": {
+        "from": "bagcount"
+      },
+      "count": {
+        "from": "count"
+      },
+      "currency": {
+        "from": "currency"
+      },
+      "id": {
+        "from": "id"
+      }
+    }
   }
 }
