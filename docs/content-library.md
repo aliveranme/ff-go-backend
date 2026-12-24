@@ -10,7 +10,7 @@ Go 服务端的内容快照位于 `internal/modules/*/assets/*.json`，由各模
 - `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest、内容版本，以及清单写入时选择的官方基线输入（`source`：`base_apk_sha256`、`hotupdate_id`、`hotupdate_md5`、`hotupdate_size`）；这是输入记录，不是生成器输出的证明；
 - `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值；
 - 所有模块共享 `internal/modules` 根包的一份 `//go:embed */assets/*.json`（`modules.ContentFS()` / `modules.ModuleFS(name)`）；`app.New` 启动时用 `Manifest.Verify(modules.ContentFS())` 把嵌入清单与实际嵌入资产逐文件比对，不一致直接启动失败（文件集合、大小、SHA-256、总 digest）。
-- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema）描述；嵌套深度上限 3，更深层的容器按 `any` 校验。`contentpack -check` 与 `app.New` 启动都会执行 schema 校验，字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema 才能通过。
+- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema）描述，推断深度上限 16。同时生成强类型 Go 消费层 `internal/platform/contentmeta/typed_gen.go`（104 张表的命名类型 + 未知字段拒绝解码器 + `VerifyTyped`），`contentpack -check` 与 `app.New` 启动都会执行 schema 校验与强类型解码，字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema/类型才能通过。
 - `internal/platform/contentmeta` 与 `internal/modules` 的测试同样会比对清单、schema 与 `internal/modules/*/assets/*.json`。
 
 缓存目录可以按版本保留多个热更包，清单用 `source.hotupdate_id` 指向其中一个。
@@ -22,7 +22,7 @@ go run ./tools/contentpack -write -version client-2.1.02
 go run ./tools/contentpack -check
 ```
 
-- `tools/contentpack -write` 需要 `third_party/official/base.apk` 和所选热更包 `third_party/official/hotupdate/<id>/updatePackage`，现场重算并写入 `source`，同时根据当前快照生成 `schema.json`。热更 ID 优先取 `-hotupdate-id`，否则沿用已有清单的 `source.hotupdate_id`；没有清单且缓存里只有一个版本时自动选用，有多个版本时必须显式指定，否则报错。
+- `tools/contentpack -write` 需要 `third_party/official/base.apk` 和所选热更包 `third_party/official/hotupdate/<id>/updatePackage`，现场重算并写入 `source`，同时根据当前快照生成 `schema.json` 与 `typed_gen.go`。热更 ID 优先取 `-hotupdate-id`，否则沿用已有清单的 `source.hotupdate_id`；没有清单且缓存里只有一个版本时自动选用，有多个版本时必须显式指定，否则报错。
 `tools/contentpack -check` 在 `mise run check` 中运行；它会拒绝非法 JSON、顶层不是对象/数组的快照、超出 $2^{53}$ 安全范围的整数字面量、缺失的快照和清单漂移；当本机存在基线缓存时，用清单的 `source.hotupdate_id` 定位热更包并与 `base.apk` 一起重新哈希，比对 `source` 是否与当前输入一致（不要求缓存里只有这一个版本，也不对照 `third_party/official/README.md`）。基线文件不在本机时只跳过来源比对并打印提示。
 `internal/modules/gameapi` 的握手与密钥交换状态带 10 分钟 TTL，过期条目在写入时清理，读取时按过期时间拒绝。
 

@@ -21,6 +21,9 @@ func TestContentFSMatchesEmbeddedManifest(t *testing.T) {
 	if err := schema.Verify(ContentFS()); err != nil {
 		t.Fatalf("embedded content does not match schema: %v", err)
 	}
+	if err := contentmeta.VerifyTyped(manifest, ContentFS()); err != nil {
+		t.Fatalf("typed content decode failed: %v", err)
+	}
 }
 
 func TestModuleFSKeepsAssetPaths(t *testing.T) {
