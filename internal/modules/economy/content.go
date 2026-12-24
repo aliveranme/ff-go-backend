@@ -1,7 +1,6 @@
 package economy
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"sync"
@@ -213,9 +212,9 @@ func readUpgradeAsset(name string) (map[int64]upgradeRow, error) {
 	if err != nil {
 		return nil, fmt.Errorf("economy: reading %s: %w", name, err)
 	}
-	var keyed map[string]upgradeRow
-	if err := json.Unmarshal(raw, &keyed); err != nil {
-		return nil, fmt.Errorf("economy: decoding %s: %w", name, err)
+	keyed, err := decodeUpgradeAsset(name, raw)
+	if err != nil {
+		return nil, fmt.Errorf("economy: %w", err)
 	}
 	out := make(map[int64]upgradeRow, len(keyed))
 	for key, row := range keyed {

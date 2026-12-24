@@ -10,7 +10,7 @@ Go 服务端的内容快照位于 `internal/modules/*/assets/*.json`，由各模
 - `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest、内容版本，以及清单写入时选择的官方基线输入（`source`：`base_apk_sha256`、`hotupdate_id`、`hotupdate_md5`、`hotupdate_size`）；这是输入记录，不是生成器输出的证明；
 - `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值；
 - 所有模块共享 `internal/modules` 根包的一份 `//go:embed */assets/*.json`（`modules.ContentFS()` / `modules.ModuleFS(name)`）；`app.New` 启动时用 `Manifest.Verify(modules.ContentFS())` 把嵌入清单与实际嵌入资产逐文件比对，不一致直接启动失败（文件集合、大小、SHA-256、总 digest）。
-- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema；键超过 32 个时按 map 推断）描述，推断深度上限 16。强类型代码为非 ASCII/数字键生成合成的导出字段名（如 `Field312C3135`）并保留精确 JSON tag，仍执行未知字段拒绝；只有含逗号/引号/反引号等无法用 struct tag 表示的键才回退为动态 map。同时生成强类型 Go 消费层 `internal/platform/contentmeta/typed_gen.go`（104 张表的命名类型 + 导出的 `DecodeTable*` 未知字段拒绝解码器 + `VerifyTyped`），`contentpack -check` 与 `app.New` 启动都会执行 schema 校验与强类型解码；`meridian.loadContent` 与 `challengemap.loadContent` 已直接消费生成的强类型解码器并在转换时保留原有域结构校验与索引。字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema/类型才能通过。
+- 每个快照都有表级 schema（`internal/platform/contentmeta/schema.json`，由 `contentpack -write` 与清单一起生成）：对象表按固定字段（必填字段 + 字段类型 + 拒绝未知字段）或 map 表（任意键 + 统一 value schema；键超过 32 个时按 map 推断）描述，推断深度上限 16。强类型代码为非 ASCII/数字键生成合成的导出字段名（如 `Field312C3135`）并保留精确 JSON tag，仍执行未知字段拒绝；只有含逗号/引号/反引号等无法用 struct tag 表示的键才回退为动态 map。同时生成强类型 Go 消费层 `internal/platform/contentmeta/typed_gen.go`（104 张表的命名类型 + 导出的 `DecodeTable*` 未知字段拒绝解码器 + `VerifyTyped`），`contentpack -check` 与 `app.New` 启动都会执行 schema 校验与强类型解码；`meridian.loadContent`、`challengemap.loadContent` 与 `economy`（四张扩容表）已直接消费生成的强类型解码器并在转换时保留原有域结构校验、索引与数值范围约定。字段类型漂移、未知字段、缺必填字段都会失败，需显式 `contentpack -write` 更新 schema/类型才能通过。
 - `internal/platform/contentmeta` 与 `internal/modules` 的测试同样会比对清单、schema 与 `internal/modules/*/assets/*.json`。
 
 缓存目录可以按版本保留多个热更包，清单用 `source.hotupdate_id` 指向其中一个。
@@ -89,6 +89,7 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 - 当前覆盖 16 个快照：14 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods` 与 `rewards`、`shenbing/skill_break`、`zhao_break` 与 `takeoff`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry` 与 `shenbing_hold`、`challengemap/maps`）+ 2 个 Go 自定生成器（`meridian/meridian.json`、`meridian/insight.json`）；其余 88 个快照仍待逐模块补配方，属于显式 gap。
 - `contentgen -check` 默认 fail-closed：只要清单里有快照没有配方就报错退出；`-coverage` 输出每个快照的 MAPPED/PENDING 清单，`-allow-unmapped` 仅用于当前缺口下做已覆盖部分的语义校验。
 - 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
+- `economy` 的 `bag_upgrade.json` / `warehouse_upgrade.json` 为 95 档，而官方 Lua 仅 31 档（其余档位来自项目扩容扩展）；按“扩展与官方基线分离”规则，这两张表不写生成配方，继续列为 PENDING，避免把扩展写回官方基线。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。
 - Python 单机实现中的自造端点/货架/内容（如隐居地/铸剑谷批量购买）属于扩展，不进入官方基线内容库。
 - 覆盖安装保留旧数据是 Android 应用数据目录的语义；如果用户清除应用数据，SQLite 存档不会保留。
