@@ -88,8 +88,13 @@ func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 		t.Fatalf("gaps = %d, blocked = %d", len(gaps), len(blocked))
 	}
 	for _, path := range blocked {
-		if gaps[path].Reason == "" || gaps[path].Missing == "" || gaps[path].Origin == "" {
-			t.Fatalf("gap %s lacks reason/missing/origin", path)
+		if gaps[path].Reason == "" || gaps[path].Missing == "" || gaps[path].Origin == "" || gaps[path].Status == "" {
+			t.Fatalf("gap %s lacks reason/missing/origin/status", path)
+		}
+		switch gaps[path].Status {
+		case "blocked", "partial", "unknown":
+		default:
+			t.Fatalf("gap %s has invalid status %q", path, gaps[path].Status)
 		}
 	}
 }
