@@ -1,7 +1,6 @@
 package worldmap
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -142,8 +141,8 @@ func loadContent() (*Content, error) {
 		fuben:     map[string]struct{}{},
 	}
 
-	var houses map[string]houseFileLayout
-	if err := decodeAsset("houses.json", &houses); err != nil {
+	houses, err := decodeHousesTyped(mustReadWorldAsset("houses.json"))
+	if err != nil {
 		return nil, err
 	}
 	for fqID, layout := range houses {
@@ -156,20 +155,20 @@ func loadContent() (*Content, error) {
 		}
 		content.houses[fqID] = HouseLayout{HxID: layout.HxID, Rooms: rooms}
 	}
-	if err := decodeAsset("rooms.json", &content.rooms); err != nil {
+	if content.rooms, err = decodeRoomsTyped(mustReadWorldAsset("rooms.json")); err != nil {
 		return nil, err
 	}
-	if err := decodeAsset("furniture.json", &content.furniture); err != nil {
+	if content.furniture, err = decodeFurnitureTyped(mustReadWorldAsset("furniture.json")); err != nil {
 		return nil, err
 	}
-	if err := decodeAsset("jobs.json", &content.jobs); err != nil {
+	if content.jobs, err = decodeJobsTyped(mustReadWorldAsset("jobs.json")); err != nil {
 		return nil, err
 	}
-	if err := decodeAsset("deeds.json", &content.deeds); err != nil {
+	if content.deeds, err = decodeDeedsTyped(mustReadWorldAsset("deeds.json")); err != nil {
 		return nil, err
 	}
-	var fuben []string
-	if err := decodeAsset("fuben.json", &fuben); err != nil {
+	fuben, err := decodeFubenTyped(mustReadWorldAsset("fuben.json"))
+	if err != nil {
 		return nil, err
 	}
 	for _, id := range fuben {
@@ -178,15 +177,12 @@ func loadContent() (*Content, error) {
 	return content, nil
 }
 
-func decodeAsset(name string, dst any) error {
+func mustReadWorldAsset(name string) []byte {
 	raw, err := assetsFS.ReadFile("assets/" + name)
 	if err != nil {
-		return fmt.Errorf("worldmap: reading %s: %w", name, err)
+		panic(fmt.Errorf("worldmap: reading %s: %w", name, err))
 	}
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return fmt.Errorf("worldmap: decoding %s: %w", name, err)
-	}
-	return nil
+	return raw
 }
 
 // House returns the room layout of one fqId. The client table keys the layout
