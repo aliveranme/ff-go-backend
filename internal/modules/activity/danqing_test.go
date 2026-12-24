@@ -54,6 +54,33 @@ func TestDanqingExchangeAndClaim(t *testing.T) {
 		map[string]any{"activityId": "danqingpavilion1", "id": giftID}), codeBusiness)
 }
 
+func TestDanqingCangwuRetrievalTypeMatchesOfficial(t *testing.T) {
+	env := newTestEnv(t)
+	panel := mustData(t, env.call(t, "POST", "/api/v5/get_danqing_pavilion_info",
+		map[string]any{"activityId": "cangwupavilion"}))
+	list, ok := panel["list"].([]any)
+	if !ok {
+		t.Fatalf("list = %v", panel["list"])
+	}
+	got := map[int64]int64{}
+	for _, raw := range list {
+		gift, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("gift row = %T", raw)
+		}
+		got[number(gift["id"])] = number(gift["retrievaltype"])
+	}
+	for _, id := range []int64{24, 25} {
+		value, present := got[id]
+		if !present {
+			t.Fatalf("gift %d missing from cangwupavilion panel", id)
+		}
+		if value != 0 {
+			t.Fatalf("gift %d emitted retrievaltype = %d, official baseline is 0", id, value)
+		}
+	}
+}
+
 func TestDanqingRejectsUnknownWindow(t *testing.T) {
 	env := newTestEnv(t)
 	mustErr(t, env.call(t, "POST", "/api/v5/get_danqing_pavilion_info",

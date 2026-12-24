@@ -12,6 +12,7 @@ func init() {
 	customGenerators["activity/assets/dailypay.json"] = genDailyPay
 	customGenerators["activity/assets/duobao.json"] = genDuobao
 	customGenerators["activity/assets/sutra.json"] = genSutra
+	customGenerators["activity/assets/danqing.json"] = genDanqing
 }
 
 func genDailyPay(files map[string][]byte, _ *luaLoader) (any, error) {
@@ -154,4 +155,65 @@ func levelNumber(value any) (int64, error) {
 		return 0, fmt.Errorf("invalid level %q", text)
 	}
 	return parsed, nil
+}
+
+func genDanqing(files map[string][]byte, _ *luaLoader) (any, error) {
+	windowRows, err := orderedBackendRows(files, "activity/danqingpavilionPZ.json")
+	if err != nil {
+		return nil, err
+	}
+	giftRows, err := orderedBackendRows(files, "activity/danqingpaviliongift.json")
+	if err != nil {
+		return nil, err
+	}
+	poolRows, err := orderedBackendRows(files, "activity/danqingpavilionrewardPool.json")
+	if err != nil {
+		return nil, err
+	}
+	gifts := make([]any, 0, len(giftRows))
+	for _, row := range giftRows {
+		gifts = append(gifts, map[string]any{
+			"id": intOf(row["id"]), "type": intOf(row["type"]), "money": strOf(row["money"]),
+			"condition": intOf(row["condition"]), "discount": row["discount"],
+			"number": intOf(row["number"]), "rewardNumber": intOf(row["rewardNumber"]),
+			"jackpotId": strOf(row["jackpotId"]), "reduplicate": intOf(row["reduplicate"]),
+			"retrievaltype": intOf(row["retrievaltype"]), "text": stripKnownColorCodes(strOf(row["giftText"])),
+		})
+	}
+	pools := make([]any, 0, len(poolRows))
+	for _, row := range poolRows {
+		pairs := make([]any, 0)
+		for _, pairValue := range asList(row["giftId"]) {
+			pair := asList(pairValue)
+			if len(pair) < 2 {
+				continue
+			}
+			pairs = append(pairs, []any{strOf(pair[0]), intOf(pair[1])})
+		}
+		pools = append(pools, map[string]any{
+			"rid": intOf(row["rid"]), "jackpotId": strOf(row["jackpotId"]),
+			"gifts": pairs, "weight": intOf(row["weight"]),
+		})
+	}
+	return map[string]any{"windows": mapsToAny(windowRows), "gifts": gifts, "pools": pools}, nil
+}
+
+var knownColorCodes = []string{"HIW", "HIY", "HIG", "HIB", "HIR", "YEL", "WHT", "NOR", "BLU", "GRN", "RED"}
+
+func stripKnownColorCodes(text string) string {
+	changed := true
+	for changed {
+		changed = false
+		for _, code := range knownColorCodes {
+			if strings.HasPrefix(text, code) {
+				text = strings.TrimPrefix(text, code)
+				changed = true
+			}
+			if strings.HasSuffix(text, code) {
+				text = strings.TrimSuffix(text, code)
+				changed = true
+			}
+		}
+	}
+	return text
 }
