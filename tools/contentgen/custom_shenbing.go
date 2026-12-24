@@ -11,6 +11,8 @@ func init() {
 	customGenerators["shenbing/assets/appearance.json"] = genShenbingAppearance
 	customGenerators["shenbing/assets/specials.json"] = genShenbingSpecials
 	customGenerators["shenbing/assets/mask_words.json"] = genShenbingMaskWords
+	customGenerators["shenbing/assets/furnace.json"] = genShenbingFurnace
+	customGenerators["shenbing/assets/weapon_desc.json"] = genShenbingWeaponDesc
 }
 
 func genShenbingBreakItems(files map[string][]byte, loader *luaLoader) (any, error) {
@@ -109,4 +111,97 @@ func genShenbingMaskWords(files map[string][]byte, loader *luaLoader) (any, erro
 		appendWord(strOf(asMap(gameRows[key])["word"]))
 	}
 	return out, nil
+}
+
+func parseWeaponDescBounds(text string) map[string]any {
+	parts := strings.Split(text, ";")
+	down := int64(0)
+	if len(parts) > 0 && strings.TrimSpace(parts[0]) != "" {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64); err == nil {
+			down = int64(v)
+		}
+	}
+	up := int64(100000)
+	if len(parts) > 1 && strings.TrimSpace(parts[1]) != "" {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64); err == nil {
+			up = int64(v)
+		}
+	}
+	return map[string]any{"down": down, "up": up}
+}
+
+func genShenbingWeaponDesc(files map[string][]byte, loader *luaLoader) (any, error) {
+	value, err := loader.parse("res/script/others/godweapon/weaponDesc.lua")
+	if err != nil {
+		return nil, err
+	}
+	rows := asMap(value)
+	keys := make([]string, 0, len(rows))
+	for key := range rows {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	byType := map[string][]map[string]any{}
+	for _, key := range keys {
+		row := asMap(rows[key])
+		weapon := strOf(row["weapontype2"])
+		byType[weapon] = append(byType[weapon], row)
+	}
+	out := map[string]any{}
+	for weapon, list := range byType {
+		rendu := make([]any, 0, len(list))
+		weight := make([]any, 0, len(list))
+		yindu := make([]any, 0, len(list))
+		for _, row := range list {
+			entry := parseWeaponDescBounds(strOf(row["Tenacity1"]))
+			entry["dsc"] = strOf(row["Tenacity1dsc"])
+			rendu = append(rendu, entry)
+			weightEntry := parseWeaponDescBounds(strOf(row["weight1"]))
+			weightEntry["dsc"] = strOf(row["weight1dsc"])
+			weight = append(weight, weightEntry)
+			yinduEntry := parseWeaponDescBounds(strOf(row["hard1"]))
+			yinduEntry["dsc"] = strOf(row["hard1dsc"])
+			yindu = append(yindu, yinduEntry)
+		}
+		out[weapon] = map[string]any{"rendu": rendu, "weight": weight, "yindu": yindu}
+	}
+	return out, nil
+}
+
+func genShenbingFurnace(files map[string][]byte, loader *luaLoader) (any, error) {
+	value, err := loader.parse("res/script/others/godweapon/itemOfFurnaceInfo.lua")
+	if err != nil {
+		return nil, err
+	}
+	rows := asMap(value)
+	keys := make([]string, 0, len(rows))
+	for key := range rows {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	base := make([]any, 0, 4)
+	descByWeapon := map[string]any{}
+	seenWeapon := map[string]bool{}
+	baseIDs := map[string]bool{"jingtie1": true, "jingtie5": true, "jingtie9": true, "jingtie13": true}
+	for _, key := range keys {
+		row := asMap(rows[key])
+		if baseIDs[strOf(row["forgingid"])] {
+			base = append(base, map[string]any{
+				"characteristics": intOf(row["Forgingcharacteristics"]),
+				"color":           strOf(row["Forgingcolor"]),
+				"damage":          intOf(row["Forgingdamage"]),
+				"desc":            strOf(row["Forgingdsc"]),
+				"hardness":        intOf(row["Forginghardness"]),
+				"toughness":       intOf(row["Forgingtoughness"]),
+				"weapon":          strOf(row["forgingweapon"]),
+				"weight":          intOf(row["Forgingweight"]),
+			})
+		}
+		weapon := strOf(row["forgingweapon"])
+		if !seenWeapon[weapon] {
+			seenWeapon[weapon] = true
+			descByWeapon[weapon] = strOf(row["Forgingdsc"])
+		}
+	}
+	return map[string]any{"base": base, "descByWeapon": descByWeapon}, nil
 }

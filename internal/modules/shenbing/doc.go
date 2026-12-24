@@ -88,7 +88,7 @@
 // # 与官方/Python 的已知差异（诚实清单）
 //
 //   - 屏蔽词来自客户端 `officalMaskWords1..3.lua` + `gameMaskWords.lua`，
-//     去重后 57,790 条；官方 Name.php 读的是合并后的 JSON，词表内容一致。
+//     去重后 57,790 条；官方 Name.php 读的是合并后的 JSON，本地对比其去重后为 57,750 条，两边集合并不一致（含换行归一差异），服务端以客户端 Lua 表重建结果为准。
 //   - `get_random_weapon_desc` 与升级描述使用新版 `godweapon` 资源表
 //     （weaponTakeOffDesc/weaponDesc/weaponAppearanceDesc/weaponSpecials），
 //     而非 `Weapon.class.php` 里的旧措辞数组；两条路径都被客户端接受，
