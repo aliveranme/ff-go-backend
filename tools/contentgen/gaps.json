@@ -2,71 +2,85 @@
   "biwu/assets/content.json": {
     "reason": "官方 PHP/客户端只提供部分规则常量；roster 30 名侠客的 desc 与 notice/rewards 文案无法在 base APK、hotupdate 或后端 PHP/JSON 中回放，属项目整理数据。",
     "missing": "roster/notice/sects 的静态官方源表",
-    "origin": "官方客户端可解析 family.lua/newRoleTitleConf.lua/skill.lua/mapRoleBase，但快照 roster dsc/notice 与当前客户端及参考实现 ../main-reverse/analysis/m1/jhserver/fz_api/biwu.py 的运行时结果均不一致，属 Go 模块手工整理内容。"
+    "origin": "官方客户端可解析 family.lua/newRoleTitleConf.lua/skill.lua/mapRoleBase，但快照 roster dsc/notice 与当前客户端及参考实现 ../main-reverse/analysis/m1/jhserver/fz_api/biwu.py 的运行时结果均不一致，属 Go 模块手工整理内容。",
+    "status": "blocked"
   },
   "common/assets/spend.json": {
     "reason": "action 白名单来自后台 *plan_conf 选项，累充档位 [10,30,60,100,200,500,1000,2000,5000] 亦非静态配表；源码包内只有读取 Options 的通用实现。",
     "missing": "Options 中 *_plan_conf 运营配置",
-    "origin": "来自最小配表提交 9988d54；官方 SpendPlan.php 仅读取 Options(*_plan_conf) 运营配置，静态源码包无 action 白名单与 [10..5000] 档位。"
+    "origin": "来自最小配表提交 9988d54；官方 SpendPlan.php 仅读取 Options(*_plan_conf) 运营配置，静态源码包无 action 白名单与 [10..5000] 档位。",
+    "status": "blocked"
   },
   "contentfill/assets/activities.json": {
     "reason": "20 条活动清单来自 fz_boot_server.py 上架清单/项目活动映射，名称与 activityId 组合不对应单一官方静态表。",
     "missing": "项目活动上架清单",
-    "origin": "项目活动上架清单：../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 的 20 条活动入口表（约 2047-2065 行）及 activities.py，非官方单一静态配表。"
+    "origin": "项目活动上架清单：../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 的 20 条活动入口表（约 2047-2065 行）及 activities.py，非官方单一静态配表。",
+    "status": "blocked"
   },
   "contentfill/assets/festival_gifts.json": {
     "reason": "NewShouChongLayer.lua/LeiJiChongZhiLayer.lua 的 rewardList 与快照不一致（脚本含 chunjieleiji1、mianju1010、mianju1011，快照为 chunjieleiji2/mianju1013），缺少当时调和表依据。",
     "missing": "旧版客户端奖励表/核对映射",
-    "origin": "../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。"
+    "origin": "../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。",
+    "status": "partial"
   },
   "festival/assets/activities.json": {
     "reason": "19 行数据含 2026 年运营起止时间、status/is_open 与 id（32/89/168 等），来自线上 tbl_activity/活动列表选项，不是 base APK/hotupdate 或 SQL seed 中的静态数据。",
     "missing": "tbl_activity 运营数据",
-    "origin": "逐行比对确认：快照每行等于 ../main-reverse/analysis/m1/jhserver/data/content/activity.json 官方抓包 /api/v5/get_spring_festival_list 的 payload.data 去掉 remain_time、time、detail_time 三个字段（activity_id 原本就在抓包行中）；来源是官方接口抓包而非 APK/hotupdate 静态配置。"
+    "origin": "逐行比对确认：快照每行等于 ../main-reverse/analysis/m1/jhserver/data/content/activity.json 官方抓包 /api/v5/get_spring_festival_list 的 payload.data 去掉 remain_time、time、detail_time 三个字段（activity_id 原本就在抓包行中）；来源是官方接口抓包而非 APK/hotupdate 静态配置。",
+    "status": "blocked"
   },
   "festival/assets/goods.json": {
     "reason": "catalog 300 条是旧版商店子集（ID 截止 100227/200075），store 103 条为部分引用的旧集合；当前 base/hotupdate 的 store/activity shoplist 均包含后续新增条目，无法无损回放边界。",
     "missing": "旧版 shoplist 快照及 store 选取规则",
-    "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。"
+    "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。",
+    "status": "unknown"
   },
   "inheritskin/assets/content.json": {
     "reason": "主题/规则/道具大部分可取官方表，但 skills.recordCost/learnCost 来自后台 Options 的 skills_cost_config；源码包内没有该默认配置，快照中的 1/1 无法从静态基线唯一确定。",
     "missing": "Options 中 skills_cost_config",
-    "origin": "主题来自 configureSystem/contentConfiguration.json，道具来自 selfCreatedSkill/propMap.lua；skills.recordCost/learnCost 来自 PHP SkillsRecord.php 读取的 Options skills_cost_config，静态包无默认值；参考 inherit_skin.py 仅以 SKILL_COST=1/amartial/bmartial 兜底。"
+    "origin": "主题来自 configureSystem/contentConfiguration.json，道具来自 selfCreatedSkill/propMap.lua；skills.recordCost/learnCost 来自 PHP SkillsRecord.php 读取的 Options skills_cost_config，静态包无默认值；参考 inherit_skin.py 仅以 SKILL_COST=1/amartial/bmartial 兜底。",
+    "status": "blocked"
   },
   "miscextra/assets/boards.json": {
     "reason": "kongfuDesc 可取自客户端 kongfuDesc.lua，但 moneyDesc/yueliDesc 的阈值与文案（如 100000/HIB囊中羞涩、略有积蓄）在 base APK、hotupdate、客户端 src/app 及后端 PHP 中均未找到对应静态表。",
     "missing": "财富/阅历评价档位官方表",
-    "origin": "kongfuDesc 来自客户端 res/script/skill/kongfuDesc.lua；moneyDesc/yueliDesc 的阈值与文案仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/misc_extra.py 的 MONEY_DSC/YUELI_DSC，模块注释明确按 RankingUI.lua 样例自拟，官方 ShareConfig.php 只有其他评价表。"
+    "origin": "kongfuDesc 来自客户端 res/script/skill/kongfuDesc.lua；moneyDesc/yueliDesc 的阈值与文案仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/misc_extra.py 的 MONEY_DSC/YUELI_DSC，模块注释明确按 RankingUI.lua 样例自拟，官方 ShareConfig.php 只有其他评价表。",
+    "status": "blocked"
   },
   "miscsystems/assets/miscsystems.json": {
     "reason": "观影堂 viewRewards/viewRules/coolDown 来自官方接口抓包 get_viewing_hall；其余部分来自客户端脚本，但快照整体无法在无运营抓包时完整生成。",
     "missing": "官方抓包 get_viewing_hall",
-    "origin": "观影堂 viewRewards/viewRules/coolDown 来自官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/viewing.json 的 /api/v5/get_viewing_hall 与 /api/v5/get_viewing_privilege_info；其余段落来自客户端脚本，整体无法在无老年份抓包时静态重建。"
+    "origin": "观影堂 viewRewards/viewRules/coolDown 来自官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/viewing.json 的 /api/v5/get_viewing_hall 与 /api/v5/get_viewing_privilege_info；其余段落来自客户端脚本，整体无法在无老年份抓包时静态重建。",
+    "status": "blocked"
   },
   "shop/assets/catalog.json": {
     "reason": "254 条商品目录由商店/礼包/货架多次运营数据聚合，含手工 tags 与旧价格，仓库无对应静态源文件。",
     "missing": "商品目录聚合源数据",
-    "origin": "待追溯：254 条目录含手工 tags 与旧价格；其条目可在官方抓包 data/content/{store,limit_package,privilege}.json 与官方商店/货架配置中部分比对，但聚合与标签生成的选取规则未知，仓库无单一静态源或可回放脚本。"
+    "origin": "待追溯：254 条目录含手工 tags 与旧价格；其条目可在官方抓包 data/content/{store,limit_package,privilege}.json 与官方商店/货架配置中部分比对，但聚合与标签生成的选取规则未知，仓库无单一静态源或可回放脚本。",
+    "status": "unknown"
   },
   "shop/assets/limit_package.json": {
     "reason": "官方 16 档限时礼包来自协议探测抓包（_source=fz_official_capture protocol-probe），不在 base APK/hotupdate 静态配置中。",
     "missing": "官方接口响应抓包",
-    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/limit_package.json 完全一致；_source=fz_official_capture (protocol-probe) 的官方接口探测抓包，非 APK/hotupdate 静态配表。"
+    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/limit_package.json 完全一致；_source=fz_official_capture (protocol-probe) 的官方接口探测抓包，非 APK/hotupdate 静态配表。",
+    "status": "blocked"
   },
   "shop/assets/privilege.json": {
     "reason": "官方江湖名士面板来自接口抓包 get_jhms_desc（_source=fz_official_capture protocol-probe）。",
     "missing": "官方接口响应抓包",
-    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/privilege.json 完全一致；来自官方抓包端点 /api/v5/get_jhms_desc。"
+    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/privilege.json 完全一致；来自官方抓包端点 /api/v5/get_jhms_desc。",
+    "status": "blocked"
   },
   "shop/assets/store.json": {
     "reason": "官方 get_store_list_4 应答来自台账捕获数据集 api_v5_get_store_list_4@20261020T221542Z（_source=fz_apply_content.py）。",
     "missing": "官方接口响应抓包",
-    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/store.json 完全一致；来自 2026-10-20 官方抓包 /api/v5/get_store_list_4 (fz_apply_content.py 台账数据集)。"
+    "origin": "与 ../main-reverse/analysis/m1/jhserver/data/content/store.json 完全一致；来自 2026-10-20 官方抓包 /api/v5/get_store_list_4 (fz_apply_content.py 台账数据集)。",
+    "status": "blocked"
   },
   "tasksystem/assets/config.json": {
     "reason": "tasks/tiers/gifts 可由 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 生成，但 activities 的 name/detailTime/detailDesc/start/end 来自 tbl_activity/活动选项，静态文件 limitedTimeActivity 只有 id/refreshMoney/taskTimes/levelId。",
     "missing": "tbl_activity/活动详情文案",
-    "origin": "部分匹配：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；这些字段来源待追溯。"
+    "origin": "部分匹配：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；这些字段来源待追溯。",
+    "status": "partial"
   }
 }

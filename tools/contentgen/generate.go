@@ -22,6 +22,7 @@ type sourceGap struct {
 	Reason  string `json:"reason"`
 	Missing string `json:"missing"`
 	Origin  string `json:"origin"`
+	Status  string `json:"status"`
 }
 
 func parseGaps() (map[string]sourceGap, error) {
@@ -30,8 +31,13 @@ func parseGaps() (map[string]sourceGap, error) {
 		return nil, fmt.Errorf("decoding embedded source gaps: %w", err)
 	}
 	for path, gap := range gaps {
-		if path == "" || gap.Reason == "" || gap.Missing == "" || gap.Origin == "" {
-			return nil, fmt.Errorf("source gap %q needs reason, missing and origin", path)
+		if path == "" || gap.Reason == "" || gap.Missing == "" || gap.Origin == "" || gap.Status == "" {
+			return nil, fmt.Errorf("source gap %q needs reason, missing, origin and status", path)
+		}
+		switch gap.Status {
+		case "blocked", "partial", "unknown":
+		default:
+			return nil, fmt.Errorf("source gap %q has invalid status %q", path, gap.Status)
 		}
 	}
 	return gaps, nil
