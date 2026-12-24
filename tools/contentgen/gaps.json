@@ -32,7 +32,7 @@
   "festival/assets/goods.json": {
     "reason": "catalog 300 条是旧版商店子集（ID 截止 100227/200075），store 103 条为部分引用的旧集合；当前 base/hotupdate 的 store/activity shoplist 均包含后续新增条目，无法无损回放边界。",
     "missing": "旧版 shoplist 快照及 store 选取规则",
-    "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。",
+    "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。 contentgen -check 已部分比对现有 catalog/store 每行值均能在官方 activity/store shoplist 找到；选取边界仍待追溯。",
     "status": "unknown"
   },
   "inheritskin/assets/content.json": {
@@ -44,7 +44,7 @@
   "miscextra/assets/boards.json": {
     "reason": "kongfuDesc 可取自客户端 kongfuDesc.lua，但 moneyDesc/yueliDesc 的阈值与文案（如 100000/HIB囊中羞涩、略有积蓄）在 base APK、hotupdate、客户端 src/app 及后端 PHP 中均未找到对应静态表。",
     "missing": "财富/阅历评价档位官方表",
-    "origin": "kongfuDesc 来自客户端 res/script/skill/kongfuDesc.lua；moneyDesc/yueliDesc 的阈值与文案仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/misc_extra.py 的 MONEY_DSC/YUELI_DSC，模块注释明确按 RankingUI.lua 样例自拟，官方 ShareConfig.php 只有其他评价表。",
+    "origin": "kongfuDesc 来自客户端 res/script/skill/kongfuDesc.lua；moneyDesc/yueliDesc 的阈值与文案仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/misc_extra.py 的 MONEY_DSC/YUELI_DSC，模块注释明确按 RankingUI.lua 样例自拟，官方 ShareConfig.php 只有其他评价表。 contentgen -check 已对 kongfuDesc 与官方客户端表做部分比对；moneyDesc/yueliDesc 仍保留为 gap。",
     "status": "blocked"
   },
   "miscsystems/assets/miscsystems.json": {
