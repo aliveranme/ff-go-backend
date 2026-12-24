@@ -20,7 +20,7 @@
   "contentfill/assets/festival_gifts.json": {
     "reason": "NewShouChongLayer.lua/LeiJiChongZhiLayer.lua 的 rewardList 与快照不一致（脚本含 chunjieleiji1、mianju1010、mianju1011，快照为 chunjieleiji2/mianju1013），缺少当时调和表依据。",
     "missing": "旧版客户端奖励表/核对映射",
-    "origin": "../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。",
+    "origin": "../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。 contentgen -check 已对 first/tiers 数量、档位条目数与 shoplist 展示元数据做部分比对；被替换的原 itemId 仍保留为 gap。",
     "status": "partial"
   },
   "festival/assets/activities.json": {

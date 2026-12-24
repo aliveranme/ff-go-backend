@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+
+	"aliveranme.io/ff-go-backend/internal/platform/luaparse"
 )
 
 // partialGapChecks verifies the statically derivable portions of declared
@@ -13,9 +16,10 @@ import (
 // stays counted in gaps.json/coverage; only fields backed by official sources
 // are compared here.
 var partialGapChecks = map[string]func(root string, files map[string][]byte) error{
-	"tasksystem/assets/config.json": checkTasksystemConfigPartial,
-	"festival/assets/goods.json":    checkFestivalGoodsPartial,
-	"miscextra/assets/boards.json":  checkMiscextraBoardsPartial,
+	"tasksystem/assets/config.json":          checkTasksystemConfigPartial,
+	"contentfill/assets/festival_gifts.json": checkContentfillFestivalGiftsPartial,
+	"festival/assets/goods.json":             checkFestivalGoodsPartial,
+	"miscextra/assets/boards.json":           checkMiscextraBoardsPartial,
 }
 
 func verifyPartialGaps(root string, files map[string][]byte, blocked []string) error {
@@ -208,4 +212,131 @@ func partialJSONEqual(a, b any) bool {
 		return false
 	}
 	return jsonEqual(aj, bj)
+}
+
+func parseLuaAssignmentTable(raw []byte, variable string) (map[string]any, error) {
+	text := string(raw)
+	pattern := regexp.MustCompile(`\b` + regexp.QuoteMeta(variable) + `\s*=\s*\{`)
+	loc := pattern.FindStringIndex(text)
+	if loc == nil {
+		return nil, fmt.Errorf("assignment %s not found", variable)
+	}
+	literal, err := extractLuaTableLiteral(text, loc[1]-1)
+	if err != nil {
+		return nil, err
+	}
+	value, err := luaparse.Parse([]byte("return " + literal))
+	if err != nil {
+		return nil, err
+	}
+	table, ok := value.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("assignment %s is %T, want table", variable, value)
+	}
+	return table, nil
+}
+
+func checkContentfillFestivalGiftsPartial(root string, files map[string][]byte) error {
+	existing, err := readPartialJSON(root, "contentfill/assets/festival_gifts.json")
+	if err != nil {
+		return err
+	}
+	loader := newPartialLoader(files)
+	activityRaw, err := loader.parse("res/script/activity/shoplist.lua")
+	if err != nil {
+		return fmt.Errorf("parsing activity/shoplist.lua: %w", err)
+	}
+	shopRows := asMap(asMap(activityRaw)["Sheet1"])
+
+	firstRaw, ok := files["src/app/views/layer/ActionLayer/NewShouChongLayer.lua"]
+	if !ok {
+		return fmt.Errorf("missing NewShouChongLayer.lua")
+	}
+	firstList, err := extractLuaArrayAssignment(string(firstRaw), "rewardList")
+	if err != nil {
+		return fmt.Errorf("parsing NewShouChongLayer rewardList: %w", err)
+	}
+	firstRows, ok := existing["first"].([]any)
+	if !ok || len(firstRows) != len(firstList) {
+		return fmt.Errorf("contentfill/festival_gifts partial mismatch: first len %d, want %d", len(firstRows), len(firstList))
+	}
+
+	tierRaw, ok := files["src/app/views/layer/ActionLayer/LeiJiChongZhiLayer.lua"]
+	if !ok {
+		return fmt.Errorf("missing LeiJiChongZhiLayer.lua")
+	}
+	tierTable, err := parseLuaAssignmentTable(tierRaw, "rewardList")
+	if err != nil {
+		return fmt.Errorf("parsing LeiJiChongZhiLayer rewardList: %w", err)
+	}
+	existingTiers, ok := existing["tiers"].(map[string]any)
+	if !ok {
+		return fmt.Errorf("contentfill/festival_gifts partial mismatch: tiers is %T", existing["tiers"])
+	}
+	for tierKey, rawOfficial := range tierTable {
+		officialItems, ok := rawOfficial.([]any)
+		if !ok {
+			continue
+		}
+		gotRaw, ok := existingTiers[tierKey]
+		if !ok {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: missing tier %s", tierKey)
+		}
+		gotItems, ok := gotRaw.([]any)
+		if !ok || len(gotItems) != len(officialItems) {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s len %d, want %d", tierKey, len(gotItems), len(officialItems))
+		}
+		for i := range officialItems {
+			want := asMap(officialItems[i])
+			got := asMap(gotItems[i])
+			if intOf(got["count"]) != intOf(want["count"]) {
+				return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d] count = %v, want %v", tierKey, i, got["count"], want["count"])
+			}
+		}
+	}
+	for i := range firstList {
+		want := asMap(firstList[i])
+		got := asMap(firstRows[i])
+		if intOf(got["count"]) != intOf(want["count"]) {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: first[%d] count = %v, want %v", i, got["count"], want["count"])
+		}
+	}
+	// Verify display metadata comes from the official shoplist row keyed by key.
+	for _, section := range []string{"first"} {
+		items, _ := existing[section].([]any)
+		for i, rawItem := range items {
+			item := asMap(rawItem)
+			key := strOf(item["key"])
+			row, ok := shopRows[key]
+			if !ok {
+				return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s[%d] key %q absent from activity/shoplist", section, i, key)
+			}
+			src := asMap(row)
+			for _, field := range []string{"itemId", "name", "dsc", "icon"} {
+				if strOf(item[field]) != strOf(src[field]) {
+					return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s[%d].%s differs from activity/shoplist", section, i, field)
+				}
+			}
+		}
+	}
+	for tierKey, rawItems := range existingTiers {
+		items, _ := rawItems.([]any)
+		for i, rawItem := range items {
+			item := asMap(rawItem)
+			key := strOf(item["key"])
+			row, ok := shopRows[key]
+			if !ok {
+				return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d] key %q absent from activity/shoplist", tierKey, i, key)
+			}
+			src := asMap(row)
+			for _, field := range []string{"itemId", "name", "dsc", "icon"} {
+				if strOf(item[field]) != strOf(src[field]) {
+					return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d].%s differs from activity/shoplist", tierKey, i, field)
+				}
+			}
+		}
+	}
+	// Official reward ids that differ from the snapshot (missing shoplist ids
+	// replaced by project reconciliation) remain the declared gap.
+	return nil
 }
