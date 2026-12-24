@@ -1770,11 +1770,193 @@ func DecodeTableDreamworldTalents(raw []byte) (TableDreamworldTalents, error) {
 }
 
 // TableEconomyBagUpgrade is the typed row shape for economy/assets/bag_upgrade.json.
-type TableEconomyBagUpgrade map[string]struct {
+type TableEconomyBagUpgrade struct {
+		Field31303030 struct {
 		Bagcount json.Number `json:"bagcount"`
 		Count json.Number `json:"count"`
 		Currency json.Number `json:"currency"`
 		Id json.Number `json:"id"`
+	} `json:"1000"`
+		Field31303031 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1001"`
+		Field31303032 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1002"`
+		Field31303033 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1003"`
+		Field31303034 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1004"`
+		Field31303035 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1005"`
+		Field31303036 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1006"`
+		Field31303037 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1007"`
+		Field31303038 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1008"`
+		Field31303039 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1009"`
+		Field31303130 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1010"`
+		Field31303131 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1011"`
+		Field31303132 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1012"`
+		Field31303133 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1013"`
+		Field31303134 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1014"`
+		Field31303135 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1015"`
+		Field31303136 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1016"`
+		Field31303137 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1017"`
+		Field31303138 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1018"`
+		Field31303139 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1019"`
+		Field31303230 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1020"`
+		Field31303231 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1021"`
+		Field31303232 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1022"`
+		Field31303233 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1023"`
+		Field31303234 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1024"`
+		Field31303235 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1025"`
+		Field31303236 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1026"`
+		Field31303237 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1027"`
+		Field31303238 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1028"`
+		Field31303239 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1029"`
+		Field31303330 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1030"`
 	}
 
 func DecodeTableEconomyBagUpgrade(raw []byte) (TableEconomyBagUpgrade, error) {
@@ -1927,11 +2109,193 @@ func DecodeTableEconomyShenbingHold(raw []byte) (TableEconomyShenbingHold, error
 }
 
 // TableEconomyWarehouseUpgrade is the typed row shape for economy/assets/warehouse_upgrade.json.
-type TableEconomyWarehouseUpgrade map[string]struct {
+type TableEconomyWarehouseUpgrade struct {
+		Field31303030 struct {
 		Bagcount json.Number `json:"bagcount"`
 		Count json.Number `json:"count"`
 		Currency json.Number `json:"currency"`
 		Id json.Number `json:"id"`
+	} `json:"1000"`
+		Field31303031 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1001"`
+		Field31303032 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1002"`
+		Field31303033 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1003"`
+		Field31303034 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1004"`
+		Field31303035 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1005"`
+		Field31303036 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1006"`
+		Field31303037 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1007"`
+		Field31303038 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1008"`
+		Field31303039 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1009"`
+		Field31303130 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1010"`
+		Field31303131 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1011"`
+		Field31303132 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1012"`
+		Field31303133 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1013"`
+		Field31303134 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1014"`
+		Field31303135 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1015"`
+		Field31303136 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1016"`
+		Field31303137 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1017"`
+		Field31303138 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1018"`
+		Field31303139 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1019"`
+		Field31303230 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1020"`
+		Field31303231 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1021"`
+		Field31303232 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1022"`
+		Field31303233 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1023"`
+		Field31303234 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1024"`
+		Field31303235 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1025"`
+		Field31303236 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1026"`
+		Field31303237 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1027"`
+		Field31303238 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1028"`
+		Field31303239 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1029"`
+		Field31303330 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"1030"`
 	}
 
 func DecodeTableEconomyWarehouseUpgrade(raw []byte) (TableEconomyWarehouseUpgrade, error) {

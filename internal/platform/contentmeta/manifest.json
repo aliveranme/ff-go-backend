@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "fbbe160d918a20d170976cd5907b1d305194bcc98fa6b7566fcb655ecc261bba",
+  "digest": "6f673f511693fb0da0d3144b0534b5c41e98eceb335b6c29842d25a52a803041",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -186,8 +186,8 @@
     },
     {
       "path": "economy/assets/bag_upgrade.json",
-      "sha256": "509ca205311dab45488b0eea408d583f70109df670269372f7fe32d1d3f9e1ab",
-      "size": 5961
+      "sha256": "3081760f418a549ab974a966345ab19a8af1a5a8d3e003a4175059c9c4b31534",
+      "size": 1927
     },
     {
       "path": "economy/assets/shenbing_carry.json",
@@ -201,8 +201,8 @@
     },
     {
       "path": "economy/assets/warehouse_upgrade.json",
-      "sha256": "c56213c822d1a9a6caf0e38a075a152e8e22705898f128b72d43748437ee02e0",
-      "size": 5958
+      "sha256": "68a6f1648b27e625a1d349c9843b9acf8d9d351b7f5c089bea797b5c2b19427d",
+      "size": 1924
     },
     {
       "path": "festival/assets/activities.json",

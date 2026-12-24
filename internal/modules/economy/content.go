@@ -225,6 +225,16 @@ func readUpgradeAsset(name string) (map[int64]upgradeRow, error) {
 		row.ID = level
 		out[level] = row
 	}
+	extension, err := readUpgradeExtension(name)
+	if err != nil {
+		return nil, err
+	}
+	for level, row := range extension {
+		if _, exists := out[level]; exists {
+			return nil, fmt.Errorf("economy: extension %s level %d collides with the official table", name, level)
+		}
+		out[level] = row
+	}
 	return out, nil
 }
 
