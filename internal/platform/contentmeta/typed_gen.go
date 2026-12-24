@@ -31,7 +31,7 @@ type TableActivityCuilian struct {
 		IntegralLimit json.Number `json:"integralLimit"`
 	}
 
-func decodeTableActivityCuilian(raw []byte) (TableActivityCuilian, error) {
+func DecodeTableActivityCuilian(raw []byte) (TableActivityCuilian, error) {
 	var value TableActivityCuilian
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -96,7 +96,7 @@ type TableActivityCurrencies struct {
 	} `json:"yuanbao"`
 	}
 
-func decodeTableActivityCurrencies(raw []byte) (TableActivityCurrencies, error) {
+func DecodeTableActivityCurrencies(raw []byte) (TableActivityCurrencies, error) {
 	var value TableActivityCurrencies
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -118,7 +118,7 @@ type TableActivityDailyTasks []struct {
 		Taskid string `json:"taskid"`
 	}
 
-func decodeTableActivityDailyTasks(raw []byte) (TableActivityDailyTasks, error) {
+func DecodeTableActivityDailyTasks(raw []byte) (TableActivityDailyTasks, error) {
 	var value TableActivityDailyTasks
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -138,7 +138,7 @@ type TableActivityDailygift []struct {
 		Rewards [][]any `json:"rewards"`
 	}
 
-func decodeTableActivityDailygift(raw []byte) (TableActivityDailygift, error) {
+func DecodeTableActivityDailygift(raw []byte) (TableActivityDailygift, error) {
 	var value TableActivityDailygift
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -251,7 +251,7 @@ type TableActivityDailypay struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableActivityDailypay(raw []byte) (TableActivityDailypay, error) {
+func DecodeTableActivityDailypay(raw []byte) (TableActivityDailypay, error) {
 	var value TableActivityDailypay
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -294,7 +294,7 @@ type TableActivityDanqing struct {
 	} `json:"windows"`
 	}
 
-func decodeTableActivityDanqing(raw []byte) (TableActivityDanqing, error) {
+func DecodeTableActivityDanqing(raw []byte) (TableActivityDanqing, error) {
 	var value TableActivityDanqing
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -330,7 +330,7 @@ type TableActivityDuobao struct {
 	} `json:"levels"`
 	}
 
-func decodeTableActivityDuobao(raw []byte) (TableActivityDuobao, error) {
+func DecodeTableActivityDuobao(raw []byte) (TableActivityDuobao, error) {
 	var value TableActivityDuobao
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -415,7 +415,7 @@ type TableActivityFistshop struct {
 	} `json:"rewards"`
 	}
 
-func decodeTableActivityFistshop(raw []byte) (TableActivityFistshop, error) {
+func DecodeTableActivityFistshop(raw []byte) (TableActivityFistshop, error) {
 	var value TableActivityFistshop
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -437,7 +437,7 @@ type TableActivityGoods []struct {
 		Name string `json:"name"`
 	}
 
-func decodeTableActivityGoods(raw []byte) (TableActivityGoods, error) {
+func DecodeTableActivityGoods(raw []byte) (TableActivityGoods, error) {
 	var value TableActivityGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -484,7 +484,7 @@ type TableActivityLuck struct {
 	} `json:"rewards"`
 	}
 
-func decodeTableActivityLuck(raw []byte) (TableActivityLuck, error) {
+func DecodeTableActivityLuck(raw []byte) (TableActivityLuck, error) {
 	var value TableActivityLuck
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -604,7 +604,7 @@ type TableActivityNian struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableActivityNian(raw []byte) (TableActivityNian, error) {
+func DecodeTableActivityNian(raw []byte) (TableActivityNian, error) {
 	var value TableActivityNian
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -635,7 +635,7 @@ type TableActivitySachet struct {
 	} `json:"levels"`
 	}
 
-func decodeTableActivitySachet(raw []byte) (TableActivitySachet, error) {
+func DecodeTableActivitySachet(raw []byte) (TableActivitySachet, error) {
 	var value TableActivitySachet
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -656,7 +656,7 @@ type TableActivityStoreGoods map[string]struct {
 		Name string `json:"name"`
 	}
 
-func decodeTableActivityStoreGoods(raw []byte) (TableActivityStoreGoods, error) {
+func DecodeTableActivityStoreGoods(raw []byte) (TableActivityStoreGoods, error) {
 	var value TableActivityStoreGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -695,7 +695,7 @@ type TableActivitySutra struct {
 	} `json:"gifts"`
 	}
 
-func decodeTableActivitySutra(raw []byte) (TableActivitySutra, error) {
+func DecodeTableActivitySutra(raw []byte) (TableActivitySutra, error) {
 	var value TableActivitySutra
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -815,7 +815,7 @@ type TableActivityToast struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableActivityToast(raw []byte) (TableActivityToast, error) {
+func DecodeTableActivityToast(raw []byte) (TableActivityToast, error) {
 	var value TableActivityToast
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -880,7 +880,7 @@ type TableActivityTraining struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableActivityTraining(raw []byte) (TableActivityTraining, error) {
+func DecodeTableActivityTraining(raw []byte) (TableActivityTraining, error) {
 	var value TableActivityTraining
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -910,7 +910,7 @@ type TableActivityTreasury struct {
 	} `json:"random"`
 	}
 
-func decodeTableActivityTreasury(raw []byte) (TableActivityTreasury, error) {
+func DecodeTableActivityTreasury(raw []byte) (TableActivityTreasury, error) {
 	var value TableActivityTreasury
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -964,7 +964,7 @@ type TableBiwuContent struct {
 		WatchSeconds json.Number `json:"watchSeconds"`
 	}
 
-func decodeTableBiwuContent(raw []byte) (TableBiwuContent, error) {
+func DecodeTableBiwuContent(raw []byte) (TableBiwuContent, error) {
 	var value TableBiwuContent
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -997,7 +997,7 @@ type TableChallengemapMaps map[string]struct {
 		Type json.Number `json:"type"`
 	}
 
-func decodeTableChallengemapMaps(raw []byte) (TableChallengemapMaps, error) {
+func DecodeTableChallengemapMaps(raw []byte) (TableChallengemapMaps, error) {
 	var value TableChallengemapMaps
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1056,7 +1056,7 @@ type TableCommonFuben struct {
 	} `json:"dungeons"`
 	}
 
-func decodeTableCommonFuben(raw []byte) (TableCommonFuben, error) {
+func DecodeTableCommonFuben(raw []byte) (TableCommonFuben, error) {
 	var value TableCommonFuben
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1135,7 +1135,7 @@ type TableCommonGoods struct {
 	} `json:"goods"`
 	}
 
-func decodeTableCommonGoods(raw []byte) (TableCommonGoods, error) {
+func DecodeTableCommonGoods(raw []byte) (TableCommonGoods, error) {
 	var value TableCommonGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1182,7 +1182,7 @@ type TableCommonLuck struct {
 	} `json:"rewards"`
 	}
 
-func decodeTableCommonLuck(raw []byte) (TableCommonLuck, error) {
+func DecodeTableCommonLuck(raw []byte) (TableCommonLuck, error) {
 	var value TableCommonLuck
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1201,7 +1201,7 @@ type TableCommonSpend struct {
 		Tiers []json.Number `json:"tiers"`
 	}
 
-func decodeTableCommonSpend(raw []byte) (TableCommonSpend, error) {
+func DecodeTableCommonSpend(raw []byte) (TableCommonSpend, error) {
 	var value TableCommonSpend
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1221,7 +1221,7 @@ type TableContentfillActivities []struct {
 		Name string `json:"name"`
 	}
 
-func decodeTableContentfillActivities(raw []byte) (TableContentfillActivities, error) {
+func DecodeTableContentfillActivities(raw []byte) (TableContentfillActivities, error) {
 	var value TableContentfillActivities
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1259,7 +1259,7 @@ type TableContentfillFeats struct {
 	} `json:"feats"`
 	}
 
-func decodeTableContentfillFeats(raw []byte) (TableContentfillFeats, error) {
+func DecodeTableContentfillFeats(raw []byte) (TableContentfillFeats, error) {
 	var value TableContentfillFeats
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1333,7 +1333,7 @@ type TableContentfillFestivalGifts struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGifts, error) {
+func DecodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGifts, error) {
 	var value TableContentfillFestivalGifts
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1530,7 +1530,7 @@ type TableContentfillFestivalMaps struct {
 	} `json:"901"`
 	}
 
-func decodeTableContentfillFestivalMaps(raw []byte) (TableContentfillFestivalMaps, error) {
+func DecodeTableContentfillFestivalMaps(raw []byte) (TableContentfillFestivalMaps, error) {
 	var value TableContentfillFestivalMaps
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1546,7 +1546,7 @@ func decodeTableContentfillFestivalMaps(raw []byte) (TableContentfillFestivalMap
 // TableContentfillFestivalProducts is the typed row shape for contentfill/assets/festival_products.json.
 type TableContentfillFestivalProducts map[string]json.Number
 
-func decodeTableContentfillFestivalProducts(raw []byte) (TableContentfillFestivalProducts, error) {
+func DecodeTableContentfillFestivalProducts(raw []byte) (TableContentfillFestivalProducts, error) {
 	var value TableContentfillFestivalProducts
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1585,7 +1585,7 @@ type TableContentfillPursue struct {
 	} `json:"states"`
 	}
 
-func decodeTableContentfillPursue(raw []byte) (TableContentfillPursue, error) {
+func DecodeTableContentfillPursue(raw []byte) (TableContentfillPursue, error) {
 	var value TableContentfillPursue
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1628,7 +1628,7 @@ type TableContentfillSectBuildings struct {
 	} `json:"materialOverrides"`
 	}
 
-func decodeTableContentfillSectBuildings(raw []byte) (TableContentfillSectBuildings, error) {
+func DecodeTableContentfillSectBuildings(raw []byte) (TableContentfillSectBuildings, error) {
 	var value TableContentfillSectBuildings
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1657,7 +1657,7 @@ type TableContentfillTeacherGoods struct {
 		GoodsNum json.Number `json:"goodsNum"`
 	}
 
-func decodeTableContentfillTeacherGoods(raw []byte) (TableContentfillTeacherGoods, error) {
+func DecodeTableContentfillTeacherGoods(raw []byte) (TableContentfillTeacherGoods, error) {
 	var value TableContentfillTeacherGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1683,7 +1683,7 @@ type TableDreamworldFloorExp struct {
 	} `json:"fond"`
 	}
 
-func decodeTableDreamworldFloorExp(raw []byte) (TableDreamworldFloorExp, error) {
+func DecodeTableDreamworldFloorExp(raw []byte) (TableDreamworldFloorExp, error) {
 	var value TableDreamworldFloorExp
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1711,7 +1711,7 @@ type TableDreamworldGoods []struct {
 		Type json.Number `json:"type"`
 	}
 
-func decodeTableDreamworldGoods(raw []byte) (TableDreamworldGoods, error) {
+func DecodeTableDreamworldGoods(raw []byte) (TableDreamworldGoods, error) {
 	var value TableDreamworldGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1733,7 +1733,7 @@ type TableDreamworldRewards map[string]struct {
 		Type string `json:"type"`
 	}
 
-func decodeTableDreamworldRewards(raw []byte) (TableDreamworldRewards, error) {
+func DecodeTableDreamworldRewards(raw []byte) (TableDreamworldRewards, error) {
 	var value TableDreamworldRewards
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1756,7 +1756,7 @@ type TableDreamworldTalents map[string]struct {
 		Text string `json:"text"`
 	}
 
-func decodeTableDreamworldTalents(raw []byte) (TableDreamworldTalents, error) {
+func DecodeTableDreamworldTalents(raw []byte) (TableDreamworldTalents, error) {
 	var value TableDreamworldTalents
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1777,7 +1777,7 @@ type TableEconomyBagUpgrade map[string]struct {
 		Id json.Number `json:"id"`
 	}
 
-func decodeTableEconomyBagUpgrade(raw []byte) (TableEconomyBagUpgrade, error) {
+func DecodeTableEconomyBagUpgrade(raw []byte) (TableEconomyBagUpgrade, error) {
 	var value TableEconomyBagUpgrade
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1830,7 +1830,7 @@ type TableEconomyShenbingCarry struct {
 	} `json:"6"`
 	}
 
-func decodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, error) {
+func DecodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, error) {
 	var value TableEconomyShenbingCarry
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1913,7 +1913,7 @@ type TableEconomyShenbingHold struct {
 	} `json:"9"`
 	}
 
-func decodeTableEconomyShenbingHold(raw []byte) (TableEconomyShenbingHold, error) {
+func DecodeTableEconomyShenbingHold(raw []byte) (TableEconomyShenbingHold, error) {
 	var value TableEconomyShenbingHold
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1934,7 +1934,7 @@ type TableEconomyWarehouseUpgrade map[string]struct {
 		Id json.Number `json:"id"`
 	}
 
-func decodeTableEconomyWarehouseUpgrade(raw []byte) (TableEconomyWarehouseUpgrade, error) {
+func DecodeTableEconomyWarehouseUpgrade(raw []byte) (TableEconomyWarehouseUpgrade, error) {
 	var value TableEconomyWarehouseUpgrade
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -1966,7 +1966,7 @@ type TableFestivalActivities []struct {
 		UpdateTime string `json:"update_time"`
 	}
 
-func decodeTableFestivalActivities(raw []byte) (TableFestivalActivities, error) {
+func DecodeTableFestivalActivities(raw []byte) (TableFestivalActivities, error) {
 	var value TableFestivalActivities
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2217,7 +2217,7 @@ type TableFestivalConfig struct {
 	} `json:"ybconsume"`
 	}
 
-func decodeTableFestivalConfig(raw []byte) (TableFestivalConfig, error) {
+func DecodeTableFestivalConfig(raw []byte) (TableFestivalConfig, error) {
 	var value TableFestivalConfig
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2248,7 +2248,7 @@ type TableFestivalGoods struct {
 	} `json:"store"`
 	}
 
-func decodeTableFestivalGoods(raw []byte) (TableFestivalGoods, error) {
+func DecodeTableFestivalGoods(raw []byte) (TableFestivalGoods, error) {
 	var value TableFestivalGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2317,7 +2317,7 @@ type TableFestivalLua struct {
 	} `json:"weeks"`
 	}
 
-func decodeTableFestivalLua(raw []byte) (TableFestivalLua, error) {
+func DecodeTableFestivalLua(raw []byte) (TableFestivalLua, error) {
 	var value TableFestivalLua
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2339,7 +2339,7 @@ type TableFistBranches struct {
 		Field3130303530 []json.Number `json:"10050"`
 	}
 
-func decodeTableFistBranches(raw []byte) (TableFistBranches, error) {
+func DecodeTableFistBranches(raw []byte) (TableFistBranches, error) {
 	var value TableFistBranches
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2419,7 +2419,7 @@ type TableFistCharacters struct {
 	} `json:"pools"`
 	}
 
-func decodeTableFistCharacters(raw []byte) (TableFistCharacters, error) {
+func DecodeTableFistCharacters(raw []byte) (TableFistCharacters, error) {
 	var value TableFistCharacters
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2443,7 +2443,7 @@ type TableFistParams struct {
 		UnlockLevel json.Number `json:"unlockLevel"`
 	}
 
-func decodeTableFistParams(raw []byte) (TableFistParams, error) {
+func DecodeTableFistParams(raw []byte) (TableFistParams, error) {
 	var value TableFistParams
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2471,7 +2471,7 @@ type TableFistProgression struct {
 	} `json:"resets"`
 	}
 
-func decodeTableFistProgression(raw []byte) (TableFistProgression, error) {
+func DecodeTableFistProgression(raw []byte) (TableFistProgression, error) {
 	var value TableFistProgression
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2503,7 +2503,7 @@ type TableFistTasks []struct {
 		Type json.Number `json:"type"`
 	}
 
-func decodeTableFistTasks(raw []byte) (TableFistTasks, error) {
+func DecodeTableFistTasks(raw []byte) (TableFistTasks, error) {
 	var value TableFistTasks
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2524,7 +2524,7 @@ type TableFistTechniques map[string]struct {
 		Type string `json:"type"`
 	}
 
-func decodeTableFistTechniques(raw []byte) (TableFistTechniques, error) {
+func DecodeTableFistTechniques(raw []byte) (TableFistTechniques, error) {
 	var value TableFistTechniques
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2616,7 +2616,7 @@ type TableHomelandHome struct {
 	} `json:"rooms"`
 	}
 
-func decodeTableHomelandHome(raw []byte) (TableHomelandHome, error) {
+func DecodeTableHomelandHome(raw []byte) (TableHomelandHome, error) {
 	var value TableHomelandHome
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2647,7 +2647,7 @@ type TableHomelandHouses map[string]struct {
 	} `json:"rooms"`
 	}
 
-func decodeTableHomelandHouses(raw []byte) (TableHomelandHouses, error) {
+func DecodeTableHomelandHouses(raw []byte) (TableHomelandHouses, error) {
 	var value TableHomelandHouses
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2727,7 +2727,7 @@ type TableHomelandLand struct {
 	} `json:"villages"`
 	}
 
-func decodeTableHomelandLand(raw []byte) (TableHomelandLand, error) {
+func DecodeTableHomelandLand(raw []byte) (TableHomelandLand, error) {
 	var value TableHomelandLand
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2875,7 +2875,7 @@ type TableHomelandPerson struct {
 	} `json:"traits"`
 	}
 
-func decodeTableHomelandPerson(raw []byte) (TableHomelandPerson, error) {
+func DecodeTableHomelandPerson(raw []byte) (TableHomelandPerson, error) {
 	var value TableHomelandPerson
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2939,7 +2939,7 @@ type TableInheritskinContent struct {
 	} `json:"wash"`
 	}
 
-func decodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) {
+func DecodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) {
 	var value TableInheritskinContent
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -2968,7 +2968,7 @@ type TableMapshopWishRewards struct {
 		Xuefuwuche map[string]any `json:"xuefuwuche"`
 	}
 
-func decodeTableMapshopWishRewards(raw []byte) (TableMapshopWishRewards, error) {
+func DecodeTableMapshopWishRewards(raw []byte) (TableMapshopWishRewards, error) {
 	var value TableMapshopWishRewards
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3007,7 +3007,7 @@ type TableMeridianInsight struct {
 		Zhao []string `json:"zhao"`
 	}
 
-func decodeTableMeridianInsight(raw []byte) (TableMeridianInsight, error) {
+func DecodeTableMeridianInsight(raw []byte) (TableMeridianInsight, error) {
 	var value TableMeridianInsight
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3050,7 +3050,7 @@ type TableMeridianMeridian struct {
 	} `json:"links"`
 	}
 
-func decodeTableMeridianMeridian(raw []byte) (TableMeridianMeridian, error) {
+func DecodeTableMeridianMeridian(raw []byte) (TableMeridianMeridian, error) {
 	var value TableMeridianMeridian
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3081,7 +3081,7 @@ type TableMiscextraBarter struct {
 	} `json:"shelves"`
 	}
 
-func decodeTableMiscextraBarter(raw []byte) (TableMiscextraBarter, error) {
+func DecodeTableMiscextraBarter(raw []byte) (TableMiscextraBarter, error) {
 	var value TableMiscextraBarter
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3110,7 +3110,7 @@ type TableMiscextraBoards struct {
 	} `json:"yueliDesc"`
 	}
 
-func decodeTableMiscextraBoards(raw []byte) (TableMiscextraBoards, error) {
+func DecodeTableMiscextraBoards(raw []byte) (TableMiscextraBoards, error) {
 	var value TableMiscextraBoards
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3147,7 +3147,7 @@ type TableMiscextraChallengeTasks struct {
 	} `json:"tasks"`
 	}
 
-func decodeTableMiscextraChallengeTasks(raw []byte) (TableMiscextraChallengeTasks, error) {
+func DecodeTableMiscextraChallengeTasks(raw []byte) (TableMiscextraChallengeTasks, error) {
 	var value TableMiscextraChallengeTasks
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3168,7 +3168,7 @@ type TableMiscextraFamilies struct {
 	} `json:"families"`
 	}
 
-func decodeTableMiscextraFamilies(raw []byte) (TableMiscextraFamilies, error) {
+func DecodeTableMiscextraFamilies(raw []byte) (TableMiscextraFamilies, error) {
 	var value TableMiscextraFamilies
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3332,7 +3332,7 @@ type TableMiscextraGoodsMap struct {
 	} `json:"goods"`
 	}
 
-func decodeTableMiscextraGoodsMap(raw []byte) (TableMiscextraGoodsMap, error) {
+func DecodeTableMiscextraGoodsMap(raw []byte) (TableMiscextraGoodsMap, error) {
 	var value TableMiscextraGoodsMap
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3438,7 +3438,7 @@ type TableMiscextraRecharge struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableMiscextraRecharge(raw []byte) (TableMiscextraRecharge, error) {
+func DecodeTableMiscextraRecharge(raw []byte) (TableMiscextraRecharge, error) {
 	var value TableMiscextraRecharge
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3460,7 +3460,7 @@ type TableMiscextraYashiGifts struct {
 	} `json:"gifts"`
 	}
 
-func decodeTableMiscextraYashiGifts(raw []byte) (TableMiscextraYashiGifts, error) {
+func DecodeTableMiscextraYashiGifts(raw []byte) (TableMiscextraYashiGifts, error) {
 	var value TableMiscextraYashiGifts
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3649,7 +3649,7 @@ type TableMiscsystemsMiscsystems struct {
 	} `json:"youxiaLevels"`
 	}
 
-func decodeTableMiscsystemsMiscsystems(raw []byte) (TableMiscsystemsMiscsystems, error) {
+func DecodeTableMiscsystemsMiscsystems(raw []byte) (TableMiscsystemsMiscsystems, error) {
 	var value TableMiscsystemsMiscsystems
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3740,7 +3740,7 @@ type TableSelfskillCatalog struct {
 	} `json:"zhaos"`
 	}
 
-func decodeTableSelfskillCatalog(raw []byte) (TableSelfskillCatalog, error) {
+func DecodeTableSelfskillCatalog(raw []byte) (TableSelfskillCatalog, error) {
 	var value TableSelfskillCatalog
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3756,7 +3756,7 @@ func decodeTableSelfskillCatalog(raw []byte) (TableSelfskillCatalog, error) {
 // TableShenbingAppearance is the typed row shape for shenbing/assets/appearance.json.
 type TableShenbingAppearance map[string][]string
 
-func decodeTableShenbingAppearance(raw []byte) (TableShenbingAppearance, error) {
+func DecodeTableShenbingAppearance(raw []byte) (TableShenbingAppearance, error) {
 	var value TableShenbingAppearance
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3797,7 +3797,7 @@ type TableShenbingBreakItems struct {
 		SkillUpItem24 string `json:"skillUpItem24"`
 	}
 
-func decodeTableShenbingBreakItems(raw []byte) (TableShenbingBreakItems, error) {
+func DecodeTableShenbingBreakItems(raw []byte) (TableShenbingBreakItems, error) {
 	var value TableShenbingBreakItems
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3813,7 +3813,7 @@ func decodeTableShenbingBreakItems(raw []byte) (TableShenbingBreakItems, error) 
 // TableShenbingCuilian is the typed row shape for shenbing/assets/cuilian.json.
 type TableShenbingCuilian []string
 
-func decodeTableShenbingCuilian(raw []byte) (TableShenbingCuilian, error) {
+func DecodeTableShenbingCuilian(raw []byte) (TableShenbingCuilian, error) {
 	var value TableShenbingCuilian
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3870,7 +3870,7 @@ type TableShenbingFurnace struct {
 	} `json:"descByWeapon"`
 	}
 
-func decodeTableShenbingFurnace(raw []byte) (TableShenbingFurnace, error) {
+func DecodeTableShenbingFurnace(raw []byte) (TableShenbingFurnace, error) {
 	var value TableShenbingFurnace
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3886,7 +3886,7 @@ func decodeTableShenbingFurnace(raw []byte) (TableShenbingFurnace, error) {
 // TableShenbingMaskWords is the typed row shape for shenbing/assets/mask_words.json.
 type TableShenbingMaskWords []string
 
-func decodeTableShenbingMaskWords(raw []byte) (TableShenbingMaskWords, error) {
+func DecodeTableShenbingMaskWords(raw []byte) (TableShenbingMaskWords, error) {
 	var value TableShenbingMaskWords
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3980,7 +3980,7 @@ type TableShenbingSkillBreak struct {
 	} `json:"100011"`
 	}
 
-func decodeTableShenbingSkillBreak(raw []byte) (TableShenbingSkillBreak, error) {
+func DecodeTableShenbingSkillBreak(raw []byte) (TableShenbingSkillBreak, error) {
 	var value TableShenbingSkillBreak
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -3996,7 +3996,7 @@ func decodeTableShenbingSkillBreak(raw []byte) (TableShenbingSkillBreak, error) 
 // TableShenbingSpecials is the typed row shape for shenbing/assets/specials.json.
 type TableShenbingSpecials map[string]string
 
-func decodeTableShenbingSpecials(raw []byte) (TableShenbingSpecials, error) {
+func DecodeTableShenbingSpecials(raw []byte) (TableShenbingSpecials, error) {
 	var value TableShenbingSpecials
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4018,7 +4018,7 @@ type TableShenbingTakeoff []struct {
 		Wear string `json:"wear"`
 	}
 
-func decodeTableShenbingTakeoff(raw []byte) (TableShenbingTakeoff, error) {
+func DecodeTableShenbingTakeoff(raw []byte) (TableShenbingTakeoff, error) {
 	var value TableShenbingTakeoff
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4154,7 +4154,7 @@ type TableShenbingWeaponDesc struct {
 	} `json:"鞭"`
 	}
 
-func decodeTableShenbingWeaponDesc(raw []byte) (TableShenbingWeaponDesc, error) {
+func DecodeTableShenbingWeaponDesc(raw []byte) (TableShenbingWeaponDesc, error) {
 	var value TableShenbingWeaponDesc
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4176,7 +4176,7 @@ type TableShenbingZhaoBreak map[string]struct {
 		Skill json.Number `json:"skill"`
 	}
 
-func decodeTableShenbingZhaoBreak(raw []byte) (TableShenbingZhaoBreak, error) {
+func DecodeTableShenbingZhaoBreak(raw []byte) (TableShenbingZhaoBreak, error) {
 	var value TableShenbingZhaoBreak
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4192,7 +4192,7 @@ func decodeTableShenbingZhaoBreak(raw []byte) (TableShenbingZhaoBreak, error) {
 // TableShenbingZhaoTypes is the typed row shape for shenbing/assets/zhao_types.json.
 type TableShenbingZhaoTypes map[string]json.Number
 
-func decodeTableShenbingZhaoTypes(raw []byte) (TableShenbingZhaoTypes, error) {
+func DecodeTableShenbingZhaoTypes(raw []byte) (TableShenbingZhaoTypes, error) {
 	var value TableShenbingZhaoTypes
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4221,7 +4221,7 @@ type TableShopCatalog struct {
 	} `json:"items"`
 	}
 
-func decodeTableShopCatalog(raw []byte) (TableShopCatalog, error) {
+func DecodeTableShopCatalog(raw []byte) (TableShopCatalog, error) {
 	var value TableShopCatalog
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4530,7 +4530,7 @@ type TableShopLimitPackage struct {
 	} `json:"packages"`
 	}
 
-func decodeTableShopLimitPackage(raw []byte) (TableShopLimitPackage, error) {
+func DecodeTableShopLimitPackage(raw []byte) (TableShopLimitPackage, error) {
 	var value TableShopLimitPackage
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4583,7 +4583,7 @@ type TableShopMeritStore struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableShopMeritStore(raw []byte) (TableShopMeritStore, error) {
+func DecodeTableShopMeritStore(raw []byte) (TableShopMeritStore, error) {
 	var value TableShopMeritStore
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4608,7 +4608,7 @@ type TableShopPrestigeGoods struct {
 	} `json:"goods"`
 	}
 
-func decodeTableShopPrestigeGoods(raw []byte) (TableShopPrestigeGoods, error) {
+func DecodeTableShopPrestigeGoods(raw []byte) (TableShopPrestigeGoods, error) {
 	var value TableShopPrestigeGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4674,7 +4674,7 @@ type TableShopPrivilege struct {
 	} `json:"endpoints"`
 	}
 
-func decodeTableShopPrivilege(raw []byte) (TableShopPrivilege, error) {
+func DecodeTableShopPrivilege(raw []byte) (TableShopPrivilege, error) {
 	var value TableShopPrivilege
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4699,7 +4699,7 @@ type TableShopSectExchange struct {
 	} `json:"entries"`
 	}
 
-func decodeTableShopSectExchange(raw []byte) (TableShopSectExchange, error) {
+func DecodeTableShopSectExchange(raw []byte) (TableShopSectExchange, error) {
 	var value TableShopSectExchange
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4723,7 +4723,7 @@ type TableShopStorageBoxes struct {
 	} `json:"boxes"`
 	}
 
-func decodeTableShopStorageBoxes(raw []byte) (TableShopStorageBoxes, error) {
+func DecodeTableShopStorageBoxes(raw []byte) (TableShopStorageBoxes, error) {
 	var value TableShopStorageBoxes
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4793,7 +4793,7 @@ type TableShopStore struct {
 	} `json:"endpoints"`
 	}
 
-func decodeTableShopStore(raw []byte) (TableShopStore, error) {
+func DecodeTableShopStore(raw []byte) (TableShopStore, error) {
 	var value TableShopStore
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4842,7 +4842,7 @@ type TableSocialFamilies struct {
 	} `json:"families"`
 	}
 
-func decodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
+func DecodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
 	var value TableSocialFamilies
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4890,7 +4890,7 @@ type TableSocialGifts struct {
 		Gifts []string `json:"gifts"`
 	}
 
-func decodeTableSocialGifts(raw []byte) (TableSocialGifts, error) {
+func DecodeTableSocialGifts(raw []byte) (TableSocialGifts, error) {
 	var value TableSocialGifts
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4913,7 +4913,7 @@ type TableSocialNpcs struct {
 	} `json:"npcs"`
 	}
 
-func decodeTableSocialNpcs(raw []byte) (TableSocialNpcs, error) {
+func DecodeTableSocialNpcs(raw []byte) (TableSocialNpcs, error) {
 	var value TableSocialNpcs
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4942,7 +4942,7 @@ type TableSocialSectBuildings struct {
 	} `json:"buildings"`
 	}
 
-func decodeTableSocialSectBuildings(raw []byte) (TableSocialSectBuildings, error) {
+func DecodeTableSocialSectBuildings(raw []byte) (TableSocialSectBuildings, error) {
 	var value TableSocialSectBuildings
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4968,7 +4968,7 @@ type TableSocialSectDonations struct {
 	} `json:"donations"`
 	}
 
-func decodeTableSocialSectDonations(raw []byte) (TableSocialSectDonations, error) {
+func DecodeTableSocialSectDonations(raw []byte) (TableSocialSectDonations, error) {
 	var value TableSocialSectDonations
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -4989,7 +4989,7 @@ type TableSocialSectEffects struct {
 	} `json:"effects"`
 	}
 
-func decodeTableSocialSectEffects(raw []byte) (TableSocialSectEffects, error) {
+func DecodeTableSocialSectEffects(raw []byte) (TableSocialSectEffects, error) {
 	var value TableSocialSectEffects
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5010,7 +5010,7 @@ type TableSocialSectLevels struct {
 	} `json:"levels"`
 	}
 
-func decodeTableSocialSectLevels(raw []byte) (TableSocialSectLevels, error) {
+func DecodeTableSocialSectLevels(raw []byte) (TableSocialSectLevels, error) {
 	var value TableSocialSectLevels
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5036,7 +5036,7 @@ type TableSocialSectTasks struct {
 	} `json:"tasks"`
 	}
 
-func decodeTableSocialSectTasks(raw []byte) (TableSocialSectTasks, error) {
+func DecodeTableSocialSectTasks(raw []byte) (TableSocialSectTasks, error) {
 	var value TableSocialSectTasks
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5058,7 +5058,7 @@ type TableSocialTitles struct {
 	} `json:"titles"`
 	}
 
-func decodeTableSocialTitles(raw []byte) (TableSocialTitles, error) {
+func DecodeTableSocialTitles(raw []byte) (TableSocialTitles, error) {
 	var value TableSocialTitles
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5128,7 +5128,7 @@ type TableTasksystemConfig struct {
 	} `json:"tiers"`
 	}
 
-func decodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
+func DecodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
 	var value TableTasksystemConfig
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5205,7 +5205,7 @@ type TableTasksystemGoods struct {
 	} `json:"500007"`
 	}
 
-func decodeTableTasksystemGoods(raw []byte) (TableTasksystemGoods, error) {
+func DecodeTableTasksystemGoods(raw []byte) (TableTasksystemGoods, error) {
 	var value TableTasksystemGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5227,7 +5227,7 @@ type TableWorldmapDeeds map[string]struct {
 		Typedsc string `json:"typedsc"`
 	}
 
-func decodeTableWorldmapDeeds(raw []byte) (TableWorldmapDeeds, error) {
+func DecodeTableWorldmapDeeds(raw []byte) (TableWorldmapDeeds, error) {
 	var value TableWorldmapDeeds
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5243,7 +5243,7 @@ func decodeTableWorldmapDeeds(raw []byte) (TableWorldmapDeeds, error) {
 // TableWorldmapFuben is the typed row shape for worldmap/assets/fuben.json.
 type TableWorldmapFuben []string
 
-func decodeTableWorldmapFuben(raw []byte) (TableWorldmapFuben, error) {
+func DecodeTableWorldmapFuben(raw []byte) (TableWorldmapFuben, error) {
 	var value TableWorldmapFuben
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5263,7 +5263,7 @@ type TableWorldmapFurniture map[string]struct {
 		Special bool `json:"special"`
 	}
 
-func decodeTableWorldmapFurniture(raw []byte) (TableWorldmapFurniture, error) {
+func DecodeTableWorldmapFurniture(raw []byte) (TableWorldmapFurniture, error) {
 	var value TableWorldmapFurniture
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5436,7 +5436,7 @@ type TableWorldmapHouses struct {
 	} `json:"huxing012"`
 	}
 
-func decodeTableWorldmapHouses(raw []byte) (TableWorldmapHouses, error) {
+func DecodeTableWorldmapHouses(raw []byte) (TableWorldmapHouses, error) {
 	var value TableWorldmapHouses
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5463,7 +5463,7 @@ type TableWorldmapJobs struct {
 		Xiunv001 string `json:"xiunv001"`
 	}
 
-func decodeTableWorldmapJobs(raw []byte) (TableWorldmapJobs, error) {
+func DecodeTableWorldmapJobs(raw []byte) (TableWorldmapJobs, error) {
 	var value TableWorldmapJobs
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5487,7 +5487,7 @@ type TableWorldmapRooms map[string]struct {
 		Roomtype string `json:"roomtype"`
 	}
 
-func decodeTableWorldmapRooms(raw []byte) (TableWorldmapRooms, error) {
+func DecodeTableWorldmapRooms(raw []byte) (TableWorldmapRooms, error) {
 	var value TableWorldmapRooms
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5546,7 +5546,7 @@ type TableZhenpingeConfig struct {
 	} `json:"windows"`
 	}
 
-func decodeTableZhenpingeConfig(raw []byte) (TableZhenpingeConfig, error) {
+func DecodeTableZhenpingeConfig(raw []byte) (TableZhenpingeConfig, error) {
 	var value TableZhenpingeConfig
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5568,7 +5568,7 @@ type TableZhenpingeGoods map[string]struct {
 		Name string `json:"name"`
 	}
 
-func decodeTableZhenpingeGoods(raw []byte) (TableZhenpingeGoods, error) {
+func DecodeTableZhenpingeGoods(raw []byte) (TableZhenpingeGoods, error) {
 	var value TableZhenpingeGoods
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
@@ -5583,419 +5583,419 @@ func decodeTableZhenpingeGoods(raw []byte) (TableZhenpingeGoods, error) {
 
 var typedDecoders = map[string]func([]byte) error{
 	"activity/assets/cuilian.json": func(raw []byte) error {
-		_, err := decodeTableActivityCuilian(raw)
+		_, err := DecodeTableActivityCuilian(raw)
 		return err
 	},
 	"activity/assets/currencies.json": func(raw []byte) error {
-		_, err := decodeTableActivityCurrencies(raw)
+		_, err := DecodeTableActivityCurrencies(raw)
 		return err
 	},
 	"activity/assets/daily_tasks.json": func(raw []byte) error {
-		_, err := decodeTableActivityDailyTasks(raw)
+		_, err := DecodeTableActivityDailyTasks(raw)
 		return err
 	},
 	"activity/assets/dailygift.json": func(raw []byte) error {
-		_, err := decodeTableActivityDailygift(raw)
+		_, err := DecodeTableActivityDailygift(raw)
 		return err
 	},
 	"activity/assets/dailypay.json": func(raw []byte) error {
-		_, err := decodeTableActivityDailypay(raw)
+		_, err := DecodeTableActivityDailypay(raw)
 		return err
 	},
 	"activity/assets/danqing.json": func(raw []byte) error {
-		_, err := decodeTableActivityDanqing(raw)
+		_, err := DecodeTableActivityDanqing(raw)
 		return err
 	},
 	"activity/assets/duobao.json": func(raw []byte) error {
-		_, err := decodeTableActivityDuobao(raw)
+		_, err := DecodeTableActivityDuobao(raw)
 		return err
 	},
 	"activity/assets/fistshop.json": func(raw []byte) error {
-		_, err := decodeTableActivityFistshop(raw)
+		_, err := DecodeTableActivityFistshop(raw)
 		return err
 	},
 	"activity/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableActivityGoods(raw)
+		_, err := DecodeTableActivityGoods(raw)
 		return err
 	},
 	"activity/assets/luck.json": func(raw []byte) error {
-		_, err := decodeTableActivityLuck(raw)
+		_, err := DecodeTableActivityLuck(raw)
 		return err
 	},
 	"activity/assets/nian.json": func(raw []byte) error {
-		_, err := decodeTableActivityNian(raw)
+		_, err := DecodeTableActivityNian(raw)
 		return err
 	},
 	"activity/assets/sachet.json": func(raw []byte) error {
-		_, err := decodeTableActivitySachet(raw)
+		_, err := DecodeTableActivitySachet(raw)
 		return err
 	},
 	"activity/assets/store_goods.json": func(raw []byte) error {
-		_, err := decodeTableActivityStoreGoods(raw)
+		_, err := DecodeTableActivityStoreGoods(raw)
 		return err
 	},
 	"activity/assets/sutra.json": func(raw []byte) error {
-		_, err := decodeTableActivitySutra(raw)
+		_, err := DecodeTableActivitySutra(raw)
 		return err
 	},
 	"activity/assets/toast.json": func(raw []byte) error {
-		_, err := decodeTableActivityToast(raw)
+		_, err := DecodeTableActivityToast(raw)
 		return err
 	},
 	"activity/assets/training.json": func(raw []byte) error {
-		_, err := decodeTableActivityTraining(raw)
+		_, err := DecodeTableActivityTraining(raw)
 		return err
 	},
 	"activity/assets/treasury.json": func(raw []byte) error {
-		_, err := decodeTableActivityTreasury(raw)
+		_, err := DecodeTableActivityTreasury(raw)
 		return err
 	},
 	"biwu/assets/content.json": func(raw []byte) error {
-		_, err := decodeTableBiwuContent(raw)
+		_, err := DecodeTableBiwuContent(raw)
 		return err
 	},
 	"challengemap/assets/maps.json": func(raw []byte) error {
-		_, err := decodeTableChallengemapMaps(raw)
+		_, err := DecodeTableChallengemapMaps(raw)
 		return err
 	},
 	"common/assets/fuben.json": func(raw []byte) error {
-		_, err := decodeTableCommonFuben(raw)
+		_, err := DecodeTableCommonFuben(raw)
 		return err
 	},
 	"common/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableCommonGoods(raw)
+		_, err := DecodeTableCommonGoods(raw)
 		return err
 	},
 	"common/assets/luck.json": func(raw []byte) error {
-		_, err := decodeTableCommonLuck(raw)
+		_, err := DecodeTableCommonLuck(raw)
 		return err
 	},
 	"common/assets/spend.json": func(raw []byte) error {
-		_, err := decodeTableCommonSpend(raw)
+		_, err := DecodeTableCommonSpend(raw)
 		return err
 	},
 	"contentfill/assets/activities.json": func(raw []byte) error {
-		_, err := decodeTableContentfillActivities(raw)
+		_, err := DecodeTableContentfillActivities(raw)
 		return err
 	},
 	"contentfill/assets/feats.json": func(raw []byte) error {
-		_, err := decodeTableContentfillFeats(raw)
+		_, err := DecodeTableContentfillFeats(raw)
 		return err
 	},
 	"contentfill/assets/festival_gifts.json": func(raw []byte) error {
-		_, err := decodeTableContentfillFestivalGifts(raw)
+		_, err := DecodeTableContentfillFestivalGifts(raw)
 		return err
 	},
 	"contentfill/assets/festival_maps.json": func(raw []byte) error {
-		_, err := decodeTableContentfillFestivalMaps(raw)
+		_, err := DecodeTableContentfillFestivalMaps(raw)
 		return err
 	},
 	"contentfill/assets/festival_products.json": func(raw []byte) error {
-		_, err := decodeTableContentfillFestivalProducts(raw)
+		_, err := DecodeTableContentfillFestivalProducts(raw)
 		return err
 	},
 	"contentfill/assets/pursue.json": func(raw []byte) error {
-		_, err := decodeTableContentfillPursue(raw)
+		_, err := DecodeTableContentfillPursue(raw)
 		return err
 	},
 	"contentfill/assets/sect_buildings.json": func(raw []byte) error {
-		_, err := decodeTableContentfillSectBuildings(raw)
+		_, err := DecodeTableContentfillSectBuildings(raw)
 		return err
 	},
 	"contentfill/assets/teacher_goods.json": func(raw []byte) error {
-		_, err := decodeTableContentfillTeacherGoods(raw)
+		_, err := DecodeTableContentfillTeacherGoods(raw)
 		return err
 	},
 	"dreamworld/assets/floor_exp.json": func(raw []byte) error {
-		_, err := decodeTableDreamworldFloorExp(raw)
+		_, err := DecodeTableDreamworldFloorExp(raw)
 		return err
 	},
 	"dreamworld/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableDreamworldGoods(raw)
+		_, err := DecodeTableDreamworldGoods(raw)
 		return err
 	},
 	"dreamworld/assets/rewards.json": func(raw []byte) error {
-		_, err := decodeTableDreamworldRewards(raw)
+		_, err := DecodeTableDreamworldRewards(raw)
 		return err
 	},
 	"dreamworld/assets/talents.json": func(raw []byte) error {
-		_, err := decodeTableDreamworldTalents(raw)
+		_, err := DecodeTableDreamworldTalents(raw)
 		return err
 	},
 	"economy/assets/bag_upgrade.json": func(raw []byte) error {
-		_, err := decodeTableEconomyBagUpgrade(raw)
+		_, err := DecodeTableEconomyBagUpgrade(raw)
 		return err
 	},
 	"economy/assets/shenbing_carry.json": func(raw []byte) error {
-		_, err := decodeTableEconomyShenbingCarry(raw)
+		_, err := DecodeTableEconomyShenbingCarry(raw)
 		return err
 	},
 	"economy/assets/shenbing_hold.json": func(raw []byte) error {
-		_, err := decodeTableEconomyShenbingHold(raw)
+		_, err := DecodeTableEconomyShenbingHold(raw)
 		return err
 	},
 	"economy/assets/warehouse_upgrade.json": func(raw []byte) error {
-		_, err := decodeTableEconomyWarehouseUpgrade(raw)
+		_, err := DecodeTableEconomyWarehouseUpgrade(raw)
 		return err
 	},
 	"festival/assets/activities.json": func(raw []byte) error {
-		_, err := decodeTableFestivalActivities(raw)
+		_, err := DecodeTableFestivalActivities(raw)
 		return err
 	},
 	"festival/assets/config.json": func(raw []byte) error {
-		_, err := decodeTableFestivalConfig(raw)
+		_, err := DecodeTableFestivalConfig(raw)
 		return err
 	},
 	"festival/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableFestivalGoods(raw)
+		_, err := DecodeTableFestivalGoods(raw)
 		return err
 	},
 	"festival/assets/lua.json": func(raw []byte) error {
-		_, err := decodeTableFestivalLua(raw)
+		_, err := DecodeTableFestivalLua(raw)
 		return err
 	},
 	"fist/assets/branches.json": func(raw []byte) error {
-		_, err := decodeTableFistBranches(raw)
+		_, err := DecodeTableFistBranches(raw)
 		return err
 	},
 	"fist/assets/characters.json": func(raw []byte) error {
-		_, err := decodeTableFistCharacters(raw)
+		_, err := DecodeTableFistCharacters(raw)
 		return err
 	},
 	"fist/assets/params.json": func(raw []byte) error {
-		_, err := decodeTableFistParams(raw)
+		_, err := DecodeTableFistParams(raw)
 		return err
 	},
 	"fist/assets/progression.json": func(raw []byte) error {
-		_, err := decodeTableFistProgression(raw)
+		_, err := DecodeTableFistProgression(raw)
 		return err
 	},
 	"fist/assets/tasks.json": func(raw []byte) error {
-		_, err := decodeTableFistTasks(raw)
+		_, err := DecodeTableFistTasks(raw)
 		return err
 	},
 	"fist/assets/techniques.json": func(raw []byte) error {
-		_, err := decodeTableFistTechniques(raw)
+		_, err := DecodeTableFistTechniques(raw)
 		return err
 	},
 	"homeland/assets/home.json": func(raw []byte) error {
-		_, err := decodeTableHomelandHome(raw)
+		_, err := DecodeTableHomelandHome(raw)
 		return err
 	},
 	"homeland/assets/houses.json": func(raw []byte) error {
-		_, err := decodeTableHomelandHouses(raw)
+		_, err := DecodeTableHomelandHouses(raw)
 		return err
 	},
 	"homeland/assets/land.json": func(raw []byte) error {
-		_, err := decodeTableHomelandLand(raw)
+		_, err := DecodeTableHomelandLand(raw)
 		return err
 	},
 	"homeland/assets/person.json": func(raw []byte) error {
-		_, err := decodeTableHomelandPerson(raw)
+		_, err := DecodeTableHomelandPerson(raw)
 		return err
 	},
 	"inheritskin/assets/content.json": func(raw []byte) error {
-		_, err := decodeTableInheritskinContent(raw)
+		_, err := DecodeTableInheritskinContent(raw)
 		return err
 	},
 	"mapshop/assets/wish_rewards.json": func(raw []byte) error {
-		_, err := decodeTableMapshopWishRewards(raw)
+		_, err := DecodeTableMapshopWishRewards(raw)
 		return err
 	},
 	"meridian/assets/insight.json": func(raw []byte) error {
-		_, err := decodeTableMeridianInsight(raw)
+		_, err := DecodeTableMeridianInsight(raw)
 		return err
 	},
 	"meridian/assets/meridian.json": func(raw []byte) error {
-		_, err := decodeTableMeridianMeridian(raw)
+		_, err := DecodeTableMeridianMeridian(raw)
 		return err
 	},
 	"miscextra/assets/barter.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraBarter(raw)
+		_, err := DecodeTableMiscextraBarter(raw)
 		return err
 	},
 	"miscextra/assets/boards.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraBoards(raw)
+		_, err := DecodeTableMiscextraBoards(raw)
 		return err
 	},
 	"miscextra/assets/challenge_tasks.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraChallengeTasks(raw)
+		_, err := DecodeTableMiscextraChallengeTasks(raw)
 		return err
 	},
 	"miscextra/assets/families.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraFamilies(raw)
+		_, err := DecodeTableMiscextraFamilies(raw)
 		return err
 	},
 	"miscextra/assets/goods_map.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraGoodsMap(raw)
+		_, err := DecodeTableMiscextraGoodsMap(raw)
 		return err
 	},
 	"miscextra/assets/recharge.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraRecharge(raw)
+		_, err := DecodeTableMiscextraRecharge(raw)
 		return err
 	},
 	"miscextra/assets/yashi_gifts.json": func(raw []byte) error {
-		_, err := decodeTableMiscextraYashiGifts(raw)
+		_, err := DecodeTableMiscextraYashiGifts(raw)
 		return err
 	},
 	"miscsystems/assets/miscsystems.json": func(raw []byte) error {
-		_, err := decodeTableMiscsystemsMiscsystems(raw)
+		_, err := DecodeTableMiscsystemsMiscsystems(raw)
 		return err
 	},
 	"selfskill/assets/catalog.json": func(raw []byte) error {
-		_, err := decodeTableSelfskillCatalog(raw)
+		_, err := DecodeTableSelfskillCatalog(raw)
 		return err
 	},
 	"shenbing/assets/appearance.json": func(raw []byte) error {
-		_, err := decodeTableShenbingAppearance(raw)
+		_, err := DecodeTableShenbingAppearance(raw)
 		return err
 	},
 	"shenbing/assets/break_items.json": func(raw []byte) error {
-		_, err := decodeTableShenbingBreakItems(raw)
+		_, err := DecodeTableShenbingBreakItems(raw)
 		return err
 	},
 	"shenbing/assets/cuilian.json": func(raw []byte) error {
-		_, err := decodeTableShenbingCuilian(raw)
+		_, err := DecodeTableShenbingCuilian(raw)
 		return err
 	},
 	"shenbing/assets/furnace.json": func(raw []byte) error {
-		_, err := decodeTableShenbingFurnace(raw)
+		_, err := DecodeTableShenbingFurnace(raw)
 		return err
 	},
 	"shenbing/assets/mask_words.json": func(raw []byte) error {
-		_, err := decodeTableShenbingMaskWords(raw)
+		_, err := DecodeTableShenbingMaskWords(raw)
 		return err
 	},
 	"shenbing/assets/skill_break.json": func(raw []byte) error {
-		_, err := decodeTableShenbingSkillBreak(raw)
+		_, err := DecodeTableShenbingSkillBreak(raw)
 		return err
 	},
 	"shenbing/assets/specials.json": func(raw []byte) error {
-		_, err := decodeTableShenbingSpecials(raw)
+		_, err := DecodeTableShenbingSpecials(raw)
 		return err
 	},
 	"shenbing/assets/takeoff.json": func(raw []byte) error {
-		_, err := decodeTableShenbingTakeoff(raw)
+		_, err := DecodeTableShenbingTakeoff(raw)
 		return err
 	},
 	"shenbing/assets/weapon_desc.json": func(raw []byte) error {
-		_, err := decodeTableShenbingWeaponDesc(raw)
+		_, err := DecodeTableShenbingWeaponDesc(raw)
 		return err
 	},
 	"shenbing/assets/zhao_break.json": func(raw []byte) error {
-		_, err := decodeTableShenbingZhaoBreak(raw)
+		_, err := DecodeTableShenbingZhaoBreak(raw)
 		return err
 	},
 	"shenbing/assets/zhao_types.json": func(raw []byte) error {
-		_, err := decodeTableShenbingZhaoTypes(raw)
+		_, err := DecodeTableShenbingZhaoTypes(raw)
 		return err
 	},
 	"shop/assets/catalog.json": func(raw []byte) error {
-		_, err := decodeTableShopCatalog(raw)
+		_, err := DecodeTableShopCatalog(raw)
 		return err
 	},
 	"shop/assets/limit_package.json": func(raw []byte) error {
-		_, err := decodeTableShopLimitPackage(raw)
+		_, err := DecodeTableShopLimitPackage(raw)
 		return err
 	},
 	"shop/assets/merit_store.json": func(raw []byte) error {
-		_, err := decodeTableShopMeritStore(raw)
+		_, err := DecodeTableShopMeritStore(raw)
 		return err
 	},
 	"shop/assets/prestige_goods.json": func(raw []byte) error {
-		_, err := decodeTableShopPrestigeGoods(raw)
+		_, err := DecodeTableShopPrestigeGoods(raw)
 		return err
 	},
 	"shop/assets/privilege.json": func(raw []byte) error {
-		_, err := decodeTableShopPrivilege(raw)
+		_, err := DecodeTableShopPrivilege(raw)
 		return err
 	},
 	"shop/assets/sect_exchange.json": func(raw []byte) error {
-		_, err := decodeTableShopSectExchange(raw)
+		_, err := DecodeTableShopSectExchange(raw)
 		return err
 	},
 	"shop/assets/storage_boxes.json": func(raw []byte) error {
-		_, err := decodeTableShopStorageBoxes(raw)
+		_, err := DecodeTableShopStorageBoxes(raw)
 		return err
 	},
 	"shop/assets/store.json": func(raw []byte) error {
-		_, err := decodeTableShopStore(raw)
+		_, err := DecodeTableShopStore(raw)
 		return err
 	},
 	"social/assets/families.json": func(raw []byte) error {
-		_, err := decodeTableSocialFamilies(raw)
+		_, err := DecodeTableSocialFamilies(raw)
 		return err
 	},
 	"social/assets/gifts.json": func(raw []byte) error {
-		_, err := decodeTableSocialGifts(raw)
+		_, err := DecodeTableSocialGifts(raw)
 		return err
 	},
 	"social/assets/npcs.json": func(raw []byte) error {
-		_, err := decodeTableSocialNpcs(raw)
+		_, err := DecodeTableSocialNpcs(raw)
 		return err
 	},
 	"social/assets/sect_buildings.json": func(raw []byte) error {
-		_, err := decodeTableSocialSectBuildings(raw)
+		_, err := DecodeTableSocialSectBuildings(raw)
 		return err
 	},
 	"social/assets/sect_donations.json": func(raw []byte) error {
-		_, err := decodeTableSocialSectDonations(raw)
+		_, err := DecodeTableSocialSectDonations(raw)
 		return err
 	},
 	"social/assets/sect_effects.json": func(raw []byte) error {
-		_, err := decodeTableSocialSectEffects(raw)
+		_, err := DecodeTableSocialSectEffects(raw)
 		return err
 	},
 	"social/assets/sect_levels.json": func(raw []byte) error {
-		_, err := decodeTableSocialSectLevels(raw)
+		_, err := DecodeTableSocialSectLevels(raw)
 		return err
 	},
 	"social/assets/sect_tasks.json": func(raw []byte) error {
-		_, err := decodeTableSocialSectTasks(raw)
+		_, err := DecodeTableSocialSectTasks(raw)
 		return err
 	},
 	"social/assets/titles.json": func(raw []byte) error {
-		_, err := decodeTableSocialTitles(raw)
+		_, err := DecodeTableSocialTitles(raw)
 		return err
 	},
 	"tasksystem/assets/config.json": func(raw []byte) error {
-		_, err := decodeTableTasksystemConfig(raw)
+		_, err := DecodeTableTasksystemConfig(raw)
 		return err
 	},
 	"tasksystem/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableTasksystemGoods(raw)
+		_, err := DecodeTableTasksystemGoods(raw)
 		return err
 	},
 	"worldmap/assets/deeds.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapDeeds(raw)
+		_, err := DecodeTableWorldmapDeeds(raw)
 		return err
 	},
 	"worldmap/assets/fuben.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapFuben(raw)
+		_, err := DecodeTableWorldmapFuben(raw)
 		return err
 	},
 	"worldmap/assets/furniture.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapFurniture(raw)
+		_, err := DecodeTableWorldmapFurniture(raw)
 		return err
 	},
 	"worldmap/assets/houses.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapHouses(raw)
+		_, err := DecodeTableWorldmapHouses(raw)
 		return err
 	},
 	"worldmap/assets/jobs.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapJobs(raw)
+		_, err := DecodeTableWorldmapJobs(raw)
 		return err
 	},
 	"worldmap/assets/rooms.json": func(raw []byte) error {
-		_, err := decodeTableWorldmapRooms(raw)
+		_, err := DecodeTableWorldmapRooms(raw)
 		return err
 	},
 	"zhenpinge/assets/config.json": func(raw []byte) error {
-		_, err := decodeTableZhenpingeConfig(raw)
+		_, err := DecodeTableZhenpingeConfig(raw)
 		return err
 	},
 	"zhenpinge/assets/goods.json": func(raw []byte) error {
-		_, err := decodeTableZhenpingeGoods(raw)
+		_, err := DecodeTableZhenpingeGoods(raw)
 		return err
 	},
 }
