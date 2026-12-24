@@ -34,7 +34,7 @@
 //
 //	端点 | 官方 controller/method | 实现规则 | 测试 | 缺口
 //	-----|------------------------|----------|------|-----
-//	POST /contains_blocked_word | UserController::containsBlockedWord | 缺 s→errcode2；命中 57,789 条内嵌屏蔽词→errcode1；放行→errcode0 | TestContainsBlockedWord | 只做包含匹配，未接 4399 channel 外部接口
+//	POST /contains_blocked_word | UserController::containsBlockedWord | 缺 s→errcode2；命中 57,790 条内嵌屏蔽词→errcode1；放行→errcode0 | TestContainsBlockedWord | 只做包含匹配，未接 4399 channel 外部接口
 //	GET /get_random_weapon_desc/{type} | WeaponController::getWeaponDesc | type 必须 1..4，返回 weapon_out/weapon_in；其余 errcode1 | TestRandomWeaponDesc | 措辞取新表 weaponTakeOffDesc，而非旧 Weapon.class 数组
 //	GET /get_user_shenbings | WeaponController::getUserShenBingItems | 返回角色档 shenBingItems；缺 typeDesc 按 bType 补；无档/空档返回 [] | TestMakeWeaponRecordsOwnedWeapon, TestWeaponOwnershipAcrossRoles | 不读官方归档库/Redis 备份，只认本服角色档
 //	POST /get_weapon_cuilian_num | WeaponController::getWeaponCuilianNum | wid 必填；按 account+user+wid 回 {材料:成功次数}；带 itemId 只回该材料；无 dataVer | TestCuilianLedgerReplayAndCap | 官方按 userid 单键，本服额外带 account
@@ -88,7 +88,7 @@
 // # 与官方/Python 的已知差异（诚实清单）
 //
 //   - 屏蔽词来自客户端 `officalMaskWords1..3.lua` + `gameMaskWords.lua`，
-//     去重后 57,789 条；官方 Name.php 读的是合并后的 JSON，词表内容一致。
+//     去重后 57,790 条；官方 Name.php 读的是合并后的 JSON，词表内容一致。
 //   - `get_random_weapon_desc` 与升级描述使用新版 `godweapon` 资源表
 //     （weaponTakeOffDesc/weaponDesc/weaponAppearanceDesc/weaponSpecials），
 //     而非 `Weapon.class.php` 里的旧措辞数组；两条路径都被客户端接受，
