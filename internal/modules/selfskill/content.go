@@ -1,7 +1,6 @@
 package selfskill
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -136,9 +135,9 @@ func loadCatalog() (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("selfskill: reading catalog: %w", err)
 	}
-	var catalog Catalog
-	if err := json.Unmarshal(raw, &catalog); err != nil {
-		return nil, fmt.Errorf("selfskill: decoding catalog: %w", err)
+	catalog, err := decodeCatalog(raw)
+	if err != nil {
+		return nil, fmt.Errorf("selfskill: %w", err)
 	}
 	if err := catalog.index(); err != nil {
 		return nil, err
