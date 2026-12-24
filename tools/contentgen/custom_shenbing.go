@@ -13,6 +13,8 @@ func init() {
 	customGenerators["shenbing/assets/mask_words.json"] = genShenbingMaskWords
 	customGenerators["shenbing/assets/furnace.json"] = genShenbingFurnace
 	customGenerators["shenbing/assets/weapon_desc.json"] = genShenbingWeaponDesc
+	customGenerators["shenbing/assets/cuilian.json"] = genShenbingCuilian
+	customGenerators["shenbing/assets/zhao_types.json"] = genShenbingZhaoTypes
 }
 
 func genShenbingBreakItems(files map[string][]byte, loader *luaLoader) (any, error) {
@@ -204,4 +206,38 @@ func genShenbingFurnace(files map[string][]byte, loader *luaLoader) (any, error)
 		}
 	}
 	return map[string]any{"base": base, "descByWeapon": descByWeapon}, nil
+}
+
+func genShenbingCuilian(files map[string][]byte, loader *luaLoader) (any, error) {
+	value, err := loader.parse("res/script/map/mapItemAttr.lua")
+	if err != nil {
+		return nil, err
+	}
+	items := asMap(asMap(value)["Items"])
+	ids := make([]string, 0)
+	for key := range items {
+		if strings.HasPrefix(key, "cuiliancailiao") {
+			ids = append(ids, key)
+		}
+	}
+	sort.Strings(ids)
+	out := make([]any, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func genShenbingZhaoTypes(files map[string][]byte, loader *luaLoader) (any, error) {
+	value, err := loader.parse("res/script/skill/activeZhao.lua")
+	if err != nil {
+		return nil, err
+	}
+	rows := asMap(asMap(value)["ActiveZhao"])
+	out := make(map[string]any, len(rows))
+	for key, raw := range rows {
+		row := asMap(raw)
+		out[key] = intOf(row["activeSkillType"])
+	}
+	return out, nil
 }

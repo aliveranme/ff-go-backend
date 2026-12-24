@@ -200,6 +200,9 @@ func loadContent() (*Content, error) {
 	if err := readAsset("assets/zhao_types.json", &c.ZhaoTypes); err != nil {
 		return nil, err
 	}
+	if err := mergeZhaoTypeExtensions(c.ZhaoTypes); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 
