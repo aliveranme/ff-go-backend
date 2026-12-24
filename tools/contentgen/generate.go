@@ -139,7 +139,18 @@ func generateSnapshots(files map[string][]byte) (map[string][]byte, error) {
 	}
 	loader := &luaLoader{files: files, cache: map[string]any{}, loading: map[string]bool{}}
 	decoded := map[string]any{}
-	generated := make(map[string][]byte, len(recipes))
+	generated := make(map[string][]byte, len(recipes)+len(customGenerators))
+	for assetPath, fn := range customGenerators {
+		value, err := fn(files, loader)
+		if err != nil {
+			return nil, fmt.Errorf("generator %s: %w", assetPath, err)
+		}
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("encoding %s: %w", assetPath, err)
+		}
+		generated[assetPath] = raw
+	}
 	for assetPath, rc := range recipes {
 		root, err := loadRecipeSource(files, loader, rc.Source, decoded)
 		if err != nil {
@@ -358,22 +369,30 @@ func coverage() (mapped, unmapped []string, err error) {
 		return nil, nil, err
 	}
 	for _, file := range manifest.Files {
-		if _, ok := recipes[file.Path]; ok {
+		_, isRecipe := recipes[file.Path]
+		_, isCustom := customGenerators[file.Path]
+		if isRecipe || isCustom {
 			mapped = append(mapped, file.Path)
 		} else {
 			unmapped = append(unmapped, file.Path)
 		}
 	}
-	for path := range recipes {
-		found := false
+	checkPath := func(path string) error {
 		for _, file := range manifest.Files {
 			if file.Path == path {
-				found = true
-				break
+				return nil
 			}
 		}
-		if !found {
-			return nil, nil, fmt.Errorf("recipe %q does not match any manifest snapshot", path)
+		return fmt.Errorf("recipe %q does not match any manifest snapshot", path)
+	}
+	for path := range recipes {
+		if err := checkPath(path); err != nil {
+			return nil, nil, err
+		}
+	}
+	for path := range customGenerators {
+		if err := checkPath(path); err != nil {
+			return nil, nil, err
 		}
 	}
 	sort.Strings(mapped)
