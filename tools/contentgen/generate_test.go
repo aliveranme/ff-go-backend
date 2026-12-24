@@ -88,8 +88,6 @@ func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 		t.Fatalf("gaps = %d, blocked = %d", len(gaps), len(blocked))
 	}
 	for _, path := range blocked {
-		if gaps[path].Reason == "" || gaps[path].Missing == "" {
-			t.Fatalf("gap %s lacks reason/missing", path)
 		if gaps[path].Reason == "" || gaps[path].Missing == "" || gaps[path].Origin == "" {
 			t.Fatalf("gap %s lacks reason/missing/origin", path)
 		}
