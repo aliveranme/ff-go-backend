@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "a8c42707d46eaecd1a79ca8c211107a8f5399ab04c6a7410bbc0accee0b287d6",
+  "digest": "9572daf6906637deb29b95057df2a06d798b870cab7ac1609cfe92117daa9884",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -391,8 +391,8 @@
     },
     {
       "path": "shenbing/assets/zhao_types.json",
-      "sha256": "5df5c87399aad45e299595e47a98b325090b51509e8b9bf4cde9194905153c5f",
-      "size": 152461
+      "sha256": "e2cf194b38a278d4a8d6e9cdb396a690e8a0b1989e1a2ae877629ca1507e27f1",
+      "size": 138113
     },
     {
       "path": "shop/assets/catalog.json",
