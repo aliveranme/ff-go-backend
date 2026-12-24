@@ -11,14 +11,16 @@ Go 离线单机服务端已完成 SQLite 读写池、内容库清单/强类型 S
 
 ## 当前验证命令与结果
 
-以下结果为本仓库当前状态实测：
+以下为最近一次已执行验证记录。`936 passed / 76 packages` 是此前的全量测试记录；本轮全量 `go test ./... -count=1` 运行超时，未完成复测，本轮实际通过的是下列内容与定向测试：
 
 | 命令 | 结果 | 说明 |
 | --- | --- | --- |
-| `go run ./tools/contentgen -check` | `coverage 90/104 (14 source-blocked gaps declared in gaps.json)`；`OK 90 generated snapshots match existing files` | 90 个已生成快照全部语义匹配；已声明的部分比对同时执行 |
-| `go run ./tools/contentgen -coverage` | `MAPPED 90`、`BLOCKED 14`（含 7 项 `blocked`、5 项 `partial`、2 项 `unknown`）、`PENDING 0` | 逐项列出 MAPPED/BLOCKED 与缺失来源 |
-| `go run ./tools/contentpack -check` | 104 files、digest、schema 与清单校验通过 | 清单、schema、内嵌资产一致性 |
-| `go test ./... -count=1` | 全部通过（约 936 个测试 / 76 packages） | 含各模块契约测试与集成遍历 |
+| `go run ./tools/contentgen -check` | `coverage 90/104 (14 source-blocked gaps declared in gaps.json)`；`OK 90 generated snapshots match existing files` | 本轮通过；90 个已生成快照语义匹配，部分比对同时执行 |
+| `go run ./tools/contentgen -coverage` | `MAPPED 90`、`BLOCKED 14`（含 7 项 `blocked`、5 项 `partial`、2 项 `unknown`）、`PENDING 0` | 本轮通过；逐项列出 MAPPED/BLOCKED 与缺失来源 |
+| `go run ./tools/contentpack -check` | 104 files、digest、schema 与清单校验通过 | 本轮通过；清单、schema、内嵌资产一致性 |
+| `go test ./tools/contentgen -count=1` | **18 passed** | 本轮通过；生成器、部分比对与 gap 证据测试 |
+| `go test ./internal/platform/contentmeta -count=1` | **12 passed** | 本轮通过；清单/schema/强类型校验测试 |
+| `go test ./... -count=1` | 此前记录：约 936 passed / 76 packages（本轮超时未复测） | 含各模块契约测试与集成遍历；接手后需重新完整执行 |
 
 提交前完整检查：`mise run check`（内容清单 + `content:check` + `go vet` + 测试 + takeover 测试）。
 
