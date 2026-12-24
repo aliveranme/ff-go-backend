@@ -31,6 +31,8 @@ type fieldOp struct {
 	OmitEmpty bool            `json:"omitEmpty,omitempty"`
 	As        string          `json:"as,omitempty"`
 	Key       bool            `json:"key,omitempty"`
+	Default   json.RawMessage `json:"default,omitempty"`
+	EmptyAs   json.RawMessage `json:"emptyAs,omitempty"`
 }
 
 type recipeFile struct {
@@ -323,10 +325,21 @@ func projectRow(row any, rc recipe, sourceKey string) (orderedFields, error) {
 			if op.OmitEmpty {
 				continue
 			}
-			return orderedFields{}, fmt.Errorf("missing source field %q for %q", op.From, name)
+			if len(op.Default) == 0 {
+				return orderedFields{}, fmt.Errorf("missing source field %q for %q", op.From, name)
+			}
+			if err := json.Unmarshal(op.Default, &value); err != nil {
+				return orderedFields{}, fmt.Errorf("default %q: %w", name, err)
+			}
+			ok = true
 		}
 		if op.OmitEmpty && isEmptyValue(value) {
 			continue
+		}
+		if len(op.EmptyAs) > 0 && isEmptyValue(value) {
+			if err := json.Unmarshal(op.EmptyAs, &value); err != nil {
+				return orderedFields{}, fmt.Errorf("emptyAs %q: %w", name, err)
+			}
 		}
 		if op.As == "int" {
 			converted, err := toInt(value)
