@@ -67,6 +67,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
+	"aliveranme.io/ff-go-backend/internal/platform/observability"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 	"aliveranme.io/ff-go-backend/internal/platform/web"
 )
@@ -378,13 +379,18 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	officialapi.InstallAll(mux, skip, proto, log)
 
+	recorder := observability.New(log, cfg.Observability.SlowRequestThreshold)
+	if cfg.Observability.MetricsEnabled {
+		mux.Handle("GET /metrics", recorder.Metrics())
+	}
+
 	patterns := make(map[string]struct{}, len(skip))
 	for pattern := range skip {
 		patterns[pattern] = struct{}{}
 	}
 	return &App{
 		db:               db,
-		handler:          web.NewHandler(log, authMW.Wrap(mux)),
+		handler:          recorder.Wrap(web.NewHandler(log, authMW.Wrap(mux))),
 		ledger:           walletMod.Ledger(),
 		roleData:         roleData,
 		dataVer:          dataVer,

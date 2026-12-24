@@ -209,6 +209,35 @@ func configEnvKeys() []string {
 		"FF_AUTH_MODE", "FF_AUTH_HEADER", "FF_ADMIN_TOKEN", "FF_GM_MODE", "FF_PAY_MODE",
 		"FF_RELEASE_DIR", "FF_RELEASE_BASE_URL", "FF_RELEASE_PUBLIC_KEY", "FF_UPDATE_VERSION_CODE",
 		"FF_UPDATE_VERSION_NAME", "FF_UPDATE_FORCE",
+		"FF_METRICS_ENABLED", "FF_SLOW_REQUEST_THRESHOLD",
+	}
+}
+
+func TestLoadObservabilityConfig(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Observability.MetricsEnabled || cfg.Observability.SlowRequestThreshold != 500*time.Millisecond {
+		t.Fatalf("default observability = %+v", cfg.Observability)
+	}
+
+	t.Setenv("FF_METRICS_ENABLED", "false")
+	t.Setenv("FF_SLOW_REQUEST_THRESHOLD", "2s")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Observability.MetricsEnabled || cfg.Observability.SlowRequestThreshold != 2*time.Second {
+		t.Fatalf("overridden observability = %+v", cfg.Observability)
+	}
+	t.Setenv("FF_SLOW_REQUEST_THRESHOLD", "-1s")
+	t.Setenv("FF_METRICS_ENABLED", "true")
+	if _, err := Load(); err == nil {
+		t.Fatal("negative slow threshold was accepted")
 	}
 }
 

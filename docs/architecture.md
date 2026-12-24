@@ -55,5 +55,10 @@ flowchart TB
 2. `module.go`：`New` 构造注入、`Name`、`Migrations`、`Register`、`OfficialPatterns`
 3. `service.go`：业务规则、errcode、幂等键、dataVer
 4. `handler_test.go`：合成协议密钥 + 临时 SQLite + 加密 HTTP 往返
+
+## 可观测性
+
+`internal/platform/observability` 提供无第三方依赖的 HTTP 指标、W3C trace 传播与慢请求统计，由 `app.New` 挂在整条 handler 链最外层：请求结束后输出 `http span` 日志、更新 Prometheus 文本指标，并在超过阈值时输出 `slow request` 告警；`/metrics` 同路由一并注册。
+SQLite 连接池允许并发读，写事务统一经 `_txlock=immediate` + `busy_timeout` 串行化。
 5. `doc.go`：已实现/跳过/与官方差异/gap
 6. `app.go` 组合根注册一次

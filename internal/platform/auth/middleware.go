@@ -137,7 +137,7 @@ func (m *Middleware) servePlayer(w http.ResponseWriter, r *http.Request, account
 
 func publicPath(path string) bool {
 	switch path {
-	case "/healthz", "/readyz", "/version", "/fz_license", "/fz_activate":
+	case "/healthz", "/readyz", "/version", "/metrics", "/fz_license", "/fz_activate":
 		return true
 	}
 	for _, prefix := range []string{

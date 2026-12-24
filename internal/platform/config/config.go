@@ -30,7 +30,14 @@ const (
 	defaultHTTPAddr = "127.0.0.1:8080"
 	defaultLogLevel = "info"
 	defaultShutdown = 10 * time.Second
+	defaultSlow     = 500 * time.Millisecond
 )
+
+// ObservabilityConfig 控制指标、trace 与慢请求日志。
+type ObservabilityConfig struct {
+	MetricsEnabled       bool
+	SlowRequestThreshold time.Duration
+}
 
 // ProtocolConfig 是官方客户端协议所需的密钥与地址。
 // 密钥优先从本地 JSON 配置读取，环境变量可覆盖。
@@ -100,6 +107,7 @@ type Config struct {
 	GM              GMConfig
 	Payment         PaymentConfig
 	Release         ReleaseConfig
+	Observability   ObservabilityConfig
 }
 
 // IsProduction 报告当前是否为生产环境。
@@ -235,6 +243,25 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: invalid FF_UPDATE_FORCE: %w", err)
 	}
 	cfg.Release.Force = force
+	metricsEnabled, err := strconv.ParseBool(getString("FF_METRICS_ENABLED", "true"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid FF_METRICS_ENABLED: %w", err)
+	}
+	slow := defaultSlow
+	if raw := getString("FF_SLOW_REQUEST_THRESHOLD", ""); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: FF_SLOW_REQUEST_THRESHOLD=%q 无法解析: %w", raw, err)
+		}
+		if d < 0 {
+			return Config{}, fmt.Errorf("config: FF_SLOW_REQUEST_THRESHOLD=%q 不能为负", raw)
+		}
+		slow = d
+	}
+	cfg.Observability = ObservabilityConfig{
+		MetricsEnabled:       metricsEnabled,
+		SlowRequestThreshold: slow,
+	}
 	return cfg, nil
 }
 

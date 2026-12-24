@@ -225,6 +225,15 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_UPDATE_VERSION_CODE` | `2102` | 无 manifest 时的版本号 |
 | `FF_UPDATE_VERSION_NAME` | `2.1.02` | 版本名 |
 | `FF_UPDATE_FORCE` | `false` | 有 manifest 时是否强制更新 |
+| `FF_METRICS_ENABLED` | `true` | 是否暴露 Prometheus 文本指标 `GET /metrics` |
+| `FF_SLOW_REQUEST_THRESHOLD` | `500ms` | 慢请求告警阈值；`0` 关闭慢请求告警 |
+
+## 可观测性
+
+- `GET /metrics` 输出 Prometheus 文本格式指标：`ff_http_requests_total{method,route,status}`、`ff_http_request_duration_seconds`（直方图）、`ff_http_requests_in_flight`、`ff_http_slow_requests_total`、`ff_process_uptime_seconds`。`route` 使用 Go mux 的 pattern，避免高基数路径标签。
+- 每个请求记录一条 `http span` 结构化日志（`trace_id` / `span_id` / `parent_span_id` / `route` / `status` / `duration_ms`）；请求头带合法 W3C `traceparent` 时延续同一 trace，否则生成新 trace，并在响应头回写 `traceparent` 与 `X-Trace-Id`。
+- 超过 `FF_SLOW_REQUEST_THRESHOLD` 的请求额外输出 `slow request` Warn 日志并计入 `ff_http_slow_requests_total`。
+- `/metrics` 与 `/healthz`、`/version` 一样在 token 鉴权模式下保持公开。
 
 ## 协议与官方契约
 
