@@ -376,4 +376,21 @@ func TestEggAndCalendar(t *testing.T) {
 	if got := dataInt(t, activity, "is_open"); got != 1 {
 		t.Fatalf("is_open = %d, want 1", got)
 	}
+
+	names := map[string]string{}
+	for _, raw := range rows {
+		row := dataMap(t, raw)
+		id, _ := row["id"].(string)
+		name, _ := row["name"].(string)
+		names[id] = name
+	}
+	for _, id := range []string{"weekgszx", "weekmjtx", "weekwjhl"} {
+		if name := names[id]; name == "" || name == id {
+			t.Fatalf("calendar %s name = %q, want friendly display name", id, name)
+		}
+		resp := mustData(t, env.call(t, "POST", "/api/v5/get_game_activity/"+id, nil))
+		if name, _ := resp["name"].(string); name == "" || name == id {
+			t.Fatalf("game activity %s name = %q, want friendly display name", id, name)
+		}
+	}
 }
