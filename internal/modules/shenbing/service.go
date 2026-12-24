@@ -155,10 +155,9 @@ func (s *Service) CuilianNums(ctx context.Context, accountID string, userID int6
 	return counts, nil
 }
 
-// IncrCuilian 把客户端上报的淬炼结果记到服务端账本（官方
-// `incrWeaponCuilianNum`）。`sum` 是客户端在本次上传**之前**的
-// cuilianCount 成功总数；服务端账已更大时直接成功（旧请求/回档重放），
-// 否则累加本批成功/失败次数。
+// CuilianUpload 是客户端上报的淬炼结果（官方 `incrWeaponCuilianNum`）。
+// `sum` 是客户端在本次上传**之前**的 cuilianCount 成功总数；服务端账
+// 已更大时直接成功（旧请求/回档重放），否则累加本批成功/失败次数。
 type CuilianUpload struct {
 	WeaponID string
 	Results  map[string][2]int64 // itemID -> [成功, 失败]

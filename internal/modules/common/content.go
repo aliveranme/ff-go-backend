@@ -1,13 +1,13 @@
 package common
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("common")
 
 // Content 是本模块用到的官方配置快照。
 type Content struct {

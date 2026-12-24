@@ -20,12 +20,13 @@ import (
 //   - 元宝(账号级)的真源是 wallet.Ledger, 扣款成功后再镜像到角色档;
 //   - 元宝扣款后若角色档写入失败, 由调用方按幂等键退款（见各购买端点）。
 type Service struct {
-	roles   *roledata.Service
-	ledger  *wallet.Ledger
-	mail    *mailbox.Service
-	content *Content
-	log     *slog.Logger
-	now     func() time.Time
+	roles         *roledata.Service
+	ledger        *wallet.Ledger
+	mail          *mailbox.Service
+	content       *Content
+	log           *slog.Logger
+	now           func() time.Time
+	rechargeTotal func(ctx context.Context, accountID string, userID int64) (int64, error)
 }
 
 // NewService 构造活动领域服务。
@@ -49,6 +50,24 @@ func NewService(roles *roledata.Service, ledger *wallet.Ledger, mail *mailbox.Se
 		log:     log,
 		now:     time.Now,
 	}, nil
+}
+
+// SetRechargeTotal 注入累计充值读取函数（每日充值/累计充值档位）。
+// 未注入时按 0 处理，面板保持未达成而不是伪造可领。
+func (s *Service) SetRechargeTotal(total func(ctx context.Context, accountID string, userID int64) (int64, error)) {
+	s.rechargeTotal = total
+}
+
+func (s *Service) rechargeTotalOf(ctx context.Context, accountID string, userID int64) int64 {
+	if s.rechargeTotal == nil {
+		return 0
+	}
+	total, err := s.rechargeTotal(ctx, accountID, userID)
+	if err != nil {
+		s.log.WarnContext(ctx, "activity: reading recharge total", "err", err)
+		return 0
+	}
+	return max(0, total)
 }
 
 // Content 返回内嵌内容快照（只读），供测试与后续模块查询。

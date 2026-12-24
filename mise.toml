@@ -42,9 +42,25 @@ run = "gofmt -l -w cmd internal"
 description = "整理 go.mod / go.sum"
 run = "go mod tidy"
 
+[tasks."content:check"]
+description = "校验内容库 JSON 与清单"
+run = "go run ./tools/contentpack -check"
+
+[tasks."content:update"]
+description = "重新生成内容库清单（保留现有版本）"
+run = "go run ./tools/contentpack -write"
+
+[tasks."content:regen"]
+description = "校验配方可生成的快照与官方基线一致"
+run = "go run ./tools/contentgen -check"
+
 [tasks.check]
-description = "提交前检查: vet + test"
-depends = ["vet", "test", "test:takeover"]
+description = "提交前检查: 内容清单 + vet + test"
+depends = ["content:check", "vet", "test", "test:takeover"]
+
+[tasks.release]
+description = "本地 APK/热更/签名发布工具"
+run = "go run ./cmd/ffrelease"
 
 [tasks.clean]
 description = "清理构建产物"

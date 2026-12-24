@@ -98,5 +98,3 @@ var selfSkillAtkTraitIDs = []string{
 	"atkUhitD03", "atkUhitD04", "atkUhitD05", "atkUhitD06", "atkUhitD07", "atkUhitD08", "atkUhitD09", "atkUhitD10",
 	"atkUhitD11",
 }
-
-var selfSkillDefTraitIDs = []string{}

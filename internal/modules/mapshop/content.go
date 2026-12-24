@@ -1,19 +1,18 @@
 package mapshop
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // wish_rewards.json is the official WishConfig::$reward_conf table converted to
 // JSON (keys are "lower,upper" wish-value ranges). The module embeds the table.
-//
-//go:embed assets/wish_rewards.json
-var contentFS embed.FS
+var contentFS = modules.ModuleFS("mapshop")
 
 const wishRewardAsset = "assets/wish_rewards.json"
 

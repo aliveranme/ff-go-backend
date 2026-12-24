@@ -31,8 +31,8 @@ func (s *Service) danqingActivity(st *state, params map[string]any) (string, Dan
 }
 
 // danqingActState 取（或创建）某活动的丹青阁状态。
-func (d *danqingState) activity(activityID string) *danqingActState {
-	act := d.Activities[activityID]
+func (s *danqingState) activity(activityID string) *danqingActState {
+	act := s.Activities[activityID]
 	if act == nil {
 		act = &danqingActState{
 			State:   map[string]int64{},
@@ -40,7 +40,7 @@ func (d *danqingState) activity(activityID string) *danqingActState {
 			Items:   map[string][]int64{},
 			Pending: map[string]*pendingClaimState{},
 		}
-		d.Activities[activityID] = act
+		s.Activities[activityID] = act
 	}
 	if act.State == nil {
 		act.State = map[string]int64{}

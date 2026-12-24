@@ -31,6 +31,10 @@ func run() (err error) {
 
 	log := logging.New(cfg.Env, cfg.LogLevel)
 	slog.SetDefault(log)
+	if cfg.Auth.Mode == "off" && !config.IsLoopbackAddr(cfg.HTTPAddr) {
+		log.Warn("auth is disabled on a non-loopback listen address; /api/v5 accepts unauthenticated uuid headers",
+			"addr", cfg.HTTPAddr, "hint", "set FF_AUTH_MODE=token or bind to 127.0.0.1")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -52,6 +56,8 @@ func run() (err error) {
 		"db", cfg.DBPath,
 		"version", info.Version,
 		"commit", info.Commit,
+		"content_version", info.ContentVersion,
+		"content_digest", info.ContentDigest,
 		"go", info.GoVersion,
 	)
 

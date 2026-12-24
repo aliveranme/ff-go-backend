@@ -1,15 +1,15 @@
 package selfskill
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/catalog.json
-var catalogFS embed.FS
+var catalogFS = modules.ModuleFS("selfskill")
 
 // Catalog 是自创武学的只读配表, 由官方客户端表生成:
 //

@@ -383,42 +383,6 @@ func (s *Service) roomLimit(roomType string) int64 {
 	return 4
 }
 
-func (s *Service) roomPlaceable(roomType string, item Furniture) bool {
-	if roomType == "" {
-		return false
-	}
-	take := strings.TrimSpace(item.TakeLimit)
-	if take != "" {
-		found := false
-		for _, allowed := range strings.Split(take, ";") {
-			if strings.TrimSpace(allowed) == roomType {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	if room, ok := s.content.RoomByID(roomType); ok {
-		limit := strings.TrimSpace(room.FLimit.String())
-		if limit != "" {
-			want := strconv.FormatInt(item.IType, 10)
-			found := false
-			for _, allowed := range strings.Split(limit, ";") {
-				if strings.TrimSpace(allowed) == want {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 func (s *Service) builtinItems(roomType string) []string {
 	room, ok := s.content.RoomByID(roomType)
 	if !ok {

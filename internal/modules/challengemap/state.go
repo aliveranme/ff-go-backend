@@ -106,6 +106,23 @@ func saveState(role *roledata.Role, st *state) error {
 	return nil
 }
 
+// ClearActiveState clears the in-progress dungeon, charge attempt and pending
+// award after an abandoning leave. Other progress (finished/awarded counters)
+// is retained; corrupt state is returned instead of silently reset.
+func ClearActiveState(role *roledata.Role) error {
+	st, err := loadState(role)
+	if err != nil {
+		return err
+	}
+	if st.CurrentMap == "" && st.Attempt.MapID == "" && st.Pending.MapID == "" {
+		return nil
+	}
+	st.CurrentMap = ""
+	st.Attempt = attempt{}
+	st.Pending = pendingAward{}
+	return saveState(role, st)
+}
+
 func (st *state) normalize() {
 	if st.Entered == nil {
 		st.Entered = map[string]int64{}

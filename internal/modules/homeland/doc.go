@@ -353,9 +353,7 @@
 //     owner/sender ids, and test_inherit_yinpiao is a no-op, because the maps,
 //     lands and exchange counters of the official statements belong to other
 //     domains or to the role save itself.
-//   - The three test backdoors are wrapped in the official test-block guard,
-//     but app.go constructs this module without WithProduction, so a
-//     production composition root must pass it (like the gm module) to get the
-//     fzjhtest-only behaviour; the default is the official non-production
-//     pass-through.
+//   - The three test backdoors are wrapped in the official test-block guard;
+//     app.go passes WithProduction(cfg.IsProduction()), so a production
+//     composition root keeps the fzjhtest-only behaviour of the gm module.
 package homeland

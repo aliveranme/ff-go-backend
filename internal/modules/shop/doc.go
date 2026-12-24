@@ -69,22 +69,19 @@
 //	GET  /api/v5/get_history_weapon           POST /api/v5/throw_weapon/{type}[/{index}]
 //	POST /api/v5/add_currency
 //
-// # 未实现的路由与原因
+// # 路由归属与剩余缺口
 //
-//	map_shop 的活动/玩法类接口需要未移植的域, 一律不注册 (官方 fallback 回 errcode 1):
-//	  buy_huashan_goods      隐居地/铸剑谷批量购买, 货架来自 mapRole 的 saleList, 无内容快照
-//	  add_land_gift          新春家园礼品, 依赖 homeland
-//	  check_can_play_boat    龙舟活动, 依赖 activities
-//	  get_equinox_times / remove_equinox_point  节日活动积分, 依赖 activities
-//	  check_whether_exam / get_exam_point / upload_exam_point  科举, 依赖 exam
-//	  get_dream_reward_skill 梦境武学, 依赖 dreamworld
-//	  get_seventh_reward     七夕/七日应缘, 依赖 social/activities
-//	  get_spend_info         累充档位, 依赖 activities
-//	  remove_config_point / update_daily_point / update_user_prestige
-//	                         经脉/日常行动点/声望榜, 依赖 misc_systems 与排行榜
-//	  extension_room         家园扩建, 依赖 homeland
-//	  refresh_fuben_by_yuanbao 副本重置次数, 依赖 fuben/activities
-//	  check_pay_sign         应用商店内购校验, 本服没有支付渠道 (不伪造支付成功)
+// 以下联动路由已由相邻模块实现，不由本包注册：
+//
+//	add_land_gift / check_can_play_boat / get_equinox_times /
+//	remove_equinox_point / exam / get_dream_reward_skill / get_seventh_reward /
+//	get_spend_info / remove_config_point / update_daily_point /
+//	update_user_prestige / extension_room / refresh_fuben_by_yuanbao -> mapshop
+//	check_pay_sign -> account/payments（单机目录短路或官方失败）
+//
+// 仍缺少：
+//
+//	buy_huashan_goods      隐居地/铸剑谷批量购买, 货架来自 mapRole 的 saleList, 无内容快照
 //
 // 另外两个官方商店路由属于别的域, 本模块不注册:
 //

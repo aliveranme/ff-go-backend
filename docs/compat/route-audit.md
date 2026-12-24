@@ -9,11 +9,11 @@
 
 | 项 | 数量 |
 | --- | ---: |
-| Go 模块注册模式 | 802 |
+| Go 已注册端点名 | 807 |
 | 官方 method+pattern | 769（764 个名称） |
 | 官方已实现 | 764 |
 | 官方缺口 | 0 |
-| 私有/扩展模式 | 38 |
+| 私有/扩展端点 | 43 |
 | 跨包重复模式 | **0** |
 
 - 官方模式全部由 `internal/officialapi/routes_gen.go` 持有；业务模块只注册自己实现的子集。
@@ -21,7 +21,8 @@
 - 接管证据与残余依赖见 `docs/compat/takeover-audit.md`。
 - 本轮据此修正 14 条方法/路径错配（渠道通知、广告上报、Devote 测试路由、fight/get_task_list 别名、cron 维护任务等）。
 - 官方 769 个 method+pattern（764 个名称）已全部有 Go 路由。
-- 仍有 20 个 Python-only 端点未实现，逐条判定见 `docs/compat/python-only-disposition.md`。
+- 仍有 18 个 Python-only 名称未实现（8 个拳脚别名、1 个上传前缀、9 个实际缺口），
+  逐条判定见 `docs/compat/python-only-disposition.md`。
 - `POST /api/v5/upload_user_file_3|4|5[/{flag}[/{cheat}]]` 由 `saves` 用前缀辅助函数展开注册，
   扫描器只看到前缀字符串，属于预期。
 
@@ -30,6 +31,11 @@
 | 模式 | 所属 | 原因 |
 | --- | --- | --- |
 | `/api/v5/upload_user_file_` | saves | 运行时展开 `3/4/5` 前缀（非实际路由） |
+| `/api/v5/get_hangUp_task_info` | hanguptask | Python 单机扩展；POST/GET 均挂载 |
+| `/admin/auth/tenants`、`/admin/auth/tenants/{account}` | auth | 多租户令牌管理（仅 token 模式） |
+| `/local/update/manifest.json`、`/local/update/{file...}` | gameapi | 本地更新闸门与下载 |
+| `/local/recharge`、`/local/recharge/{product}` | miscextra | 单机充值目录/发货 |
+| `/api/v5/save_export_archive`、`/api/v5/save_import_archive` | savetransfer | 单机 ZIP 存档导入导出 |
 | `/api/v5/add_currency_by_type` | economy | 客户端私有扩展 |
 | `/api/v5/gm_fist_all` | gm | 私服 GM 扩展 |
 | `/api/v5/test_*`（6 条） | gm | 私服 GM 扩展 |

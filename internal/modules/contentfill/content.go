@@ -1,11 +1,12 @@
 package contentfill
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // contentFS 内嵌内容补全所需的游戏数据。
@@ -24,10 +25,7 @@ import (
 //   - feats.json: family/featInfo.json + family/featClassLevel.json。
 //   - pursue.json: family/pursueEffectConfig.json + family/familyStateConfig.json。
 //   - activities.json: fz_boot_server.py 上架清单 (名字逐字命中客户端 funcTab)。
-type contentFS struct{}
-
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("contentfill")
 
 // Content 是只读内容层。
 type Content struct {

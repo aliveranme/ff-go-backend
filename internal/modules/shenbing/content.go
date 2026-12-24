@@ -1,16 +1,16 @@
 package shenbing
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("shenbing")
 
 // 武器类型号与客户端 `ShenBingLayer.lua:775-778`、`DaZao.lua:591-594`
 // 以及 `ShenBingDesc.lua:114-120` 的 facade 顺序一致。

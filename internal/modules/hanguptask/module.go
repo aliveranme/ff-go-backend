@@ -24,6 +24,8 @@ const (
 	pathYashi    = "/api/v5/get_hangUp_yashi_time"
 	pathClick    = "/api/v5/record_click_task"
 	pathAbnormal = "/api/v5/upload_abnormal_hangUp_task"
+	// pathInfo 是 Python 单机扩展，用于登录/GM 面板对账当前挂机记录。
+	pathInfo = "/api/v5/get_hangUp_task_info"
 )
 
 // Module 实现挂机任务的官方 HTTP 契约。
@@ -117,6 +119,12 @@ func (m *Module) Register(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("GET "+pathYashi, m.handleYashiTime)
 	mux.HandleFunc("POST "+pathYashi, m.handleYashiTime)
+	mux.HandleFunc("POST "+pathInfo, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+		return m.service.Info(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	}))
+	mux.HandleFunc("GET "+pathInfo, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+		return m.service.Info(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	}))
 }
 
 // OfficialPatterns 告知 fallback 这些官方端点已实现。

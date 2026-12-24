@@ -14,10 +14,16 @@ import (
 
 // SQLite 连接参数:
 //   - busy_timeout: 写锁竞争时等待而不是立刻报 SQLITE_BUSY
-//   - journal_mode=WAL: 读写并发, 崩溃后恢复更可靠
+//   - _txlock=immediate: 事务在 Begin 时直接取写锁, 避免 deferred 读升级写导致
+//     的 SQLITE_BUSY 死锁(多连接池下必须)
+//   - journal_mode=WAL: 读连接可与写者并发, 崩溃后恢复更可靠
 //   - foreign_keys=ON: SQLite 默认关闭外键约束
 //   - synchronous=NORMAL: WAL 下兼顾安全与写入速度
-const dsnParams = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)"
+const dsnParams = "?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)"
+
+// defaultMaxOpenConns 允许多个读连接并发; 写事务由 _txlock=immediate +
+// busy_timeout 串行化。SQLite 仍只有一个写者, 这里限制的是等待队列长度。
+const defaultMaxOpenConns = 8
 
 // Open 打开(必要时创建)位于 path 的 SQLite 数据库。
 func Open(path string) (*sql.DB, error) {
@@ -37,9 +43,8 @@ func Open(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("database: opening %q: %w", path, err)
 	}
 
-	// SQLite 只允许一个写者, 单连接让并发请求排队, 避免相互撞 SQLITE_BUSY。
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
+	db.SetMaxOpenConns(defaultMaxOpenConns)
+	db.SetMaxIdleConns(defaultMaxOpenConns)
 	db.SetConnMaxLifetime(0)
 
 	return db, nil

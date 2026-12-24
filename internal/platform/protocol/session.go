@@ -34,6 +34,8 @@ type Config struct {
 
 	BackendHost string
 	SocketHost  string
+	// UpdateHost 是 get_game_config.updateList 下发的更新 host；为空时用 BackendHost。
+	UpdateHost string
 
 	// 持久化路径；为空时只在内存中保存。
 	SessionKeyFile string
@@ -159,6 +161,9 @@ func (s *Store) RotateToken() (string, error) {
 // PrivateUUID 返回签发给客户端的本地设备 ID。
 func (s *Store) PrivateUUID() string { return s.privateID }
 
+// BackendHost 返回引导配置下发的本机后端地址（带尾斜杠）。
+func (s *Store) BackendHost() string { return s.cfg.BackendHost }
+
 // BootstrapJSON 用 JHHU02 加密引导/更新通道响应。
 func (s *Store) BootstrapJSON(v any) ([]byte, error) {
 	return s.encryptJSON(v, s.cfg.BootstrapMagic, s.cfg.Key)
@@ -187,6 +192,10 @@ func (s *Store) DecryptBootstrap(raw []byte) ([]byte, error) {
 // BootstrapConfig 构造官方 get_game_config 的三层嵌套应答，返回 JHHU02 容器。
 func (s *Store) BootstrapConfig() ([]byte, error) {
 	host := s.cfg.BackendHost
+	updateHost := s.cfg.UpdateHost
+	if updateHost == "" {
+		updateHost = host
+	}
 	inner := map[string]any{
 		"_common": map[string]any{
 			"TEXT_BXYGX": "不需要更新", "TEXT_JCGX": "检测更新",
@@ -202,7 +211,7 @@ func (s *Store) BootstrapConfig() ([]byte, error) {
 			"notice":     map[string]any{"msg": "", "type": 1},
 			"serverList": []map[string]string{{"host": host}, {"host": host}},
 			"socketList": []map[string]string{{"host": s.cfg.SocketHost}},
-			"updateList": []map[string]string{{"host": host}},
+			"updateList": []map[string]string{{"host": updateHost}},
 		},
 	}
 	innerJSON, err := json.Marshal(inner)
@@ -317,7 +326,7 @@ func randomLetters(n int) string {
 	return string(buf)
 }
 
-// HexKey/HexIV 便于从环境变量构建配置。
+// HexKey 解析 32 字节 AES key 的十六进制环境变量。
 func HexKey(s string) ([]byte, error) {
 	b, err := hex.DecodeString(strings.TrimSpace(s))
 	if err != nil {

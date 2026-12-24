@@ -80,6 +80,8 @@ type Module struct {
 	proto      *protocol.Store
 	log        *slog.Logger
 	production bool
+	allowAll   bool
+	disabled   bool
 }
 
 var _ module.Module = (*Module)(nil)
@@ -89,6 +91,8 @@ type Option func(*options)
 
 type options struct {
 	production bool
+	allowAll   bool
+	disabled   bool
 	now        func() int64
 }
 
@@ -96,6 +100,16 @@ type options struct {
 // 官方为 is_production(); 组合根用 cfg.IsProduction() 注入, 缺省按非生产处理。
 func WithProduction(production bool) Option {
 	return func(o *options) { o.production = production }
+}
+
+// WithAllowAll 放行全部 GM 请求（单机/自用部署），仍保留官方路由本身。
+func WithAllowAll(allowAll bool) Option {
+	return func(o *options) { o.allowAll = allowAll }
+}
+
+// WithDisabled 让全部 GM 路由返回 404（生产环境可选择完全关闭）。
+func WithDisabled(disabled bool) Option {
+	return func(o *options) { o.disabled = disabled }
 }
 
 // WithClock 注入秒级时钟, 供测试固定时间。
@@ -132,6 +146,8 @@ func New(
 		proto:      proto,
 		log:        log,
 		production: cfg.production,
+		allowAll:   cfg.allowAll,
+		disabled:   cfg.disabled,
 	}
 }
 

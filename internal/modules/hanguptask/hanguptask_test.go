@@ -532,3 +532,154 @@ func TestCorruptStateRejected(t *testing.T) {
 		"version": 0,
 	}), codeBusiness, "挂机数据读取失败")
 }
+
+// TestStartVersionExhausted 覆盖版本号上界: 状态里的 next_version 已到
+// maxTaskVersion 时不再加一, 避免溢出或丢精度。
+func TestStartVersionExhausted(t *testing.T) {
+	env := newTestEnv(t)
+	env.update(func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		st.NextVersion = maxTaskVersion
+		return saveState(role, st)
+	})
+
+	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": 0,
+	}), codeBusiness, "任务版本已耗尽")
+
+	if got := len(env.state().Tasks); got != 0 {
+		t.Fatalf("tasks = %d rows, want 0 after exhausted version", got)
+	}
+}
+
+// TestVersionCeilingRejected 确认开始与异常上报两个写入入口都拒绝客户端
+// 回传的上界版本, 且拒绝后不留下任务、异常记录或 next_version。
+func TestVersionCeilingRejected(t *testing.T) {
+	env := newTestEnv(t)
+
+	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": maxTaskVersion,
+	}), codeBusiness, "参数错误")
+
+	failOf(t, env.call(http.MethodPost, pathAbnormal, map[string]any{
+		"task_id":       "repair",
+		"version":       maxTaskVersion,
+		"taskStartTime": env.now.Unix() - 60,
+	}), codeBusiness, "参数异常")
+
+	st := env.state()
+	if len(st.Tasks) != 0 || len(st.Abnormal) != 0 || st.NextVersion != 0 {
+		t.Fatalf("state after rejected ceiling versions = %+v", st)
+	}
+}
+
+// TestAbnormalHighVersionSettlesAndResumes 覆盖上界附近的完整链路:
+// 异常上报 (上界-1) → 结算 → 再次开始 (分配上界版本) → 结算 → 再次开始
+// 明确报"任务版本已耗尽", 不再溢出成负版本。
+func TestAbnormalHighVersionSettlesAndResumes(t *testing.T) {
+	env := newTestEnv(t)
+	repairStart := env.now.Unix() - 600
+
+	mustOK(t, env.call(http.MethodPost, pathAbnormal, map[string]any{
+		"task_id":       "repair",
+		"version":       maxTaskVersion - 1,
+		"taskStartTime": repairStart,
+	}))
+	if got := env.state().NextVersion; got != maxTaskVersion-1 {
+		t.Fatalf("next_version after abnormal = %d, want %d", got, maxTaskVersion-1)
+	}
+
+	env.advance(time.Minute)
+	mustOK(t, env.call(http.MethodPost, pathStop, map[string]any{
+		"task_id": "repair",
+		"version": maxTaskVersion - 1,
+	}))
+
+	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "next",
+		"version": maxTaskVersion - 1,
+	}))
+	if got := intAt(t, start, "version"); got != maxTaskVersion {
+		t.Fatalf("assigned version = %d, want %d", got, maxTaskVersion)
+	}
+
+	env.advance(time.Minute)
+	mustOK(t, env.call(http.MethodPost, pathStop, map[string]any{
+		"task_id": "next",
+		"version": maxTaskVersion,
+	}))
+
+	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "again",
+		"version": 0,
+	}), codeBusiness, "任务版本已耗尽")
+
+	st := env.state()
+	if st.NextVersion != maxTaskVersion {
+		t.Fatalf("next_version = %d, want %d", st.NextVersion, maxTaskVersion)
+	}
+	for _, task := range st.Tasks {
+		if task.Version < 0 {
+			t.Fatalf("negative task version persisted: %+v", task)
+		}
+	}
+}
+
+func TestInfoReflectsActiveTaskAndClicks(t *testing.T) {
+	env := newTestEnv(t)
+
+	empty := mustOK(t, env.call(http.MethodGet, pathInfo, nil))
+	if empty["task_id"] != "" || intAt(t, empty, "start_time") != 0 || intAt(t, empty, "version") != 0 {
+		t.Fatalf("empty info = %v", empty)
+	}
+
+	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": 0,
+		"extra":   map[string]any{"kongfu": 100, "luck": 2},
+	}))
+	version := intAt(t, start, "version")
+
+	info := mustOK(t, env.call(http.MethodPost, pathInfo, map[string]any{}))
+	if info["task_id"] != "1001" {
+		t.Fatalf("info task_id = %v", info["task_id"])
+	}
+	if got := intAt(t, info, "start_time"); got != intAt(t, start, "start_time") {
+		t.Fatalf("info start_time = %d, want %d", got, intAt(t, start, "start_time"))
+	}
+	if got := intAt(t, info, "version"); got != version {
+		t.Fatalf("info version = %d, want %d", got, version)
+	}
+	extra := objectAt(t, info, "extra")
+	if numberAt(t, extra, "kongfu") != 100 {
+		t.Fatalf("info extra = %v", extra)
+	}
+
+	mustOK(t, env.call(http.MethodPost, pathClick, map[string]any{"task_id": "1001"}))
+	info = mustOK(t, env.call(http.MethodPost, pathInfo, map[string]any{}))
+	click := objectAt(t, info, "click_daily")
+	record, ok := click["1001"].([]any)
+	if !ok || len(record) != 2 {
+		t.Fatalf("click_daily = %v", click)
+	}
+	if record[1] != float64(1) {
+		t.Fatalf("click count = %v, want 1", record[1])
+	}
+
+	mustOK(t, env.call(http.MethodPost, pathStop, map[string]any{
+		"task_id": "1001",
+		"version": version,
+	}))
+	info = mustOK(t, env.call(http.MethodGet, pathInfo, nil))
+	if info["task_id"] != "" || intAt(t, info, "start_time") != 0 {
+		t.Fatalf("info after stop = %v", info)
+	}
+	if got := intAt(t, info, "version"); got != version {
+		t.Fatalf("info version after stop = %d, want %d", got, version)
+	}
+}

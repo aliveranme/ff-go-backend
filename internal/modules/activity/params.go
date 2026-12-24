@@ -63,29 +63,6 @@ func intParam(params map[string]any, def int64, keys ...string) int64 {
 	return def
 }
 
-// floatParam 取第一个可解析的浮点参数。
-func floatParam(params map[string]any, def float64, keys ...string) float64 {
-	for _, key := range keys {
-		v, ok := params[key]
-		if !ok || v == nil {
-			continue
-		}
-		switch t := v.(type) {
-		case float64:
-			return t
-		case int64:
-			return float64(t)
-		case int:
-			return float64(t)
-		case string:
-			if f, err := strconv.ParseFloat(strings.TrimSpace(t), 64); err == nil {
-				return f
-			}
-		}
-	}
-	return def
-}
-
 // listParam 取数组参数。
 func listParam(params map[string]any, key string) []any {
 	v, ok := params[key]

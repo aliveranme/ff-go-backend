@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Key2 的握手协议: 客户端在 get_publickey_2 里带一段临时串, 服务端用
@@ -47,14 +48,17 @@ func (m *Module) handleGetPublicKey2(w http.ResponseWriter, r *http.Request) {
 		writeRawJSON(w, map[string]any{"errcode": 2, "errmsg": "invalid key"})
 		return
 	}
+	now := time.Now()
 	hs := &handshake{
 		clientData: body.Data,
 		target:     randomLetters(16),
 		sessionKey: randomHexKey(),
 		clientKey:  randomHexKey(),
 		tempKey:    int(tempKey),
+		expiresAt:  now.Add(handshakeTTL),
 	}
 	m.mu.Lock()
+	m.pruneHandshakesLocked(now)
 	m.handshakes[uuid] = hs
 	m.mu.Unlock()
 
@@ -75,9 +79,12 @@ func (m *Module) handleVerifyPublicKey(w http.ResponseWriter, r *http.Request) {
 		writeRawJSON(w, map[string]any{"ret": "invalid request"})
 		return
 	}
+	now := time.Now()
 	m.mu.Lock()
-	ok := m.exchanged[uuid]
+	m.pruneHandshakesLocked(now)
+	expiry, ok := m.exchanged[uuid]
 	m.mu.Unlock()
+	ok = ok && now.Before(expiry)
 	if !ok {
 		writeRawJSON(w, map[string]any{"ret": "invalid request"})
 		return
@@ -96,9 +103,12 @@ func (m *Module) handleVerifyPublicKey2(w http.ResponseWriter, r *http.Request) 
 		writeRawJSON(w, map[string]any{"ret": "invalid data"})
 		return
 	}
+	now := time.Now()
 	m.mu.Lock()
-	_, ok := m.handshakes[uuid]
+	m.pruneHandshakesLocked(now)
+	hs, ok := m.handshakes[uuid]
 	m.mu.Unlock()
+	ok = ok && now.Before(hs.expiresAt)
 	if !ok {
 		writeRawJSON(w, map[string]any{"ret": "invalid request"})
 		return

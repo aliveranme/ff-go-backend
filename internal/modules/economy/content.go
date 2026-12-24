@@ -1,19 +1,18 @@
 package economy
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"sync"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // 客户端内容表。升级档位表原样取自客户端
 // res/script/others/{bagUpgrade,wareHouseUpgrade,godweaponCarry,godweaponhold}.lua,
 // 由 tools 一次性转成 JSON 后内嵌; 运行时不再读客户端目录。
-//
-//go:embed assets/*.json
-var assetFS embed.FS
+var assetFS = modules.ModuleFS("economy")
 
 const (
 	// maxUseItemCount 限制单次 useItem 的数量, 防止一次请求制造巨量效果。

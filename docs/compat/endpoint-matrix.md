@@ -2,14 +2,14 @@
 
 - 官方唯一 method+path: **769**
 - 官方端点名: **764**
-- 单机 Python 端点名: **688**
-- Go 已注册端点名: **802**
+- 单机 Python 端点名: **694**
+- Go 已注册端点名: **807**
 
 | 指标 | 数量 |
 | --- | ---: |
 | 官方端点 | 764 |
-| 官方 + Python 均有 | 637 |
-| 官方有、Python 无 | 127 |
+| 官方 + Python 均有 | 644 |
+| 官方有、Python 无 | 120 |
 | 官方端点名有 Go 记录 | 764 |
 | 官方 method+path 完整覆盖 | 769 |
 | 官方 method+path 部分覆盖 | 0 |
@@ -44,7 +44,6 @@
 - `dl_notify`
 - `dream_world_log`
 - `dream_world_reward`
-- `extension_room`
 - `fight`
 - `fight_process`
 - `generate_update_files`
@@ -67,10 +66,8 @@
 - `get_rank_list_2`
 - `get_rank_list_3`
 - `get_roomsort`
-- `get_seventh_reward`
 - `get_sign_history_prize`
 - `get_sign_prize`
-- `get_spend_info`
 - `get_store_list_2`
 - `get_store_list_3`
 - `get_task_list`
@@ -90,9 +87,7 @@
 - `query_home_switch`
 - `record_notify`
 - `redis_mysql_cache`
-- `refresh_fuben_by_yuanbao`
 - `refresh_group_reward`
-- `remove_config_point`
 - `report_ads_info`
 - `report_fight_result`
 - `report_real_loginout`
@@ -118,11 +113,9 @@
 - `test_shuji_points`
 - `test_warning_receipt`
 - `updatePlanUserData`
-- `update_daily_point`
 - `update_game_version`
 - `update_maplist`
 - `update_order_state`
-- `update_user_prestige`
 - `update_voucher`
 - `upload_attr_log`
 - `upload_error_msg_2`
@@ -153,7 +146,6 @@
 - `challengemap_abort_entry`（challenge_map）
 - `check_email_white`（misc_extra）
 - `createFistInfo`（fist_main）
-- `defaultZhongCheng`（homeland_furniture）
 - `del_all_data`（account_archive）
 - `delete_user_point_rank`（gm_test）
 - `finishFistTask`（fist_main）
@@ -226,6 +218,7 @@
 - `add_user_prestige`：POST /api/v5/add_user_prestige
 - `add_zhipai_task_record`：POST /api/v5/add_zhipai_task_record
 - `add_zhounian_jifen`：POST /api/v5/add_zhounian_jifen
+- `admin`：DELETE /admin/auth/tenants/{account}, GET /admin/auth/tenants, POST /admin/auth/tenants
 - `advance_insight_realm`：POST /api/v5/advance_insight_realm
 - `all_menpai_top`：GET /api/v5/all_menpai_top
 - `all_qixi_delete`：GET /api/v5/all_qixi_delete
@@ -515,6 +508,7 @@
 - `get_guaike_reward`：POST /api/v5/get_guaike_reward
 - `get_guanzhi_fenlu`：GET /api/v5/get_guanzhi_fenlu
 - `get_guide_task_point`：GET /api/v5/get_guide_task_point
+- `get_hangUp_task_info`：GET /api/v5/get_hangUp_task_info, POST /api/v5/get_hangUp_task_info
 - `get_hangUp_yashi_time`：GET /api/v5/get_hangUp_yashi_time, POST /api/v5/get_hangUp_yashi_time
 - `get_help_document`：GET /api/v5/get_help_document
 - `get_hidden_meridian_info`：GET /api/v5/get_hidden_meridian_info
@@ -722,6 +716,7 @@
 - `lianGongFinish`：POST /api/v5/lianGongFinish
 - `lianGongStart`：POST /api/v5/lianGongStart
 - `lianGongUseXingGongSan`：POST /api/v5/lianGongUseXingGongSan
+- `local`：GET /local/update/manifest.json, GET /local/update/{file...}, GET /local/recharge, POST /local/recharge
 - `login`：POST /api/v5/login
 - `login_device`：POST /api/v5/login_device
 - `login_device_2`：POST /api/v5/login_device_2
@@ -809,7 +804,9 @@
 - `save_delete`：POST /api/v5/save_delete
 - `save_employee_list`：POST /api/v5/save_employee_list
 - `save_export`：POST /api/v5/save_export
+- `save_export_archive`：POST /api/v5/save_export_archive
 - `save_import`：POST /api/v5/save_import
+- `save_import_archive`：POST /api/v5/save_import_archive
 - `save_import_list`：GET /api/v5/save_import_list
 - `save_user_info`：POST /api/v5/save_user_info
 - `send_email`：POST /api/v5/send_email

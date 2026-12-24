@@ -212,7 +212,9 @@ func (s *Service) refund(ctx context.Context, role *roledata.Role, accountID str
 		}
 		return
 	}
-	role.AddCurrency(currency, amount, 0)
+	if _, err := role.AddCurrency(currency, amount, 0); err != nil {
+		s.log.Error("common: refunding role currency", "currency", currency, "err", boundedMessage(err))
+	}
 }
 
 // grantRoleItem 往角色背包发货, 并确认数量真的增加 (roledata 对不支持的

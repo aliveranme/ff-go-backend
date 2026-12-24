@@ -217,16 +217,6 @@ func (c *call) integer(name string, fallback int64) int64 {
 	return fallback
 }
 
-// float 读浮点参数 (师门上行的数字有时是字符串)。
-func (c *call) float(name string, fallback float64) float64 {
-	if value, ok := c.params[name]; ok {
-		if parsed, ok := toFloat64(value); ok {
-			return parsed
-		}
-	}
-	return fallback
-}
-
 // boolean 读布尔参数 ("1"/"true" 都算真)。
 func (c *call) boolean(name string, fallback bool) bool {
 	value, ok := c.params[name]
@@ -324,26 +314,6 @@ func toInt64(value any) (int64, bool) {
 		if parsed, err := strconv.ParseFloat(text, 64); err == nil {
 			return int64(parsed), true
 		}
-	}
-	return 0, false
-}
-
-func toFloat64(value any) (float64, bool) {
-	switch typed := value.(type) {
-	case float64:
-		return typed, true
-	case int64:
-		return float64(typed), true
-	case json.Number:
-		parsed, err := typed.Float64()
-		return parsed, err == nil
-	case string:
-		text := strings.TrimSpace(typed)
-		if text == "" {
-			return 0, false
-		}
-		parsed, err := strconv.ParseFloat(text, 64)
-		return parsed, err == nil
 	}
 	return 0, false
 }

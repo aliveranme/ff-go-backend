@@ -186,15 +186,6 @@ func (s *Service) spendEnergy(ctx context.Context, accountID string, userID int6
 	return nil
 }
 
-// energy reads the meditateenergy balance from the role document.
-func (s *Service) energy(ctx context.Context, accountID string, userID int64) (int64, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return 0, s.wrapRoleError("loading role", err)
-	}
-	return role.Currency("meditateenergy"), nil
-}
-
 func currencyVersion(role *roledata.Role) int64 {
 	if version := role.Int("currencyVersion"); version > 0 {
 		return version

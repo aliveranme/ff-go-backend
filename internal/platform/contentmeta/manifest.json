@@ -1,0 +1,533 @@
+{
+  "schema": 2,
+  "version": "client-2.1.02",
+  "source": {
+    "base_apk_sha256": "fdb978462e2a77254e57d8aaa2c839b3e4b349df60736725827310011cb08121",
+    "hotupdate_id": "20591-64a20ff36b861824eaa5ab986435203d",
+    "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
+    "hotupdate_size": 307192155
+  },
+  "digest": "fbbe160d918a20d170976cd5907b1d305194bcc98fa6b7566fcb655ecc261bba",
+  "files": [
+    {
+      "path": "activity/assets/cuilian.json",
+      "sha256": "1933bf40cf2ece49ed74fea7834654421242a402616cd9d4768e9aa00fd3ac12",
+      "size": 8095
+    },
+    {
+      "path": "activity/assets/currencies.json",
+      "sha256": "2f467d6ced5af4f57efc2de47d7f058710ab47a6202330e94dd21048a51bf034",
+      "size": 702
+    },
+    {
+      "path": "activity/assets/daily_tasks.json",
+      "sha256": "1f99cb172aa0b4a868ffcbe75a3b8a838385df3a3e2a4ad7d52416153e750b88",
+      "size": 1549
+    },
+    {
+      "path": "activity/assets/dailygift.json",
+      "sha256": "34ebb7f16dfbe196999fb2d390bedfe2535b8680a8e461af4122419ac237ce8b",
+      "size": 394
+    },
+    {
+      "path": "activity/assets/dailypay.json",
+      "sha256": "c30f7d942722a96e5de8fdfe8b7ac0399236da11a0d83ba530874cbe7e0ebab8",
+      "size": 1095
+    },
+    {
+      "path": "activity/assets/danqing.json",
+      "sha256": "aa5c98927a3214ec220b376d2650b043ad721febc21a4ec7047361be219a102f",
+      "size": 16270
+    },
+    {
+      "path": "activity/assets/duobao.json",
+      "sha256": "54e0b10621a74054cc8d65001fd3160d6f8c223e7cee6305a6c315223fc73436",
+      "size": 2372
+    },
+    {
+      "path": "activity/assets/fistshop.json",
+      "sha256": "929c3d9e65beee52e0b671522bdba6a1715b5e4a257ec97bf03e198ac7e53842",
+      "size": 950
+    },
+    {
+      "path": "activity/assets/goods.json",
+      "sha256": "a25a0a99eeb1a59d43d0824f2a986cdb06e7774202c800c4a113b5c093858c40",
+      "size": 8159
+    },
+    {
+      "path": "activity/assets/luck.json",
+      "sha256": "774800584c848a78028aadd1b17b2684b0629aa3960f299fba768d4b5f530b70",
+      "size": 121026
+    },
+    {
+      "path": "activity/assets/nian.json",
+      "sha256": "6190c0f0af2606c6d69245ae8785fad8506e03e9a38949304a3922a3b0951086",
+      "size": 3159
+    },
+    {
+      "path": "activity/assets/sachet.json",
+      "sha256": "c13de5cc92cbd2cfa25665722adfabb533fc1b1e9b7b62244a144bdcc19e5e5a",
+      "size": 4733
+    },
+    {
+      "path": "activity/assets/store_goods.json",
+      "sha256": "508e9727a09fc353ccd79d1fd46b7c1943524a249e799ffb0ad25c7fe9e4f6c7",
+      "size": 104181
+    },
+    {
+      "path": "activity/assets/sutra.json",
+      "sha256": "aeedac97d592fe8f739fde4cda31f75c1d8eef976ae0bdace110c4e2ba855f55",
+      "size": 56296
+    },
+    {
+      "path": "activity/assets/toast.json",
+      "sha256": "41efc985c0e219162121e02ca3cc9e944ca227312270732c906eb209ae55652e",
+      "size": 3154
+    },
+    {
+      "path": "activity/assets/training.json",
+      "sha256": "090acae5f11c69d62a6238ed7267da723fe42837e617db1e74349cca69cfff41",
+      "size": 9089
+    },
+    {
+      "path": "activity/assets/treasury.json",
+      "sha256": "102fb764d44559f440baad88bd73032fed61cb4316cf73809f4cf535c29077b9",
+      "size": 1907
+    },
+    {
+      "path": "biwu/assets/content.json",
+      "sha256": "76a730b17d0e5334cc91424eab4098ff6841efae13e55848cddfc6dc9dfbc135",
+      "size": 10542
+    },
+    {
+      "path": "challengemap/assets/maps.json",
+      "sha256": "b94f587f82f9562aef31097bd90ab49cfad9207aeef9b193484b4981374ee957",
+      "size": 47693
+    },
+    {
+      "path": "common/assets/fuben.json",
+      "sha256": "c258b936a5bbac8db9dc0b8a4c9bafa1640dab988bc82c48c042fea9b8165815",
+      "size": 406
+    },
+    {
+      "path": "common/assets/goods.json",
+      "sha256": "cdb0cfdf28289b4cecea1a7f55b194f15dce846aebf907f41da69f884f2d4d9b",
+      "size": 1056
+    },
+    {
+      "path": "common/assets/luck.json",
+      "sha256": "8dae5f83216ef5703a90cd11e5e1e8057a9a085b2ecf960ea529de061afec52b",
+      "size": 2394
+    },
+    {
+      "path": "common/assets/spend.json",
+      "sha256": "2c5fabb6e21124616d03a414a968c06afc71374506fcdbb8d8dd9d136623bcf0",
+      "size": 291
+    },
+    {
+      "path": "contentfill/assets/activities.json",
+      "sha256": "72988a569b6e1cbfcc4551799fd99912c782f930f8dbddd3cf623681e7f723e7",
+      "size": 1565
+    },
+    {
+      "path": "contentfill/assets/feats.json",
+      "sha256": "97ed29d440cf0af1a459a25836504089bd1d8569c2abe560b83501f6199b8b69",
+      "size": 31403
+    },
+    {
+      "path": "contentfill/assets/festival_gifts.json",
+      "sha256": "efeeb0ce56eccd5f4f882e2b63e3c8a115748c58415ad9b16d3d321a844dd825",
+      "size": 4289
+    },
+    {
+      "path": "contentfill/assets/festival_maps.json",
+      "sha256": "6c00edd895c8651f348277b28b751d662ad27690efc7258c3ed3809366f8e791",
+      "size": 12520
+    },
+    {
+      "path": "contentfill/assets/festival_products.json",
+      "sha256": "04efeaf89c8e5c890da2e35c78af734c89fc51b5232dea742425a6996d3fabac",
+      "size": 1494
+    },
+    {
+      "path": "contentfill/assets/pursue.json",
+      "sha256": "18eb2be8c1836c09c5b3955c71ecfac335e0b6283640bcef92dd50012f2fad41",
+      "size": 764
+    },
+    {
+      "path": "contentfill/assets/sect_buildings.json",
+      "sha256": "8c97bcc3a45bdaa5f173db3dc101c9b5a33ee98feba3d27feba189d0b2c1c285",
+      "size": 11039
+    },
+    {
+      "path": "contentfill/assets/teacher_goods.json",
+      "sha256": "d16a2cf4c05d795ef34fc8858fa8c28e9a12629240ccda957698fea599ca6276",
+      "size": 2542
+    },
+    {
+      "path": "dreamworld/assets/floor_exp.json",
+      "sha256": "d2848f063cd62aa98c80f399d9e87c0dd1fa21c256cf46fa9ca7708d6fce686e",
+      "size": 1752
+    },
+    {
+      "path": "dreamworld/assets/goods.json",
+      "sha256": "899ac436b5c24fa55a32becb6fae658c022cb9cec947406f74de5dab86a6e766",
+      "size": 53021
+    },
+    {
+      "path": "dreamworld/assets/rewards.json",
+      "sha256": "f657f608e9776e87fa250775d0437315c18ce08e1a7ce7e6849763b1b09921ae",
+      "size": 428797
+    },
+    {
+      "path": "dreamworld/assets/talents.json",
+      "sha256": "8b2951f2e2c950d1f5a80cfefb97ac4174f48c186b627eeb65d9fc739eda8412",
+      "size": 21393
+    },
+    {
+      "path": "economy/assets/bag_upgrade.json",
+      "sha256": "509ca205311dab45488b0eea408d583f70109df670269372f7fe32d1d3f9e1ab",
+      "size": 5961
+    },
+    {
+      "path": "economy/assets/shenbing_carry.json",
+      "sha256": "b708c72e95d5162aaaa44ce58fbd4a54f31ad7a858da0e53714dc95ea4eca102",
+      "size": 311
+    },
+    {
+      "path": "economy/assets/shenbing_hold.json",
+      "sha256": "82745bdd7a47eec2a6d17a5091c3c43e267f85523afb96153a22139c2f946362",
+      "size": 577
+    },
+    {
+      "path": "economy/assets/warehouse_upgrade.json",
+      "sha256": "c56213c822d1a9a6caf0e38a075a152e8e22705898f128b72d43748437ee02e0",
+      "size": 5958
+    },
+    {
+      "path": "festival/assets/activities.json",
+      "sha256": "cb8f2b7dc105d9138ea37c169b2bd2c45506b53e8e4f7b36d86986565f26f077",
+      "size": 33755
+    },
+    {
+      "path": "festival/assets/config.json",
+      "sha256": "a40c4110db6dc6ae7659b19037dd3ebcdd0cda66038db783d03e468ced39dd85",
+      "size": 47684
+    },
+    {
+      "path": "festival/assets/goods.json",
+      "sha256": "e303cc54a3be6d72b4adfa717e92204228a4c6267d681679965e6a723a010f3c",
+      "size": 87628
+    },
+    {
+      "path": "festival/assets/lua.json",
+      "sha256": "8d7b034cc3f76950e94656431ffac036d53a3fa0d8b201bbaf2fcb9f6a06dcfa",
+      "size": 4779
+    },
+    {
+      "path": "fist/assets/branches.json",
+      "sha256": "51ced95c24b579117bb4ae2069f2b7262ca9451ebac0fb59d9d147fac1e78ec2",
+      "size": 14352
+    },
+    {
+      "path": "fist/assets/characters.json",
+      "sha256": "08fe985f3f5512a3632a2659dc96de399174807f253d887a0946673fd28cf9e0",
+      "size": 12100
+    },
+    {
+      "path": "fist/assets/params.json",
+      "sha256": "a4912f63a943a6b288b052ea5e757333edab4e6d13b2099ef5faef505550ce94",
+      "size": 152
+    },
+    {
+      "path": "fist/assets/progression.json",
+      "sha256": "2184ad514205b1094b57d14213643d6bde67f127ae916e2d852721e49ae43e0f",
+      "size": 3156
+    },
+    {
+      "path": "fist/assets/tasks.json",
+      "sha256": "e7894146f3547f9465c072e687dcfc4abbbe90931b0088c70a96d3cd4d32d538",
+      "size": 24215
+    },
+    {
+      "path": "fist/assets/techniques.json",
+      "sha256": "8f11d00473472b4b1116ebe10cb76f8d4fc378608e7102c65122e1791da7f01b",
+      "size": 4007
+    },
+    {
+      "path": "homeland/assets/home.json",
+      "sha256": "6385371907a43fda20c5203b55ab80767e664f215a5927086d2830d38143a691",
+      "size": 307782
+    },
+    {
+      "path": "homeland/assets/houses.json",
+      "sha256": "bff94497b96238debdf8f1f9d425626539785f6ab3f86b5d5e9d31e669a9e1cf",
+      "size": 332482
+    },
+    {
+      "path": "homeland/assets/land.json",
+      "sha256": "a9e9231be39c44804bda3396dd4d759002ff28891381fbbcb7e2b49ce65c06b0",
+      "size": 493264
+    },
+    {
+      "path": "homeland/assets/person.json",
+      "sha256": "ba3618bd37072762afacfad8a4900509d6bb31cf71a5671b297cc8c0c60d6c1c",
+      "size": 334660
+    },
+    {
+      "path": "inheritskin/assets/content.json",
+      "sha256": "9a07b6d9ed9442dc40d0251459b137e8e072535db6188b1ef6d69543066b3825",
+      "size": 4108
+    },
+    {
+      "path": "mapshop/assets/wish_rewards.json",
+      "sha256": "6f970ae0fc432f3ae9b6412f666d500a7d506333fd37c7d1d2a87ed5a6cf39e6",
+      "size": 10165
+    },
+    {
+      "path": "meridian/assets/insight.json",
+      "sha256": "65e00e10262b2b64d3e9818b1f86276749782fde7a6688341d00fff648683c09",
+      "size": 83301
+    },
+    {
+      "path": "meridian/assets/meridian.json",
+      "sha256": "3d4ba9f9f2f8f4976c8413d0cfeb1d654d5ea414fb324fed43820f5e7a85c31c",
+      "size": 33389
+    },
+    {
+      "path": "miscextra/assets/barter.json",
+      "sha256": "cc28c4a60b89d8c99fb1e126387677ccd9072583be9b414d9d00cd97cbceed7e",
+      "size": 9099
+    },
+    {
+      "path": "miscextra/assets/boards.json",
+      "sha256": "2962ec7e7b49cf3e83c1489280bbe552f0b236881f42f06cd2cf469cc113daf2",
+      "size": 4130
+    },
+    {
+      "path": "miscextra/assets/challenge_tasks.json",
+      "sha256": "8f1d9dc443ca8e4094f9c0c4c6b8067833048b3897be48b511c726cc67eb053a",
+      "size": 12288
+    },
+    {
+      "path": "miscextra/assets/families.json",
+      "sha256": "07d1967e123db86a104629b88cd4ed07d5e35fdfaf99ef4c01716c548e62d5af",
+      "size": 1575
+    },
+    {
+      "path": "miscextra/assets/goods_map.json",
+      "sha256": "b9475f783bd14ea152d17c001f58c6b7b9f1f100a9563f64595dcc2eeab4bf42",
+      "size": 2671
+    },
+    {
+      "path": "miscextra/assets/recharge.json",
+      "sha256": "d3ba0958e0060b512065c3d54ab6cc1389d335b629384fb0639357fef629e350",
+      "size": 1977
+    },
+    {
+      "path": "miscextra/assets/yashi_gifts.json",
+      "sha256": "3f0fbe37d88ac5c1f92c849c55e1b178c975c7dff9061ccd72f38a195808302c",
+      "size": 199
+    },
+    {
+      "path": "miscsystems/assets/miscsystems.json",
+      "sha256": "72605bab9f18f62b622d50e2e06eaf152691307776d93fe9cddcc3fd1a10be99",
+      "size": 50387
+    },
+    {
+      "path": "selfskill/assets/catalog.json",
+      "sha256": "351f555140e2a62cde4283cbffbd94c0e2bc264f2efef39e7e20ce3f87b2c2cd",
+      "size": 95053
+    },
+    {
+      "path": "shenbing/assets/appearance.json",
+      "sha256": "cd1a2ea3c82e24d399474b821a3c9e3a93962466b29c51a8fcf67e8c6b6ebcec",
+      "size": 24485
+    },
+    {
+      "path": "shenbing/assets/break_items.json",
+      "sha256": "0489b26a62fa8d220b3b400d138834b5148af59f0790a9ed7de89c455457dc1d",
+      "size": 889
+    },
+    {
+      "path": "shenbing/assets/cuilian.json",
+      "sha256": "4397c9ad8488cb08ab5a3fd4678da596819cf90181d6df29e53d791ad1d23993",
+      "size": 391
+    },
+    {
+      "path": "shenbing/assets/furnace.json",
+      "sha256": "dc359c9edfd8bb8faa69624391b6f0a9da5173249944c6693d430d8d4d3233c0",
+      "size": 1959
+    },
+    {
+      "path": "shenbing/assets/mask_words.json",
+      "sha256": "f4694137fa75c3e95461036a8780454a3d6baf8aa42545c40e195a8d56b80f45",
+      "size": 1018690
+    },
+    {
+      "path": "shenbing/assets/skill_break.json",
+      "sha256": "e4e87faaa1987f31f26528fa9b0818df0a96e537d3ce84cef80c4e715064fd9a",
+      "size": 984
+    },
+    {
+      "path": "shenbing/assets/specials.json",
+      "sha256": "2af9e4719256781a6dd7d99d1848eb1918733bdcd95597eb57c431042221c5a5",
+      "size": 2767
+    },
+    {
+      "path": "shenbing/assets/takeoff.json",
+      "sha256": "ddcb86a46c8cab765c918d44a29b73e64b04e906e723ba48ae79f10c6141c65b",
+      "size": 31450
+    },
+    {
+      "path": "shenbing/assets/weapon_desc.json",
+      "sha256": "8faa46da5a98a077533b731254f544b4c86792244141b08ec89c359a0cab5fe4",
+      "size": 9998
+    },
+    {
+      "path": "shenbing/assets/zhao_break.json",
+      "sha256": "201d86e2bcebff1d6e4f6238d4eece3273b9568a37a61a9c18006af478ac574b",
+      "size": 7145
+    },
+    {
+      "path": "shenbing/assets/zhao_types.json",
+      "sha256": "5df5c87399aad45e299595e47a98b325090b51509e8b9bf4cde9194905153c5f",
+      "size": 152461
+    },
+    {
+      "path": "shop/assets/catalog.json",
+      "sha256": "49ed3ab8c7e2cc6b4b7753788fe99e4820769914f34aebdaa9a292bd72809d97",
+      "size": 48405
+    },
+    {
+      "path": "shop/assets/limit_package.json",
+      "sha256": "ada69cefc9061d9de01f37dfbcb87cb99d0dfba3eafb2681e27636238a0a26c1",
+      "size": 13127
+    },
+    {
+      "path": "shop/assets/merit_store.json",
+      "sha256": "a17999384f99741b6ae852ec9b97af188aa00a33fc64cf5a93b66d080c9fc571",
+      "size": 45764
+    },
+    {
+      "path": "shop/assets/prestige_goods.json",
+      "sha256": "70971fe132526352763ecd683068e4b908f4c18bfd6f880237683e3b94ecb1d4",
+      "size": 13682
+    },
+    {
+      "path": "shop/assets/privilege.json",
+      "sha256": "4278ae415b5f644141d72913c86afa24389eee8126b77a686b9bcc44936f55a2",
+      "size": 1884
+    },
+    {
+      "path": "shop/assets/sect_exchange.json",
+      "sha256": "6935cc9115ecfa5a958fc62799a6f27bc2e5062719bfe6fb15ea395d780540bc",
+      "size": 2033
+    },
+    {
+      "path": "shop/assets/storage_boxes.json",
+      "sha256": "d7445ff6d6db47c707662651aacf3e459f74b49b650bb6df3e1c9bdda4433dae",
+      "size": 1811
+    },
+    {
+      "path": "shop/assets/store.json",
+      "sha256": "6509f5848d1672084975f863ef38ceabe6ea3691da229aa1b261e98d0c88d92e",
+      "size": 20902
+    },
+    {
+      "path": "social/assets/families.json",
+      "sha256": "fe0724da9a6ad51fe52b90c2d9960ee9975474d52cd937b9daac49c40d5231e5",
+      "size": 669
+    },
+    {
+      "path": "social/assets/gifts.json",
+      "sha256": "e38a3d1c31303985cfb109ff0bfe9943765a9348534c0649ae43205fd7ca3430",
+      "size": 2296
+    },
+    {
+      "path": "social/assets/npcs.json",
+      "sha256": "61d5d119169b91416f2edc11fe82d67bd725ba30338598a00639426960538cda",
+      "size": 6047
+    },
+    {
+      "path": "social/assets/sect_buildings.json",
+      "sha256": "a81885c7e0a42019a760d9a8024c12a93761a950d5f1bd1029866aa8d0168b62",
+      "size": 12033
+    },
+    {
+      "path": "social/assets/sect_donations.json",
+      "sha256": "8d7637e44db5ba17d7f57d772eea841482b941a1f80fcf405d4e05fe9406803c",
+      "size": 14468
+    },
+    {
+      "path": "social/assets/sect_effects.json",
+      "sha256": "b613c7eb71dbd1347863d62689a46ae72591194a840b9f10b49b0f3f8731bf25",
+      "size": 32
+    },
+    {
+      "path": "social/assets/sect_levels.json",
+      "sha256": "f98611e08ad3150e29ee1d2bfe534f10305b07509e7ff99a74c146568a7a411f",
+      "size": 317
+    },
+    {
+      "path": "social/assets/sect_tasks.json",
+      "sha256": "795d4943216628b1c73c0a302ed3b0ad2a56b7b79c009fe291e3c024c1ae091e",
+      "size": 34262
+    },
+    {
+      "path": "social/assets/titles.json",
+      "sha256": "88b64933005be12955f9acbba9420b8facab04f006579604cecd5a369810ed43",
+      "size": 3283
+    },
+    {
+      "path": "tasksystem/assets/config.json",
+      "sha256": "1f6dc1c87b6c0d15906c86eb9cf77af5dfffcfa4730323e206b04e5fabb91008",
+      "size": 13880
+    },
+    {
+      "path": "tasksystem/assets/goods.json",
+      "sha256": "2ea68faad9cda9ddacd6f4330e6be6f5e5d7c91cfcc0cf7effa2e24c983ebb70",
+      "size": 1274
+    },
+    {
+      "path": "worldmap/assets/deeds.json",
+      "sha256": "719055f2f7d381d3ebeaee7216d26621e88690de2790cb4e6af663c68bb5a5da",
+      "size": 45535
+    },
+    {
+      "path": "worldmap/assets/fuben.json",
+      "sha256": "c1b1d0b352c6bc5c4abd3b5ff54664ead1ecc5b3baad0cb9342680d90c4cae40",
+      "size": 417
+    },
+    {
+      "path": "worldmap/assets/furniture.json",
+      "sha256": "9dfafad54a1299d7a06a854cf91290cb72a93de43d596b706dce74fca374cbd9",
+      "size": 28892
+    },
+    {
+      "path": "worldmap/assets/houses.json",
+      "sha256": "012fa7bf1653afd411337272a3ba2d8e1774b035f0f3899b50ed0b2beea43eb4",
+      "size": 50029
+    },
+    {
+      "path": "worldmap/assets/jobs.json",
+      "sha256": "4c41a24c04c88a4395e281962d95bfb929e6881e722c456a225c2bc9bbfd5997",
+      "size": 270
+    },
+    {
+      "path": "worldmap/assets/rooms.json",
+      "sha256": "13166ff2601daaf41a927139f8b1c83fdefe6220603ea1c0dd2c610b4c3beeeb",
+      "size": 20711
+    },
+    {
+      "path": "zhenpinge/assets/config.json",
+      "sha256": "babc592f2401bac12cac244e48f958437e7711cd1b5acb060cb968c3d7332180",
+      "size": 36577
+    },
+    {
+      "path": "zhenpinge/assets/goods.json",
+      "sha256": "aeeecac6287cc1b37c0b4ab6cc35904ef315b0346625e66435c682901f1fb6c1",
+      "size": 6191
+    }
+  ]
+}

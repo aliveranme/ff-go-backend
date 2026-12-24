@@ -1,15 +1,15 @@
 package activity
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("activity")
 
 // Content 是活动域全部内嵌配置快照。
 type Content struct {
@@ -475,17 +475,6 @@ func (c *Content) goodsN(start, n int) []Good {
 	return out
 }
 
-// goodByID 按商品表键找活动商品；找不到时按数值下标绕回（绝不给客户端查不到的 id）。
-func (c *Content) goodByID(id string) Good {
-	if idx, ok := c.goodsByID[id]; ok {
-		return c.good(idx)
-	}
-	if n, err := strconv.Atoi(id); err == nil {
-		return c.good(n)
-	}
-	return c.good(0)
-}
-
 // storeGood 查发货元数据。
 func (c *Content) storeGood(id string) (StoreGood, bool) {
 	g, ok := c.Store[id]
@@ -540,16 +529,6 @@ func (c *Content) danqingWindow(activityID string) (DanqingWindow, bool) {
 		}
 	}
 	return DanqingWindow{}, false
-}
-
-// danqingGift 按礼包 id 取丹青阁礼包。
-func (c *Content) danqingGift(id int64) (DanqingGift, bool) {
-	for _, gift := range c.Danqing.Gifts {
-		if gift.ID == id {
-			return gift, true
-		}
-	}
-	return DanqingGift{}, false
 }
 
 // cuilianGift 按 id 取易金圩市礼包。

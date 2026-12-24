@@ -1,17 +1,17 @@
 package zhenpinge
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/config.json assets/goods.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("zhenpinge")
 
 // 官方资源路径: res/activity/jianghuzhenpinge*.json (PHP 后端 2025 快照)。
 //

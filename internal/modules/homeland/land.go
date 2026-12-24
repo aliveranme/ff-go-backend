@@ -14,13 +14,6 @@ import (
 
 var cityOfResidence = map[string]string{"fb301": "fb10", "fb302": "fb15", "fb303": "fb20", "fb304": "fb25"}
 var cityName = map[string]string{"fb10": "扬州", "fb15": "苏州", "fb20": "襄阳", "fb25": "长安"}
-var cityStart = map[string]int64{"fb10": 1, "fb15": 5, "fb20": 9, "fb25": 13}
-var villageMapID = map[int64]string{
-	1: "fb206", 5: "fb206", 9: "fb206", 13: "fb206", 17: "fb206", 22: "fb206", 25: "fb206",
-	2: "fb207", 6: "fb207", 10: "fb207", 14: "fb207", 18: "fb207", 21: "fb207", 26: "fb207",
-	3: "fb208", 7: "fb208", 11: "fb208", 15: "fb208", 19: "fb208", 23: "fb208",
-	4: "fb209", 8: "fb209", 12: "fb209", 16: "fb209", 20: "fb209", 24: "fb209",
-}
 
 func normalizeFBID(raw string) string {
 	raw = strings.TrimSpace(raw)

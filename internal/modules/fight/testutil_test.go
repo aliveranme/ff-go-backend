@@ -215,15 +215,6 @@ func (e *testEnv) state(t *testing.T) state {
 	return st
 }
 
-func (e *testEnv) role(t *testing.T) *roledata.Role {
-	t.Helper()
-	role, err := e.roles.Load(t.Context(), testAccount, testUserID)
-	if err != nil {
-		t.Fatalf("loading role: %v", err)
-	}
-	return role
-}
-
 func (e *testEnv) yuanbao(t *testing.T) int64 {
 	t.Helper()
 	balance, err := e.ledger.Balance(t.Context(), testAccount, roleBucket(testUserID), wallet.AccountCurrency)

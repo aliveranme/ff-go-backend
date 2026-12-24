@@ -77,10 +77,9 @@
 //	  "非法请求"。不重复扣费、不改状态。
 //	  TestReenter
 //	  官方会先写"放弃重连"完成日志再写新进入日志; 本服使用状态机等价表达。
-//	  已知集成缺口: dailymisc 的 challengemap_leave 只写自己的 Challenge 记录,
-//	  不会清本模块的 CurrentMap, 因此显式 leave 后 reenter 仍可能返回该副本;
-//	  修法需要 leave 与本模块共享状态, 超出本包边界。
+//	  dailymisc 的 challengemap_leave 在 type 1/2 时调用 ClearActiveState 清理
+//	  CurrentMap/Attempt/Pending；type 3 重连保留现场供 reenter 使用。
 //
-// 未实现(不在本切片): challengemap_unfinished、challengemap_leave(dailymisc)、
-// get_festivalmap_info、get_challengemap_task_info/reward。
+// 其余路由归属: challengemap_leave 在 dailymisc，get_festivalmap_info 在 content_fill，
+// get_challengemap_task_info/reward 在 miscextra。
 package challengemap

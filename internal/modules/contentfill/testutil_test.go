@@ -332,6 +332,3 @@ func (e *testEnv) setTeacherBuild(t *testing.T, build map[string]any) {
 		t.Fatalf("PutRoleSave() error = %v", err)
 	}
 }
-
-// content 是模块的内容层 (测试断言借用)。
-func (e *testEnv) content() *Content { return e.module.Service().Content() }

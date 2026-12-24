@@ -2,6 +2,7 @@ package gm
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -48,6 +49,31 @@ func TestGuardDeniesProductionWithoutFzjhtest(t *testing.T) {
 	}
 	if allowed != 10 {
 		t.Fatalf("yuanbao = %d, want 10", allowed)
+	}
+}
+
+func TestGuardModes(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	cases := []struct {
+		name       string
+		module     *Module
+		wantStatus int
+	}{
+		{"production-denied", &Module{production: true}, http.StatusNotFound},
+		{"allow-all", &Module{production: true, allowAll: true}, http.StatusOK},
+		{"disabled", &Module{allowAll: true, disabled: true}, http.StatusNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, pathTestCurrency, nil)
+			rec := httptest.NewRecorder()
+			tc.module.guard(ok).ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.wantStatus)
+			}
+		})
 	}
 }
 

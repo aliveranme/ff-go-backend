@@ -1,17 +1,16 @@
 package social
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // assets 内嵌社交模块使用的内容配置。
-//
-//go:embed assets/*.json
-var assets embed.FS
+var assets = modules.ModuleFS("social")
 
 // SectLevel 是 sectLevel.lua 的一档师门等级 (繁荣度门槛)。
 type SectLevel struct {

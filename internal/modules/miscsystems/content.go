@@ -2,15 +2,15 @@ package miscsystems
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/miscsystems.json
-var assetFS []byte
+var assetFS = modules.ModuleFS("miscsystems")
 
 // Content 是本模块内嵌的官方内容层。
 //
@@ -146,7 +146,11 @@ type ShopGood struct {
 
 // LoadContent 解析内嵌内容层并做最小完整性校验。
 func LoadContent() (*Content, error) {
-	decoder := json.NewDecoder(bytes.NewReader(assetFS))
+	raw, err := assetFS.ReadFile("assets/miscsystems.json")
+	if err != nil {
+		return nil, fmt.Errorf("miscsystems: reading embedded content: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	var content Content
 	if err := decoder.Decode(&content); err != nil {

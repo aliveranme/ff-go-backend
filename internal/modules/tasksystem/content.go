@@ -1,16 +1,16 @@
 package tasksystem
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"time"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/config.json assets/goods.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("tasksystem")
 
 // activity 是限时历练活动窗口。
 //
@@ -225,14 +225,4 @@ func (c *content) giftRows(giftID int64) ([]giftRow, bool) {
 func (c *content) good(key string) (goods, bool) {
 	item, ok := c.Goods[key]
 	return item, ok
-}
-
-// taskConf 返回某任务在配置里的那一行。
-func (c *content) taskConf(now time.Time, id int64) (task, bool) {
-	for _, item := range c.tasksInWindow(now) {
-		if item.ID == id {
-			return item, true
-		}
-	}
-	return task{}, false
 }

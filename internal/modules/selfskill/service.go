@@ -1127,8 +1127,8 @@ func cloneMap(value map[string]any) map[string]any {
 	return cloned
 }
 
-func (st *state) qualityMode() string {
-	switch mode := st.stringValue("qualityMode"); mode {
+func (s *state) qualityMode() string {
+	switch mode := s.stringValue("qualityMode"); mode {
 	case qualityTop, qualityRandom:
 		return mode
 	default:

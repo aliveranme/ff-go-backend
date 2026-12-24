@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"strconv"
 	"strings"
 )
 
@@ -156,13 +155,10 @@ func numberToInt64(value any) (int64, bool) {
 	case int:
 		return int64(v), true
 	case string:
-		var n json.Number = json.Number(strings.TrimSpace(v))
+		n := json.Number(strings.TrimSpace(v))
 		if number, err := n.Int64(); err == nil {
 			return number, true
 		}
 	}
 	return 0, false
 }
-
-// roleBucket 是钱包账本的角色分桶键 (与其它模块一致)。
-func roleBucket(userID int64) string { return strconv.FormatInt(userID, 10) }

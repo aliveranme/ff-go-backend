@@ -3,7 +3,6 @@ package inheritskin
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -129,8 +128,3 @@ func (r *request) pathInt(name string, fallback int64) int64 {
 
 // formatNumber 把整数渲染成字符串 (应答/日志共用)。
 func formatNumber(value int64) string { return strconv.FormatInt(value, 10) }
-
-// wrapError 把内部错误带上上下文。
-func wrapError(action string, err error) error {
-	return fmt.Errorf("inheritskin: %s: %w", action, err)
-}

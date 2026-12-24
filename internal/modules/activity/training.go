@@ -34,8 +34,8 @@ func (s *Service) TrainingList(ctx context.Context, accountID string, userID int
 }
 
 // activity 取（或创建）某活动的历练状态。
-func (t *trainingState) activity(activityID string) *trainingActState {
-	act := t.Activities[activityID]
+func (s *trainingState) activity(activityID string) *trainingActState {
+	act := s.Activities[activityID]
 	if act == nil {
 		act = &trainingActState{
 			Done:         map[string]int64{},
@@ -43,7 +43,7 @@ func (t *trainingState) activity(activityID string) *trainingActState {
 			RewardGift:   map[string]int64{},
 			TaskProgress: map[string]int64{},
 		}
-		t.Activities[activityID] = act
+		s.Activities[activityID] = act
 	}
 	if act.Done == nil {
 		act.Done = map[string]int64{}

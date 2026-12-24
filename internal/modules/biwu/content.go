@@ -1,14 +1,14 @@
 package biwu
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/content.json
-var contentFS embed.FS
+var contentFS = modules.ModuleFS("biwu")
 
 // Sect 是门派表的一行 (官方 family.lua 的 familys)。
 type Sect struct {

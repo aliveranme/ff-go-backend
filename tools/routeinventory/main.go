@@ -32,9 +32,7 @@ type Route struct {
 var (
 	groupRE = regexp.MustCompile(`\$app->group\(\s*["']([^"']+)["']`)
 	routeRE = regexp.MustCompile(`\$(this|app)->(get|post|put|delete|patch|any|map)\s*\(\s*["']([^"']+)["']\s*,\s*(?:["']([A-Za-z0-9_]+):([A-Za-z0-9_]+)["']|function)`)
-	pyList  = regexp.MustCompile(`(?s)ENDPOINTS\s*=\s*\[(.*?)\]`)
-	pyName  = regexp.MustCompile(`["']([A-Za-z0-9_]+)["']`)
-	pyBoot  = regexp.MustCompile(`["'](/api/(?:v5|service(?:_android|_ios)?|cron|process)/[A-Za-z0-9_]+)`)
+	pyRoute = regexp.MustCompile(`/api/(?:v5|service(?:_android|_ios)?|cron|process)/[A-Za-z0-9_]+`)
 )
 
 func main() {
@@ -183,22 +181,163 @@ func parsePython(dir string) (map[string][]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		m := pyList.FindSubmatch(data)
-		if m == nil {
-			continue
-		}
-		for _, n := range pyName.FindAllSubmatch(m[1], -1) {
-			out[string(n[1])] = appendUnique(out[string(n[1])], strings.TrimSuffix(filepath.Base(file), ".py"))
+		module := strings.TrimSuffix(filepath.Base(file), ".py")
+		for _, name := range parsePythonEndpoints(data) {
+			out[name] = appendUnique(out[name], module)
 		}
 	}
 	boot := filepath.Join(dir, "fz_boot_server.py")
 	if data, err := os.ReadFile(boot); err == nil {
-		for _, m := range pyBoot.FindAllSubmatch(data, -1) {
-			name := endpointName(string(m[1]))
-			out[name] = appendUnique(out[name], "boot")
+		for _, literal := range scanPythonStrings(data) {
+			for _, match := range pyRoute.FindAllString(literal, -1) {
+				name := endpointName(match)
+				out[name] = appendUnique(out[name], "boot")
+			}
 		}
 	}
 	return out, nil
+}
+
+// parsePythonEndpoints extracts string literals from ENDPOINTS = [...] assignments
+// while ignoring Python comments and string contents. A naive regex truncates at
+// the first "]" in a comment (for example map_shop.py's "[2]/[3]" notes).
+func parsePythonEndpoints(data []byte) []string {
+	var out []string
+	for i := 0; i < len(data); {
+		switch {
+		case data[i] == '#':
+			i = skipPythonLine(data, i)
+		case data[i] == '\'' || data[i] == '"':
+			_, i = readPythonString(data, i)
+		case isPythonIdentStart(data[i]):
+			start := i
+			i++
+			for i < len(data) && isPythonIdentPart(data[i]) {
+				i++
+			}
+			if string(data[start:i]) != "ENDPOINTS" {
+				continue
+			}
+			i = skipPythonSpace(data, i)
+			if i >= len(data) || data[i] != '=' {
+				continue
+			}
+			i = skipPythonSpace(data, i+1)
+			if i >= len(data) || data[i] != '[' {
+				continue
+			}
+			var values []string
+			values, i = readPythonList(data, i)
+			out = append(out, values...)
+		default:
+			i++
+		}
+	}
+	return out
+}
+
+// scanPythonStrings returns all string literals outside comments, retaining the
+// contents for route extraction from fz_boot_server.py.
+func scanPythonStrings(data []byte) []string {
+	var out []string
+	for i := 0; i < len(data); {
+		switch {
+		case data[i] == '#':
+			i = skipPythonLine(data, i)
+		case data[i] == '\'' || data[i] == '"':
+			var value string
+			value, i = readPythonString(data, i)
+			out = append(out, value)
+		default:
+			i++
+		}
+	}
+	return out
+}
+
+func readPythonList(data []byte, i int) ([]string, int) {
+	var out []string
+	depth := 0
+	for i < len(data) {
+		switch data[i] {
+		case '#':
+			i = skipPythonLine(data, i)
+		case '\'', '"':
+			var value string
+			value, i = readPythonString(data, i)
+			if depth == 1 {
+				out = append(out, value)
+			}
+		case '[':
+			depth++
+			i++
+		case ']':
+			depth--
+			i++
+			if depth == 0 {
+				return out, i
+			}
+		default:
+			i++
+		}
+	}
+	return out, i
+}
+
+func readPythonString(data []byte, i int) (string, int) {
+	quote := data[i]
+	delim := 1
+	if i+2 < len(data) && data[i+1] == quote && data[i+2] == quote {
+		delim = 3
+	}
+	start := i + delim
+	i = start
+	for i < len(data) {
+		if data[i] == '\\' {
+			i += 2
+			continue
+		}
+		if delim == 3 {
+			if i+2 < len(data) && data[i] == quote && data[i+1] == quote && data[i+2] == quote {
+				return string(data[start:i]), i + 3
+			}
+		} else if data[i] == quote {
+			return string(data[start:i]), i + 1
+		} else if data[i] == '\n' {
+			return string(data[start:i]), i
+		}
+		i++
+	}
+	return string(data[start:]), len(data)
+}
+
+func skipPythonLine(data []byte, i int) int {
+	for i < len(data) && data[i] != '\n' {
+		i++
+	}
+	return i
+}
+
+func skipPythonSpace(data []byte, i int) int {
+	for i < len(data) {
+		switch data[i] {
+		case ' ', '\t', '\r', '\n':
+			i++
+		case '#':
+			i = skipPythonLine(data, i)
+		default:
+			return i
+		}
+	}
+	return i
+}
+
+func isPythonIdentStart(b byte) bool {
+	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+func isPythonIdentPart(b byte) bool {
+	return isPythonIdentStart(b) || (b >= '0' && b <= '9')
 }
 
 func parseGo(root string) (map[string][]string, error) {

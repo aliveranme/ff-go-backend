@@ -160,10 +160,10 @@ func (s *Service) readLandMarket(ctx context.Context, who landRole, role *roleda
 
 // A portable save can receive a new local userid. The containing role is
 // already the owner of these bid records, so only the storage key must follow it.
-func (st *state) rebindBidOwner(userID int64) {
+func (s *state) rebindBidOwner(userID int64) {
 	uid := strconv.FormatInt(userID, 10)
-	for _, oldKey := range slices.Sorted(maps.Keys(st.Bids)) {
-		entry := st.Bids[oldKey]
+	for _, oldKey := range slices.Sorted(maps.Keys(s.Bids)) {
+		entry := s.Bids[oldKey]
 		if entry == nil || entry.UID == "" || oldKey != entry.UID+"|"+entry.DPID {
 			continue
 		}
@@ -171,14 +171,14 @@ func (st *state) rebindBidOwner(userID int64) {
 		if key == oldKey {
 			continue
 		}
-		if st.Bids[key] == nil {
+		if s.Bids[key] == nil {
 			if entry.TopUID == entry.UID {
 				entry.TopUID = uid
 			}
 			entry.UID = uid
-			st.Bids[key] = entry
+			s.Bids[key] = entry
 		}
-		delete(st.Bids, oldKey)
+		delete(s.Bids, oldKey)
 	}
 }
 
@@ -212,8 +212,8 @@ func (m *landMarket) addRole(who landRole, name, boundPlot string, st *state) {
 	}
 }
 
-func (st *state) claimTime(userID int64, dpID string) int64 {
-	if entry := st.Bids[bidKey(userID, dpID)]; entry != nil && entry.Claimed {
+func (s *state) claimTime(userID int64, dpID string) int64 {
+	if entry := s.Bids[bidKey(userID, dpID)]; entry != nil && entry.Claimed {
 		return entry.ClaimTime
 	}
 	return 0

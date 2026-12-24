@@ -66,10 +66,6 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.msg }
 
-func fail(code int, format string, args ...any) error {
-	return &apiError{code: code, msg: fmt.Sprintf(format, args...)}
-}
-
 // failCodeMessage 是官方固定文案的快捷方式。
 func failMessage(code int, msg string) error { return &apiError{code: code, msg: msg} }
 
@@ -240,19 +236,6 @@ func (s *Service) deliverMail(ctx context.Context, accountID string, userID int6
 		return fmt.Errorf("miscsystems: delivering mail: %w", err)
 	}
 	return nil
-}
-
-// grantByGoodsID 把 shoplist 商品键换成 itemId 后入账（官方 NewGoods::GoodsProcess）。
-func (s *Service) grantByGoodsID(ctx context.Context, accountID string, userID int64, goodsID string, num int64) error {
-	good, ok := s.content.Good(goodsID)
-	if !ok {
-		return fmt.Errorf("miscsystems: unknown goods %q", goodsID)
-	}
-	if good.ItemID == "" || num <= 0 {
-		return nil
-	}
-	_, err := s.economy.AddItem(ctx, accountID, userID, good.ItemID, num)
-	return err
 }
 
 // businessMessage 提取业务错误。

@@ -3,7 +3,6 @@ package hanguptask
 import (
 	"context"
 	"errors"
-	"math"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -61,9 +60,12 @@ func (s *Service) Start(ctx context.Context, accountID string, userID int64, req
 			}
 			return fail(codeBusiness, "已有进行中的挂机任务")
 		}
+		if st.NextVersion < 0 || st.NextVersion >= maxTaskVersion {
+			return fail(codeBusiness, "任务版本已耗尽")
+		}
 		version := st.NextVersion + 1
 		if req.Version >= version {
-			if req.Version >= math.MaxInt64 {
+			if req.Version >= maxTaskVersion {
 				return fail(codeBusiness, "参数错误")
 			}
 			version = req.Version + 1
@@ -195,6 +197,53 @@ func (s *Service) YashiTime(ctx context.Context, accountID string, userID int64,
 	return items, nil
 }
 
+// Info 实现 Python 单机扩展 POST/GET /api/v5/get_hangUp_task_info。
+//
+// 字段与 Python 版本对齐: task_id/start_time/extra 取当前进行中的任务,
+// version 是下一次开始要回传的版本, click_daily 是 {task_id: [YYYYMMDD, count]}。
+// 没有进行中任务时 task_id 为空、start_time 为 0，但保留上一次 extra 与点击账。
+func (s *Service) Info(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, wrapf("hanguptask: loading role", err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return nil, err
+	}
+	task := st.activeTask()
+	var last *hangTask
+	if len(st.Tasks) > 0 {
+		last = &st.Tasks[len(st.Tasks)-1]
+	}
+	extra := map[string]any{}
+	if task != nil && task.Extra != nil {
+		extra = task.Extra
+	} else if task == nil && last != nil && last.Extra != nil {
+		extra = last.Extra
+	}
+	version := st.NextVersion
+	if task != nil && task.Version > version {
+		version = task.Version
+	}
+	click := make(map[string]any, len(st.Click))
+	for taskID, record := range st.Click {
+		click[taskID] = []any{record.Day, record.Count}
+	}
+	data := map[string]any{
+		"task_id":     "",
+		"start_time":  int64(0),
+		"extra":       extra,
+		"version":     version,
+		"click_daily": click,
+	}
+	if task != nil {
+		data["task_id"] = task.TaskID
+		data["start_time"] = task.StartTime
+	}
+	return data, nil
+}
+
 // RecordClick 实现 POST /api/v5/record_click_task。
 //
 // 官方把每次点击写一行 tbl_click_hang_task; 本服按任务聚合成当日计数
@@ -240,6 +289,9 @@ func (s *Service) RecordClick(ctx context.Context, accountID string, userID int6
 // taskStartTime 不是未来时间; 已有不同任务在跑时拒绝覆盖。
 func (s *Service) UploadAbnormal(ctx context.Context, accountID string, userID int64, req abnormalRequest) (map[string]any, error) {
 	if req.StartTime > s.now().Unix()+abnormalFutureSkew {
+		return nil, fail(codeBusiness, "参数异常")
+	}
+	if req.Version >= maxTaskVersion {
 		return nil, fail(codeBusiness, "参数异常")
 	}
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {

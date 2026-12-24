@@ -16,6 +16,7 @@
 | [`compat/domains.md`](compat/domains.md) | 官方域名到 `aliveranme.io` 的映射 |
 | [`compat/takeover-audit.md`](compat/takeover-audit.md) | 接管能力、真机证据、剩余外部依赖 |
 | [`compat/behavior-coverage.md`](compat/behavior-coverage.md) | 各业务域的行为覆盖与已知差距 |
+| [`content-library.md`](content-library.md) | 内容快照、JSON 选型、版本清单与本地覆盖安装更新 |
 
 ## 约定
 

@@ -1,9 +1,11 @@
 package payments
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -201,19 +203,45 @@ func (m *Module) handleWarningReceipt(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"errcode": 0})
 }
 
+// RecordShortCircuit persists a completed local payment. orderID is unique per
+// tenant for short-circuit rows, so a retried request does not duplicate audit
+// entries.
+func (m *Module) RecordShortCircuit(ctx context.Context, accountID string, userID int64, orderID, productKey string, receipt map[string]any) error {
+	if strings.TrimSpace(orderID) == "" {
+		return errors.New("payments: short-circuit order id is empty")
+	}
+	payload := map[string]any{"product_key": productKey, "receipt": receipt}
+	return m.recordEvent(ctx, "short_circuit", orderID, accountID, userID, "local", payload, true)
+}
+
 func (m *Module) record(r *http.Request, kind, orderID string, payload map[string]any) error {
+	return m.recordEvent(r.Context(), kind, orderID, r.Header.Get("uuid"),
+		parseID(r.Header.Get("userid")), r.Header.Get("channel"), payload, false)
+}
+
+func (m *Module) recordEvent(ctx context.Context, kind, orderID, accountID string, userID int64, channel string, payload map[string]any, dedupe bool) error {
 	encoded, _ := json.Marshal(payload)
-	ctx := r.Context()
 	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO payment_events
+	query := `INSERT INTO payment_events
 		(kind, order_id, account_id, user_id, channel, payload, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		kind, clip(orderID), clip(r.Header.Get("uuid")), parseID(r.Header.Get("userid")),
-		clip(r.Header.Get("channel")), clip(string(encoded)), m.now().UTC().Format(time.RFC3339)); err != nil {
+		VALUES (?, ?, ?, ?, ?, ?, ?)`
+	if dedupe {
+		query = `INSERT INTO payment_events
+			(kind, order_id, account_id, user_id, channel, payload, created_at)
+			SELECT ?, ?, ?, ?, ?, ?, ?
+			WHERE NOT EXISTS (SELECT 1 FROM payment_events
+				WHERE kind = ? AND account_id = ? AND order_id = ?)`
+	}
+	args := []any{kind, clip(orderID), clip(accountID), userID, clip(channel),
+		clip(string(encoded)), m.now().UTC().Format(time.RFC3339)}
+	if dedupe {
+		args = append(args, kind, clip(accountID), clip(orderID))
+	}
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM payment_events WHERE id NOT IN (

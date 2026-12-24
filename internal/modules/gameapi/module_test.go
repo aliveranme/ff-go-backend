@@ -69,6 +69,10 @@ func TestGameConfigAndExchange(t *testing.T) {
 	if !bytes.Contains([]byte(inner), []byte("serverList")) || !bytes.Contains([]byte(inner), []byte("_common")) {
 		t.Fatalf("unexpected inner config: %s", inner)
 	}
+	if !bytes.Contains([]byte(inner), []byte("http://127.0.0.1:7901/")) ||
+		!bytes.Contains([]byte(inner), []byte("127.0.0.1:7901")) {
+		t.Fatalf("bootstrap hosts are not local: %s", inner)
+	}
 
 	resp, err := client.Post(server.URL+"/api/service/exchange_publickey", "application/json", bytes.NewReader(nil))
 	if err != nil {
@@ -169,6 +173,44 @@ func TestDeviceUUID(t *testing.T) {
 	}
 	if payload.Errcode != 0 || len(payload.Data.UUID) != 32 {
 		t.Fatalf("get_uuid payload = %s", plain)
+	}
+}
+
+func TestUpdateVersionDefaults(t *testing.T) {
+	proto, err := protocol.New(protocol.Config{Key: testKey, IV: testIV})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	mux := http.NewServeMux()
+	New(proto, log, WithUpdateDefaults(2102, "2.1.02", false)).Register(mux)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	resp, err := server.Client().Post(server.URL+"/api/service_android/get_version_info", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := protocol.DecryptContainer(body, "JHHU02", testKey, testIV)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(plain, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Data["versionCode"] != float64(2102) || payload.Data["versionName"] != "2.1.02" {
+		t.Fatalf("version defaults = %v", payload.Data)
+	}
+	if payload.Data["isOpen"] != "no" || payload.Data["url"] != "" {
+		t.Fatalf("no-manifest update gate = %v", payload.Data)
 	}
 }
 

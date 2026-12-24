@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -26,10 +27,17 @@ const (
 const (
 	defaultDataDir  = "data"
 	defaultDBName   = "game.db"
-	defaultHTTPAddr = ":8080"
+	defaultHTTPAddr = "127.0.0.1:8080"
 	defaultLogLevel = "info"
 	defaultShutdown = 10 * time.Second
+	defaultSlow     = 500 * time.Millisecond
 )
+
+// ObservabilityConfig 控制指标、trace 与慢请求日志。
+type ObservabilityConfig struct {
+	MetricsEnabled       bool
+	SlowRequestThreshold time.Duration
+}
 
 // ProtocolConfig 是官方客户端协议所需的密钥与地址。
 // 密钥优先从本地 JSON 配置读取，环境变量可覆盖。
@@ -50,6 +58,41 @@ type ProtocolConfig struct {
 	UUIDFile       string
 }
 
+// AuthConfig 是多租户鉴权配置。Mode=off 时保持旧的单机/本地行为；
+// Mode=token 时 /api/v5 业务请求必须携带租户 token（或 admin token）。
+type AuthConfig struct {
+	Mode       string
+	HeaderName string
+	AdminToken string
+}
+
+// GMConfig 控制 GM/测试路由的放行策略。
+//
+//	test: 官方语义（非生产全放行，生产仅 uuid 含 fzjhtest）
+//	all:  所有账号放行（单机/自用部署）
+//	off:  全部 404
+type GMConfig struct {
+	Mode string
+}
+
+// PaymentConfig controls the local payment short-circuit.
+//
+//	short: check_pay_sign instantly grants the local catalog product
+//	off:   keep the official failure envelope (no fake success)
+type PaymentConfig struct {
+	Mode string
+}
+
+// ReleaseConfig 是本地 APK/热更/更新闸门配置。
+type ReleaseConfig struct {
+	Dir         string
+	BaseURL     string
+	PublicKey   string
+	VersionCode int64
+	VersionName string
+	Force       bool
+}
+
 // Config 是服务的全部运行配置。
 type Config struct {
 	Env             string
@@ -60,10 +103,27 @@ type Config struct {
 	DBPath          string
 	SinglePlayer    bool
 	Protocol        ProtocolConfig
+	Auth            AuthConfig
+	GM              GMConfig
+	Payment         PaymentConfig
+	Release         ReleaseConfig
+	Observability   ObservabilityConfig
 }
 
 // IsProduction 报告当前是否为生产环境。
 func (c Config) IsProduction() bool { return c.Env == EnvProd }
+
+// IsLoopbackAddr reports whether addr listens only on loopback interfaces.
+func IsLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	return isLoopbackIP(host)
+}
 
 // Load 读取环境变量并校验, 缺省值见 README。
 func Load() (Config, error) {
@@ -129,6 +189,79 @@ func Load() (Config, error) {
 		}
 	}
 	cfg.Protocol = protocolCfg
+	cfg.Auth = AuthConfig{
+		Mode:       getString("FF_AUTH_MODE", "off"),
+		HeaderName: getString("FF_AUTH_HEADER", "X-FF-Token"),
+		AdminToken: getString("FF_ADMIN_TOKEN", ""),
+	}
+	switch cfg.Auth.Mode {
+	case "off", "token":
+	default:
+		return Config{}, fmt.Errorf("config: FF_AUTH_MODE=%q 无效, 可选值: off|token", cfg.Auth.Mode)
+	}
+	if cfg.Auth.Mode == "token" && cfg.Auth.AdminToken == "" {
+		return Config{}, errors.New("config: FF_AUTH_MODE=token requires FF_ADMIN_TOKEN")
+	}
+	defaultPay := "off"
+	if cfg.SinglePlayer {
+		defaultPay = "short"
+	}
+	cfg.Payment = PaymentConfig{Mode: getString("FF_PAY_MODE", defaultPay)}
+	switch cfg.Payment.Mode {
+	case "short", "off":
+	default:
+		return Config{}, fmt.Errorf("config: FF_PAY_MODE=%q 无效, 可选值: short|off", cfg.Payment.Mode)
+	}
+	if cfg.Payment.Mode == "short" && !cfg.SinglePlayer {
+		return Config{}, errors.New("config: FF_PAY_MODE=short requires FF_SINGLE_PLAYER=true")
+	}
+	cfg.GM = GMConfig{Mode: getString("FF_GM_MODE", "test")}
+	switch cfg.GM.Mode {
+	case "test", "all", "off":
+	default:
+		return Config{}, fmt.Errorf("config: FF_GM_MODE=%q 无效, 可选值: test|all|off", cfg.GM.Mode)
+	}
+	releaseBase := getString("FF_RELEASE_BASE_URL", protocolCfg.BackendHost)
+	cfg.Release = ReleaseConfig{
+		Dir:         getString("FF_RELEASE_DIR", filepath.Join(cfg.DataDir, "release")),
+		BaseURL:     strings.TrimRight(releaseBase, "/"),
+		PublicKey:   getString("FF_RELEASE_PUBLIC_KEY", ""),
+		VersionCode: 2102,
+		VersionName: "2.1.02",
+		Force:       false,
+	}
+	if raw := getString("FF_UPDATE_VERSION_CODE", ""); raw != "" {
+		code, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || code <= 0 {
+			return Config{}, fmt.Errorf("config: FF_UPDATE_VERSION_CODE=%q 必须是正整数", raw)
+		}
+		cfg.Release.VersionCode = code
+	}
+	cfg.Release.VersionName = getString("FF_UPDATE_VERSION_NAME", cfg.Release.VersionName)
+	force, err := strconv.ParseBool(getString("FF_UPDATE_FORCE", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid FF_UPDATE_FORCE: %w", err)
+	}
+	cfg.Release.Force = force
+	metricsEnabled, err := strconv.ParseBool(getString("FF_METRICS_ENABLED", "true"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid FF_METRICS_ENABLED: %w", err)
+	}
+	slow := defaultSlow
+	if raw := getString("FF_SLOW_REQUEST_THRESHOLD", ""); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: FF_SLOW_REQUEST_THRESHOLD=%q 无法解析: %w", raw, err)
+		}
+		if d < 0 {
+			return Config{}, fmt.Errorf("config: FF_SLOW_REQUEST_THRESHOLD=%q 不能为负", raw)
+		}
+		slow = d
+	}
+	cfg.Observability = ObservabilityConfig{
+		MetricsEnabled:       metricsEnabled,
+		SlowRequestThreshold: slow,
+	}
 	return cfg, nil
 }
 

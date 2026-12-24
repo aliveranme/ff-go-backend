@@ -152,21 +152,6 @@ func (m *Module) newCall(r *http.Request) (*call, error) {
 	}, nil
 }
 
-// integer 读整数参数: 正文/query 优先, 其次 URL 尾段。
-func (c *call) integer(name string, fallback int64) int64 {
-	if value, ok := c.params[name]; ok {
-		if parsed, ok := toInt64(value); ok {
-			return parsed
-		}
-	}
-	if value := c.request.PathValue(name); value != "" {
-		if parsed, err := strconv.ParseInt(value, 10, 64); err == nil {
-			return parsed
-		}
-	}
-	return fallback
-}
-
 // text 读字符串参数: 正文/query 优先, 其次 URL 尾段。
 func (c *call) text(name, fallback string) string {
 	if value, ok := c.params[name]; ok {

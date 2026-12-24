@@ -9,6 +9,23 @@ import (
 	"time"
 )
 
+func TestIsLoopbackAddr(t *testing.T) {
+	cases := map[string]bool{
+		"127.0.0.1:8080": true,
+		"[::1]:8080":     true,
+		"localhost:8080": true,
+		":8080":          false,
+		"0.0.0.0:8080":   false,
+		"[::]:8080":      false,
+		"bad":            false,
+	}
+	for addr, want := range cases {
+		if got := IsLoopbackAddr(addr); got != want {
+			t.Errorf("IsLoopbackAddr(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}
+
 func TestLoadDefaults(t *testing.T) {
 	for _, key := range configEnvKeys() {
 		t.Setenv(key, "")
@@ -21,8 +38,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Env != EnvDev {
 		t.Errorf("Env = %q, want %q", cfg.Env, EnvDev)
 	}
-	if cfg.HTTPAddr != ":8080" {
-		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	if cfg.HTTPAddr != "127.0.0.1:8080" {
+		t.Errorf("HTTPAddr = %q, want 127.0.0.1:8080", cfg.HTTPAddr)
 	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Errorf("LogLevel = %v, want info", cfg.LogLevel)
@@ -39,6 +56,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.IsProduction() {
 		t.Error("IsProduction() = true, want false")
 	}
+	if cfg.Payment.Mode != "off" {
+		t.Errorf("Payment.Mode = %q, want off outside single-player mode", cfg.Payment.Mode)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -48,6 +68,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("FF_SHUTDOWN_TIMEOUT", "3s")
 	t.Setenv("FF_DATA_DIR", "saves")
 	t.Setenv("FF_DB_PATH", filepath.Join("saves", "custom.db"))
+	t.Setenv("FF_RELEASE_PUBLIC_KEY", "config/release_ed25519.pub.pem")
 
 	cfg, err := Load()
 	if err != nil {
@@ -70,6 +91,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if want := filepath.Join("saves", "custom.db"); cfg.DBPath != want {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, want)
+	}
+	if cfg.Release.PublicKey != "config/release_ed25519.pub.pem" {
+		t.Errorf("Release.PublicKey = %q", cfg.Release.PublicKey)
 	}
 }
 
@@ -149,11 +173,71 @@ func TestLoadSinglePlayerHosts(t *testing.T) {
 	}
 }
 
+func TestLoadPaymentAndAuthGuards(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	t.Setenv("FF_PAY_MODE", "short")
+	if _, err := Load(); err == nil {
+		t.Fatal("payment short-circuit without FF_SINGLE_PLAYER was accepted")
+	}
+	t.Setenv("FF_SINGLE_PLAYER", "1")
+	t.Setenv("FF_HTTP_ADDR", "127.0.0.1:7901")
+	t.Setenv("FF_BACKEND_HOST", "http://127.0.0.1:7901/")
+	t.Setenv("FF_SOCKET_HOST", "127.0.0.1:7901")
+	cfg, err := Load()
+	if err != nil || cfg.Payment.Mode != "short" {
+		t.Fatalf("single-player payment config: mode=%q err=%v", cfg.Payment.Mode, err)
+	}
+
+	t.Setenv("FF_AUTH_MODE", "token")
+	t.Setenv("FF_ADMIN_TOKEN", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("token auth without FF_ADMIN_TOKEN was accepted")
+	}
+	t.Setenv("FF_ADMIN_TOKEN", "admin-secret")
+	if _, err := Load(); err != nil {
+		t.Fatalf("token auth with admin token: %v", err)
+	}
+}
+
 func configEnvKeys() []string {
 	return []string{
 		"FF_ENV", "FF_HTTP_ADDR", "FF_LOG_LEVEL", "FF_SHUTDOWN_TIMEOUT",
 		"FF_DATA_DIR", "FF_DB_PATH", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX",
 		"FF_BACKEND_HOST", "FF_SOCKET_HOST", "FF_SINGLE_PLAYER",
+		"FF_AUTH_MODE", "FF_AUTH_HEADER", "FF_ADMIN_TOKEN", "FF_GM_MODE", "FF_PAY_MODE",
+		"FF_RELEASE_DIR", "FF_RELEASE_BASE_URL", "FF_RELEASE_PUBLIC_KEY", "FF_UPDATE_VERSION_CODE",
+		"FF_UPDATE_VERSION_NAME", "FF_UPDATE_FORCE",
+		"FF_METRICS_ENABLED", "FF_SLOW_REQUEST_THRESHOLD",
+	}
+}
+
+func TestLoadObservabilityConfig(t *testing.T) {
+	for _, key := range configEnvKeys() {
+		t.Setenv(key, "")
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Observability.MetricsEnabled || cfg.Observability.SlowRequestThreshold != 500*time.Millisecond {
+		t.Fatalf("default observability = %+v", cfg.Observability)
+	}
+
+	t.Setenv("FF_METRICS_ENABLED", "false")
+	t.Setenv("FF_SLOW_REQUEST_THRESHOLD", "2s")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Observability.MetricsEnabled || cfg.Observability.SlowRequestThreshold != 2*time.Second {
+		t.Fatalf("overridden observability = %+v", cfg.Observability)
+	}
+	t.Setenv("FF_SLOW_REQUEST_THRESHOLD", "-1s")
+	t.Setenv("FF_METRICS_ENABLED", "true")
+	if _, err := Load(); err == nil {
+		t.Fatal("negative slow threshold was accepted")
 	}
 }
 
