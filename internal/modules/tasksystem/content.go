@@ -79,16 +79,17 @@ func loadContent() (*content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tasksystem: reading config: %w", err)
 	}
-	var cfg content
-	if err := json.Unmarshal(raw, &cfg); err != nil {
-		return nil, fmt.Errorf("tasksystem: decoding config: %w", err)
+	cfg, err := decodeTasksystemConfig(raw)
+	if err != nil {
+		return nil, fmt.Errorf("tasksystem: %w", err)
 	}
 	goodsRaw, err := assetsFS.ReadFile("assets/goods.json")
 	if err != nil {
 		return nil, fmt.Errorf("tasksystem: reading goods: %w", err)
 	}
-	if err := json.Unmarshal(goodsRaw, &cfg.Goods); err != nil {
-		return nil, fmt.Errorf("tasksystem: decoding goods: %w", err)
+	cfg.Goods, err = decodeTasksystemGoods(goodsRaw)
+	if err != nil {
+		return nil, fmt.Errorf("tasksystem: %w", err)
 	}
 	if len(cfg.Activities) == 0 || len(cfg.Tasks) == 0 || len(cfg.Tiers) == 0 || len(cfg.Gifts) == 0 {
 		return nil, fmt.Errorf("tasksystem: embedded config is empty")
