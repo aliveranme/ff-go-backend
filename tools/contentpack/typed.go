@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -87,29 +88,29 @@ func goType(value *contentmeta.Value, depth int) string {
 			return "map[string]any"
 		}
 		keys := make([]string, 0, len(value.Fields))
-		identOk := true
 		for key := range value.Fields {
-			keys = append(keys, key)
-			if !isStructFieldKey(key) {
-				identOk = false
+			// encoding/json struct tags cannot encode keys containing commas,
+			// quotes or backticks; keep such objects as dynamic maps.
+			if key == "" || strings.ContainsAny(key, ",\"`\\\n\r") {
+				return "map[string]any"
 			}
-		}
-		if !identOk {
-			return "map[string]any"
+			keys = append(keys, key)
 		}
 		sort.Strings(keys)
 		names := make(map[string]bool, len(keys))
+		fieldNames := make(map[string]string, len(keys))
 		for _, key := range keys {
 			name := goFieldName(key)
 			if names[name] {
 				return "map[string]any"
 			}
 			names[name] = true
+			fieldNames[key] = name
 		}
 		var buf strings.Builder
 		buf.WriteString("struct {\n")
 		for _, key := range keys {
-			fmt.Fprintf(&buf, "\t\t%s %s `json:%q`\n", goFieldName(key), goType(value.Fields[key], depth+1), key)
+			fmt.Fprintf(&buf, "\t\t%s %s `json:%q`\n", fieldNames[key], goType(value.Fields[key], depth+1), key)
 		}
 		buf.WriteString("\t}")
 		return buf.String()
@@ -118,25 +119,10 @@ func goType(value *contentmeta.Value, depth int) string {
 	}
 }
 
-func isStructFieldKey(key string) bool {
-	if key == "" {
-		return false
-	}
-	for i, r := range key {
-		if i == 0 {
-			if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '_') {
-				return false
-			}
-			continue
-		}
-		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 func goFieldName(key string) string {
+	if !isASCIIIdent(key) {
+		return fmt.Sprintf("Field%s", strings.ToUpper(hex.EncodeToString([]byte(key))))
+	}
 	parts := strings.FieldsFunc(key, func(r rune) bool { return r == '_' || r == '-' || r == ' ' })
 	var b strings.Builder
 	for _, part := range parts {
@@ -155,6 +141,24 @@ func goFieldName(key string) string {
 		name = "F" + name
 	}
 	return name
+}
+
+func isASCIIIdent(key string) bool {
+	if key == "" {
+		return false
+	}
+	for i, r := range key {
+		if i == 0 {
+			if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '_') {
+				return false
+			}
+			continue
+		}
+		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func typeName(path string) string {
