@@ -1,8 +1,6 @@
 package miscextra
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -156,13 +154,11 @@ func loadContent() (*Content, error) {
 		conditions:     map[int64]*challengeCondition{},
 		goods:          map[string]*goodsRef{},
 	}
-	var families struct {
-		Families []*family `json:"families"`
-	}
-	if err := readAsset("families.json", &families); err != nil {
+	families, err := decodeFamilies(mustReadExtraAsset("families.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, row := range families.Families {
+	for _, row := range families {
 		if row == nil || row.ID == "" || row.Name == "" {
 			continue
 		}
@@ -172,14 +168,11 @@ func loadContent() (*Content, error) {
 	}
 	sort.Strings(c.familyIDs)
 
-	var barter struct {
-		Shelves     []*shelf     `json:"shelves"`
-		Commodities []*commodity `json:"commodities"`
-	}
-	if err := readAsset("barter.json", &barter); err != nil {
+	shelves, commodities, err := decodeBarter(mustReadExtraAsset("barter.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, row := range barter.Shelves {
+	for _, row := range shelves {
 		if row == nil || row.ID == "" || row.PurchaseCount <= 0 {
 			continue
 		}
@@ -187,20 +180,18 @@ func loadContent() (*Content, error) {
 		c.shelfIDs = append(c.shelfIDs, row.ID)
 	}
 	sort.Slice(c.shelfIDs, func(i, j int) bool { return atoi(c.shelfIDs[i]) < atoi(c.shelfIDs[j]) })
-	for _, row := range barter.Commodities {
+	for _, row := range commodities {
 		if row == nil || row.Commodity <= 0 {
 			continue
 		}
 		c.commodities[row.Commodity] = row
 	}
 
-	var gifts struct {
-		Gifts []*yashiGood `json:"gifts"`
-	}
-	if err := readAsset("yashi_gifts.json", &gifts); err != nil {
+	yashiGoods, err := decodeYashiGifts(mustReadExtraAsset("yashi_gifts.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, good := range gifts.Gifts {
+	for _, good := range yashiGoods {
 		if good == nil || good.ID <= 0 || good.GoodsID == "" || good.Cost <= 0 {
 			continue
 		}
@@ -209,28 +200,24 @@ func loadContent() (*Content, error) {
 	}
 	sort.Slice(c.yashiOrder, func(i, j int) bool { return c.yashiOrder[i] < c.yashiOrder[j] })
 
-	var recharge struct {
-		GiftList  []*rechargeGift           `json:"giftList"`
-		GoodsList map[string]*rechargeGoods `json:"goodsList"`
-		Tiers     []*rechargeTier           `json:"tiers"`
-	}
-	if err := readAsset("recharge.json", &recharge); err != nil {
+	rechargeGifts, rechargeGoods, rechargeTiers, err := decodeRecharge(mustReadExtraAsset("recharge.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, gift := range recharge.GiftList {
+	for _, gift := range rechargeGifts {
 		if gift == nil || gift.GiftID <= 0 {
 			continue
 		}
 		c.rechargeGifts = append(c.rechargeGifts, gift)
 		c.rechargeGiftID[gift.GiftID] = gift
 	}
-	for key, row := range recharge.GoodsList {
+	for key, row := range rechargeGoods {
 		if row == nil || row.GoodsID == "" || row.Num <= 0 {
 			continue
 		}
 		c.rechargeGoods[key] = row
 	}
-	for _, tier := range recharge.Tiers {
+	for _, tier := range rechargeTiers {
 		if tier == nil || tier.ID <= 0 || tier.NeedMoney <= 0 {
 			continue
 		}
@@ -238,15 +225,11 @@ func loadContent() (*Content, error) {
 	}
 	sort.Slice(c.rechargeTiers, func(i, j int) bool { return c.rechargeTiers[i].ID < c.rechargeTiers[j].ID })
 
-	var challenge struct {
-		Activities []*challengeActivity  `json:"activities"`
-		Tasks      []*challengeTask      `json:"tasks"`
-		Conditions []*challengeCondition `json:"conditions"`
-	}
-	if err := readAsset("challenge_tasks.json", &challenge); err != nil {
+	activities, tasks, conditions, err := decodeChallenge(mustReadExtraAsset("challenge_tasks.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, row := range challenge.Activities {
+	for _, row := range activities {
 		if row == nil || row.ActID == "" || len(row.Start) != 6 || len(row.End) != 6 {
 			continue
 		}
@@ -254,48 +237,50 @@ func loadContent() (*Content, error) {
 		c.activityIDs = append(c.activityIDs, row.ActID)
 	}
 	sort.Strings(c.activityIDs)
-	for _, row := range challenge.Tasks {
+	for _, row := range tasks {
 		if row == nil || row.ID <= 0 {
 			continue
 		}
 		c.tasks[row.ID] = row
 	}
-	for _, row := range challenge.Conditions {
+	for _, row := range conditions {
 		if row == nil || row.ID <= 0 {
 			continue
 		}
 		c.conditions[row.ID] = row
 	}
 
-	var goods struct {
-		Goods map[string]*goodsRef `json:"goods"`
-	}
-	if err := readAsset("goods_map.json", &goods); err != nil {
+	goods, err := decodeGoodsMap(mustReadExtraAsset("goods_map.json"))
+	if err != nil {
 		return nil, err
 	}
-	for key, row := range goods.Goods {
+	for key, row := range goods {
 		if row == nil || row.ItemID == "" {
 			continue
 		}
 		c.goods[key] = row
 	}
 
-	var boards struct {
-		KongfuDesc []descTier `json:"kongfuDesc"`
-		MoneyDesc  []descTier `json:"moneyDesc"`
-		YueliDesc  []descTier `json:"yueliDesc"`
-	}
-	if err := readAsset("boards.json", &boards); err != nil {
+	kongfu, money, yueli, err := decodeBoards(mustReadExtraAsset("boards.json"))
+	if err != nil {
 		return nil, err
 	}
-	c.kongfuDesc = boards.KongfuDesc
-	c.moneyDesc = boards.MoneyDesc
-	c.yueliDesc = boards.YueliDesc
+	c.kongfuDesc = kongfu
+	c.moneyDesc = money
+	c.yueliDesc = yueli
 
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+func mustReadExtraAsset(name string) []byte {
+	raw, err := assetsFS.ReadFile("assets/" + name)
+	if err != nil {
+		panic(fmt.Errorf("miscextra: reading %s: %w", name, err))
+	}
+	return raw
 }
 
 func (c *Content) validate() error {
@@ -314,20 +299,6 @@ func (c *Content) validate() error {
 		return fmt.Errorf("miscextra: empty challenge task tables: %w", ErrConfig)
 	case len(c.kongfuDesc) == 0 || len(c.moneyDesc) == 0 || len(c.yueliDesc) == 0:
 		return fmt.Errorf("miscextra: empty board rating tables: %w", ErrConfig)
-	}
-	return nil
-}
-
-// readAsset 解码内嵌配表; 数字保留 json.Number 精度。
-func readAsset(name string, dst any) error {
-	raw, err := assetsFS.ReadFile("assets/" + name)
-	if err != nil {
-		return fmt.Errorf("miscextra: reading %s: %w", name, ErrConfig)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(dst); err != nil {
-		return fmt.Errorf("miscextra: decoding %s: %w", name, ErrConfig)
 	}
 	return nil
 }
