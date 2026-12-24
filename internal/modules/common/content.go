@@ -1,7 +1,6 @@
 package common
 
 import (
-	"encoding/json"
 	"fmt"
 
 	modules "aliveranme.io/ff-go-backend/internal/modules"
@@ -86,37 +85,49 @@ type SpendContent struct {
 // loadContent 读取全部内嵌 JSON; 失败属于构建缺陷。
 func loadContent() (*Content, error) {
 	c := &Content{}
-	luck, err := readJSON[LuckContent]("luck.json")
+	raw, err := assetsFS.ReadFile("assets/luck.json")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("common: reading embedded luck.json: %w", ErrConfig)
+	}
+	luck, err := decodeLuck(raw)
+	if err != nil {
+		return nil, fmt.Errorf("common: %v: %w", err, ErrConfig)
 	}
 	if len(luck.Configs) == 0 || len(luck.Rewards) == 0 {
 		return nil, fmt.Errorf("common: lucky-box table is empty: %w", ErrConfig)
 	}
 	c.Luck = luck
 
-	goods, err := readJSON[struct {
-		Goods map[string]Good `json:"goods"`
-	}]("goods.json")
+	raw, err = assetsFS.ReadFile("assets/goods.json")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("common: reading embedded goods.json: %w", ErrConfig)
 	}
-	if len(goods.Goods) == 0 {
+	goods, err := decodeGoods(raw)
+	if err != nil {
+		return nil, fmt.Errorf("common: %v: %w", err, ErrConfig)
+	}
+	if len(goods) == 0 {
 		return nil, fmt.Errorf("common: goods table is empty: %w", ErrConfig)
 	}
-	c.Goods = goods.Goods
+	c.Goods = goods
 
-	fuben, err := readJSON[struct {
-		Dungeons map[string]FubenRow `json:"dungeons"`
-	}]("fuben.json")
+	raw, err = assetsFS.ReadFile("assets/fuben.json")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("common: reading embedded fuben.json: %w", ErrConfig)
 	}
-	c.Fuben = fuben.Dungeons
-
-	spend, err := readJSON[SpendContent]("spend.json")
+	fuben, err := decodeFuben(raw)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("common: %v: %w", err, ErrConfig)
+	}
+	c.Fuben = fuben
+
+	raw, err = assetsFS.ReadFile("assets/spend.json")
+	if err != nil {
+		return nil, fmt.Errorf("common: reading embedded spend.json: %w", ErrConfig)
+	}
+	spend, err := decodeSpend(raw)
+	if err != nil {
+		return nil, fmt.Errorf("common: %v: %w", err, ErrConfig)
 	}
 	if len(spend.Actions) == 0 || len(spend.Tiers) == 0 {
 		return nil, fmt.Errorf("common: spend table is empty: %w", ErrConfig)
@@ -128,18 +139,6 @@ func loadContent() (*Content, error) {
 		c.luckByID[cfg.ActivityID] = cfg
 	}
 	return c, nil
-}
-
-func readJSON[T any](name string) (T, error) {
-	var out T
-	raw, err := assetsFS.ReadFile("assets/" + name)
-	if err != nil {
-		return out, fmt.Errorf("common: reading embedded %s: %w", name, ErrConfig)
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return out, fmt.Errorf("common: decoding embedded %s: %w", name, ErrConfig)
-	}
-	return out, nil
 }
 
 // luckConfig 按 activityId 取奇盒配置。

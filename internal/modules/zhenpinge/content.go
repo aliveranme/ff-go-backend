@@ -1,7 +1,6 @@
 package zhenpinge
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -121,18 +120,18 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("zhenpinge: reading embedded config: %w", err)
 	}
-	var file configFile
-	if err := json.Unmarshal(rawConfig, &file); err != nil {
-		return nil, fmt.Errorf("zhenpinge: decoding embedded config: %w", err)
+	file, err := decodeConfig(rawConfig)
+	if err != nil {
+		return nil, fmt.Errorf("zhenpinge: %w", err)
 	}
 
 	rawGoods, err := assetsFS.ReadFile("assets/goods.json")
 	if err != nil {
 		return nil, fmt.Errorf("zhenpinge: reading embedded goods: %w", err)
 	}
-	goods := map[string]goodsDef{}
-	if err := json.Unmarshal(rawGoods, &goods); err != nil {
-		return nil, fmt.Errorf("zhenpinge: decoding embedded goods: %w", err)
+	goods, err := decodeGoods(rawGoods)
+	if err != nil {
+		return nil, fmt.Errorf("zhenpinge: %w", err)
 	}
 
 	content := &Content{
