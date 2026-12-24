@@ -64,3 +64,27 @@ func TestTupleJSONRoundTrip(t *testing.T) {
 		t.Fatal("Unmarshal short tuple succeeded")
 	}
 }
+
+func TestInferSchemaPreservesNullableObjects(t *testing.T) {
+	files := map[string][]byte{
+		"demo/assets/table.json": []byte(`{"rows":[{"x":1,"y":null},{"x":2,"y":{"n":3}}]}`),
+	}
+	schema, err := InferSchema("v1", files)
+	if err != nil {
+		t.Fatalf("InferSchema: %v", err)
+	}
+	if err := schema.Validate(); err != nil {
+		t.Fatalf("schema.Validate: %v", err)
+	}
+	rows := schema.Tables["demo/assets/table.json"].Fields["rows"]
+	if rows == nil || rows.Items == nil || rows.Items.Fields == nil {
+		t.Fatalf("rows schema missing: %+v", schema.Tables["demo/assets/table.json"])
+	}
+	y := rows.Items.Fields["y"]
+	if y == nil || y.Type != "object" || !y.Nullable {
+		t.Fatalf("y schema = %+v, want nullable object", y)
+	}
+	if err := schema.ValidateFile("demo/assets/table.json", files["demo/assets/table.json"]); err != nil {
+		t.Fatalf("ValidateFile: %v", err)
+	}
+}

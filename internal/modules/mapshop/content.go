@@ -1,7 +1,6 @@
 package mapshop
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -40,9 +39,9 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mapshop: reading %s: %w", wishRewardAsset, err)
 	}
-	var table map[string]map[string]wishReward
-	if err := json.Unmarshal(raw, &table); err != nil {
-		return nil, fmt.Errorf("mapshop: parsing %s: %w", wishRewardAsset, err)
+	table, err := decodeWishRewards(raw)
+	if err != nil {
+		return nil, err
 	}
 	content := &Content{wish: make(map[string][]wishRange, len(table))}
 	for wishType, ranges := range table {

@@ -2927,10 +2927,10 @@ type TableHomelandHome struct {
 		Price json.Number `json:"price"`
 		Shouqi json.Number `json:"shouqi"`
 		Shouqitext string `json:"shouqitext"`
-		Special any `json:"special"`
+		Special string `json:"special"`
 		Takelimit string `json:"takelimit"`
-		UseName any `json:"useName"`
-		Usedsc any `json:"usedsc"`
+		UseName string `json:"useName"`
+		Usedsc string `json:"usedsc"`
 		Usepossible json.Number `json:"usepossible"`
 	} `json:"furniture"`
 		Itypes struct {
@@ -2965,17 +2965,17 @@ type TableHomelandHome struct {
 	} `json:"itypes"`
 		Rooms []struct {
 		Admit json.Number `json:"admit"`
-		Desc any `json:"desc"`
-		Flimit any `json:"flimit"`
+		Desc string `json:"desc"`
+		Flimit json.Number `json:"flimit"`
 		Furniturelimit json.Number `json:"furniturelimit"`
 		Name string `json:"name"`
-		Neizhiitem any `json:"neizhiitem"`
+		Neizhiitem string `json:"neizhiitem"`
 		Roomdsc string `json:"roomdsc"`
 		Roomid string `json:"roomid"`
-		Roomname any `json:"roomname"`
-		Roomtype any `json:"roomtype"`
-		Upgrade1 any `json:"upgrade1"`
-		Upgrade2 any `json:"upgrade2"`
+		Roomname string `json:"roomname"`
+		Roomtype string `json:"roomtype"`
+		Upgrade1 json.Number `json:"upgrade1"`
+		Upgrade2 json.Number `json:"upgrade2"`
 		Upgradecost json.Number `json:"upgradecost"`
 	} `json:"rooms"`
 	}
@@ -3031,14 +3031,14 @@ type TableHomelandLand struct {
 		FqId string `json:"fqId"`
 		HxId string `json:"hxId"`
 		Level json.Number `json:"level"`
-		Levelcost any `json:"levelcost"`
-		Levelid any `json:"levelid"`
-		Levelloyal any `json:"levelloyal"`
+		Levelcost json.Number `json:"levelcost"`
+		Levelid string `json:"levelid"`
+		Levelloyal json.Number `json:"levelloyal"`
 		Levelup json.Number `json:"levelup"`
 		Name string `json:"name"`
 		Randomweight json.Number `json:"randomweight"`
 		Roomid string `json:"roomid"`
-		Roomlist any `json:"roomlist"`
+		Roomlist string `json:"roomlist"`
 		Roomnum json.Number `json:"roomnum"`
 		Typedsc string `json:"typedsc"`
 	} `json:"deeds"`
@@ -3318,18 +3318,124 @@ func DecodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) 
 
 // TableMapshopWishRewards is the typed row shape for mapshop/assets/wish_rewards.json.
 type TableMapshopWishRewards struct {
-		Caiyuanguangjin map[string]any `json:"caiyuanguangjin"`
-		Huarongyuemao map[string]any `json:"huarongyuemao"`
-		Jianghumeiyu map[string]any `json:"jianghumeiyu"`
-		Jinglichongpei map[string]any `json:"jinglichongpei"`
-		Jingmaiyoucheng map[string]any `json:"jingmaiyoucheng"`
-		Juexuezhaoshi map[string]any `json:"juexuezhaoshi"`
-		Meishijiayao map[string]any `json:"meishijiayao"`
-		Shangdenghaojiu map[string]any `json:"shangdenghaojiu"`
-		Shenbingliqi map[string]any `json:"shenbingliqi"`
-		Shimenxingwang map[string]any `json:"shimenxingwang"`
-		Wugongyoucheng map[string]any `json:"wugongyoucheng"`
-		Xuefuwuche map[string]any `json:"xuefuwuche"`
+		Caiyuanguangjin map[string]struct {
+		Currency any `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing struct {
+		Money json.Number `json:"money"`
+	} `json:"shuxing"`
+	} `json:"caiyuanguangjin"`
+		Huarongyuemao map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Xiyanshui json.Number `json:"xiyanshui"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"huarongyuemao"`
+		Jianghumeiyu map[string]struct {
+		Currency struct {
+		Meiyu json.Number `json:"meiyu"`
+	} `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing struct {
+		Weiwang json.Number `json:"weiwang"`
+	} `json:"shuxing"`
+	} `json:"jianghumeiyu"`
+		Jinglichongpei map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Liuyunganlu json.Number `json:"liuyunganlu"`
+		Tianxiangyulu1 json.Number `json:"tianxiangyulu1"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"jinglichongpei"`
+		Jingmaiyoucheng map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Jingmai100 json.Number `json:"jingmai100"`
+		Jingmai101 json.Number `json:"jingmai101"`
+		Jingmai102 json.Number `json:"jingmai102"`
+		Jingmai103 json.Number `json:"jingmai103"`
+		Jingmai105 json.Number `json:"jingmai105"`
+		Jingmai107 json.Number `json:"jingmai107"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"jingmaiyoucheng"`
+		Juexuezhaoshi map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Menpaicanye1 json.Number `json:"menpaicanye1"`
+		Menpaicanye2 json.Number `json:"menpaicanye2"`
+		Menpaicanye3 json.Number `json:"menpaicanye3"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"juexuezhaoshi"`
+		Meishijiayao map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Qixishiwu1 json.Number `json:"qixishiwu1"`
+		Qixishiwu2 json.Number `json:"qixishiwu2"`
+		Qixishiwu3 json.Number `json:"qixishiwu3"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"meishijiayao"`
+		Shangdenghaojiu map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Jiu106 json.Number `json:"jiu106"`
+		Jiu107 json.Number `json:"jiu107"`
+		Jiu108 json.Number `json:"jiu108"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"shangdenghaojiu"`
+		Shenbingliqi map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Cuilianlihe1 json.Number `json:"cuilianlihe1"`
+	} `json:"daoju"`
+		Shuxing struct {
+		Gold json.Number `json:"gold"`
+	} `json:"shuxing"`
+	} `json:"shenbingliqi"`
+		Shimenxingwang map[string]struct {
+		Currency struct {
+		Gongxiandian json.Number `json:"gongxiandian"`
+	} `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"shimenxingwang"`
+		Wugongyoucheng map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Jingxinwan json.Number `json:"jingxinwan"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"wugongyoucheng"`
+		Xuefuwuche map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Yeshushuji11 json.Number `json:"yeshushuji11"`
+		Yeshushuji12 json.Number `json:"yeshushuji12"`
+		Yeshushuji17 json.Number `json:"yeshushuji17"`
+		Yeshushuji18 json.Number `json:"yeshushuji18"`
+		Yeshushuji19 json.Number `json:"yeshushuji19"`
+		Yeshushuji20 json.Number `json:"yeshushuji20"`
+		Yeshushuji23 json.Number `json:"yeshushuji23"`
+		Yeshushuji24 json.Number `json:"yeshushuji24"`
+		Yeshushuji26 json.Number `json:"yeshushuji26"`
+		Yeshushuji28 json.Number `json:"yeshushuji28"`
+		Yeshushuji30 json.Number `json:"yeshushuji30"`
+		Yeshushuji32 json.Number `json:"yeshushuji32"`
+		Yeshushuji38 json.Number `json:"yeshushuji38"`
+		Yeshushuji8 json.Number `json:"yeshushuji8"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"xuefuwuche"`
 	}
 
 func DecodeTableMapshopWishRewards(raw []byte) (TableMapshopWishRewards, error) {
@@ -5124,7 +5230,7 @@ type TableShopStore struct {
 		V1 string `json:"v1"`
 		V2 string `json:"v2"`
 	} `json:"client_exp"`
-		CreateTime any `json:"create_time"`
+		CreateTime string `json:"create_time"`
 		Dsc1 string `json:"dsc1"`
 		Dsc2 string `json:"dsc2"`
 		From any `json:"from"`
@@ -5136,9 +5242,9 @@ type TableShopStore struct {
 		Name string `json:"name"`
 		Number json.Number `json:"number"`
 		Price json.Number `json:"price"`
-		Share any `json:"share"`
+		Share string `json:"share"`
 		To any `json:"to"`
-		UpdateTime any `json:"update_time"`
+		UpdateTime string `json:"update_time"`
 	} `json:"items"`
 		Name string `json:"name"`
 	} `json:"list"`

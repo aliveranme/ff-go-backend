@@ -9949,16 +9949,19 @@
                 "type": "string"
               },
               "special": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "takelimit": {
                 "type": "string"
               },
               "useName": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "usedsc": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "usepossible": {
                 "type": "number"
@@ -10110,10 +10113,12 @@
                 "type": "number"
               },
               "desc": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "flimit": {
-                "type": "any"
+                "type": "number",
+                "nullable": true
               },
               "furniturelimit": {
                 "type": "number"
@@ -10122,7 +10127,8 @@
                 "type": "string"
               },
               "neizhiitem": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "roomdsc": {
                 "type": "string"
@@ -10131,16 +10137,20 @@
                 "type": "string"
               },
               "roomname": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "roomtype": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "upgrade1": {
-                "type": "any"
+                "type": "number",
+                "nullable": true
               },
               "upgrade2": {
-                "type": "any"
+                "type": "number",
+                "nullable": true
               },
               "upgradecost": {
                 "type": "number"
@@ -10254,13 +10264,16 @@
                 "type": "number"
               },
               "levelcost": {
-                "type": "any"
+                "type": "number",
+                "nullable": true
               },
               "levelid": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "levelloyal": {
-                "type": "any"
+                "type": "number",
+                "nullable": true
               },
               "levelup": {
                 "type": "number"
@@ -10275,7 +10288,8 @@
                 "type": "string"
               },
               "roomlist": {
-                "type": "any"
+                "type": "string",
+                "nullable": true
               },
               "roomnum": {
                 "type": "number"
@@ -19936,7 +19950,8 @@
                                       }
                                     },
                                     "create_time": {
-                                      "type": "any"
+                                      "type": "string",
+                                      "nullable": true
                                     },
                                     "dsc1": {
                                       "type": "string"
@@ -19945,7 +19960,8 @@
                                       "type": "string"
                                     },
                                     "from": {
-                                      "type": "any"
+                                      "type": "any",
+                                      "nullable": true
                                     },
                                     "icon": {
                                       "type": "string"
@@ -19972,13 +19988,16 @@
                                       "type": "number"
                                     },
                                     "share": {
-                                      "type": "any"
+                                      "type": "string",
+                                      "nullable": true
                                     },
                                     "to": {
-                                      "type": "any"
+                                      "type": "any",
+                                      "nullable": true
                                     },
                                     "update_time": {
-                                      "type": "any"
+                                      "type": "string",
+                                      "nullable": true
                                     }
                                   },
                                   "required": [

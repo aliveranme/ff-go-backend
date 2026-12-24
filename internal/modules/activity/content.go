@@ -1,7 +1,6 @@
 package activity
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -418,34 +417,153 @@ type CurrencyMeta struct {
 func loadContent() (*Content, error) {
 	c := &Content{}
 	loaders := []struct {
-		name string
-		into any
+		name   string
+		decode func([]byte) error
 	}{
-		{"goods.json", &c.Goods},
-		{"store_goods.json", &c.Store},
-		{"daily_tasks.json", &c.DailyTasks},
-		{"treasury.json", &c.Treasury},
-		{"duobao.json", &c.Duobao},
-		{"sutra.json", &c.Sutra},
-		{"sachet.json", &c.Sachet},
-		{"danqing.json", &c.Danqing},
-		{"training.json", &c.Training},
-		{"toast.json", &c.Toast},
-		{"nian.json", &c.Nian},
-		{"cuilian.json", &c.Cuilian},
-		{"luck.json", &c.Luck},
-		{"dailypay.json", &c.Dailypay},
-		{"dailygift.json", &c.DailyChest},
-		{"fistshop.json", &c.FistShop},
-		{"currencies.json", &c.Currencies},
+		{"goods.json", func(raw []byte) error {
+			value, err := decodeGoods(raw)
+			if err != nil {
+				return err
+			}
+			c.Goods = value
+			return nil
+		}},
+		{"store_goods.json", func(raw []byte) error {
+			value, err := decodeStoreGoods(raw)
+			if err != nil {
+				return err
+			}
+			c.Store = value
+			return nil
+		}},
+		{"daily_tasks.json", func(raw []byte) error {
+			value, err := decodeDailyTasks(raw)
+			if err != nil {
+				return err
+			}
+			c.DailyTasks = value
+			return nil
+		}},
+		{"treasury.json", func(raw []byte) error {
+			value, err := decodeTreasury(raw)
+			if err != nil {
+				return err
+			}
+			c.Treasury = value
+			return nil
+		}},
+		{"duobao.json", func(raw []byte) error {
+			value, err := decodeDuobao(raw)
+			if err != nil {
+				return err
+			}
+			c.Duobao = value
+			return nil
+		}},
+		{"sutra.json", func(raw []byte) error {
+			value, err := decodeSutra(raw)
+			if err != nil {
+				return err
+			}
+			c.Sutra = value
+			return nil
+		}},
+		{"sachet.json", func(raw []byte) error {
+			value, err := decodeSachet(raw)
+			if err != nil {
+				return err
+			}
+			c.Sachet = value
+			return nil
+		}},
+		{"danqing.json", func(raw []byte) error {
+			value, err := decodeDanqing(raw)
+			if err != nil {
+				return err
+			}
+			c.Danqing = value
+			return nil
+		}},
+		{"training.json", func(raw []byte) error {
+			value, err := decodeTraining(raw)
+			if err != nil {
+				return err
+			}
+			c.Training = value
+			return nil
+		}},
+		{"toast.json", func(raw []byte) error {
+			value, err := decodeToast(raw)
+			if err != nil {
+				return err
+			}
+			c.Toast = value
+			return nil
+		}},
+		{"nian.json", func(raw []byte) error {
+			value, err := decodeNian(raw)
+			if err != nil {
+				return err
+			}
+			c.Nian = value
+			return nil
+		}},
+		{"cuilian.json", func(raw []byte) error {
+			value, err := decodeCuilian(raw)
+			if err != nil {
+				return err
+			}
+			c.Cuilian = value
+			return nil
+		}},
+		{"luck.json", func(raw []byte) error {
+			value, err := decodeLuck(raw)
+			if err != nil {
+				return err
+			}
+			c.Luck = value
+			return nil
+		}},
+		{"dailypay.json", func(raw []byte) error {
+			value, err := decodeDailypay(raw)
+			if err != nil {
+				return err
+			}
+			c.Dailypay = value
+			return nil
+		}},
+		{"dailygift.json", func(raw []byte) error {
+			value, err := decodeDailyChest(raw)
+			if err != nil {
+				return err
+			}
+			c.DailyChest = value
+			return nil
+		}},
+		{"fistshop.json", func(raw []byte) error {
+			value, err := decodeFistShop(raw)
+			if err != nil {
+				return err
+			}
+			c.FistShop = value
+			return nil
+		}},
+		{"currencies.json", func(raw []byte) error {
+			value, err := decodeCurrencies(raw)
+			if err != nil {
+				return err
+			}
+			c.Currencies = value
+			return nil
+		}},
 	}
 	for _, loader := range loaders {
 		raw, err := assetsFS.ReadFile("assets/" + loader.name)
 		if err != nil {
 			return nil, fmt.Errorf("activity: reading embedded %s: %w", loader.name, err)
 		}
-		if err := json.Unmarshal(raw, loader.into); err != nil {
-			return nil, fmt.Errorf("activity: decoding embedded %s: %w", loader.name, err)
+		if err := loader.decode(raw); err != nil {
+			return nil, err
 		}
 	}
 	if len(c.Goods) == 0 || len(c.Store) == 0 {

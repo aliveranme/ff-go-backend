@@ -97,13 +97,31 @@ func goType(value *contentmeta.Value, depth int) string {
 			return "map[string]any"
 		}
 		keys := make([]string, 0, len(value.Fields))
+		badKey := false
 		for key := range value.Fields {
 			// encoding/json struct tags cannot encode keys containing commas,
-			// quotes or backticks; keep such objects as dynamic maps.
+			// quotes or backticks. Fall back to a map with the merged value
+			// schema instead of degrading the whole object to map[string]any.
 			if key == "" || strings.ContainsAny(key, ",\"`\\\n\r") {
-				return "map[string]any"
+				badKey = true
+				break
 			}
 			keys = append(keys, key)
+		}
+		if badKey {
+			allKeys := make([]string, 0, len(value.Fields))
+			for key := range value.Fields {
+				allKeys = append(allKeys, key)
+			}
+			sort.Strings(allKeys)
+			var merged *contentmeta.Value
+			for _, key := range allKeys {
+				merged = contentmeta.MergeValues(merged, value.Fields[key])
+			}
+			if merged == nil || merged.Type == "any" {
+				return "map[string]any"
+			}
+			return "map[string]" + goType(merged, depth+1)
 		}
 		sort.Strings(keys)
 		names := make(map[string]bool, len(keys))
