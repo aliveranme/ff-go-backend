@@ -213,6 +213,11 @@ func inferValue(value any, depth int) *Value {
 		}
 		return &Value{Type: "array", Items: item}
 	case map[string]any:
+		if len(v) == 0 {
+			// An empty table is ambiguous: it may be filled with objects, arrays
+			// or absent later; keep it as any instead of locking it to a map.
+			return &Value{Type: "any"}
+		}
 		if len(v) > mapLikeThreshold {
 			var values *Value
 			for _, field := range v {

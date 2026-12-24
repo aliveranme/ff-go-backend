@@ -15,6 +15,10 @@ func decodeMapsTyped(raw []byte) (map[string]*mapDef, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decoding embedded maps: %w", err)
 	}
+	var rawRows map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &rawRows); err != nil {
+		return nil, fmt.Errorf("decoding raw map payloads: %w", err)
+	}
 	out := make(map[string]*mapDef, len(typed))
 	for id, row := range typed {
 		rowType, err := typedInt64(row.Type)
@@ -45,18 +49,10 @@ func decodeMapsTyped(raw []byte) (map[string]*mapDef, error) {
 			}
 			section = append(section, value)
 		}
-		expend, err := marshalPayload(row.Expend)
-		if err != nil {
-			return nil, fmt.Errorf("map %s expend: %w", id, err)
-		}
-		sign, err := marshalPayload(row.Sign)
-		if err != nil {
-			return nil, fmt.Errorf("map %s sign: %w", id, err)
-		}
-		notCleaning, err := marshalPayload(row.Notcleaningtime)
-		if err != nil {
-			return nil, fmt.Errorf("map %s notcleaningtime: %w", id, err)
-		}
+		rawRow := rawRows[id]
+		expend := rawPayload(rawRow, "expend")
+		sign := rawPayload(rawRow, "sign")
+		notCleaning := rawPayload(rawRow, "notcleaningtime")
 		out[id] = &mapDef{
 			ID:             row.Id,
 			Name:           row.Name,
@@ -87,13 +83,12 @@ func typedInt64(number json.Number) (int64, error) {
 	return value, nil
 }
 
-func marshalPayload(value any) (json.RawMessage, error) {
-	if value == nil {
-		return json.RawMessage("null"), nil
+// rawPayload preserves the exact on-disk field bytes: absent stays nil while an
+// explicit null stays [4]byte("null").
+func rawPayload(row map[string]json.RawMessage, key string) json.RawMessage {
+	raw, ok := row[key]
+	if !ok {
+		return nil
 	}
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	return raw, nil
+	return raw
 }
