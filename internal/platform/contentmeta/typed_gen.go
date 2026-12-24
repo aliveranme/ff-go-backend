@@ -153,8 +153,17 @@ func decodeTableActivityDailygift(raw []byte) (TableActivityDailygift, error) {
 
 // TableActivityDailypay is the typed row shape for activity/assets/dailypay.json.
 type TableActivityDailypay struct {
-		Gifts map[string]any `json:"gifts"`
-		Goods map[string]any `json:"goods"`
+		Gifts map[string]struct {
+		Goods []json.Number `json:"goods"`
+		Icon string `json:"icon"`
+		Name string `json:"name"`
+		Type json.Number `json:"type"`
+	} `json:"gifts"`
+		Goods map[string]struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"goods"`
 		Tiers []struct {
 		Gifts [][]json.Number `json:"gifts"`
 		Id json.Number `json:"id"`
@@ -263,8 +272,17 @@ type TableActivityFistshop struct {
 		Multiple json.Number `json:"multiple"`
 		Rewards [][]any `json:"rewards"`
 	} `json:"cost"`
-		Days map[string]any `json:"days"`
-		Rewards map[string]any `json:"rewards"`
+		Days map[string]struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"days"`
+		Rewards map[string]struct {
+		GoodsId string `json:"goodsId"`
+		Price json.Number `json:"price"`
+	} `json:"rewards"`
 	}
 
 func decodeTableActivityFistshop(raw []byte) (TableActivityFistshop, error) {
@@ -351,7 +369,10 @@ func decodeTableActivityLuck(raw []byte) (TableActivityLuck, error) {
 
 // TableActivityNian is the typed row shape for activity/assets/nian.json.
 type TableActivityNian struct {
-		Gifts map[string]any `json:"gifts"`
+		Gifts map[string][]struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
 		Id json.Number `json:"id"`
@@ -473,7 +494,10 @@ func decodeTableActivitySutra(raw []byte) (TableActivitySutra, error) {
 
 // TableActivityToast is the typed row shape for activity/assets/toast.json.
 type TableActivityToast struct {
-		Gifts map[string]any `json:"gifts"`
+		Gifts map[string][]struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
 		Id json.Number `json:"id"`
@@ -511,7 +535,7 @@ type TableActivityTraining struct {
 		RefreshMoney json.Number `json:"refreshMoney"`
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
-		Gifts map[string]any `json:"gifts"`
+		Gifts map[string][][]any `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`
 		Desc string `json:"desc"`
@@ -721,7 +745,12 @@ func decodeTableCommonFuben(raw []byte) (TableCommonFuben, error) {
 
 // TableCommonGoods is the typed row shape for common/assets/goods.json.
 type TableCommonGoods struct {
-		Goods map[string]any `json:"goods"`
+		Goods map[string]struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"goods"`
 	}
 
 func decodeTableCommonGoods(raw []byte) (TableCommonGoods, error) {
@@ -873,7 +902,15 @@ type TableContentfillFestivalGifts struct {
 		Orig string `json:"orig"`
 	} `json:"first"`
 		TierOrder []json.Number `json:"tierOrder"`
-		Tiers map[string]any `json:"tiers"`
+		Tiers map[string][]struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"tiers"`
 	}
 
 func decodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGifts, error) {
@@ -890,7 +927,12 @@ func decodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGi
 }
 
 // TableContentfillFestivalMaps is the typed row shape for contentfill/assets/festival_maps.json.
-type TableContentfillFestivalMaps map[string]any
+type TableContentfillFestivalMaps map[string][]struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	}
 
 func decodeTableContentfillFestivalMaps(raw []byte) (TableContentfillFestivalMaps, error) {
 	var value TableContentfillFestivalMaps
@@ -923,8 +965,24 @@ func decodeTableContentfillFestivalProducts(raw []byte) (TableContentfillFestiva
 
 // TableContentfillPursue is the typed row shape for contentfill/assets/pursue.json.
 type TableContentfillPursue struct {
-		Effects map[string]any `json:"effects"`
-		States map[string]any `json:"states"`
+		Effects map[string]struct {
+		BuildCondition [][]any `json:"buildCondition"`
+		BuildGetRewardNum json.Number `json:"buildGetRewardNum"`
+		BuildReward [][]any `json:"buildReward"`
+		Buildtext string `json:"buildtext"`
+		CondilevelCondition []any `json:"condilevelCondition"`
+		Eligibility [][]any `json:"eligibility"`
+		FunctionId json.Number `json:"functionId"`
+	} `json:"effects"`
+		States map[string]struct {
+		ConditionType json.Number `json:"conditionType"`
+		ConditionValue json.Number `json:"conditionValue"`
+		IconId string `json:"iconId"`
+		Id string `json:"id"`
+		Name string `json:"name"`
+		RefreshType json.Number `json:"refreshType"`
+		Text string `json:"text"`
+	} `json:"states"`
 	}
 
 func decodeTableContentfillPursue(raw []byte) (TableContentfillPursue, error) {
@@ -1133,7 +1191,12 @@ func decodeTableEconomyBagUpgrade(raw []byte) (TableEconomyBagUpgrade, error) {
 }
 
 // TableEconomyShenbingCarry is the typed row shape for economy/assets/shenbing_carry.json.
-type TableEconomyShenbingCarry map[string]any
+type TableEconomyShenbingCarry map[string]struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	}
 
 func decodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, error) {
 	var value TableEconomyShenbingCarry
@@ -1149,7 +1212,12 @@ func decodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, err
 }
 
 // TableEconomyShenbingHold is the typed row shape for economy/assets/shenbing_hold.json.
-type TableEconomyShenbingHold map[string]any
+type TableEconomyShenbingHold map[string]struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	}
 
 func decodeTableEconomyShenbingHold(raw []byte) (TableEconomyShenbingHold, error) {
 	var value TableEconomyShenbingHold
@@ -1270,7 +1338,10 @@ type TableFestivalConfig struct {
 	} `json:"windows"`
 	} `json:"mingshi"`
 		Nian struct {
-		Gifts map[string]any `json:"gifts"`
+		Gifts map[string][]struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
 		Id json.Number `json:"id"`
@@ -1427,7 +1498,7 @@ type TableFestivalLua struct {
 		Name string `json:"name"`
 		Noname string `json:"noname"`
 	} `json:"menpai"`
-		WeekNames map[string]any `json:"weekNames"`
+		WeekNames map[string]string `json:"weekNames"`
 		Weeks []struct {
 		EndValidTime string `json:"endValidTime"`
 		Id string `json:"id"`
@@ -1451,7 +1522,7 @@ func decodeTableFestivalLua(raw []byte) (TableFestivalLua, error) {
 }
 
 // TableFistBranches is the typed row shape for fist/assets/branches.json.
-type TableFistBranches map[string]any
+type TableFistBranches map[string][]json.Number
 
 func decodeTableFistBranches(raw []byte) (TableFistBranches, error) {
 	var value TableFistBranches
@@ -1469,7 +1540,10 @@ func decodeTableFistBranches(raw []byte) (TableFistBranches, error) {
 // TableFistCharacters is the typed row shape for fist/assets/characters.json.
 type TableFistCharacters struct {
 		Ids []string `json:"ids"`
-		Pools map[string]any `json:"pools"`
+		Pools map[string][]struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"pools"`
 	}
 
 func decodeTableFistCharacters(raw []byte) (TableFistCharacters, error) {
@@ -1622,7 +1696,7 @@ type TableHomelandHome struct {
 		Usedsc any `json:"usedsc"`
 		Usepossible json.Number `json:"usepossible"`
 	} `json:"furniture"`
-		Itypes map[string]any `json:"itypes"`
+		Itypes map[string]string `json:"itypes"`
 		Rooms []struct {
 		Admit json.Number `json:"admit"`
 		Desc any `json:"desc"`
@@ -1978,18 +2052,120 @@ func decodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) 
 
 // TableMapshopWishRewards is the typed row shape for mapshop/assets/wish_rewards.json.
 type TableMapshopWishRewards struct {
-		Caiyuanguangjin map[string]any `json:"caiyuanguangjin"`
-		Huarongyuemao map[string]any `json:"huarongyuemao"`
-		Jianghumeiyu map[string]any `json:"jianghumeiyu"`
-		Jinglichongpei map[string]any `json:"jinglichongpei"`
-		Jingmaiyoucheng map[string]any `json:"jingmaiyoucheng"`
-		Juexuezhaoshi map[string]any `json:"juexuezhaoshi"`
-		Meishijiayao map[string]any `json:"meishijiayao"`
-		Shangdenghaojiu map[string]any `json:"shangdenghaojiu"`
-		Shenbingliqi map[string]any `json:"shenbingliqi"`
-		Shimenxingwang map[string]any `json:"shimenxingwang"`
-		Wugongyoucheng map[string]any `json:"wugongyoucheng"`
-		Xuefuwuche map[string]any `json:"xuefuwuche"`
+		Caiyuanguangjin map[string]struct {
+		Currency any `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing struct {
+		Money json.Number `json:"money"`
+	} `json:"shuxing"`
+	} `json:"caiyuanguangjin"`
+		Huarongyuemao map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Xiyanshui json.Number `json:"xiyanshui"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"huarongyuemao"`
+		Jianghumeiyu map[string]struct {
+		Currency any `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing struct {
+		Weiwang json.Number `json:"weiwang"`
+	} `json:"shuxing"`
+	} `json:"jianghumeiyu"`
+		Jinglichongpei map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Liuyunganlu json.Number `json:"liuyunganlu"`
+		Tianxiangyulu1 json.Number `json:"tianxiangyulu1"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"jinglichongpei"`
+		Jingmaiyoucheng map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Jingmai100 json.Number `json:"jingmai100"`
+		Jingmai101 json.Number `json:"jingmai101"`
+		Jingmai102 json.Number `json:"jingmai102"`
+		Jingmai103 json.Number `json:"jingmai103"`
+		Jingmai105 json.Number `json:"jingmai105"`
+		Jingmai107 json.Number `json:"jingmai107"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"jingmaiyoucheng"`
+		Juexuezhaoshi map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Menpaicanye1 json.Number `json:"menpaicanye1"`
+		Menpaicanye2 json.Number `json:"menpaicanye2"`
+		Menpaicanye3 json.Number `json:"menpaicanye3"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"juexuezhaoshi"`
+		Meishijiayao map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Qixishiwu1 json.Number `json:"qixishiwu1"`
+		Qixishiwu2 json.Number `json:"qixishiwu2"`
+		Qixishiwu3 json.Number `json:"qixishiwu3"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"meishijiayao"`
+		Shangdenghaojiu map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Jiu106 json.Number `json:"jiu106"`
+		Jiu107 json.Number `json:"jiu107"`
+		Jiu108 json.Number `json:"jiu108"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"shangdenghaojiu"`
+		Shenbingliqi map[string]struct {
+		Currency any `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing struct {
+		Gold json.Number `json:"gold"`
+	} `json:"shuxing"`
+	} `json:"shenbingliqi"`
+		Shimenxingwang map[string]struct {
+		Currency struct {
+		Gongxiandian json.Number `json:"gongxiandian"`
+	} `json:"currency"`
+		Daoju any `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"shimenxingwang"`
+		Wugongyoucheng map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Dundifu json.Number `json:"dundifu"`
+		Jingxinwan json.Number `json:"jingxinwan"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"wugongyoucheng"`
+		Xuefuwuche map[string]struct {
+		Currency any `json:"currency"`
+		Daoju struct {
+		Yeshushuji11 json.Number `json:"yeshushuji11"`
+		Yeshushuji12 json.Number `json:"yeshushuji12"`
+		Yeshushuji17 json.Number `json:"yeshushuji17"`
+		Yeshushuji18 json.Number `json:"yeshushuji18"`
+		Yeshushuji19 json.Number `json:"yeshushuji19"`
+		Yeshushuji20 json.Number `json:"yeshushuji20"`
+		Yeshushuji23 json.Number `json:"yeshushuji23"`
+		Yeshushuji24 json.Number `json:"yeshushuji24"`
+		Yeshushuji26 json.Number `json:"yeshushuji26"`
+		Yeshushuji28 json.Number `json:"yeshushuji28"`
+		Yeshushuji30 json.Number `json:"yeshushuji30"`
+		Yeshushuji32 json.Number `json:"yeshushuji32"`
+		Yeshushuji38 json.Number `json:"yeshushuji38"`
+		Yeshushuji8 json.Number `json:"yeshushuji8"`
+	} `json:"daoju"`
+		Shuxing any `json:"shuxing"`
+	} `json:"xuefuwuche"`
 	}
 
 func decodeTableMapshopWishRewards(raw []byte) (TableMapshopWishRewards, error) {
@@ -2207,7 +2383,11 @@ func decodeTableMiscextraFamilies(raw []byte) (TableMiscextraFamilies, error) {
 
 // TableMiscextraGoodsMap is the typed row shape for miscextra/assets/goods_map.json.
 type TableMiscextraGoodsMap struct {
-		Goods map[string]any `json:"goods"`
+		Goods map[string]struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"goods"`
 	}
 
 func decodeTableMiscextraGoodsMap(raw []byte) (TableMiscextraGoodsMap, error) {
@@ -2232,7 +2412,11 @@ type TableMiscextraRecharge struct {
 		GiftType json.Number `json:"giftType"`
 		RidList []json.Number `json:"ridList"`
 	} `json:"giftList"`
-		GoodsList map[string]any `json:"goodsList"`
+		GoodsList map[string]struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"goodsList"`
 		Tiers []struct {
 		Gift [][]json.Number `json:"gift"`
 		Id json.Number `json:"id"`
@@ -2488,7 +2672,7 @@ type TableSelfskillCatalog struct {
 		CompleteAllNum json.Number `json:"completeAllNum"`
 		CompleteGeneralNum json.Number `json:"completeGeneralNum"`
 		QualityWeights [][]json.Number `json:"qualityWeights"`
-		ZhaoMax map[string]any `json:"zhaoMax"`
+		ZhaoMax map[string]json.Number `json:"zhaoMax"`
 	} `json:"params"`
 		Props []struct {
 		PropId string `json:"propId"`
@@ -2624,7 +2808,7 @@ type TableShenbingFurnace struct {
 		Weapon string `json:"weapon"`
 		Weight json.Number `json:"weight"`
 	} `json:"base"`
-		DescByWeapon map[string]any `json:"descByWeapon"`
+		DescByWeapon map[string]string `json:"descByWeapon"`
 	}
 
 func decodeTableShenbingFurnace(raw []byte) (TableShenbingFurnace, error) {
@@ -2657,7 +2841,13 @@ func decodeTableShenbingMaskWords(raw []byte) (TableShenbingMaskWords, error) {
 }
 
 // TableShenbingSkillBreak is the typed row shape for shenbing/assets/skill_break.json.
-type TableShenbingSkillBreak map[string]any
+type TableShenbingSkillBreak map[string]struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	}
 
 func decodeTableShenbingSkillBreak(raw []byte) (TableShenbingSkillBreak, error) {
 	var value TableShenbingSkillBreak
@@ -2711,7 +2901,23 @@ func decodeTableShenbingTakeoff(raw []byte) (TableShenbingTakeoff, error) {
 }
 
 // TableShenbingWeaponDesc is the typed row shape for shenbing/assets/weapon_desc.json.
-type TableShenbingWeaponDesc map[string]any
+type TableShenbingWeaponDesc map[string]struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	}
 
 func decodeTableShenbingWeaponDesc(raw []byte) (TableShenbingWeaponDesc, error) {
 	var value TableShenbingWeaponDesc
@@ -3113,7 +3319,11 @@ type TableShopMeritStore struct {
 		Threshold [][]any `json:"threshold"`
 		ThresholdText string `json:"thresholdText"`
 	} `json:"goods"`
-		Tiers map[string]any `json:"tiers"`
+		Tiers map[string]struct {
+		PurchaseCount json.Number `json:"purchaseCount"`
+		Quantity [][]any `json:"quantity"`
+		Refresh json.Number `json:"refresh"`
+	} `json:"tiers"`
 	}
 
 func decodeTableShopMeritStore(raw []byte) (TableShopMeritStore, error) {
@@ -3158,7 +3368,51 @@ func decodeTableShopPrestigeGoods(raw []byte) (TableShopPrestigeGoods, error) {
 type TableShopPrivilege struct {
 		CapturedAtUtc string `json:"_captured_at_utc"`
 		Source string `json:"_source"`
-		Endpoints map[string]any `json:"endpoints"`
+		Endpoints map[string]struct {
+		CapturedAtUtc string `json:"captured_at_utc"`
+		Host string `json:"host"`
+		Method string `json:"method"`
+		Payload struct {
+		Data struct {
+		CanBuy bool `json:"canBuy"`
+		CurrentTime json.Number `json:"current_time"`
+		Errmsg string `json:"errmsg"`
+		ItemId struct {
+		Juejinchan json.Number `json:"juejinchan"`
+	} `json:"itemId"`
+		Message string `json:"message"`
+		ProductId string `json:"product_id"`
+		Status string `json:"status"`
+		TitleExtraRights []string `json:"title_extra_rights"`
+		TitleName struct {
+		Desc string `json:"desc"`
+		Title string `json:"title"`
+	} `json:"title_name"`
+		TitleReceiveOncePrize struct {
+		Desc string `json:"desc"`
+		Fuyuandan json.Number `json:"fuyuandan"`
+		JingliMax json.Number `json:"jingli_max"`
+	} `json:"title_receive_once_prize"`
+		TitleReceivePerDay struct {
+		Exp json.Number `json:"exp"`
+		Meiyu json.Number `json:"meiyu"`
+		Money json.Number `json:"money"`
+		Pot json.Number `json:"pot"`
+		Yinpiao json.Number `json:"yinpiao"`
+		Yuanbao json.Number `json:"yuanbao"`
+	} `json:"title_receive_per_day"`
+		TitleStatus struct {
+		ExpiredTime json.Number `json:"expired_time"`
+		NotReceivedDays json.Number `json:"not_received_days"`
+		NotjiaReceivedDays json.Number `json:"notjia_received_days"`
+		PriceDesc string `json:"price_desc"`
+		RefreshTime string `json:"refresh_time"`
+		TodayNotReceivedDays json.Number `json:"today_not_received_days"`
+	} `json:"title_status"`
+	} `json:"data"`
+		Errcode json.Number `json:"errcode"`
+	} `json:"payload"`
+	} `json:"endpoints"`
 	}
 
 func decodeTableShopPrivilege(raw []byte) (TableShopPrivilege, error) {
@@ -3229,7 +3483,53 @@ type TableShopStore struct {
 		CapturedAtUtc string `json:"_captured_at_utc"`
 		Notes string `json:"_notes"`
 		Source string `json:"_source"`
-		Endpoints map[string]any `json:"endpoints"`
+		Endpoints map[string]struct {
+		CapturedAtUtc string `json:"captured_at_utc"`
+		Dataset string `json:"dataset"`
+		Host string `json:"host"`
+		Method string `json:"method"`
+		Payload struct {
+		Data struct {
+		List []struct {
+		ClassId string `json:"classId"`
+		Items []struct {
+		ClientExp []struct {
+		Dsc string `json:"dsc"`
+		Field string `json:"field"`
+		Op string `json:"op"`
+		V1 string `json:"v1"`
+		V2 string `json:"v2"`
+	} `json:"client_exp"`
+		CreateTime any `json:"create_time"`
+		Dsc1 string `json:"dsc1"`
+		Dsc2 string `json:"dsc2"`
+		From any `json:"from"`
+		Icon string `json:"icon"`
+		Id json.Number `json:"id"`
+		Inde json.Number `json:"inde"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Number json.Number `json:"number"`
+		Price json.Number `json:"price"`
+		Share any `json:"share"`
+		To any `json:"to"`
+		UpdateTime any `json:"update_time"`
+	} `json:"items"`
+		Name string `json:"name"`
+	} `json:"list"`
+		PrivilegeExpiredTime json.Number `json:"privilege_expired_time"`
+		PrivilegeRemainingWatches json.Number `json:"privilege_remaining_watches"`
+		Status string `json:"status"`
+		YashiExpiredTime json.Number `json:"yashi_expired_time"`
+		YashiWelfarePoint json.Number `json:"yashi_welfare_point"`
+		Yuanbao json.Number `json:"yuanbao"`
+		YuekaExpiredTime json.Number `json:"yueka_expired_time"`
+	} `json:"data"`
+		Errcode json.Number `json:"errcode"`
+		RandT json.Number `json:"rand_t"`
+	} `json:"payload"`
+	} `json:"endpoints"`
 	}
 
 func decodeTableShopStore(raw []byte) (TableShopStore, error) {
@@ -3247,7 +3547,7 @@ func decodeTableShopStore(raw []byte) (TableShopStore, error) {
 
 // TableSocialFamilies is the typed row shape for social/assets/families.json.
 type TableSocialFamilies struct {
-		Families map[string]any `json:"families"`
+		Families map[string]string `json:"families"`
 	}
 
 func decodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
@@ -3265,7 +3565,7 @@ func decodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
 
 // TableSocialGifts is the typed row shape for social/assets/gifts.json.
 type TableSocialGifts struct {
-		Families map[string]any `json:"families"`
+		Families map[string][]string `json:"families"`
 		Gifts []string `json:"gifts"`
 	}
 
@@ -3362,7 +3662,7 @@ func decodeTableSocialSectDonations(raw []byte) (TableSocialSectDonations, error
 
 // TableSocialSectEffects is the typed row shape for social/assets/sect_effects.json.
 type TableSocialSectEffects struct {
-		Effects map[string]any `json:"effects"`
+		Effects map[string]json.Number `json:"effects"`
 	}
 
 func decodeTableSocialSectEffects(raw []byte) (TableSocialSectEffects, error) {
@@ -3461,7 +3761,7 @@ type TableTasksystemConfig struct {
 		Start string `json:"start"`
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
-		Gifts map[string]any `json:"gifts"`
+		Gifts map[string][][]any `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`
 		Desc string `json:"desc"`
@@ -3494,7 +3794,12 @@ func decodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
 }
 
 // TableTasksystemGoods is the typed row shape for tasksystem/assets/goods.json.
-type TableTasksystemGoods map[string]any
+type TableTasksystemGoods map[string]struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	}
 
 func decodeTableTasksystemGoods(raw []byte) (TableTasksystemGoods, error) {
 	var value TableTasksystemGoods

@@ -1284,5 +1284,53 @@
         "from": "skill"
       }
     }
+  },
+  "dreamworld/assets/rewards.json": {
+    "source": "res/script/map/mapItemAttr/Rewards.lua",
+    "table": [],
+    "rows": "map",
+    "fields": {
+      "type": {
+        "from": "rwType"
+      },
+      "name": {
+        "from": "rwName",
+        "as": "string"
+      },
+      "number": {
+        "from": "rwNumber"
+      },
+      "calc": {
+        "from": "calcType"
+      },
+      "formula": {
+        "from": "rwFormula",
+        "omitEmpty": true
+      }
+    }
+  },
+  "shenbing/assets/takeoff.json": {
+    "source": "res/script/others/godweapon.lua",
+    "table": [
+      "weaponTakeOffDesc"
+    ],
+    "rows": "map_sorted",
+    "fields": {
+      "desid": {
+        "from": "desid"
+      },
+      "id": {
+        "key": true
+      },
+      "take": {
+        "from": "Takedes"
+      },
+      "type": {
+        "from": "equipmenttype"
+      },
+      "wear": {
+        "from": "Weardes"
+      }
+    }
   }
 }
