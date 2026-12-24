@@ -86,10 +86,11 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 ## 当前边界
 
 - 生成器在仓库内：`tools/contentgen` 会解包官方 base APK 与热更 MZIP，使用 `config/protocol.json` 的 JHHU02 密钥解密脚本，解析官方 `res/**`（含 `require`、`local`、长字符串，兼容无括号 require）与官方 PHP 后端 `template/src/.../res/**/*.json`，并按 `tools/contentgen/recipes.json` 与 `tools/contentgen/custom_*.go` 生成快照（`-check` 语义比对、`-parse-report`、`-dump-dir`、`-extract-dir`）。
-- 当前覆盖 23 个快照：17 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`rewards` 与 `talents`、`shenbing/skill_break`、`zhao_break` 与 `takeoff`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry`、`shenbing_hold`、`bag_upgrade`、`warehouse_upgrade`、`challengemap/maps`）+ 6 个 Go 自定生成器（`meridian/meridian.json`、`meridian/insight.json`、`dreamworld/floor_exp.json`、`zhenpinge/config.json`、`activity/nian.json`、`activity/toast.json`）；其余 81 个快照仍待逐模块补配方，属于显式 gap。
+- 当前覆盖 26 个快照：17 个声明式配方（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`rewards` 与 `talents`、`shenbing/skill_break`、`zhao_break` 与 `takeoff`、`tasksystem/goods`、`zhenpinge/goods`、`economy/shenbing_carry`、`shenbing_hold`、`bag_upgrade`、`warehouse_upgrade`、`challengemap/maps`）+ 9 个 Go 自定生成器（`meridian/meridian.json`、`meridian/insight.json`、`dreamworld/floor_exp.json`、`zhenpinge/config.json`、`activity/nian.json`、`activity/toast.json`、`activity/dailypay.json`、`activity/duobao.json`、`activity/sutra.json`）；其余 78 个快照仍待逐模块补配方，属于显式 gap。
 - `contentgen -check` 默认 fail-closed：只要清单里有快照没有配方就报错退出；`-coverage` 输出每个快照的 MAPPED/PENDING 清单，`-allow-unmapped` 仅用于当前缺口下做已覆盖部分的语义校验。
 - 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
 - `economy` 的 `bag_upgrade.json` / `warehouse_upgrade.json` 官方资产只保留 31 档（1000–1030），由 `bagUpgrade.lua`/`wareHouseUpgrade.lua` 配方生成并纳入清单/schema/强类型校验；项目扩容的 64 个额外档位（1031–1094）放在 `internal/modules/economy/extensions/*.json`，通过独立 `//go:embed extensions/*.json` 加载，不进入官方清单；`economy.loadContent` 在运行时合并两部分并拒绝档位冲突。
+- `activity/danqing.json` 现有快照与官方 `danqingpaviliongift.json` 存在两处偏差（礼包 24/25 的 `retrievaltype` 快照为 1、官方为 0），暂不生成配方，保持 PENDING 属于显式 gap。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。
 - Python 单机实现中的自造端点/货架/内容（如隐居地/铸剑谷批量购买）属于扩展，不进入官方基线内容库。
 - 覆盖安装保留旧数据是 Android 应用数据目录的语义；如果用户清除应用数据，SQLite 存档不会保留。
