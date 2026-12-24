@@ -2,11 +2,12 @@ package fist
 
 import (
 	"bytes"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // 内容层: 只读的拳脚/练功配置快照。
@@ -23,8 +24,7 @@ import (
 // 只保留服务端判定需要的列; 名称/描述/图标等客户端本地已有, 不再下发。
 // 表缺失或形状不对时 New 直接失败, 不会用默认值假装成功。
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("fist")
 
 const (
 	defaultTalentPages = 10

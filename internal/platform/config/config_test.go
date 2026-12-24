@@ -9,6 +9,23 @@ import (
 	"time"
 )
 
+func TestIsLoopbackAddr(t *testing.T) {
+	cases := map[string]bool{
+		"127.0.0.1:8080": true,
+		"[::1]:8080":     true,
+		"localhost:8080": true,
+		":8080":          false,
+		"0.0.0.0:8080":   false,
+		"[::]:8080":      false,
+		"bad":            false,
+	}
+	for addr, want := range cases {
+		if got := IsLoopbackAddr(addr); got != want {
+			t.Errorf("IsLoopbackAddr(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}
+
 func TestLoadDefaults(t *testing.T) {
 	for _, key := range configEnvKeys() {
 		t.Setenv(key, "")
@@ -21,8 +38,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Env != EnvDev {
 		t.Errorf("Env = %q, want %q", cfg.Env, EnvDev)
 	}
-	if cfg.HTTPAddr != ":8080" {
-		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	if cfg.HTTPAddr != "127.0.0.1:8080" {
+		t.Errorf("HTTPAddr = %q, want 127.0.0.1:8080", cfg.HTTPAddr)
 	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Errorf("LogLevel = %v, want info", cfg.LogLevel)

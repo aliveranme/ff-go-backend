@@ -10,7 +10,7 @@
 - 本机排行、PvP 房间、地皮竞拍、战报、邮箱和虚拟充值使用持久化的本地账号数据。当前完成范围见 [接管审计](docs/compat/takeover-audit.md)。
 - 单机 APK 由仓库内的基线包和已校验热更新构建，使用项目的 Android 启动器和 ARM64 Go 后端。
 - `ff-go-save` v3 提供跨安装的 ZIP 导入与导出，覆盖角色、钱包和邮箱。格式见 [存档导入与导出](docs/save-transfer.md)。
-- 内容快照的版本、JSON 选型和本地覆盖安装更新流程见 [内容库与单机更新](docs/content-library.md)。
+- 内容快照的版本、基线输入记录（`source`）、JSON 选型和本地覆盖安装更新流程见 [内容库与单机更新](docs/content-library.md)。
 
 替代原 Python + 内嵌 CPython 的实现：没有解释器、没有 cgo、没有外部运行时依赖，不受 Android 系统 Python/ABI 差异影响。存档与账本都在一个 SQLite 文件里，整个服务就是一个可执行文件。
 
@@ -177,7 +177,7 @@ mise install     # 安装固定版本 Go 1.27.5
 
 ```bash
 mise run run
-# 等价于：FF_HTTP_ADDR=:8080，数据目录 ./data，协议配置 config/protocol.json
+# 等价于：FF_HTTP_ADDR=127.0.0.1:8080，数据目录 ./data，协议配置 config/protocol.json
 ```
 
 启动后：
@@ -199,7 +199,7 @@ curl -s http://127.0.0.1:7901/healthz
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `FF_ENV` | `dev` | `dev` / `staging` / `prod`；`prod` 输出 JSON 日志 |
-| `FF_HTTP_ADDR` | `:8080` | HTTP 监听地址；官方客户端接管时通常是 `127.0.0.1:7901` |
+| `FF_HTTP_ADDR` | `127.0.0.1:8080` | HTTP 监听地址，默认仅回环；局域网访问需显式改为 `0.0.0.0:8080` 等。官方客户端接管时通常是 `127.0.0.1:7901` |
 | `FF_SINGLE_PLAYER` | `false` | 启用单机功能。监听、业务和长连接配置须使用回环地址。 |
 | `FF_LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `FF_SHUTDOWN_TIMEOUT` | `10s` | 优雅退出等待上限 |
@@ -214,7 +214,7 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_PRIVATE_UUID` | 配置值 | 覆盖本地设备 UUID（32 字符） |
 | `FF_BACKEND_HOST` | `http://127.0.0.1:7901/` | 下发给客户端的业务/更新 host |
 | `FF_SOCKET_HOST` | `127.0.0.1:7901` | 下发给客户端的 socket host |
-| `FF_AUTH_MODE` | `off` | `off` / `token`；token 模式要求 `/api/v5/*` 带租户令牌 |
+| `FF_AUTH_MODE` | `off` | `off`（保持客户端兼容；非回环监听地址启动日志告警）/ `token`；token 模式要求 `/api/v5/*` 带租户令牌 |
 | `FF_AUTH_HEADER` | `X-FF-Token` | 租户令牌头；也接受 `Authorization: Bearer`、`?ff_token=`、Cookie |
 | `FF_ADMIN_TOKEN` | 空 | 管理员引导令牌；token 模式必填，用于 `/admin/auth/tenants` 和 GM 管理 |
 | `FF_GM_MODE` | `test` | `test`（官方语义）/ `all`（全放行）/ `off`（全部 404） |

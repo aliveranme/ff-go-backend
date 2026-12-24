@@ -1,16 +1,16 @@
 package tasksystem
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"time"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/config.json assets/goods.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("tasksystem")
 
 // activity 是限时历练活动窗口。
 //

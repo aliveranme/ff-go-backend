@@ -1,20 +1,19 @@
 package homeland
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // The tables below are generated from the client's own Lua resources
 // (familylist.lua, familyspecial.lua, familytype.lua, mapRoom/fb206..fb209.lua,
 // mapItemAttr/Items.lua, Helper.lua, PuRenModel.lua). Nothing is invented
 // here: ids, prices, room limits and candidate templates are the client's.
-//
-//go:embed assets/home.json assets/land.json assets/houses.json assets/person.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("homeland")
 
 // Furniture is one row of familylist["家具"].
 type Furniture struct {

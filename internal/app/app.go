@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/module"
+	"aliveranme.io/ff-go-backend/internal/modules"
 	"aliveranme.io/ff-go-backend/internal/modules/account"
 	"aliveranme.io/ff-go-backend/internal/modules/activity"
 	"aliveranme.io/ff-go-backend/internal/modules/advertise"
@@ -63,6 +64,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/auth"
 	"aliveranme.io/ff-go-backend/internal/platform/config"
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 	"aliveranme.io/ff-go-backend/internal/platform/database"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
@@ -81,6 +83,14 @@ type App struct {
 
 // New 打开 SQLite、执行所有模块的迁移并挂载路由。
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err error) {
+	manifest, err := contentmeta.Load()
+	if err != nil {
+		return nil, fmt.Errorf("app: loading content manifest: %w", err)
+	}
+	if err = manifest.Verify(modules.ContentFS()); err != nil {
+		return nil, fmt.Errorf("app: verifying embedded content: %w", err)
+	}
+
 	db, err := database.Open(cfg.DBPath)
 	if err != nil {
 		return nil, err

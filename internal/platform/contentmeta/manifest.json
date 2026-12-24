@@ -1,6 +1,12 @@
 {
-  "schema": 1,
+  "schema": 2,
   "version": "client-2.1.02",
+  "source": {
+    "base_apk_sha256": "fdb978462e2a77254e57d8aaa2c839b3e4b349df60736725827310011cb08121",
+    "hotupdate_id": "20591-64a20ff36b861824eaa5ab986435203d",
+    "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
+    "hotupdate_size": 307192155
+  },
   "digest": "fbbe160d918a20d170976cd5907b1d305194bcc98fa6b7566fcb655ecc261bba",
   "files": [
     {

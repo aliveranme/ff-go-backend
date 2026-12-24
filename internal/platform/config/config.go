@@ -27,7 +27,7 @@ const (
 const (
 	defaultDataDir  = "data"
 	defaultDBName   = "game.db"
-	defaultHTTPAddr = ":8080"
+	defaultHTTPAddr = "127.0.0.1:8080"
 	defaultLogLevel = "info"
 	defaultShutdown = 10 * time.Second
 )
@@ -104,6 +104,18 @@ type Config struct {
 
 // IsProduction 报告当前是否为生产环境。
 func (c Config) IsProduction() bool { return c.Env == EnvProd }
+
+// IsLoopbackAddr reports whether addr listens only on loopback interfaces.
+func IsLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	return isLoopbackIP(host)
+}
 
 // Load 读取环境变量并校验, 缺省值见 README。
 func Load() (Config, error) {

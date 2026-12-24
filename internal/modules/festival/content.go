@@ -2,16 +2,16 @@ package festival
 
 import (
 	"bytes"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/config.json assets/goods.json assets/lua.json assets/activities.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("festival")
 
 // goods 是商品目录/商店表里的一行。ID 是商品表键, ItemID 是客户端物品表的真 id。
 type goods struct {

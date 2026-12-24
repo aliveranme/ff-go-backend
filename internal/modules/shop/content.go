@@ -2,13 +2,14 @@ package shop
 
 import (
 	"bytes"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // 内容层: 只读的商品/货架/礼包/特权快照。
@@ -28,8 +29,7 @@ import (
 // 未移植域; 官方 DB 的 NPC 货架轮换 (storeConfig.goodsshelf) 没有快照,
 // NPC 商人货架改为按商品标签的确定性抽签, 见 shelf.go。
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("shop")
 
 // ShopKind 是一个商店面板; 决定价格基数与扣款币种。
 type ShopKind string

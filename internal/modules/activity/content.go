@@ -1,15 +1,15 @@
 package activity
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/*.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("activity")
 
 // Content 是活动域全部内嵌配置快照。
 type Content struct {

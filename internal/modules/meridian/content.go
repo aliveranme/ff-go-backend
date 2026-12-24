@@ -1,14 +1,14 @@
 package meridian
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strconv"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/meridian.json assets/insight.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("meridian")
 
 // Cost is one {"currency": id, "amount": n} entry from a table resource list.
 type Cost struct {

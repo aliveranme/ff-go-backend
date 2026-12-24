@@ -8,22 +8,37 @@
 package main
 
 import (
+	"bytes"
+	"crypto/md5"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
+	"math"
+	"math/big"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
+)
+
+const (
+	baseAPKRel           = "third_party/official/base.apk"
+	hotupdateDirRel      = "third_party/official/hotupdate"
+	hotupdatePackageName = "updatePackage"
 )
 
 func main() {
 	root := flag.String("root", ".", "repository root")
 	out := flag.String("out", "internal/platform/contentmeta/manifest.json", "manifest path (relative to root unless absolute)")
 	version := flag.String("version", "", "content version; when writing, keeps the existing version if empty")
+	hotupdateID := flag.String("hotupdate-id", "", "hotupdate cache id under third_party/official/hotupdate; when writing, keeps the manifest id if empty")
 	write := flag.Bool("write", false, "write manifest.json")
 	check := flag.Bool("check", false, "verify manifest.json against current assets")
 	flag.Parse()
@@ -31,13 +46,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "contentpack: specify exactly one of -write or -check")
 		os.Exit(2)
 	}
-	if err := run(*root, *out, *version, *write); err != nil {
+	if err := run(*root, *out, *version, *hotupdateID, *write); err != nil {
 		fmt.Fprintln(os.Stderr, "contentpack:", err)
 		os.Exit(1)
 	}
 }
 
-func run(root, out, version string, write bool) error {
+func run(root, out, version, hotupdateID string, write bool) error {
 	files, err := collectFiles(root)
 	if err != nil {
 		return err
@@ -47,17 +62,38 @@ func run(root, out, version string, write bool) error {
 		manifestPath = filepath.Join(root, manifestPath)
 	}
 	if write {
+		existingVersion, existingID := readManifestHints(manifestPath)
 		if version == "" {
-			if existing, err := readManifest(manifestPath); err == nil {
-				version = existing.Version
-			}
+			version = existingVersion
 		}
 		if version == "" {
 			version = "dev"
 		}
+		if hotupdateID == "" {
+			hotupdateID = existingID
+		}
+		if hotupdateID == "" {
+			ids, err := listHotUpdateIDs(root)
+			if err != nil {
+				return err
+			}
+			switch len(ids) {
+			case 0:
+				return errors.New("contentpack: official baseline files (base.apk + hotupdate updatePackage) are required to write provenance")
+			case 1:
+				hotupdateID = ids[0]
+			default:
+				return fmt.Errorf("contentpack: multiple hotupdate caches found (%s); pass -hotupdate-id", strings.Join(ids, ", "))
+			}
+		}
+		source, err := collectSource(root, hotupdateID)
+		if err != nil {
+			return err
+		}
 		manifest := contentmeta.Manifest{
 			Schema:  contentmeta.SchemaVersion,
 			Version: version,
+			Source:  source,
 			Digest:  contentmeta.ComputeDigest(files),
 			Files:   files,
 		}
@@ -75,7 +111,7 @@ func run(root, out, version string, write bool) error {
 		if err := os.WriteFile(manifestPath, raw, 0o644); err != nil {
 			return err
 		}
-		fmt.Printf("contentpack: wrote %d files, digest=%s version=%s\n", len(files), manifest.Digest, manifest.Version)
+		fmt.Printf("contentpack: wrote %d files, digest=%s version=%s hotupdate_id=%s\n", len(files), manifest.Digest, manifest.Version, manifest.Source.HotUpdateID)
 		return nil
 	}
 
@@ -89,8 +125,120 @@ func run(root, out, version string, write bool) error {
 	if existing.Digest != contentmeta.ComputeDigest(files) || !sameFiles(existing.Files, files) {
 		return fmt.Errorf("content manifest is out of date; run: go run ./tools/contentpack -write -version %q", existing.Version)
 	}
-	fmt.Printf("contentpack: OK %d files, digest=%s version=%s\n", len(files), existing.Digest, existing.Version)
+	ids, err := listHotUpdateIDs(root)
+	if err != nil {
+		return err
+	}
+	if !fileExists(filepath.Join(root, baseAPKRel)) && len(ids) == 0 {
+		fmt.Fprintln(os.Stderr, "contentpack: official baseline files not present; skipping source verification")
+	} else {
+		source, err := collectSource(root, existing.Source.HotUpdateID)
+		if err != nil {
+			return err
+		}
+		if existing.Source != source {
+			return fmt.Errorf("content source does not match cached baseline inputs: manifest=%+v actual=%+v; run: go run ./tools/contentpack -write -version %q", existing.Source, source, existing.Version)
+		}
+	}
+	fmt.Printf("contentpack: OK %d files, digest=%s version=%s hotupdate_id=%s\n", len(files), existing.Digest, existing.Version, existing.Source.HotUpdateID)
 	return nil
+}
+
+// collectSource hashes the official base APK and the selected hot-update
+// package. The recorded id must still exist in the cache.
+func collectSource(root, hotupdateID string) (contentmeta.Source, error) {
+	if err := validateHotUpdateID(hotupdateID); err != nil {
+		return contentmeta.Source{}, err
+	}
+	apkPath := filepath.Join(root, baseAPKRel)
+	if !fileExists(apkPath) {
+		return contentmeta.Source{}, fmt.Errorf("contentpack: missing official base APK at %s", apkPath)
+	}
+	updatePath := filepath.Join(root, hotupdateDirRel, hotupdateID, hotupdatePackageName)
+	if !fileExists(updatePath) {
+		return contentmeta.Source{}, fmt.Errorf("contentpack: missing hotupdate package %q at %s", hotupdateID, updatePath)
+	}
+	apkSum, err := fileSHA256(apkPath)
+	if err != nil {
+		return contentmeta.Source{}, fmt.Errorf("contentpack: hashing base APK: %w", err)
+	}
+	updateMD5, updateSize, err := fileMD5(updatePath)
+	if err != nil {
+		return contentmeta.Source{}, fmt.Errorf("contentpack: hashing hotupdate package: %w", err)
+	}
+	return contentmeta.Source{
+		BaseAPKSHA256: apkSum,
+		HotUpdateID:   hotupdateID,
+		HotUpdateMD5:  updateMD5,
+		HotUpdateSize: updateSize,
+	}, nil
+}
+
+func validateHotUpdateID(id string) error {
+	if id == "" || id == "." || strings.ContainsAny(id, `/\`) || strings.Contains(id, "..") {
+		return fmt.Errorf("contentpack: invalid hotupdate id %q", id)
+	}
+	return nil
+}
+
+func listHotUpdateIDs(root string) ([]string, error) {
+	matches, err := filepath.Glob(filepath.Join(root, hotupdateDirRel, "*", hotupdatePackageName))
+	if err != nil {
+		return nil, fmt.Errorf("contentpack: listing hotupdate packages: %w", err)
+	}
+	ids := make([]string, 0, len(matches))
+	for _, match := range matches {
+		ids = append(ids, filepath.Base(filepath.Dir(match)))
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
+func readManifestHints(path string) (version, hotupdateID string) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", ""
+	}
+	var hints struct {
+		Version string             `json:"version"`
+		Source  contentmeta.Source `json:"source"`
+	}
+	if json.Unmarshal(raw, &hints) != nil {
+		return "", ""
+	}
+	return hints.Version, hints.Source.HotUpdateID
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func fileSHA256(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func fileMD5(path string) (string, int64, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer func() { _ = file.Close() }()
+	hash := md5.New()
+	size, err := io.Copy(hash, file)
+	if err != nil {
+		return "", 0, err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), size, nil
 }
 
 func readManifest(path string) (contentmeta.Manifest, error) {
@@ -117,8 +265,8 @@ func collectFiles(root string) ([]contentmeta.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !json.Valid(raw) {
-			return nil, fmt.Errorf("invalid JSON content snapshot: %s", path)
+		if err := validateContentJSON(raw); err != nil {
+			return nil, fmt.Errorf("invalid JSON content snapshot %s: %w", path, err)
 		}
 		rel, err := filepath.Rel(base, path)
 		if err != nil {
@@ -132,6 +280,61 @@ func collectFiles(root string) ([]contentmeta.File, error) {
 		})
 	}
 	return files, nil
+}
+
+// validateContentJSON requires a JSON object or array at the top level and
+// rejects integer literals outside the IEEE-754 safe range, which Go's
+// map[string]any decoding would silently round.
+func validateContentJSON(raw []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("trailing data after JSON value")
+	}
+	switch value.(type) {
+	case map[string]any, []any:
+	default:
+		return errors.New("top-level value must be an object or array")
+	}
+	return checkSafeNumbers(value)
+}
+
+func checkSafeNumbers(value any) error {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, item := range v {
+			if err := checkSafeNumbers(item); err != nil {
+				return fmt.Errorf("field %q: %w", key, err)
+			}
+		}
+	case []any:
+		for i, item := range v {
+			if err := checkSafeNumbers(item); err != nil {
+				return fmt.Errorf("index %d: %w", i, err)
+			}
+		}
+	case json.Number:
+		text := v.String()
+		if !strings.ContainsAny(text, ".eE") {
+			n, ok := new(big.Int).SetString(text, 10)
+			if !ok {
+				return fmt.Errorf("invalid integer %q", text)
+			}
+			if new(big.Int).Abs(n).Cmp(big.NewInt(1<<53)) > 0 {
+				return fmt.Errorf("integer %s exceeds 2^53 safe range", text)
+			}
+			return nil
+		}
+		f, err := strconv.ParseFloat(text, 64)
+		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+			return fmt.Errorf("invalid number %q", text)
+		}
+	}
+	return nil
 }
 
 func sameFiles(a, b []contentmeta.File) bool {

@@ -1,10 +1,11 @@
 package worldmap
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
 // The embedded tables are derived from the client's own Lua resources. They are
@@ -13,9 +14,7 @@ import (
 // rooms/furniture/jobs/deeds keep only the fields this package reads, trimmed
 // from familylist.lua and 房契模板. fuben.json lists the fbId values of the
 // shipped tbl_fuben rows (57), because getCommonFuben rejects an unknown id.
-//
-//go:embed assets/houses.json assets/rooms.json assets/furniture.json assets/jobs.json assets/deeds.json assets/fuben.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("worldmap")
 
 // HouseRoom is one room of a house layout.
 type HouseRoom struct {

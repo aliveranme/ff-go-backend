@@ -5,9 +5,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGetAndVerifyPublicKey2(t *testing.T) {
@@ -75,6 +78,53 @@ func TestGetAndVerifyPublicKey2(t *testing.T) {
 	_ = exchange.Body.Close()
 	if got := verify("/api/service/verify_publickey"); got["ret"] != "done" {
 		t.Fatalf("verify_publickey after exchange = %v", got)
+	}
+}
+
+func TestExpiredHandshakesAreRejectedAndPruned(t *testing.T) {
+	m := New(nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mux := http.NewServeMux()
+	m.Register(mux)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	now := time.Now()
+	uuid := strings.Repeat("b", 32)
+	m.mu.Lock()
+	m.handshakes[uuid] = &handshake{expiresAt: now.Add(-time.Minute)}
+	m.exchanged[uuid] = now.Add(-time.Minute)
+	m.mu.Unlock()
+
+	verify := func(path string) map[string]any {
+		t.Helper()
+		req, _ := http.NewRequest("POST", server.URL+path, strings.NewReader("client-check"))
+		req.Header.Set("uuid", uuid)
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		raw, _ := io.ReadAll(resp.Body)
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatalf("%s response %q: %v", path, raw, err)
+		}
+		return out
+	}
+	if got := verify("/api/service/verify_publickey_2"); got["ret"] != "invalid request" {
+		t.Fatalf("expired handshake accepted: %v", got)
+	}
+	if got := verify("/api/service/verify_publickey"); got["ret"] != "invalid request" {
+		t.Fatalf("expired exchange accepted: %v", got)
+	}
+
+	m.mu.Lock()
+	m.pruneHandshakesLocked(now)
+	_, handshakeLeft := m.handshakes[uuid]
+	_, exchangeLeft := m.exchanged[uuid]
+	m.mu.Unlock()
+	if handshakeLeft || exchangeLeft {
+		t.Fatal("expired entries were not pruned")
 	}
 }
 

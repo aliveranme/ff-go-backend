@@ -1,14 +1,14 @@
 package inheritskin
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/content.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("inheritskin")
 
 // Theme 是官方 configureSystem/contentConfiguration.json「界面内容配置表」的一条。
 //

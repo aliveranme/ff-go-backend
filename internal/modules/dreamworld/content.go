@@ -1,7 +1,6 @@
 package dreamworld
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -9,10 +8,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/goods.json assets/rewards.json assets/talents.json assets/floor_exp.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("dreamworld")
 
 // 配表来源都是客户端资源表, 不是后台 Options:
 //

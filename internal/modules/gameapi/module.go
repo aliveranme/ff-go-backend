@@ -23,7 +23,7 @@ type Module struct {
 	log   *slog.Logger
 
 	mu           sync.Mutex
-	exchanged    map[string]bool
+	exchanged    map[string]time.Time
 	handshakes   map[string]*handshake
 	production   bool
 	singlePlayer bool
@@ -37,12 +37,32 @@ type Module struct {
 	force       bool
 }
 
+// handshakeTTL bounds how long a bootstrap handshake or key exchange stays
+// valid, so the per-uuid maps cannot grow without limit.
+const handshakeTTL = 10 * time.Minute
+
 type handshake struct {
 	clientData string
 	target     string
 	sessionKey string
 	clientKey  string
 	tempKey    int
+	expiresAt  time.Time
+}
+
+// pruneHandshakesLocked drops expired handshakes and key exchanges.
+// The caller must hold m.mu.
+func (m *Module) pruneHandshakesLocked(now time.Time) {
+	for id, expiry := range m.exchanged {
+		if !now.Before(expiry) {
+			delete(m.exchanged, id)
+		}
+	}
+	for id, hs := range m.handshakes {
+		if !now.Before(hs.expiresAt) {
+			delete(m.handshakes, id)
+		}
+	}
 }
 
 // New 构造握手模块。
@@ -53,7 +73,7 @@ func New(proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	m := &Module{
 		proto:      proto,
 		log:        log,
-		exchanged:  map[string]bool{},
+		exchanged:  map[string]time.Time{},
 		handshakes: map[string]*handshake{},
 	}
 	for _, opt := range opts {
@@ -196,8 +216,10 @@ func (m *Module) handleExchange(w http.ResponseWriter, r *http.Request) {
 	}
 	m.writeRaw(w, body)
 	if uuid := strings.TrimSpace(r.Header.Get("uuid")); uuid != "" {
+		now := time.Now()
 		m.mu.Lock()
-		m.exchanged[uuid] = true
+		m.pruneHandshakesLocked(now)
+		m.exchanged[uuid] = now.Add(handshakeTTL)
 		m.mu.Unlock()
 	}
 }

@@ -1,17 +1,17 @@
 package challengemap
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
 
-//go:embed assets/maps.json
-var assetsFS embed.FS
+var assetsFS = modules.ModuleFS("challengemap")
 
 // 配表来源: 官方后台 tbl_dungeon_info 与客户端
 // client_fz/res/script/challengeMap/mapInfo.lua 是同一批副本数据。官方 PHP

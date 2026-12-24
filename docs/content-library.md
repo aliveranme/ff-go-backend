@@ -7,8 +7,12 @@ Go 服务端的内容快照位于 `internal/modules/*/assets/*.json`，由各模
 - 当前 104 个 JSON 文件，约 4.7 MB；
 - 内容来源是官方原版 APK（`third_party/official/base.apk`）+ 对应版本官方热更新包（`third_party/official/hotupdate/`）的构建期快照；
 - 每个模块只读取自己的快照，启动时一次解析；
-- `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest 和内容版本；
-- `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值。
+- `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest、内容版本，以及清单写入时选择的官方基线输入（`source`：`base_apk_sha256`、`hotupdate_id`、`hotupdate_md5`、`hotupdate_size`）；这是输入记录，不是生成器输出的证明；
+- `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值；
+- 所有模块共享 `internal/modules` 根包的一份 `//go:embed */assets/*.json`（`modules.ContentFS()` / `modules.ModuleFS(name)`）；`app.New` 启动时用 `Manifest.Verify(modules.ContentFS())` 把嵌入清单与实际嵌入资产逐文件比对，不一致直接启动失败（文件集合、大小、SHA-256、总 digest）。
+- `internal/platform/contentmeta` 与 `internal/modules` 的测试同样会用 `Manifest.Verify` 比对清单与 `internal/modules/*/assets/*.json`。
+
+缓存目录可以按版本保留多个热更包，清单用 `source.hotupdate_id` 指向其中一个。
 
 修改内容后先生成清单，再跑检查：
 
@@ -17,7 +21,9 @@ go run ./tools/contentpack -write -version client-2.1.02
 go run ./tools/contentpack -check
 ```
 
-`tools/contentpack -check` 在 `mise run check` 中运行；`contentpack` 会拒绝非法 JSON、缺失的快照和清单漂移。
+`tools/contentpack -write` 需要 `third_party/official/base.apk` 和所选热更包 `third_party/official/hotupdate/<id>/updatePackage`，现场重算并写入 `source`。热更 ID 优先取 `-hotupdate-id`，否则沿用已有清单的 `source.hotupdate_id`；没有清单且缓存里只有一个版本时自动选用，有多个版本时必须显式指定，否则报错。
+`tools/contentpack -check` 在 `mise run check` 中运行；它会拒绝非法 JSON、顶层不是对象/数组的快照、超出 $2^{53}$ 安全范围的整数字面量、缺失的快照和清单漂移；当本机存在基线缓存时，用清单的 `source.hotupdate_id` 定位热更包并与 `base.apk` 一起重新哈希，比对 `source` 是否与当前输入一致（不要求缓存里只有这一个版本，也不对照 `third_party/official/README.md`）。基线文件不在本机时只跳过来源比对并打印提示。
+`internal/modules/gameapi` 的握手与密钥交换状态带 10 分钟 TTL，过期条目在写入时清理，读取时按过期时间拒绝。
 
 ## 基线规则
 
@@ -39,7 +45,7 @@ Python 单机实现（例如隐居地/铸剑谷批量购买）只作为扩展参
 
 1. **源数据不能是这些 JSON**。源数据应是官方原版 APK 与官方热更新包中的客户端 Lua/官方配置表；JSON 是生成结果，不应手工编辑。
 2. **必须有清单和校验**。否则模块只嵌入各自文件，发布后无法回答“这个 APK 带的是哪个内容版本”。
-3. **注意数字精度和 schema**。JSON 数字在 Go 的 `map[string]any` 中按 `float64` 解析；当前 ID 多用字符串、数值表在安全范围内，新增表应使用明确类型或字符串 ID，避免超过 $2^{53}$ 的整数丢精度。
+3. **注意数字精度和 schema**。JSON 数字在 Go 的 `map[string]any` 中按 `float64` 解析；当前 ID 多用字符串、数值表在安全范围内，新增表应使用明确类型或字符串 ID，避免超过 $2^{53}$ 的整数丢精度。`contentpack` 已在校验时拒绝超出 $2^{53}$ 的整数字面量。
 
 如果未来内容超过约 20 MB，或启动解析成为瓶颈，可以把同样的 JSON 文件压缩成 `content.json.gz` / 单个 zip 包，保持同一份 manifest 契约；不建议把运行格式切换成难以调试的自定义二进制格式。
 
@@ -77,6 +83,7 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 ## 当前边界
 
 - 仓库内只有内容快照校验/清单工具，没有从客户端 Lua 自动生成快照的 Go 工具；生成器仍需在内容源侧运行。
+- 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；生成器不在仓库内，清单不能证明这些文件真的生成了当前快照，也不能复核 Lua 表转换是否正确。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。
 - Python 单机实现中的自造端点/货架/内容（如隐居地/铸剑谷批量购买）属于扩展，不进入官方基线内容库。
 - 覆盖安装保留旧数据是 Android 应用数据目录的语义；如果用户清除应用数据，SQLite 存档不会保留。
