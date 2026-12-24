@@ -17,6 +17,7 @@
 | [`compat/takeover-audit.md`](compat/takeover-audit.md) | 接管能力、真机证据、剩余外部依赖 |
 | [`compat/behavior-coverage.md`](compat/behavior-coverage.md) | 各业务域的行为覆盖与已知差距 |
 | [`content-library.md`](content-library.md) | 内容快照、JSON 选型、版本清单与本地覆盖安装更新 |
+| [`handover.md`](handover.md) | 当前可验证状态、14 项来源缺口与接手检查清单 |
 
 ## 约定
 

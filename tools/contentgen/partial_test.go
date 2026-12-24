@@ -26,6 +26,12 @@ func TestTasksystemConfigPartialCheck(t *testing.T) {
 	}
 }
 
+func TestBiwuNoticePartialCheck(t *testing.T) {
+	if err := checkBiwuPartial(filepath.Join("..", ".."), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFestivalGiftTierKeysRejectsExtraSnapshotTier(t *testing.T) {
 	official := map[string]any{"30": []any{}, "100": []any{}}
 	existing := map[string]any{"30": []any{}, "100": []any{}, "999": []any{}}

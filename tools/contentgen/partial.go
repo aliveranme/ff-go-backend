@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/platform/luaparse"
 )
@@ -21,6 +22,8 @@ var partialGapChecks = map[string]func(root string, files map[string][]byte) err
 	"contentfill/assets/festival_gifts.json": checkContentfillFestivalGiftsPartial,
 	"festival/assets/goods.json":             checkFestivalGoodsPartial,
 	"miscextra/assets/boards.json":           checkMiscextraBoardsPartial,
+	"inheritskin/assets/content.json":        checkInheritskinPartial,
+	"biwu/assets/content.json":               checkBiwuPartial,
 }
 
 func verifyPartialGaps(root string, files map[string][]byte, blocked []string) error {
@@ -235,6 +238,50 @@ func parseLuaAssignmentTable(raw []byte, variable string) (map[string]any, error
 		return nil, fmt.Errorf("assignment %s is %T, want table", variable, value)
 	}
 	return table, nil
+}
+
+func checkBiwuPartial(root string, _ map[string][]byte) error {
+	existing, err := readPartialJSON(root, "biwu/assets/content.json")
+	if err != nil {
+		return err
+	}
+	phpPath := filepath.Join(root, "template", "src", "game-server-109", "fzjh.android.app.production", "src", "controller", "FightController2.class.php")
+	raw, err := os.ReadFile(phpPath)
+	if err != nil {
+		return fmt.Errorf("biwu partial: reading FightController2.class.php: %w", err)
+	}
+	want, err := extractFightNotice(string(raw))
+	if err != nil {
+		return fmt.Errorf("biwu partial: %w", err)
+	}
+	if got := strOf(existing["notice"]); got != want {
+		return fmt.Errorf("biwu partial mismatch: notice differs from FightController2::getFightNotice")
+	}
+	// roster/sects/titles and runtime reward table remain the declared gap.
+	return nil
+}
+
+func extractFightNotice(php string) (string, error) {
+	fn := strings.Index(php, "public function getFightNotice")
+	if fn < 0 {
+		return "", fmt.Errorf("getFightNotice not found")
+	}
+	body := php[fn:]
+	const prefix = `["notice"=>"`
+	start := strings.Index(body, prefix)
+	if start < 0 {
+		return "", fmt.Errorf("getFightNotice notice payload not found")
+	}
+	rest := body[start+len(prefix):]
+	end := strings.Index(rest, `"]`)
+	if end < 0 {
+		return "", fmt.Errorf("getFightNotice notice terminator not found")
+	}
+	notice := rest[:end]
+	if strings.Contains(notice, `\"`) {
+		return "", fmt.Errorf("getFightNotice notice contains escaped quotes")
+	}
+	return notice, nil
 }
 
 func checkContentfillFestivalGiftsPartial(root string, files map[string][]byte) error {
