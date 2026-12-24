@@ -9203,37 +9203,37 @@
             "40028": {
               "type": "string"
             },
-            "weekdmxb": {
+            "weekbgsq": {
               "type": "string"
             },
-            "weekgszx": {
+            "weekdmxb": {
               "type": "string"
             },
             "weekhztc": {
               "type": "string"
             },
-            "weekjzyx": {
-              "type": "string"
-            },
-            "weekldhy": {
-              "type": "string"
-            },
-            "weekljcs": {
-              "type": "string"
-            },
-            "weekmjtx": {
-              "type": "string"
-            },
             "weekslcd": {
-              "type": "string"
-            },
-            "weekwjhl": {
               "type": "string"
             },
             "weekwjhw": {
               "type": "string"
             },
-            "weekxkl": {
+            "weekwjss": {
+              "type": "string"
+            },
+            "weekxqdm": {
+              "type": "string"
+            },
+            "weekxzzy": {
+              "type": "string"
+            },
+            "zhouhuodongtx1": {
+              "type": "string"
+            },
+            "zhouhuodongtx2": {
+              "type": "string"
+            },
+            "zhouhuodongtx3": {
               "type": "string"
             },
             "zhouhuodongtx4": {
@@ -9259,17 +9259,17 @@
             "40026",
             "40027",
             "40028",
+            "weekbgsq",
             "weekdmxb",
-            "weekgszx",
             "weekhztc",
-            "weekjzyx",
-            "weekldhy",
-            "weekljcs",
-            "weekmjtx",
             "weekslcd",
-            "weekwjhl",
             "weekwjhw",
-            "weekxkl",
+            "weekwjss",
+            "weekxqdm",
+            "weekxzzy",
+            "zhouhuodongtx1",
+            "zhouhuodongtx2",
+            "zhouhuodongtx3",
             "zhouhuodongtx4",
             "zhouhuodongtx5"
           ]

@@ -2658,17 +2658,17 @@ type TableFestivalLua struct {
 		Field3430303236 string `json:"40026"`
 		Field3430303237 string `json:"40027"`
 		Field3430303238 string `json:"40028"`
+		Weekbgsq string `json:"weekbgsq"`
 		Weekdmxb string `json:"weekdmxb"`
-		Weekgszx string `json:"weekgszx"`
 		Weekhztc string `json:"weekhztc"`
-		Weekjzyx string `json:"weekjzyx"`
-		Weekldhy string `json:"weekldhy"`
-		Weekljcs string `json:"weekljcs"`
-		Weekmjtx string `json:"weekmjtx"`
 		Weekslcd string `json:"weekslcd"`
-		Weekwjhl string `json:"weekwjhl"`
 		Weekwjhw string `json:"weekwjhw"`
-		Weekxkl string `json:"weekxkl"`
+		Weekwjss string `json:"weekwjss"`
+		Weekxqdm string `json:"weekxqdm"`
+		Weekxzzy string `json:"weekxzzy"`
+		Zhouhuodongtx1 string `json:"zhouhuodongtx1"`
+		Zhouhuodongtx2 string `json:"zhouhuodongtx2"`
+		Zhouhuodongtx3 string `json:"zhouhuodongtx3"`
 		Zhouhuodongtx4 string `json:"zhouhuodongtx4"`
 		Zhouhuodongtx5 string `json:"zhouhuodongtx5"`
 	} `json:"weekNames"`
