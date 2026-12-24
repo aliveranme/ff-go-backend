@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "dfbe40a7c31f1ee02cd4441551d2b80b36808e2ed46b1138a48c6f1c637933a2",
+  "digest": "a8c42707d46eaecd1a79ca8c211107a8f5399ab04c6a7410bbc0accee0b287d6",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -361,8 +361,8 @@
     },
     {
       "path": "shenbing/assets/mask_words.json",
-      "sha256": "f4694137fa75c3e95461036a8780454a3d6baf8aa42545c40e195a8d56b80f45",
-      "size": 1018690
+      "sha256": "0ed51e1d57260504cff09b68660ca8f1b8a1eee5d7b118f608b908615f28443d",
+      "size": 1018720
     },
     {
       "path": "shenbing/assets/skill_break.json",
