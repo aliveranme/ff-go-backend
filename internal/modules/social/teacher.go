@@ -2,7 +2,6 @@ package social
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -414,8 +413,8 @@ func (s *Service) TeacherDonate(ctx context.Context, accountID string, userID in
 		}
 		var lack []string
 		for _, condition := range donation.Conditions {
-			currency := conditionKey(condition)
-			amount := conditionAmount(condition)
+			currency := condition.Currency
+			amount := condition.Amount
 			if currency == "" || amount <= 0 {
 				continue
 			}
@@ -429,8 +428,8 @@ func (s *Service) TeacherDonate(ctx context.Context, accountID string, userID in
 		// 修筑度先记账在键里, 让"同一档位同一修筑度"的重复请求得到同一幂等键。
 		expBefore := state.Exp
 		for _, condition := range donation.Conditions {
-			currency := conditionKey(condition)
-			amount := conditionAmount(condition)
+			currency := condition.Currency
+			amount := condition.Amount
 			if currency == "" || amount <= 0 {
 				continue
 			}
@@ -591,8 +590,8 @@ func (s *Service) TeacherFinish(ctx context.Context, accountID string, userID in
 		}
 		rewards := make([]any, 0, len(config.Awards))
 		for _, award := range config.Awards {
-			currency := conditionKey(award)
-			amount := conditionAmount(award)
+			currency := award.Currency
+			amount := award.Amount
 			if currency == "" || amount <= 0 {
 				continue
 			}
@@ -696,36 +695,4 @@ func (s *Service) TeacherSpeedUp(ctx context.Context, accountID string, userID i
 		return nil, err
 	}
 	return data, nil
-}
-
-// conditionKey 取 [key, num] 形态的条件键。
-func conditionKey(pair [2]any) string {
-	switch value := pair[0].(type) {
-	case string:
-		return value
-	case float64:
-		return strconv.FormatInt(int64(value), 10)
-	}
-	return ""
-}
-
-// conditionAmount 取 [key, num] 形态的数量。
-func conditionAmount(pair [2]any) int64 {
-	switch value := pair[1].(type) {
-	case float64:
-		return int64(value)
-	case json.Number:
-		parsed, err := value.Int64()
-		if err != nil {
-			return 0
-		}
-		return parsed
-	case string:
-		parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
-		if err != nil {
-			return 0
-		}
-		return parsed
-	}
-	return 0
 }

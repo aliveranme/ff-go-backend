@@ -34,26 +34,32 @@ type Building struct {
 	Levels []BuildLevel `json:"levels"`
 }
 
+// currencyAmount 是条件/奖励里的币种/物品与数量。
+type currencyAmount struct {
+	Currency string
+	Amount   int64
+}
+
 // Donation 是 sectBuildDonate.lua 的一个捐献档位。
 type Donation struct {
-	ID          string   `json:"id"`
-	Conditions  [][2]any `json:"conditions"`
-	UpResources int64    `json:"upResources"`
-	Renown      int64    `json:"renown"`
-	Donate      int64    `json:"donate"`
-	TitleText   string   `json:"titleText"`
-	DonateText  string   `json:"donateText"`
+	ID          string           `json:"id"`
+	Conditions  []currencyAmount `json:"conditions"`
+	UpResources int64            `json:"upResources"`
+	Renown      int64            `json:"renown"`
+	Donate      int64            `json:"donate"`
+	TitleText   string           `json:"titleText"`
+	DonateText  string           `json:"donateText"`
 }
 
 // Task 是 tasks.lua 的一条师门日常。
 type Task struct {
-	ID     string   `json:"id"`
-	Type   int64    `json:"type"`
-	Name   string   `json:"name"`
-	Hours  int64    `json:"hours"`
-	Awards [][2]any `json:"awards"`
-	Sign   []string `json:"sign"`
-	Unlock [][2]any `json:"unlock"`
+	ID     string           `json:"id"`
+	Type   int64            `json:"type"`
+	Name   string           `json:"name"`
+	Hours  int64            `json:"hours"`
+	Awards []currencyAmount `json:"awards"`
+	Sign   []string         `json:"sign"`
+	Unlock []currencyAmount `json:"unlock"`
 }
 
 // Title 是 shengwangtouxian.lua 里由服务器解锁的头衔 (rank == 0)。

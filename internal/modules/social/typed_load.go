@@ -122,8 +122,12 @@ func decodeDonations(raw []byte) ([]*Donation, error) {
 		if err != nil {
 			return nil, fmt.Errorf("social: donation %s donate: %w", row.Id, err)
 		}
+		conditions, err := currencyAmounts(row.Conditions)
+		if err != nil {
+			return nil, fmt.Errorf("social: donation %s conditions: %w", row.Id, err)
+		}
 		out = append(out, &Donation{
-			ID: row.Id, Conditions: tuplePairs(row.Conditions), UpResources: upResources,
+			ID: row.Id, Conditions: conditions, UpResources: upResources,
 			Renown: renown, Donate: donate, TitleText: row.TitleText, DonateText: row.DonateText,
 		})
 	}
@@ -164,9 +168,17 @@ func decodeTasks(raw []byte) ([]*Task, error) {
 		if err != nil {
 			return nil, fmt.Errorf("social: task %s hours: %w", row.Id, err)
 		}
+		awards, err := currencyAmounts(row.Awards)
+		if err != nil {
+			return nil, fmt.Errorf("social: task %s awards: %w", row.Id, err)
+		}
+		unlock, err := currencyAmounts(row.Unlock)
+		if err != nil {
+			return nil, fmt.Errorf("social: task %s unlock: %w", row.Id, err)
+		}
 		out = append(out, &Task{
 			ID: row.Id, Type: taskType, Name: row.Name, Hours: hours,
-			Awards: tuplePairs(row.Awards), Sign: row.Sign, Unlock: tuplePairs(row.Unlock),
+			Awards: awards, Sign: row.Sign, Unlock: unlock,
 		})
 	}
 	return out, nil
@@ -188,12 +200,16 @@ func decodeNPCs(raw []byte) ([]NPC, error) {
 	return out, nil
 }
 
-func tuplePairs(pairs []contentmeta.Tuple2[string, json.Number]) [][2]any {
-	out := make([][2]any, 0, len(pairs))
-	for _, pair := range pairs {
-		out = append(out, [2]any{pair.First, pair.Second})
+func currencyAmounts(pairs []contentmeta.Tuple2[string, json.Number]) ([]currencyAmount, error) {
+	out := make([]currencyAmount, 0, len(pairs))
+	for i, pair := range pairs {
+		amount, err := socialInt(pair.Second)
+		if err != nil {
+			return nil, fmt.Errorf("pair %d: %w", i, err)
+		}
+		out = append(out, currencyAmount{Currency: pair.First, Amount: amount})
 	}
-	return out
+	return out, nil
 }
 
 func eachTaggedField(value reflect.Value, fn func(key string, field reflect.Value) error) error {
