@@ -68,3 +68,28 @@ func TestProjectTableModes(t *testing.T) {
 		t.Fatalf("map = %s", raw)
 	}
 }
+
+func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
+	mapped, blocked, unmapped, err := coverage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unmapped) != 0 {
+		t.Fatalf("unmapped snapshots = %v, want all covered by generators or gaps.json", unmapped)
+	}
+	if len(mapped)+len(blocked) != 104 {
+		t.Fatalf("mapped+gaps = %d+%d, want 104", len(mapped), len(blocked))
+	}
+	gaps, err := parseGaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gaps) != len(blocked) {
+		t.Fatalf("gaps = %d, blocked = %d", len(gaps), len(blocked))
+	}
+	for _, path := range blocked {
+		if gaps[path].Reason == "" || gaps[path].Missing == "" {
+			t.Fatalf("gap %s lacks reason/missing", path)
+		}
+	}
+}

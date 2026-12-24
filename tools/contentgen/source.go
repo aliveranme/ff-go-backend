@@ -195,7 +195,13 @@ func sourceName(name string) (string, bool) {
 	case "src/app/models/HomelandModel/FurnitureModel/FurnitureModel.lua",
 		"src/app/Helper.lua",
 		"src/app/models/HomelandModel/HomelandRoleModel/PuRenModel.lua",
-		"src/app/models/HomelandModel/HomelandRoleUtil.lua":
+		"src/app/models/HomelandModel/HomelandRoleUtil.lua",
+		"src/app/views/layer/ActionLayer/NewShouChongLayer.lua",
+		"src/app/views/layer/ActionLayer/LeiJiChongZhiLayer.lua",
+		"src/app/models/inherit/Inherit.lua",
+		"src/app/models/role/Role_Inherit.lua",
+		"src/app/views/layer/InheritLayer/InheritAttrLayer.lua",
+		"src/app/views/layer/InheritLayer/InheritConfirmLayer.lua":
 		return clean, true
 	}
 	if !strings.HasPrefix(clean, "res/") || strings.HasPrefix(clean, "res/Image/") || strings.HasPrefix(clean, "res/Anim/") || strings.HasPrefix(clean, "res/OtherImage/") {
