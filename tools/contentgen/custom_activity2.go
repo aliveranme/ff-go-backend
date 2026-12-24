@@ -198,7 +198,7 @@ func genDanqing(files map[string][]byte, _ *luaLoader) (any, error) {
 	return map[string]any{"windows": mapsToAny(windowRows), "gifts": gifts, "pools": pools}, nil
 }
 
-var knownColorCodes = []string{"HIW", "HIY", "HIG", "HIB", "HIR", "YEL", "WHT", "NOR", "BLU", "GRN", "RED"}
+var knownColorCodes = []string{"HIY", "HIG", "HIB", "HIR", "HIM", "YEL", "WHT", "NOR", "BLU", "GRN", "RED"}
 
 func stripKnownColorCodes(text string) string {
 	changed := true
