@@ -98,6 +98,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err = schema.Verify(modules.ContentFS()); err != nil {
 		return nil, fmt.Errorf("app: validating embedded content schema: %w", err)
 	}
+	if err = contentmeta.VerifyTyped(manifest, modules.ContentFS()); err != nil {
+		return nil, fmt.Errorf("app: verifying typed content: %w", err)
+	}
 
 	db, err := database.Open(cfg.DBPath)
 	if err != nil {

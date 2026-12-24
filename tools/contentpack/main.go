@@ -128,7 +128,14 @@ func run(root, out, version, hotupdateID string, write bool) error {
 		if err := os.WriteFile(schemaPath, schemaRaw, 0o644); err != nil {
 			return err
 		}
-		fmt.Printf("contentpack: wrote %d files, %d schema tables, digest=%s version=%s hotupdate_id=%s\n", len(files), len(schema.Tables), manifest.Digest, manifest.Version, manifest.Source.HotUpdateID)
+		typedRaw, err := generateTypedGo(schema)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(filepath.Dir(manifestPath), "typed_gen.go"), typedRaw, 0o644); err != nil {
+			return err
+		}
+		fmt.Printf("contentpack: wrote %d files, %d schema tables, %d typed tables, digest=%s version=%s hotupdate_id=%s\n", len(files), len(schema.Tables), len(schema.Tables), manifest.Digest, manifest.Version, manifest.Source.HotUpdateID)
 		return nil
 	}
 

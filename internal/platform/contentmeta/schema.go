@@ -19,7 +19,7 @@ var embeddedSchema []byte
 // SchemaDescriptorVersion is the table schema descriptor version.
 const SchemaDescriptorVersion = 1
 
-const maxSchemaDepth = 3
+const maxSchemaDepth = 16
 
 // Schema is a strict table-shape descriptor inferred from the content
 // baseline. Object fields are closed sets; missing required fields and type
