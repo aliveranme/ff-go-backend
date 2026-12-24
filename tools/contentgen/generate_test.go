@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -95,6 +96,9 @@ func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 		case "blocked", "partial", "unknown":
 		default:
 			t.Fatalf("gap %s has invalid status %q", path, gaps[path].Status)
+		}
+		if !strings.Contains(gaps[path].Origin, "template/src") {
+			t.Fatalf("gap %s origin lacks template/src audit evidence", path)
 		}
 	}
 }
