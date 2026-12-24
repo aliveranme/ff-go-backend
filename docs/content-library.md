@@ -90,6 +90,7 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 - `contentgen -check` 默认 fail-closed：只要清单里有快照没有配方就报错退出；`-coverage` 输出每个快照的 MAPPED/PENDING 清单，`-allow-unmapped` 仅用于当前缺口下做已覆盖部分的语义校验。
 - 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
 - `economy` 的 `bag_upgrade.json` / `warehouse_upgrade.json` 官方资产只保留 31 档（1000–1030），由 `bagUpgrade.lua`/`wareHouseUpgrade.lua` 配方生成并纳入清单/schema/强类型校验；项目扩容的 64 个额外档位（1031–1094）放在 `internal/modules/economy/extensions/*.json`，通过独立 `//go:embed extensions/*.json` 加载，不进入官方清单；`economy.loadContent` 在运行时合并两部分并拒绝档位冲突。
+- `shenbing/zhao_types.json` 官方资产只保留官方 `activeZhao.lua` 的 7379 条；补丁客户端多出的 740 条招式（如 `banchengjue10`）移至 `internal/modules/shenbing/extensions/zhao_types.json`，由独立 `//go:embed extensions/*.json` 加载并与官方表合并（冲突时报错），不再混入官方清单。
 - `activity` 17、`fist` 6、`worldmap` 6 个快照现已全部纳入生成覆盖，不再存在模块内 PENDING（`worldmap/fuben` 的 57 个 fbId 由官方 `tbl_fuben_data.sql` seed 提取并排序比对）。
 - `shenbing/mask_words.json` 已按官方客户端 `officalMaskWords1..3.lua` + `gameMaskWords.lua` 顺序拼接、换行归一（`\r\n`→`\n`、残留 `\r`→`\n`）、稳定去重重新生成；官方 `gameMaskWords` 含 NPC 词「流浪侠客」，旧快照漏 1 条，现已补入（57,789 → 57,790），manifest digest 同步更新。
 - `activity/danqing.json` 已按官方基线重新生成：核对 `game-data/activity`、`game-server-109`、`pkg104`（iOS）与 `pkg107` 四份官方 `danqingpaviliongift.json` 后确认礼包 24/25 的 `retrievaltype` 官方均为 0（快照原为 1 属误改）；快照已改为 0 并新增面板输出回归测试，manifest/schema/typed 已随官方快照重新生成。
