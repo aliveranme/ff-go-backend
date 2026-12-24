@@ -3325,7 +3325,7 @@
         "random"
       ]
     },
-    "biwu/assets/content.json": {
+    "biwu/extensions/content.json": {
       "type": "object",
       "fields": {
         "boardRows": {
@@ -4148,7 +4148,7 @@
         "rewards"
       ]
     },
-    "common/assets/spend.json": {
+    "common/extensions/spend.json": {
       "type": "object",
       "fields": {
         "actions": {
@@ -4168,28 +4168,6 @@
         "actions",
         "tiers"
       ]
-    },
-    "contentfill/assets/activities.json": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "fields": {
-          "activityId": {
-            "type": "string"
-          },
-          "id": {
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "activityId",
-          "id",
-          "name"
-        ]
-      }
     },
     "contentfill/assets/feats.json": {
       "type": "object",
@@ -4300,262 +4278,6 @@
       "required": [
         "classLevels",
         "feats"
-      ]
-    },
-    "contentfill/assets/festival_gifts.json": {
-      "type": "object",
-      "fields": {
-        "first": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "count": {
-                "type": "number"
-              },
-              "dsc": {
-                "type": "string"
-              },
-              "icon": {
-                "type": "string"
-              },
-              "itemId": {
-                "type": "string"
-              },
-              "key": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "orig": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "count",
-              "dsc",
-              "icon",
-              "itemId",
-              "key",
-              "name",
-              "orig"
-            ]
-          }
-        },
-        "tierOrder": {
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
-        },
-        "tiers": {
-          "type": "object",
-          "fields": {
-            "100": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "fields": {
-                  "count": {
-                    "type": "number"
-                  },
-                  "dsc": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "type": "string"
-                  },
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "key": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "orig": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "count",
-                  "dsc",
-                  "icon",
-                  "itemId",
-                  "key",
-                  "name",
-                  "orig"
-                ]
-              }
-            },
-            "30": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "fields": {
-                  "count": {
-                    "type": "number"
-                  },
-                  "dsc": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "type": "string"
-                  },
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "key": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "orig": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "count",
-                  "dsc",
-                  "icon",
-                  "itemId",
-                  "key",
-                  "name",
-                  "orig"
-                ]
-              }
-            },
-            "300": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "fields": {
-                  "count": {
-                    "type": "number"
-                  },
-                  "dsc": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "type": "string"
-                  },
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "key": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "orig": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "count",
-                  "dsc",
-                  "icon",
-                  "itemId",
-                  "key",
-                  "name",
-                  "orig"
-                ]
-              }
-            },
-            "500": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "fields": {
-                  "count": {
-                    "type": "number"
-                  },
-                  "dsc": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "type": "string"
-                  },
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "key": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "orig": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "count",
-                  "dsc",
-                  "icon",
-                  "itemId",
-                  "key",
-                  "name",
-                  "orig"
-                ]
-              }
-            },
-            "800": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "fields": {
-                  "count": {
-                    "type": "number"
-                  },
-                  "dsc": {
-                    "type": "string"
-                  },
-                  "icon": {
-                    "type": "string"
-                  },
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "key": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "orig": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "count",
-                  "dsc",
-                  "icon",
-                  "itemId",
-                  "key",
-                  "name",
-                  "orig"
-                ]
-              }
-            }
-          },
-          "required": [
-            "100",
-            "30",
-            "300",
-            "500",
-            "800"
-          ]
-        }
-      },
-      "required": [
-        "first",
-        "tierOrder",
-        "tiers"
       ]
     },
     "contentfill/assets/festival_maps.json": {
@@ -5688,6 +5410,284 @@
         "baseYuanbao",
         "goods",
         "goodsNum"
+      ]
+    },
+    "contentfill/extensions/activities.json": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "activityId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "activityId",
+          "id",
+          "name"
+        ]
+      }
+    },
+    "contentfill/extensions/festival_gifts.json": {
+      "type": "object",
+      "fields": {
+        "first": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "count": {
+                "type": "number"
+              },
+              "dsc": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "orig": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "count",
+              "dsc",
+              "icon",
+              "itemId",
+              "key",
+              "name",
+              "orig"
+            ]
+          }
+        },
+        "tierOrder": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "tiers": {
+          "type": "object",
+          "fields": {
+            "100": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dsc": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "orig": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "dsc",
+                  "icon",
+                  "itemId",
+                  "key",
+                  "name",
+                  "orig"
+                ]
+              }
+            },
+            "30": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dsc": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "orig": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "dsc",
+                  "icon",
+                  "itemId",
+                  "key",
+                  "name",
+                  "orig"
+                ]
+              }
+            },
+            "300": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dsc": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "orig": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "dsc",
+                  "icon",
+                  "itemId",
+                  "key",
+                  "name",
+                  "orig"
+                ]
+              }
+            },
+            "500": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dsc": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "orig": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "dsc",
+                  "icon",
+                  "itemId",
+                  "key",
+                  "name",
+                  "orig"
+                ]
+              }
+            },
+            "800": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dsc": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "orig": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count",
+                  "dsc",
+                  "icon",
+                  "itemId",
+                  "key",
+                  "name",
+                  "orig"
+                ]
+              }
+            }
+          },
+          "required": [
+            "100",
+            "30",
+            "300",
+            "500",
+            "800"
+          ]
+        }
+      },
+      "required": [
+        "first",
+        "tierOrder",
+        "tiers"
       ]
     },
     "dreamworld/assets/floor_exp.json": {
@@ -9017,75 +9017,6 @@
         "ybconsume"
       ]
     },
-    "festival/assets/goods.json": {
-      "type": "object",
-      "fields": {
-        "catalog": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "dsc": {
-                "type": "string"
-              },
-              "icon": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "itemId": {
-                "type": "string"
-              },
-              "itype": {
-                "type": "number"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "dsc",
-              "icon",
-              "id",
-              "itemId",
-              "itype",
-              "name"
-            ]
-          }
-        },
-        "store": {
-          "type": "object",
-          "values": {
-            "type": "object",
-            "fields": {
-              "icon": {
-                "type": "string"
-              },
-              "itemId": {
-                "type": "string"
-              },
-              "itype": {
-                "type": "number"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "icon",
-              "itemId",
-              "itype",
-              "name"
-            ]
-          }
-        }
-      },
-      "required": [
-        "catalog",
-        "store"
-      ]
-    },
     "festival/assets/lua.json": {
       "type": "object",
       "fields": {
@@ -9311,6 +9242,75 @@
         "menpai",
         "weekNames",
         "weeks"
+      ]
+    },
+    "festival/extensions/goods.json": {
+      "type": "object",
+      "fields": {
+        "catalog": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "dsc": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "itype": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "dsc",
+              "icon",
+              "id",
+              "itemId",
+              "itype",
+              "name"
+            ]
+          }
+        },
+        "store": {
+          "type": "object",
+          "values": {
+            "type": "object",
+            "fields": {
+              "icon": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "itype": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "icon",
+              "itemId",
+              "itype",
+              "name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "catalog",
+        "store"
       ]
     },
     "fist/assets/branches.json": {
@@ -11088,7 +11088,7 @@
         "traits"
       ]
     },
-    "inheritskin/assets/content.json": {
+    "inheritskin/extensions/content.json": {
       "type": "object",
       "fields": {
         "inheritance": {
@@ -14344,70 +14344,6 @@
         "shelves"
       ]
     },
-    "miscextra/assets/boards.json": {
-      "type": "object",
-      "fields": {
-        "kongfuDesc": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "score": {
-                "type": "number"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "score",
-              "text"
-            ]
-          }
-        },
-        "moneyDesc": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "score": {
-                "type": "number"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "score",
-              "text"
-            ]
-          }
-        },
-        "yueliDesc": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "score": {
-                "type": "number"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "score",
-              "text"
-            ]
-          }
-        }
-      },
-      "required": [
-        "kongfuDesc",
-        "moneyDesc",
-        "yueliDesc"
-      ]
-    },
     "miscextra/assets/challenge_tasks.json": {
       "type": "object",
       "fields": {
@@ -15556,7 +15492,71 @@
         "gifts"
       ]
     },
-    "miscsystems/assets/miscsystems.json": {
+    "miscextra/extensions/boards.json": {
+      "type": "object",
+      "fields": {
+        "kongfuDesc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "score": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "score",
+              "text"
+            ]
+          }
+        },
+        "moneyDesc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "score": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "score",
+              "text"
+            ]
+          }
+        },
+        "yueliDesc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "score": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "score",
+              "text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "kongfuDesc",
+        "moneyDesc",
+        "yueliDesc"
+      ]
+    },
+    "miscsystems/extensions/miscsystems.json": {
       "type": "object",
       "fields": {
         "breakThroughItems": {
@@ -18008,67 +18008,6 @@
         "type": "number"
       }
     },
-    "shop/assets/catalog.json": {
-      "type": "object",
-      "fields": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "fields": {
-              "dsc": {
-                "type": "string"
-              },
-              "icon": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "itype": {
-                "type": "number"
-              },
-              "name": {
-                "type": "string"
-              },
-              "price": {
-                "type": "number"
-              },
-              "priceUnit": {
-                "type": "string"
-              },
-              "tags": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "unit": {
-                "type": "string"
-              },
-              "view": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "dsc",
-              "icon",
-              "id",
-              "itype",
-              "name",
-              "price",
-              "priceUnit",
-              "tags",
-              "unit",
-              "view"
-            ]
-          }
-        }
-      },
-      "required": [
-        "items"
-      ]
-    },
     "shop/assets/limit_package.json": {
       "type": "object",
       "fields": {
@@ -20097,6 +20036,67 @@
         "endpoints"
       ]
     },
+    "shop/extensions/catalog.json": {
+      "type": "object",
+      "fields": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "dsc": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "itype": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "price": {
+                "type": "number"
+              },
+              "priceUnit": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "view": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "dsc",
+              "icon",
+              "id",
+              "itype",
+              "name",
+              "price",
+              "priceUnit",
+              "tags",
+              "unit",
+              "view"
+            ]
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
     "social/assets/families.json": {
       "type": "object",
       "fields": {
@@ -20758,7 +20758,254 @@
         "titles"
       ]
     },
-    "tasksystem/assets/config.json": {
+    "tasksystem/assets/goods.json": {
+      "type": "object",
+      "fields": {
+        "300005": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400002": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400005": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400007": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400017": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400031": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400034": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400039": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "400053": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        },
+        "500007": {
+          "type": "object",
+          "fields": {
+            "icon": {
+              "type": "string"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "itype": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "icon",
+            "itemId",
+            "itype",
+            "name"
+          ]
+        }
+      },
+      "required": [
+        "300005",
+        "400002",
+        "400005",
+        "400007",
+        "400017",
+        "400031",
+        "400034",
+        "400039",
+        "400053",
+        "500007"
+      ]
+    },
+    "tasksystem/extensions/config.json": {
       "type": "object",
       "fields": {
         "activities": {
@@ -21246,253 +21493,6 @@
         "gifts",
         "tasks",
         "tiers"
-      ]
-    },
-    "tasksystem/assets/goods.json": {
-      "type": "object",
-      "fields": {
-        "300005": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400002": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400005": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400007": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400017": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400031": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400034": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400039": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "400053": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        },
-        "500007": {
-          "type": "object",
-          "fields": {
-            "icon": {
-              "type": "string"
-            },
-            "itemId": {
-              "type": "string"
-            },
-            "itype": {
-              "type": "number"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "icon",
-            "itemId",
-            "itype",
-            "name"
-          ]
-        }
-      },
-      "required": [
-        "300005",
-        "400002",
-        "400005",
-        "400007",
-        "400017",
-        "400031",
-        "400034",
-        "400039",
-        "400053",
-        "500007"
       ]
     },
     "worldmap/assets/deeds.json": {

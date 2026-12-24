@@ -1,6 +1,7 @@
-// Package modules embeds the compiled content snapshots shared by every domain
-// module under this directory. It exists so the whole snapshot set can be
-// verified against contentmeta's manifest at startup without moving files.
+// Package modules embeds the compiled official content snapshots
+// (*/assets/*.json) and project extension snapshots (*/extensions/*.json)
+// shared by every domain module under this directory. Manifest verification
+// covers only the official assets; extensions never enter the manifest.
 package modules
 
 import (
@@ -9,11 +10,12 @@ import (
 	"io/fs"
 )
 
-//go:embed */assets/*.json
+//go:embed */assets/*.json */extensions/*.json
 var contentFS embed.FS
 
 // ContentFS returns the embedded content snapshots rooted at the modules
-// directory; paths look like "activity/assets/goods.json".
+// directory; official paths look like "activity/assets/goods.json" and full
+// extension snapshots like "biwu/extensions/content.json".
 func ContentFS() fs.FS { return contentFS }
 
 // ModuleContent is one module's embedded asset tree with the embed.FS
@@ -28,7 +30,7 @@ func (m ModuleContent) ReadFile(name string) ([]byte, error) {
 }
 
 // ModuleFS returns one module's asset tree rooted at that module directory, so
-// callers keep using paths like "assets/goods.json".
+// callers keep using paths like "assets/goods.json" or "extensions/content.json".
 func ModuleFS(name string) ModuleContent {
 	sub, err := fs.Sub(contentFS, name)
 	if err != nil {

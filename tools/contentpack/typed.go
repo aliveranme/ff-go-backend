@@ -191,6 +191,7 @@ func isASCIIIdent(key string) bool {
 func typeName(path string) string {
 	trimmed := strings.TrimSuffix(path, ".json")
 	trimmed = strings.ReplaceAll(trimmed, "/assets/", "/")
+	trimmed = strings.ReplaceAll(trimmed, "/extensions/", "/")
 	var b strings.Builder
 	for _, part := range strings.FieldsFunc(trimmed, func(r rune) bool { return r == '/' || r == '_' || r == '-' }) {
 		runes := []rune(part)

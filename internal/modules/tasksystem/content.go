@@ -75,7 +75,7 @@ type content struct {
 
 // loadContent 解析内嵌配置; 配置残缺时直接报错, 不带着半张表上线。
 func loadContent() (*content, error) {
-	raw, err := assetsFS.ReadFile("assets/config.json")
+	raw, err := assetsFS.ReadFile("extensions/config.json")
 	if err != nil {
 		return nil, fmt.Errorf("tasksystem: reading config: %w", err)
 	}

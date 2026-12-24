@@ -276,7 +276,11 @@ func loadContent() (*Content, error) {
 }
 
 func mustReadExtraAsset(name string) []byte {
-	raw, err := assetsFS.ReadFile("assets/" + name)
+	dir := "assets/"
+	if name == "boards.json" {
+		dir = "extensions/"
+	}
+	raw, err := assetsFS.ReadFile(dir + name)
 	if err != nil {
 		panic(fmt.Errorf("miscextra: reading %s: %w", name, err))
 	}

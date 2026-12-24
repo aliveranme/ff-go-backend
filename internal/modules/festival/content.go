@@ -334,7 +334,7 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err = assetsFS.ReadFile("assets/goods.json")
+	raw, err = assetsFS.ReadFile("extensions/goods.json")
 	if err != nil {
 		return nil, fmt.Errorf("festival: reading embedded goods: %w", err)
 	}

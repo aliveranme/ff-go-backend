@@ -144,7 +144,7 @@ type ShopGood struct {
 
 // LoadContent 解析内嵌内容层并做最小完整性校验。
 func LoadContent() (*Content, error) {
-	raw, err := assetFS.ReadFile("assets/miscsystems.json")
+	raw, err := assetFS.ReadFile("extensions/miscsystems.json")
 	if err != nil {
 		return nil, fmt.Errorf("miscsystems: reading embedded content: %w", err)
 	}

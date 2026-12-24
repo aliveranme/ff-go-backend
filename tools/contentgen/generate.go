@@ -5,10 +5,12 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"sort"
 	"strconv"
 	"strings"
 
+	"aliveranme.io/ff-go-backend/internal/modules"
 	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
@@ -429,29 +431,51 @@ func coverage() (mapped, blocked, unmapped []string, err error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	extensionPaths, err := fs.Glob(modules.ContentFS(), "*/extensions/*.json")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	allPaths := make([]string, 0, len(manifest.Files)+len(extensionPaths))
+	known := make(map[string]bool, len(manifest.Files)+len(extensionPaths))
+	assetNames := make(map[string]bool, len(manifest.Files))
 	for _, file := range manifest.Files {
-		_, isRecipe := recipes[file.Path]
-		_, isCustom := customGenerators[file.Path]
-		gap, isGap := gaps[file.Path]
+		allPaths = append(allPaths, file.Path)
+		known[file.Path] = true
+		parts := strings.Split(file.Path, "/")
+		if len(parts) == 3 && parts[1] == "assets" {
+			assetNames[parts[0]+"/"+parts[2]] = true
+		}
+	}
+	for _, path := range extensionPaths {
+		parts := strings.Split(path, "/")
+		if len(parts) == 3 && assetNames[parts[0]+"/"+parts[2]] {
+			continue
+		}
+		allPaths = append(allPaths, path)
+		known[path] = true
+	}
+	sort.Strings(allPaths)
+	for _, path := range allPaths {
+		_, isRecipe := recipes[path]
+		_, isCustom := customGenerators[path]
+		gap, isGap := gaps[path]
 		switch {
 		case isRecipe || isCustom:
 			if isGap && gap.Status != "official_restore" && gap.Status != "project_extension" {
-				return nil, nil, nil, fmt.Errorf("snapshot %q has both a generator and a source gap (%s)", file.Path, gap.Status)
+				return nil, nil, nil, fmt.Errorf("snapshot %q has both a generator and a source gap (%s)", path, gap.Status)
 			}
-			mapped = append(mapped, file.Path)
+			mapped = append(mapped, path)
 		case isGap:
-			blocked = append(blocked, file.Path)
+			blocked = append(blocked, path)
 		default:
-			unmapped = append(unmapped, file.Path)
+			unmapped = append(unmapped, path)
 		}
 	}
 	checkPath := func(kind, path string) error {
-		for _, file := range manifest.Files {
-			if file.Path == path {
-				return nil
-			}
+		if known[path] {
+			return nil
 		}
-		return fmt.Errorf("%s %q does not match any manifest snapshot", kind, path)
+		return fmt.Errorf("%s %q does not match any content snapshot or extension", kind, path)
 	}
 	for path := range recipes {
 		if err := checkPath("recipe", path); err != nil {
