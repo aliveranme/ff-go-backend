@@ -25,3 +25,15 @@ func TestTasksystemConfigPartialCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestFestivalGiftTierKeysRejectsExtraSnapshotTier(t *testing.T) {
+	official := map[string]any{"30": []any{}, "100": []any{}}
+	existing := map[string]any{"30": []any{}, "100": []any{}, "999": []any{}}
+	if err := checkFestivalGiftTierKeys(existing, official); err == nil {
+		t.Fatal("extra snapshot tier was not rejected")
+	}
+	missing := map[string]any{"30": []any{}}
+	if err := checkFestivalGiftTierKeys(missing, official); err == nil {
+		t.Fatal("missing official tier was not rejected")
+	}
+}

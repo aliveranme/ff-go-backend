@@ -260,6 +260,11 @@ func checkContentfillFestivalGiftsPartial(root string, files map[string][]byte) 
 	if !ok || len(firstRows) != len(firstList) {
 		return fmt.Errorf("contentfill/festival_gifts partial mismatch: first len %d, want %d", len(firstRows), len(firstList))
 	}
+	for i := range firstList {
+		if err := checkFestivalGiftItem(asMap(firstRows[i]), asMap(firstList[i]), shopRows, fmt.Sprintf("first[%d]", i)); err != nil {
+			return err
+		}
+	}
 
 	tierRaw, ok := files["src/app/views/layer/ActionLayer/LeiJiChongZhiLayer.lua"]
 	if !ok {
@@ -273,70 +278,59 @@ func checkContentfillFestivalGiftsPartial(root string, files map[string][]byte) 
 	if !ok {
 		return fmt.Errorf("contentfill/festival_gifts partial mismatch: tiers is %T", existing["tiers"])
 	}
-	for tierKey, rawOfficial := range tierTable {
+	if err := checkFestivalGiftTierKeys(existingTiers, tierTable); err != nil {
+		return err
+	}
+	for _, tierKey := range sortedStringKeys(tierTable) {
+		rawOfficial := tierTable[tierKey]
 		officialItems, ok := rawOfficial.([]any)
 		if !ok {
-			continue
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: official tier %s is %T, want array", tierKey, rawOfficial)
 		}
-		gotRaw, ok := existingTiers[tierKey]
-		if !ok {
-			return fmt.Errorf("contentfill/festival_gifts partial mismatch: missing tier %s", tierKey)
-		}
+		gotRaw := existingTiers[tierKey]
 		gotItems, ok := gotRaw.([]any)
 		if !ok || len(gotItems) != len(officialItems) {
 			return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s len %d, want %d", tierKey, len(gotItems), len(officialItems))
 		}
 		for i := range officialItems {
-			want := asMap(officialItems[i])
-			got := asMap(gotItems[i])
-			if intOf(got["count"]) != intOf(want["count"]) {
-				return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d] count = %v, want %v", tierKey, i, got["count"], want["count"])
-			}
-		}
-	}
-	for i := range firstList {
-		want := asMap(firstList[i])
-		got := asMap(firstRows[i])
-		if intOf(got["count"]) != intOf(want["count"]) {
-			return fmt.Errorf("contentfill/festival_gifts partial mismatch: first[%d] count = %v, want %v", i, got["count"], want["count"])
-		}
-	}
-	// Verify display metadata comes from the official shoplist row keyed by key.
-	for _, section := range []string{"first"} {
-		items, _ := existing[section].([]any)
-		for i, rawItem := range items {
-			item := asMap(rawItem)
-			key := strOf(item["key"])
-			row, ok := shopRows[key]
-			if !ok {
-				return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s[%d] key %q absent from activity/shoplist", section, i, key)
-			}
-			src := asMap(row)
-			for _, field := range []string{"itemId", "name", "dsc", "icon"} {
-				if strOf(item[field]) != strOf(src[field]) {
-					return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s[%d].%s differs from activity/shoplist", section, i, field)
-				}
-			}
-		}
-	}
-	for tierKey, rawItems := range existingTiers {
-		items, _ := rawItems.([]any)
-		for i, rawItem := range items {
-			item := asMap(rawItem)
-			key := strOf(item["key"])
-			row, ok := shopRows[key]
-			if !ok {
-				return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d] key %q absent from activity/shoplist", tierKey, i, key)
-			}
-			src := asMap(row)
-			for _, field := range []string{"itemId", "name", "dsc", "icon"} {
-				if strOf(item[field]) != strOf(src[field]) {
-					return fmt.Errorf("contentfill/festival_gifts partial mismatch: tier %s[%d].%s differs from activity/shoplist", tierKey, i, field)
-				}
+			if err := checkFestivalGiftItem(asMap(gotItems[i]), asMap(officialItems[i]), shopRows, fmt.Sprintf("tier %s[%d]", tierKey, i)); err != nil {
+				return err
 			}
 		}
 	}
 	// Official reward ids that differ from the snapshot (missing shoplist ids
 	// replaced by project reconciliation) remain the declared gap.
+	return nil
+}
+
+func checkFestivalGiftTierKeys(existing, official map[string]any) error {
+	for key := range official {
+		if _, ok := existing[key]; !ok {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: missing official tier %s", key)
+		}
+	}
+	for key := range existing {
+		if _, ok := official[key]; !ok {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: unexpected snapshot tier %s", key)
+		}
+	}
+	return nil
+}
+
+func checkFestivalGiftItem(item, want, shopRows map[string]any, where string) error {
+	if intOf(item["count"]) != intOf(want["count"]) {
+		return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s count = %v, want %v", where, item["count"], want["count"])
+	}
+	key := strOf(item["key"])
+	row, ok := shopRows[key]
+	if !ok {
+		return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s key %q absent from activity/shoplist", where, key)
+	}
+	src := asMap(row)
+	for _, field := range []string{"itemId", "name", "dsc", "icon"} {
+		if strOf(item[field]) != strOf(src[field]) {
+			return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s.%s differs from activity/shoplist", where, field)
+		}
+	}
 	return nil
 }
