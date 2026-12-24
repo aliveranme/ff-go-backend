@@ -24,16 +24,25 @@ func TestEveryManifestAssetUsesGeneratedDecoder(t *testing.T) {
 	for _, match := range matches {
 		decoders[string(match[1])] = string(match[2])
 	}
-	if len(decoders) != len(manifest.Files) {
-		t.Fatalf("generated decoders = %d, manifest files = %d", len(decoders), len(manifest.Files))
+	for _, file := range manifest.Files {
+		if strings.Contains(file.Path, "/extensions/") {
+			t.Fatalf("extension %s must not be in the official manifest", file.Path)
+		}
+	}
+	schema, err := LoadSchema()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decoders) != len(schema.Tables) {
+		t.Fatalf("generated decoders = %d, schema tables = %d", len(decoders), len(schema.Tables))
 	}
 	sourceCache := map[string]string{}
-	for _, file := range manifest.Files {
-		decoder, ok := decoders[file.Path]
+	for path := range schema.Tables {
+		decoder, ok := decoders[path]
 		if !ok {
-			t.Fatalf("no generated decoder for %s", file.Path)
+			t.Fatalf("no generated decoder for %s", path)
 		}
-		module := strings.SplitN(file.Path, "/", 2)[0]
+		module := strings.SplitN(path, "/", 2)[0]
 		source, ok := sourceCache[module]
 		if !ok {
 			root := filepath.Join("..", "..", "modules", module)
@@ -59,7 +68,7 @@ func TestEveryManifestAssetUsesGeneratedDecoder(t *testing.T) {
 			sourceCache[module] = source
 		}
 		if !strings.Contains(source, decoder) {
-			t.Fatalf("module %s loader does not reference %s for %s", module, decoder, file.Path)
+			t.Fatalf("module %s loader does not reference %s for %s", module, decoder, path)
 		}
 	}
 }

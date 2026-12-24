@@ -9,22 +9,22 @@ import (
 )
 
 var customGenerators = map[string]func(map[string][]byte, *luaLoader) (any, error){
-	"meridian/assets/meridian.json":          genMeridian,
-	"meridian/assets/insight.json":           genInsight,
-	"festival/assets/activities.json":        genFestivalActivitiesCapture,
-	"shop/assets/store.json":                 genShopStoreCapture,
-	"shop/assets/limit_package.json":         genShopLimitPackageCapture,
-	"shop/assets/privilege.json":             genShopPrivilegeCapture,
-	"biwu/assets/content.json":               genBiwuContent,
-	"common/assets/spend.json":               genCommonSpend,
-	"contentfill/assets/activities.json":     genContentfillActivities,
-	"contentfill/assets/festival_gifts.json": genContentfillFestivalGifts,
-	"festival/assets/goods.json":             genFestivalGoods,
-	"inheritskin/assets/content.json":        genInheritskinContent,
-	"miscextra/assets/boards.json":           genMiscextraBoards,
-	"miscsystems/assets/miscsystems.json":    genMiscsystemsContent,
-	"tasksystem/assets/config.json":          genTasksystemConfig,
-	"shop/assets/catalog.json":               genShopCatalog,
+	"meridian/assets/meridian.json":              genMeridian,
+	"meridian/assets/insight.json":               genInsight,
+	"festival/assets/activities.json":            genFestivalActivitiesCapture,
+	"shop/assets/store.json":                     genShopStoreCapture,
+	"shop/assets/limit_package.json":             genShopLimitPackageCapture,
+	"shop/assets/privilege.json":                 genShopPrivilegeCapture,
+	"biwu/extensions/content.json":               genBiwuContent,
+	"common/extensions/spend.json":               genCommonSpend,
+	"contentfill/extensions/activities.json":     genContentfillActivities,
+	"contentfill/extensions/festival_gifts.json": genContentfillFestivalGifts,
+	"festival/extensions/goods.json":             genFestivalGoods,
+	"inheritskin/extensions/content.json":        genInheritskinContent,
+	"miscextra/extensions/boards.json":           genMiscextraBoards,
+	"miscsystems/extensions/miscsystems.json":    genMiscsystemsContent,
+	"tasksystem/extensions/config.json":          genTasksystemConfig,
+	"shop/extensions/catalog.json":               genShopCatalog,
 }
 
 func backendJSON(files map[string][]byte, rel string) (any, error) {

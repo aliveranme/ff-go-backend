@@ -923,7 +923,7 @@ func DecodeTableActivityTreasury(raw []byte) (TableActivityTreasury, error) {
 	return value, nil
 }
 
-// TableBiwuContent is the typed row shape for biwu/assets/content.json.
+// TableBiwuContent is the typed row shape for biwu/extensions/content.json.
 type TableBiwuContent struct {
 		BoardRows json.Number `json:"boardRows"`
 		ChallengeLimit json.Number `json:"challengeLimit"`
@@ -969,10 +969,10 @@ func DecodeTableBiwuContent(raw []byte) (TableBiwuContent, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("biwu/assets/content.json: %w", err)
+		return value, fmt.Errorf("biwu/extensions/content.json: %w", err)
 	}
 	if decoder.More() {
-		return value, fmt.Errorf("biwu/assets/content.json: trailing JSON data")
+		return value, fmt.Errorf("biwu/extensions/content.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -1195,7 +1195,7 @@ func DecodeTableCommonLuck(raw []byte) (TableCommonLuck, error) {
 	return value, nil
 }
 
-// TableCommonSpend is the typed row shape for common/assets/spend.json.
+// TableCommonSpend is the typed row shape for common/extensions/spend.json.
 type TableCommonSpend struct {
 		Actions []string `json:"actions"`
 		Tiers []json.Number `json:"tiers"`
@@ -1206,30 +1206,10 @@ func DecodeTableCommonSpend(raw []byte) (TableCommonSpend, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("common/assets/spend.json: %w", err)
+		return value, fmt.Errorf("common/extensions/spend.json: %w", err)
 	}
 	if decoder.More() {
-		return value, fmt.Errorf("common/assets/spend.json: trailing JSON data")
-	}
-	return value, nil
-}
-
-// TableContentfillActivities is the typed row shape for contentfill/assets/activities.json.
-type TableContentfillActivities []struct {
-		ActivityId string `json:"activityId"`
-		Id json.Number `json:"id"`
-		Name string `json:"name"`
-	}
-
-func DecodeTableContentfillActivities(raw []byte) (TableContentfillActivities, error) {
-	var value TableContentfillActivities
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("contentfill/assets/activities.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("contentfill/assets/activities.json: trailing JSON data")
+		return value, fmt.Errorf("common/extensions/spend.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -1268,80 +1248,6 @@ func DecodeTableContentfillFeats(raw []byte) (TableContentfillFeats, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("contentfill/assets/feats.json: trailing JSON data")
-	}
-	return value, nil
-}
-
-// TableContentfillFestivalGifts is the typed row shape for contentfill/assets/festival_gifts.json.
-type TableContentfillFestivalGifts struct {
-		First []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"first"`
-		TierOrder []json.Number `json:"tierOrder"`
-		Tiers struct {
-		Field313030 []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"100"`
-		Field3330 []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"30"`
-		Field333030 []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"300"`
-		Field353030 []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"500"`
-		Field383030 []struct {
-		Count json.Number `json:"count"`
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Key string `json:"key"`
-		Name string `json:"name"`
-		Orig string `json:"orig"`
-	} `json:"800"`
-	} `json:"tiers"`
-	}
-
-func DecodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGifts, error) {
-	var value TableContentfillFestivalGifts
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("contentfill/assets/festival_gifts.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("contentfill/assets/festival_gifts.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -1666,6 +1572,100 @@ func DecodeTableContentfillTeacherGoods(raw []byte) (TableContentfillTeacherGood
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("contentfill/assets/teacher_goods.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableContentfillActivities is the typed row shape for contentfill/extensions/activities.json.
+type TableContentfillActivities []struct {
+		ActivityId string `json:"activityId"`
+		Id json.Number `json:"id"`
+		Name string `json:"name"`
+	}
+
+func DecodeTableContentfillActivities(raw []byte) (TableContentfillActivities, error) {
+	var value TableContentfillActivities
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("contentfill/extensions/activities.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("contentfill/extensions/activities.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableContentfillFestivalGifts is the typed row shape for contentfill/extensions/festival_gifts.json.
+type TableContentfillFestivalGifts struct {
+		First []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"first"`
+		TierOrder []json.Number `json:"tierOrder"`
+		Tiers struct {
+		Field313030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"100"`
+		Field3330 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"30"`
+		Field333030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"300"`
+		Field353030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"500"`
+		Field383030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"800"`
+	} `json:"tiers"`
+	}
+
+func DecodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGifts, error) {
+	var value TableContentfillFestivalGifts
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("contentfill/extensions/festival_gifts.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("contentfill/extensions/festival_gifts.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -2594,37 +2594,6 @@ func DecodeTableFestivalConfig(raw []byte) (TableFestivalConfig, error) {
 	return value, nil
 }
 
-// TableFestivalGoods is the typed row shape for festival/assets/goods.json.
-type TableFestivalGoods struct {
-		Catalog []struct {
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		Id string `json:"id"`
-		ItemId string `json:"itemId"`
-		Itype json.Number `json:"itype"`
-		Name string `json:"name"`
-	} `json:"catalog"`
-		Store map[string]struct {
-		Icon string `json:"icon"`
-		ItemId string `json:"itemId"`
-		Itype json.Number `json:"itype"`
-		Name string `json:"name"`
-	} `json:"store"`
-	}
-
-func DecodeTableFestivalGoods(raw []byte) (TableFestivalGoods, error) {
-	var value TableFestivalGoods
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("festival/assets/goods.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("festival/assets/goods.json: trailing JSON data")
-	}
-	return value, nil
-}
-
 // TableFestivalLua is the typed row shape for festival/assets/lua.json.
 type TableFestivalLua struct {
 		Boats []struct {
@@ -2690,6 +2659,37 @@ func DecodeTableFestivalLua(raw []byte) (TableFestivalLua, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("festival/assets/lua.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableFestivalGoods is the typed row shape for festival/extensions/goods.json.
+type TableFestivalGoods struct {
+		Catalog []struct {
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		Id string `json:"id"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"catalog"`
+		Store map[string]struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"store"`
+	}
+
+func DecodeTableFestivalGoods(raw []byte) (TableFestivalGoods, error) {
+	var value TableFestivalGoods
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("festival/extensions/goods.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("festival/extensions/goods.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -3252,7 +3252,7 @@ func DecodeTableHomelandPerson(raw []byte) (TableHomelandPerson, error) {
 	return value, nil
 }
 
-// TableInheritskinContent is the typed row shape for inheritskin/assets/content.json.
+// TableInheritskinContent is the typed row shape for inheritskin/extensions/content.json.
 type TableInheritskinContent struct {
 		Inheritance struct {
 		ChildAttrs []string `json:"childAttrs"`
@@ -3308,10 +3308,10 @@ func DecodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) 
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("inheritskin/assets/content.json: %w", err)
+		return value, fmt.Errorf("inheritskin/extensions/content.json: %w", err)
 	}
 	if decoder.More() {
-		return value, fmt.Errorf("inheritskin/assets/content.json: trailing JSON data")
+		return value, fmt.Errorf("inheritskin/extensions/content.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -3560,35 +3560,6 @@ func DecodeTableMiscextraBarter(raw []byte) (TableMiscextraBarter, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("miscextra/assets/barter.json: trailing JSON data")
-	}
-	return value, nil
-}
-
-// TableMiscextraBoards is the typed row shape for miscextra/assets/boards.json.
-type TableMiscextraBoards struct {
-		KongfuDesc []struct {
-		Score json.Number `json:"score"`
-		Text string `json:"text"`
-	} `json:"kongfuDesc"`
-		MoneyDesc []struct {
-		Score json.Number `json:"score"`
-		Text string `json:"text"`
-	} `json:"moneyDesc"`
-		YueliDesc []struct {
-		Score json.Number `json:"score"`
-		Text string `json:"text"`
-	} `json:"yueliDesc"`
-	}
-
-func DecodeTableMiscextraBoards(raw []byte) (TableMiscextraBoards, error) {
-	var value TableMiscextraBoards
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("miscextra/assets/boards.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("miscextra/assets/boards.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -3943,7 +3914,36 @@ func DecodeTableMiscextraYashiGifts(raw []byte) (TableMiscextraYashiGifts, error
 	return value, nil
 }
 
-// TableMiscsystemsMiscsystems is the typed row shape for miscsystems/assets/miscsystems.json.
+// TableMiscextraBoards is the typed row shape for miscextra/extensions/boards.json.
+type TableMiscextraBoards struct {
+		KongfuDesc []struct {
+		Score json.Number `json:"score"`
+		Text string `json:"text"`
+	} `json:"kongfuDesc"`
+		MoneyDesc []struct {
+		Score json.Number `json:"score"`
+		Text string `json:"text"`
+	} `json:"moneyDesc"`
+		YueliDesc []struct {
+		Score json.Number `json:"score"`
+		Text string `json:"text"`
+	} `json:"yueliDesc"`
+	}
+
+func DecodeTableMiscextraBoards(raw []byte) (TableMiscextraBoards, error) {
+	var value TableMiscextraBoards
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("miscextra/extensions/boards.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("miscextra/extensions/boards.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableMiscsystemsMiscsystems is the typed row shape for miscsystems/extensions/miscsystems.json.
 type TableMiscsystemsMiscsystems struct {
 		BreakThroughItems struct {
 		SkillUpItem01 struct {
@@ -4124,10 +4124,10 @@ func DecodeTableMiscsystemsMiscsystems(raw []byte) (TableMiscsystemsMiscsystems,
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("miscsystems/assets/miscsystems.json: %w", err)
+		return value, fmt.Errorf("miscsystems/extensions/miscsystems.json: %w", err)
 	}
 	if decoder.More() {
-		return value, fmt.Errorf("miscsystems/assets/miscsystems.json: trailing JSON data")
+		return value, fmt.Errorf("miscsystems/extensions/miscsystems.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -4671,35 +4671,6 @@ func DecodeTableShenbingZhaoTypes(raw []byte) (TableShenbingZhaoTypes, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("shenbing/assets/zhao_types.json: trailing JSON data")
-	}
-	return value, nil
-}
-
-// TableShopCatalog is the typed row shape for shop/assets/catalog.json.
-type TableShopCatalog struct {
-		Items []struct {
-		Dsc string `json:"dsc"`
-		Icon string `json:"icon"`
-		Id string `json:"id"`
-		Itype json.Number `json:"itype"`
-		Name string `json:"name"`
-		Price json.Number `json:"price"`
-		PriceUnit string `json:"priceUnit"`
-		Tags []string `json:"tags"`
-		Unit string `json:"unit"`
-		View json.Number `json:"view"`
-	} `json:"items"`
-	}
-
-func DecodeTableShopCatalog(raw []byte) (TableShopCatalog, error) {
-	var value TableShopCatalog
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("shop/assets/catalog.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("shop/assets/catalog.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -5276,6 +5247,35 @@ func DecodeTableShopStore(raw []byte) (TableShopStore, error) {
 	return value, nil
 }
 
+// TableShopCatalog is the typed row shape for shop/extensions/catalog.json.
+type TableShopCatalog struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		Id string `json:"id"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		PriceUnit string `json:"priceUnit"`
+		Tags []string `json:"tags"`
+		Unit string `json:"unit"`
+		View json.Number `json:"view"`
+	} `json:"items"`
+	}
+
+func DecodeTableShopCatalog(raw []byte) (TableShopCatalog, error) {
+	var value TableShopCatalog
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/extensions/catalog.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/extensions/catalog.json: trailing JSON data")
+	}
+	return value, nil
+}
+
 // TableSocialFamilies is the typed row shape for social/assets/families.json.
 type TableSocialFamilies struct {
 		Families struct {
@@ -5541,76 +5541,6 @@ func DecodeTableSocialTitles(raw []byte) (TableSocialTitles, error) {
 	return value, nil
 }
 
-// TableTasksystemConfig is the typed row shape for tasksystem/assets/config.json.
-type TableTasksystemConfig struct {
-		Activities []struct {
-		ActivityId string `json:"activityId"`
-		DetailDesc []string `json:"detailDesc"`
-		DetailTime string `json:"detailTime"`
-		End string `json:"end"`
-		Id json.Number `json:"id"`
-		LevelId []json.Number `json:"levelId"`
-		Name string `json:"name"`
-		RefreshMoney json.Number `json:"refreshMoney"`
-		Start string `json:"start"`
-		TaskTimes json.Number `json:"taskTimes"`
-	} `json:"activities"`
-		Gifts struct {
-		Field31303030 []Tuple2[string, json.Number] `json:"1000"`
-		Field31303031 []Tuple2[string, json.Number] `json:"1001"`
-		Field31303032 []Tuple2[string, json.Number] `json:"1002"`
-		Field31303033 []Tuple2[string, json.Number] `json:"1003"`
-		Field31303034 []Tuple2[string, json.Number] `json:"1004"`
-		Field31303035 []Tuple2[string, json.Number] `json:"1005"`
-		Field31303036 []Tuple2[string, json.Number] `json:"1006"`
-		Field31303037 []Tuple2[string, json.Number] `json:"1007"`
-		Field31303038 []Tuple2[string, json.Number] `json:"1008"`
-		Field31303039 []Tuple2[string, json.Number] `json:"1009"`
-		Field32303030 []Tuple2[string, json.Number] `json:"2000"`
-		Field32303031 []Tuple2[string, json.Number] `json:"2001"`
-		Field32303032 []Tuple2[string, json.Number] `json:"2002"`
-		Field32303033 []Tuple2[string, json.Number] `json:"2003"`
-		Field32303034 []Tuple2[string, json.Number] `json:"2004"`
-		Field32303035 []Tuple2[string, json.Number] `json:"2005"`
-		Field32303036 []Tuple2[string, json.Number] `json:"2006"`
-		Field32303037 []Tuple2[string, json.Number] `json:"2007"`
-		Field32303038 []Tuple2[string, json.Number] `json:"2008"`
-		Field32303039 []Tuple2[string, json.Number] `json:"2009"`
-		Field32303130 []Tuple2[string, json.Number] `json:"2010"`
-		Field32303131 []Tuple2[string, json.Number] `json:"2011"`
-		Field32303132 []Tuple2[string, json.Number] `json:"2012"`
-	} `json:"gifts"`
-		Tasks []struct {
-		Cnumber json.Number `json:"cnumber"`
-		Desc string `json:"desc"`
-		Endtime string `json:"endtime"`
-		Id json.Number `json:"id"`
-		Name string `json:"name"`
-		Needpoints json.Number `json:"needpoints"`
-		Starttime string `json:"starttime"`
-		Tasktype string `json:"tasktype"`
-		Weight json.Number `json:"weight"`
-	} `json:"tasks"`
-		Tiers []struct {
-		GiftIds []json.Number `json:"giftIds"`
-		Id json.Number `json:"id"`
-		Needpoints json.Number `json:"needpoints"`
-	} `json:"tiers"`
-	}
-
-func DecodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
-	var value TableTasksystemConfig
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&value); err != nil {
-		return value, fmt.Errorf("tasksystem/assets/config.json: %w", err)
-	}
-	if decoder.More() {
-		return value, fmt.Errorf("tasksystem/assets/config.json: trailing JSON data")
-	}
-	return value, nil
-}
-
 // TableTasksystemGoods is the typed row shape for tasksystem/assets/goods.json.
 type TableTasksystemGoods struct {
 		Field333030303035 struct {
@@ -5684,6 +5614,76 @@ func DecodeTableTasksystemGoods(raw []byte) (TableTasksystemGoods, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("tasksystem/assets/goods.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableTasksystemConfig is the typed row shape for tasksystem/extensions/config.json.
+type TableTasksystemConfig struct {
+		Activities []struct {
+		ActivityId string `json:"activityId"`
+		DetailDesc []string `json:"detailDesc"`
+		DetailTime string `json:"detailTime"`
+		End string `json:"end"`
+		Id json.Number `json:"id"`
+		LevelId []json.Number `json:"levelId"`
+		Name string `json:"name"`
+		RefreshMoney json.Number `json:"refreshMoney"`
+		Start string `json:"start"`
+		TaskTimes json.Number `json:"taskTimes"`
+	} `json:"activities"`
+		Gifts struct {
+		Field31303030 []Tuple2[string, json.Number] `json:"1000"`
+		Field31303031 []Tuple2[string, json.Number] `json:"1001"`
+		Field31303032 []Tuple2[string, json.Number] `json:"1002"`
+		Field31303033 []Tuple2[string, json.Number] `json:"1003"`
+		Field31303034 []Tuple2[string, json.Number] `json:"1004"`
+		Field31303035 []Tuple2[string, json.Number] `json:"1005"`
+		Field31303036 []Tuple2[string, json.Number] `json:"1006"`
+		Field31303037 []Tuple2[string, json.Number] `json:"1007"`
+		Field31303038 []Tuple2[string, json.Number] `json:"1008"`
+		Field31303039 []Tuple2[string, json.Number] `json:"1009"`
+		Field32303030 []Tuple2[string, json.Number] `json:"2000"`
+		Field32303031 []Tuple2[string, json.Number] `json:"2001"`
+		Field32303032 []Tuple2[string, json.Number] `json:"2002"`
+		Field32303033 []Tuple2[string, json.Number] `json:"2003"`
+		Field32303034 []Tuple2[string, json.Number] `json:"2004"`
+		Field32303035 []Tuple2[string, json.Number] `json:"2005"`
+		Field32303036 []Tuple2[string, json.Number] `json:"2006"`
+		Field32303037 []Tuple2[string, json.Number] `json:"2007"`
+		Field32303038 []Tuple2[string, json.Number] `json:"2008"`
+		Field32303039 []Tuple2[string, json.Number] `json:"2009"`
+		Field32303130 []Tuple2[string, json.Number] `json:"2010"`
+		Field32303131 []Tuple2[string, json.Number] `json:"2011"`
+		Field32303132 []Tuple2[string, json.Number] `json:"2012"`
+	} `json:"gifts"`
+		Tasks []struct {
+		Cnumber json.Number `json:"cnumber"`
+		Desc string `json:"desc"`
+		Endtime string `json:"endtime"`
+		Id json.Number `json:"id"`
+		Name string `json:"name"`
+		Needpoints json.Number `json:"needpoints"`
+		Starttime string `json:"starttime"`
+		Tasktype string `json:"tasktype"`
+		Weight json.Number `json:"weight"`
+	} `json:"tasks"`
+		Tiers []struct {
+		GiftIds []json.Number `json:"giftIds"`
+		Id json.Number `json:"id"`
+		Needpoints json.Number `json:"needpoints"`
+	} `json:"tiers"`
+	}
+
+func DecodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
+	var value TableTasksystemConfig
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("tasksystem/extensions/config.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("tasksystem/extensions/config.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -6120,7 +6120,7 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableActivityTreasury(raw)
 		return err
 	},
-	"biwu/assets/content.json": func(raw []byte) error {
+	"biwu/extensions/content.json": func(raw []byte) error {
 		_, err := DecodeTableBiwuContent(raw)
 		return err
 	},
@@ -6140,20 +6140,12 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableCommonLuck(raw)
 		return err
 	},
-	"common/assets/spend.json": func(raw []byte) error {
+	"common/extensions/spend.json": func(raw []byte) error {
 		_, err := DecodeTableCommonSpend(raw)
-		return err
-	},
-	"contentfill/assets/activities.json": func(raw []byte) error {
-		_, err := DecodeTableContentfillActivities(raw)
 		return err
 	},
 	"contentfill/assets/feats.json": func(raw []byte) error {
 		_, err := DecodeTableContentfillFeats(raw)
-		return err
-	},
-	"contentfill/assets/festival_gifts.json": func(raw []byte) error {
-		_, err := DecodeTableContentfillFestivalGifts(raw)
 		return err
 	},
 	"contentfill/assets/festival_maps.json": func(raw []byte) error {
@@ -6174,6 +6166,14 @@ var typedDecoders = map[string]func([]byte) error{
 	},
 	"contentfill/assets/teacher_goods.json": func(raw []byte) error {
 		_, err := DecodeTableContentfillTeacherGoods(raw)
+		return err
+	},
+	"contentfill/extensions/activities.json": func(raw []byte) error {
+		_, err := DecodeTableContentfillActivities(raw)
+		return err
+	},
+	"contentfill/extensions/festival_gifts.json": func(raw []byte) error {
+		_, err := DecodeTableContentfillFestivalGifts(raw)
 		return err
 	},
 	"dreamworld/assets/floor_exp.json": func(raw []byte) error {
@@ -6216,12 +6216,12 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableFestivalConfig(raw)
 		return err
 	},
-	"festival/assets/goods.json": func(raw []byte) error {
-		_, err := DecodeTableFestivalGoods(raw)
-		return err
-	},
 	"festival/assets/lua.json": func(raw []byte) error {
 		_, err := DecodeTableFestivalLua(raw)
+		return err
+	},
+	"festival/extensions/goods.json": func(raw []byte) error {
+		_, err := DecodeTableFestivalGoods(raw)
 		return err
 	},
 	"fist/assets/branches.json": func(raw []byte) error {
@@ -6264,7 +6264,7 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableHomelandPerson(raw)
 		return err
 	},
-	"inheritskin/assets/content.json": func(raw []byte) error {
+	"inheritskin/extensions/content.json": func(raw []byte) error {
 		_, err := DecodeTableInheritskinContent(raw)
 		return err
 	},
@@ -6282,10 +6282,6 @@ var typedDecoders = map[string]func([]byte) error{
 	},
 	"miscextra/assets/barter.json": func(raw []byte) error {
 		_, err := DecodeTableMiscextraBarter(raw)
-		return err
-	},
-	"miscextra/assets/boards.json": func(raw []byte) error {
-		_, err := DecodeTableMiscextraBoards(raw)
 		return err
 	},
 	"miscextra/assets/challenge_tasks.json": func(raw []byte) error {
@@ -6308,7 +6304,11 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableMiscextraYashiGifts(raw)
 		return err
 	},
-	"miscsystems/assets/miscsystems.json": func(raw []byte) error {
+	"miscextra/extensions/boards.json": func(raw []byte) error {
+		_, err := DecodeTableMiscextraBoards(raw)
+		return err
+	},
+	"miscsystems/extensions/miscsystems.json": func(raw []byte) error {
 		_, err := DecodeTableMiscsystemsMiscsystems(raw)
 		return err
 	},
@@ -6360,10 +6360,6 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableShenbingZhaoTypes(raw)
 		return err
 	},
-	"shop/assets/catalog.json": func(raw []byte) error {
-		_, err := DecodeTableShopCatalog(raw)
-		return err
-	},
 	"shop/assets/limit_package.json": func(raw []byte) error {
 		_, err := DecodeTableShopLimitPackage(raw)
 		return err
@@ -6390,6 +6386,10 @@ var typedDecoders = map[string]func([]byte) error{
 	},
 	"shop/assets/store.json": func(raw []byte) error {
 		_, err := DecodeTableShopStore(raw)
+		return err
+	},
+	"shop/extensions/catalog.json": func(raw []byte) error {
+		_, err := DecodeTableShopCatalog(raw)
 		return err
 	},
 	"social/assets/families.json": func(raw []byte) error {
@@ -6428,12 +6428,12 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableSocialTitles(raw)
 		return err
 	},
-	"tasksystem/assets/config.json": func(raw []byte) error {
-		_, err := DecodeTableTasksystemConfig(raw)
-		return err
-	},
 	"tasksystem/assets/goods.json": func(raw []byte) error {
 		_, err := DecodeTableTasksystemGoods(raw)
+		return err
+	},
+	"tasksystem/extensions/config.json": func(raw []byte) error {
+		_, err := DecodeTableTasksystemConfig(raw)
 		return err
 	},
 	"worldmap/assets/deeds.json": func(raw []byte) error {

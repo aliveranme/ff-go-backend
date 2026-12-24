@@ -12,7 +12,11 @@ import (
 )
 
 func readShopAsset(name string) ([]byte, error) {
-	raw, err := fs.ReadFile(assetsFS, "assets/"+name)
+	dir := "assets/"
+	if name == "catalog.json" {
+		dir = "extensions/"
+	}
+	raw, err := fs.ReadFile(assetsFS, dir+name)
 	if err != nil {
 		return nil, fmt.Errorf("shop: reading embedded asset %q: %w", name, err)
 	}

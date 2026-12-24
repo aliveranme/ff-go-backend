@@ -92,7 +92,7 @@ type Content struct {
 
 // loadContent 读取内嵌配置并建立索引。
 func loadContent() (*Content, error) {
-	raw, err := assetsFS.ReadFile("assets/content.json")
+	raw, err := assetsFS.ReadFile("extensions/content.json")
 	if err != nil {
 		return nil, fmt.Errorf("inheritskin: reading embedded content: %w", err)
 	}

@@ -18,12 +18,12 @@ import (
 // stays counted in gaps.json/coverage; only fields backed by official sources
 // are compared here.
 var partialGapChecks = map[string]func(root string, files map[string][]byte) error{
-	"tasksystem/assets/config.json":          checkTasksystemConfigPartial,
-	"contentfill/assets/festival_gifts.json": checkContentfillFestivalGiftsPartial,
-	"festival/assets/goods.json":             checkFestivalGoodsPartial,
-	"miscextra/assets/boards.json":           checkMiscextraBoardsPartial,
-	"inheritskin/assets/content.json":        checkInheritskinPartial,
-	"biwu/assets/content.json":               checkBiwuPartial,
+	"tasksystem/extensions/config.json":          checkTasksystemConfigPartial,
+	"contentfill/extensions/festival_gifts.json": checkContentfillFestivalGiftsPartial,
+	"festival/extensions/goods.json":             checkFestivalGoodsPartial,
+	"miscextra/extensions/boards.json":           checkMiscextraBoardsPartial,
+	"inheritskin/extensions/content.json":        checkInheritskinPartial,
+	"biwu/extensions/content.json":               checkBiwuPartial,
 }
 
 func verifyPartialGaps(root string, files map[string][]byte, blocked []string) error {
@@ -40,7 +40,7 @@ func verifyPartialGaps(root string, files map[string][]byte, blocked []string) e
 }
 
 func checkTasksystemConfigPartial(root string, files map[string][]byte) error {
-	raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash("tasksystem/assets/config.json")))
+	raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash("tasksystem/extensions/config.json")))
 	if err != nil {
 		return fmt.Errorf("reading tasksystem config: %w", err)
 	}
@@ -114,7 +114,7 @@ func readPartialJSON(root, rel string) (map[string]any, error) {
 }
 
 func checkMiscextraBoardsPartial(root string, files map[string][]byte) error {
-	existing, err := readPartialJSON(root, "miscextra/assets/boards.json")
+	existing, err := readPartialJSON(root, "miscextra/extensions/boards.json")
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func checkMiscextraBoardsPartial(root string, files map[string][]byte) error {
 }
 
 func checkFestivalGoodsPartial(root string, files map[string][]byte) error {
-	existing, err := readPartialJSON(root, "festival/assets/goods.json")
+	existing, err := readPartialJSON(root, "festival/extensions/goods.json")
 	if err != nil {
 		return err
 	}
@@ -241,7 +241,7 @@ func parseLuaAssignmentTable(raw []byte, variable string) (map[string]any, error
 }
 
 func checkBiwuPartial(root string, _ map[string][]byte) error {
-	existing, err := readPartialJSON(root, "biwu/assets/content.json")
+	existing, err := readPartialJSON(root, "biwu/extensions/content.json")
 	if err != nil {
 		return err
 	}
@@ -285,7 +285,7 @@ func extractFightNotice(php string) (string, error) {
 }
 
 func checkContentfillFestivalGiftsPartial(root string, files map[string][]byte) error {
-	existing, err := readPartialJSON(root, "contentfill/assets/festival_gifts.json")
+	existing, err := readPartialJSON(root, "contentfill/extensions/festival_gifts.json")
 	if err != nil {
 		return err
 	}
@@ -384,7 +384,7 @@ func checkFestivalGiftItem(item, want, shopRows map[string]any, where string) er
 }
 
 func checkInheritskinPartial(root string, files map[string][]byte) error {
-	existing, err := readPartialJSON(root, "inheritskin/assets/content.json")
+	existing, err := readPartialJSON(root, "inheritskin/extensions/content.json")
 	if err != nil {
 		return err
 	}

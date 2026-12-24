@@ -121,7 +121,7 @@ func loadContent() (*Content, error) {
 	}
 	c.Fuben = fuben
 
-	raw, err = assetsFS.ReadFile("assets/spend.json")
+	raw, err = assetsFS.ReadFile("extensions/spend.json")
 	if err != nil {
 		return nil, fmt.Errorf("common: reading embedded spend.json: %w", ErrConfig)
 	}

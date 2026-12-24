@@ -112,7 +112,7 @@ func run(root, out, version, hotupdateID string, write bool) error {
 		if err := os.WriteFile(manifestPath, raw, 0o644); err != nil {
 			return err
 		}
-		rawFiles, err := readAssetFiles(root, files)
+		rawFiles, err := readSchemaFiles(root, files)
 		if err != nil {
 			return err
 		}
@@ -160,15 +160,19 @@ func run(root, out, version, hotupdateID string, write bool) error {
 	if schema.Version != existing.Version {
 		return fmt.Errorf("content schema version %q does not match manifest %q", schema.Version, existing.Version)
 	}
-	if len(schema.Tables) != len(files) {
-		return fmt.Errorf("content schema has %d tables, manifest has %d files", len(schema.Tables), len(files))
+	schemaPaths, err := collectSchemaRelativePaths(root, files)
+	if err != nil {
+		return err
 	}
-	for _, file := range files {
-		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(file.Path)))
+	if len(schema.Tables) != len(schemaPaths) {
+		return fmt.Errorf("content schema has %d tables, assets+full extensions have %d files", len(schema.Tables), len(schemaPaths))
+	}
+	for _, path := range schemaPaths {
+		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(path)))
 		if err != nil {
 			return err
 		}
-		if err := schema.ValidateFile(file.Path, raw); err != nil {
+		if err := schema.ValidateFile(path, raw); err != nil {
 			return fmt.Errorf("%w (run: go run ./tools/contentpack -write -version %q)", err, existing.Version)
 		}
 	}
@@ -288,14 +292,55 @@ func fileMD5(path string) (string, int64, error) {
 	return hex.EncodeToString(hash.Sum(nil)), size, nil
 }
 
-func readAssetFiles(root string, files []contentmeta.File) (map[string][]byte, error) {
-	rawFiles := make(map[string][]byte, len(files))
+func collectSchemaRelativePaths(root string, files []contentmeta.File) ([]string, error) {
+	base := filepath.Join(root, "internal", "modules")
+	paths := make([]string, 0, len(files))
+	assetNames := make(map[string]bool, len(files))
 	for _, file := range files {
-		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(file.Path)))
+		paths = append(paths, file.Path)
+		parts := strings.Split(file.Path, "/")
+		if len(parts) == 3 && parts[1] == "assets" {
+			assetNames[parts[0]+"/"+parts[2]] = true
+		}
+	}
+	extensionFiles, err := filepath.Glob(filepath.Join(base, "*", "extensions", "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range extensionFiles {
+		rel, err := filepath.Rel(base, path)
 		if err != nil {
 			return nil, err
 		}
-		rawFiles[file.Path] = raw
+		slash := filepath.ToSlash(rel)
+		parts := strings.Split(slash, "/")
+		// Overlay-only extension fragments share a basename with an official
+		// asset and are merged at runtime; full-snapshot extensions have no
+		// counterpart under assets/ and participate in schema/typed validation.
+		if len(parts) == 3 && assetNames[parts[0]+"/"+parts[2]] {
+			continue
+		}
+		paths = append(paths, slash)
+	}
+	sort.Strings(paths)
+	return paths, nil
+}
+
+func readSchemaFiles(root string, files []contentmeta.File) (map[string][]byte, error) {
+	paths, err := collectSchemaRelativePaths(root, files)
+	if err != nil {
+		return nil, err
+	}
+	rawFiles := make(map[string][]byte, len(paths))
+	for _, path := range paths {
+		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(path)))
+		if err != nil {
+			return nil, err
+		}
+		if err := validateContentJSON(raw); err != nil {
+			return nil, fmt.Errorf("invalid JSON content snapshot %s: %w", path, err)
+		}
+		rawFiles[path] = raw
 	}
 	return rawFiles, nil
 }

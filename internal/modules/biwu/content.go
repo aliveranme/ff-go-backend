@@ -65,7 +65,7 @@ type Content struct {
 }
 
 func loadContent() (*Content, error) {
-	raw, err := contentFS.ReadFile("assets/content.json")
+	raw, err := contentFS.ReadFile("extensions/content.json")
 	if err != nil {
 		return nil, fmt.Errorf("biwu: reading content: %w", ErrConfig)
 	}

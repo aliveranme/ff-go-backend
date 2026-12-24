@@ -160,7 +160,11 @@ type activityEntry struct {
 func loadContent() (*Content, error) {
 	c := &Content{}
 	read := func(name string) ([]byte, error) {
-		raw, err := assetsFS.ReadFile("assets/" + name)
+		dir := "assets/"
+		if name == "festival_gifts.json" || name == "activities.json" {
+			dir = "extensions/"
+		}
+		raw, err := assetsFS.ReadFile(dir + name)
 		if err != nil {
 			return nil, fmt.Errorf("contentfill: reading %s: %w", name, err)
 		}

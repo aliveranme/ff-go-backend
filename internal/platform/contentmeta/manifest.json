@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "26c83343c8d701435ad3a58a94be55ff43cf98e98d526b2f409de0694261ff1a",
+  "digest": "ca3b97e225ee6d0b7ddaf28c7d526ae6330acb5692854911f9944d68b7aea499",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -95,11 +95,6 @@
       "size": 1907
     },
     {
-      "path": "biwu/assets/content.json",
-      "sha256": "76a730b17d0e5334cc91424eab4098ff6841efae13e55848cddfc6dc9dfbc135",
-      "size": 10542
-    },
-    {
       "path": "challengemap/assets/maps.json",
       "sha256": "b94f587f82f9562aef31097bd90ab49cfad9207aeef9b193484b4981374ee957",
       "size": 47693
@@ -120,24 +115,9 @@
       "size": 2394
     },
     {
-      "path": "common/assets/spend.json",
-      "sha256": "2c5fabb6e21124616d03a414a968c06afc71374506fcdbb8d8dd9d136623bcf0",
-      "size": 291
-    },
-    {
-      "path": "contentfill/assets/activities.json",
-      "sha256": "72988a569b6e1cbfcc4551799fd99912c782f930f8dbddd3cf623681e7f723e7",
-      "size": 1565
-    },
-    {
       "path": "contentfill/assets/feats.json",
       "sha256": "97ed29d440cf0af1a459a25836504089bd1d8569c2abe560b83501f6199b8b69",
       "size": 31403
-    },
-    {
-      "path": "contentfill/assets/festival_gifts.json",
-      "sha256": "efeeb0ce56eccd5f4f882e2b63e3c8a115748c58415ad9b16d3d321a844dd825",
-      "size": 4289
     },
     {
       "path": "contentfill/assets/festival_maps.json",
@@ -215,11 +195,6 @@
       "size": 47684
     },
     {
-      "path": "festival/assets/goods.json",
-      "sha256": "e303cc54a3be6d72b4adfa717e92204228a4c6267d681679965e6a723a010f3c",
-      "size": 87628
-    },
-    {
       "path": "festival/assets/lua.json",
       "sha256": "d1f5866c45b79ac14bf8b7ea6ca5b094bed6a56a128cb38f3f116e7ba21750ce",
       "size": 4796
@@ -275,11 +250,6 @@
       "size": 334660
     },
     {
-      "path": "inheritskin/assets/content.json",
-      "sha256": "9a07b6d9ed9442dc40d0251459b137e8e072535db6188b1ef6d69543066b3825",
-      "size": 4108
-    },
-    {
       "path": "mapshop/assets/wish_rewards.json",
       "sha256": "6f970ae0fc432f3ae9b6412f666d500a7d506333fd37c7d1d2a87ed5a6cf39e6",
       "size": 10165
@@ -298,11 +268,6 @@
       "path": "miscextra/assets/barter.json",
       "sha256": "cc28c4a60b89d8c99fb1e126387677ccd9072583be9b414d9d00cd97cbceed7e",
       "size": 9099
-    },
-    {
-      "path": "miscextra/assets/boards.json",
-      "sha256": "2962ec7e7b49cf3e83c1489280bbe552f0b236881f42f06cd2cf469cc113daf2",
-      "size": 4130
     },
     {
       "path": "miscextra/assets/challenge_tasks.json",
@@ -328,11 +293,6 @@
       "path": "miscextra/assets/yashi_gifts.json",
       "sha256": "3f0fbe37d88ac5c1f92c849c55e1b178c975c7dff9061ccd72f38a195808302c",
       "size": 199
-    },
-    {
-      "path": "miscsystems/assets/miscsystems.json",
-      "sha256": "72605bab9f18f62b622d50e2e06eaf152691307776d93fe9cddcc3fd1a10be99",
-      "size": 50387
     },
     {
       "path": "selfskill/assets/catalog.json",
@@ -393,11 +353,6 @@
       "path": "shenbing/assets/zhao_types.json",
       "sha256": "e2cf194b38a278d4a8d6e9cdb396a690e8a0b1989e1a2ae877629ca1507e27f1",
       "size": 138113
-    },
-    {
-      "path": "shop/assets/catalog.json",
-      "sha256": "49ed3ab8c7e2cc6b4b7753788fe99e4820769914f34aebdaa9a292bd72809d97",
-      "size": 48405
     },
     {
       "path": "shop/assets/limit_package.json",
@@ -478,11 +433,6 @@
       "path": "social/assets/titles.json",
       "sha256": "88b64933005be12955f9acbba9420b8facab04f006579604cecd5a369810ed43",
       "size": 3283
-    },
-    {
-      "path": "tasksystem/assets/config.json",
-      "sha256": "1f6dc1c87b6c0d15906c86eb9cf77af5dfffcfa4730323e206b04e5fabb91008",
-      "size": 13880
     },
     {
       "path": "tasksystem/assets/goods.json",
