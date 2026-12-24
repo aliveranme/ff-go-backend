@@ -1332,5 +1332,69 @@
         "from": "Weardes"
       }
     }
+  },
+  "challengemap/assets/maps.json": {
+    "source": "res/script/challengeMap/mapInfo.lua",
+    "table": [
+      "map"
+    ],
+    "rows": "map",
+    "fields": {
+      "id": {
+        "from": "id"
+      },
+      "name": {
+        "from": "name"
+      },
+      "type": {
+        "from": "type"
+      },
+      "level": {
+        "from": "level"
+      },
+      "strain": {
+        "from": "strain"
+      },
+      "section": {
+        "from": "section"
+      },
+      "expend": {
+        "from": "ExpendItem",
+        "emptyAs": {}
+      },
+      "awardId": {
+        "from": "awardId",
+        "default": ""
+      },
+      "cleanId": {
+        "from": "cleanId",
+        "default": ""
+      },
+      "rsesources": {
+        "from": "rsesources"
+      },
+      "sign": {
+        "from": "sign",
+        "emptyAs": {}
+      },
+      "startTime": {
+        "from": "startTime",
+        "default": ""
+      },
+      "endTime": {
+        "from": "endTime",
+        "default": ""
+      },
+      "activity": {
+        "from": "activity"
+      },
+      "daily": {
+        "from": "daily"
+      },
+      "notcleaningtime": {
+        "from": "notcleaningtime",
+        "emptyAs": {}
+      }
+    }
   }
 }
