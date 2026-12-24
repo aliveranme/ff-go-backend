@@ -10,6 +10,7 @@
 - 本机排行、PvP 房间、地皮竞拍、战报、邮箱和虚拟充值使用持久化的本地账号数据。当前完成范围见 [接管审计](docs/compat/takeover-audit.md)。
 - 单机 APK 由仓库内的基线包和已校验热更新构建，使用项目的 Android 启动器和 ARM64 Go 后端。
 - `ff-go-save` v3 提供跨安装的 ZIP 导入与导出，覆盖角色、钱包和邮箱。格式见 [存档导入与导出](docs/save-transfer.md)。
+- 内容快照的版本、JSON 选型和本地覆盖安装更新流程见 [内容库与单机更新](docs/content-library.md)。
 
 替代原 Python + 内嵌 CPython 的实现：没有解释器、没有 cgo、没有外部运行时依赖，不受 Android 系统 Python/ABI 差异影响。存档与账本都在一个 SQLite 文件里，整个服务就是一个可执行文件。
 
@@ -220,6 +221,7 @@ curl -s http://127.0.0.1:7901/healthz
 | `FF_PAY_MODE` | 单机 `short`，否则 `off` | `short`（点击即发货，仅 `FF_SINGLE_PLAYER=true`）/ `off`（保留官方失败信封） |
 | `FF_RELEASE_DIR` | `$FF_DATA_DIR/release` | 本地 APK/热更目录，读取 `manifest.json` |
 | `FF_RELEASE_BASE_URL` | `FF_BACKEND_HOST` | 更新下载链接前缀 |
+| `FF_RELEASE_PUBLIC_KEY` | 空 | 可选 Ed25519 公钥 PEM；配置后服务端启动校验 manifest 签名 |
 | `FF_UPDATE_VERSION_CODE` | `2102` | 无 manifest 时的版本号 |
 | `FF_UPDATE_VERSION_NAME` | `2.1.02` | 版本名 |
 | `FF_UPDATE_FORCE` | `false` | 有 manifest 时是否强制更新 |
@@ -259,7 +261,9 @@ APK 组装只走现有 `tools/build-singleplayer.ps1`：它解码官方基线、
 go run ./cmd/ffrelease keygen -private config/release_ed25519.pem -public config/release_ed25519.pub.pem
 
 # 2) 构建 Go APK（委托 tools/build-singleplayer.ps1），并静态验证
-go run ./cmd/ffrelease build-apk -out-dir dist -keystore build/signing/singleplayer-debug.keystore
+go run ./cmd/ffrelease build-apk -out-dir dist \
+  -version-code 2103 -version-name 2.1.03 \
+  -keystore build/signing/singleplayer-debug.keystore
 
 # 3) 先让 tools/officialupdate 取得官方 updatePackage 的可信 version/md5/size，
 #    再发布；普通 ZIP、伪造 MZIP 或 MD5/大小不匹配都会被拒绝
@@ -277,7 +281,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/verify-singleplayer-ap
 - `build-apk` 会检查 APK 必须含 `lib/arm64-v8a/libffserver.so`、`assets/ff-protocol.json`，且不得含 `assets/jhserver.zip`、`libpybin.so`、Python 戳记。
 - `client-update` 必须读取 `-officialupdate` 的 `version/md5/size`（或同时提供 `-expected-md5`、`-expected-size`），并校验实际文件 MD5、大小和 `MZIP` 头；仅 `MZIP` 魔数不会通过，manifest 写入 `format=mzip, verified=true`。
 - 服务端启动时必须重新校验 manifest 的文件存在性、MD5、大小（不可省略）；不合法就不启用更新闸门。
-- `GET /local/update/{file}` 只放行 manifest 中登记的 APK/updatePackage，不暴露目录内其它文件。
+  服务端启动在配置 `FF_RELEASE_PUBLIC_KEY` 时校验 manifest 的 Ed25519 签名；未配置时只校验
+  文件存在性、MD5、大小。`ffrelease verify` 可独立手工验签。
+- `GET /local/update/{file}` 只放行 manifest 中登记的 APK/updatePackage，不暴露目录内其它文件；
+  每次下载前重新打开并校验当前文件 MD5/大小，启动后替换同名文件会被拒绝（HTTP 409）。
 - `verify-singleplayer-apk.ps1` 做静态检查；带 `-Install` 时执行 `adb install`、启动客户端、等待内嵌 Go 服务 `/healthz` 并可查进程。
 
 ## 多租户鉴权

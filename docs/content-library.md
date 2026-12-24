@@ -1,0 +1,82 @@
+# 内容库与单机更新
+
+## 当前内容库
+
+Go 服务端的内容快照位于 `internal/modules/*/assets/*.json`，由各模块用 `go:embed` 编入二进制：
+
+- 当前 104 个 JSON 文件，约 4.7 MB；
+- 内容来源是官方原版 APK（`third_party/official/base.apk`）+ 对应版本官方热更新包（`third_party/official/hotupdate/`）的构建期快照；
+- 每个模块只读取自己的快照，启动时一次解析；
+- `internal/platform/contentmeta/manifest.json` 记录文件列表、SHA-256、总 digest 和内容版本；
+- `/version` 返回 `content_version` 与 `content_digest`，启动日志也会输出这两个值。
+
+修改内容后先生成清单，再跑检查：
+
+```bash
+go run ./tools/contentpack -write -version client-2.1.02
+go run ./tools/contentpack -check
+```
+
+`tools/contentpack -check` 在 `mise run check` 中运行；`contentpack` 会拒绝非法 JSON、缺失的快照和清单漂移。
+
+## 基线规则
+
+项目基线是**官方原版 APK + 官方热更新包**。官方原版内容、资源、协议和数值是唯一基准；
+Python 单机实现（例如隐居地/铸剑谷批量购买）只作为扩展参考，不属于官方基线，也不写入
+官方内容库。完整规则见仓库根目录 `AGENTS.md`。
+
+## JSON 是否合适
+
+**适合作为运行时的编译产物，不适合作为手工维护的源数据。**
+
+当前规模下 JSON 是合适的：
+
+- 总量约 4.7 MB，解析一次，Go 标准库直接支持；
+- 可读、可 diff，便于定位官方 Lua 表转换错误；
+- 可通过 manifest 做确定性 digest，适合本地覆盖安装后的版本核对。
+
+但它有三个约束：
+
+1. **源数据不能是这些 JSON**。源数据应是官方原版 APK 与官方热更新包中的客户端 Lua/官方配置表；JSON 是生成结果，不应手工编辑。
+2. **必须有清单和校验**。否则模块只嵌入各自文件，发布后无法回答“这个 APK 带的是哪个内容版本”。
+3. **注意数字精度和 schema**。JSON 数字在 Go 的 `map[string]any` 中按 `float64` 解析；当前 ID 多用字符串、数值表在安全范围内，新增表应使用明确类型或字符串 ID，避免超过 $2^{53}$ 的整数丢精度。
+
+如果未来内容超过约 20 MB，或启动解析成为瓶颈，可以把同样的 JSON 文件压缩成 `content.json.gz` / 单个 zip 包，保持同一份 manifest 契约；不建议把运行格式切换成难以调试的自定义二进制格式。
+
+## 单机更新目标：本地覆盖安装
+
+目标是**新 APK 覆盖安装旧 APK**，而不是单独更新运行中的 Go 服务端内容：
+
+1. 新 APK 必须使用同一签名证书，`versionCode` 严格递增。
+2. APK 内同时包含新的 Go 服务端（`libffserver.so`）和新的内容快照；覆盖安装后两者原子切换，不会出现“新服务端 + 旧内容”或“旧服务端 + 新内容”。
+3. Android 覆盖安装保留应用数据目录；现有 SQLite、存档、钱包等继续使用，启动时照常执行数据库迁移。
+4. 安装后通过 `GET /version` 核对 `content_version` / `content_digest`，确认运行的是目标内容快照。
+5. 客户端 Lua 热更包（官方 `updatePackage`）与 Go 内容快照必须来自同一个客户端版本基线；否则客户端脚本与 Go 服务端表可能不一致。`ffrelease` 发布前应同时核对客户端热更与 Go 内容快照的版本来源。
+
+标准流程：
+
+```bash
+# 1. 从官方原版 APK + 对应版本官方热更新包重新生成各模块 assets/*.json（本仓库目前不含 Lua 解析器）
+# 2. 更新内容清单
+go run ./tools/contentpack -write -version client-<版本>
+# 3. 跑完整检查
+mise run check
+# 4. 构建并签名覆盖安装 APK
+go run ./cmd/ffrelease build-apk -out-dir dist \
+  -version-code <大于已安装版本的整数> -version-name <版本名> -keystore <keystore>
+# 5. 本地覆盖安装并验收
+powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singleplayer-<版本>-arm64.apk -Install
+```
+
+## 为什么不默认热更新服务端内容
+
+服务端内容与 Go 业务代码共享结构假设：商品 ID、状态字段、奖励表、存档字段都需要匹配。把内容目录做成可独立热替换的文件会让“内容更新”脱离 Go 二进制校验，旧存档可能遇到新表结构或缺少迁移；这与当前本地覆盖安装目标相反。
+
+如果以后确实需要不改 APK 的内容更新，应单独设计为**签名内容包**：包含 `schema_version`、`content_version`、digest，由启动时校验后加载，并且只允许在启动时替换、失败回退内置内容；这不应成为默认路径。
+
+## 当前边界
+
+- 仓库内只有内容快照校验/清单工具，没有从客户端 Lua 自动生成快照的 Go 工具；生成器仍需在内容源侧运行。
+- 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。
+- Python 单机实现中的自造端点/货架/内容（如隐居地/铸剑谷批量购买）属于扩展，不进入官方基线内容库。
+- 覆盖安装保留旧数据是 Android 应用数据目录的语义；如果用户清除应用数据，SQLite 存档不会保留。

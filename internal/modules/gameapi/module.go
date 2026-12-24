@@ -30,6 +30,7 @@ type Module struct {
 
 	releaseDir  string
 	releaseBase string
+	releaseKey  string
 	manifest    *release.Manifest
 	versionCode int64
 	versionName string
@@ -64,6 +65,12 @@ func New(proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 		case err == nil:
 			if err := release.ValidateArtifacts(m.releaseDir, manifest); err != nil {
 				m.log.Warn("release artifacts are invalid; update gate disabled", "dir", m.releaseDir, "err", err)
+			} else if m.releaseKey != "" {
+				if err := release.VerifyManifest(manifest, m.releaseKey); err != nil {
+					m.log.Warn("release manifest signature is invalid; update gate disabled", "dir", m.releaseDir, "err", err)
+				} else {
+					m.manifest = manifest
+				}
 			} else {
 				m.manifest = manifest
 			}
@@ -94,6 +101,15 @@ func WithRelease(dir, baseURL string) Option {
 	return func(m *Module) {
 		m.releaseDir = strings.TrimSpace(dir)
 		m.releaseBase = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	}
+}
+
+// WithReleasePublicKey requires the manifest to carry a valid Ed25519
+// signature verified with the PEM public key. When unset, startup keeps the
+// legacy MD5/size-only check.
+func WithReleasePublicKey(path string) Option {
+	return func(m *Module) {
+		m.releaseKey = strings.TrimSpace(path)
 	}
 }
 
@@ -281,45 +297,44 @@ func (m *Module) handleReleaseFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name := r.PathValue("file")
-	if name == "" || !m.releaseFileAllowed(name) {
+	artifact := m.releaseArtifact(r.PathValue("file"))
+	if artifact == nil {
 		http.NotFound(w, r)
 		return
 	}
-	clean, err := release.SafeName(name)
+	file, err := release.OpenVerified(m.releaseDir, artifact)
 	if err != nil {
-		http.NotFound(w, r)
+		m.log.Warn("release artifact failed runtime verification; refusing download", "file", artifact.File, "err", err)
+		http.Error(w, "release artifact changed", http.StatusConflict)
 		return
 	}
-	root, err := filepath.Abs(m.releaseDir)
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
 	if err != nil {
-		http.NotFound(w, r)
+		m.log.Warn("stat verified release artifact", "file", artifact.File, "err", err)
+		http.Error(w, "release artifact unavailable", http.StatusInternalServerError)
 		return
 	}
-	abs, err := filepath.Abs(filepath.Join(m.releaseDir, filepath.FromSlash(clean)))
-	if err != nil || !strings.HasPrefix(abs, root+string(filepath.Separator)) {
-		http.NotFound(w, r)
-		return
-	}
+	clean, _ := release.SafeName(artifact.File)
 	if strings.HasSuffix(strings.ToLower(clean), ".apk") || strings.HasSuffix(strings.ToLower(clean), ".zip") {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+filepath.Base(clean)+`"`)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, abs)
+	http.ServeContent(w, r, filepath.Base(clean), info.ModTime(), file)
 }
 
-func (m *Module) releaseFileAllowed(name string) bool {
-	if m.manifest == nil || (m.manifest.HotUpdate == nil && m.manifest.APK == nil) {
-		return false
+func (m *Module) releaseArtifact(name string) *release.Artifact {
+	if m.manifest == nil || name == "" {
+		return nil
 	}
 	name = strings.TrimPrefix(name, "/")
 	if m.manifest.APK != nil && name == m.manifest.APK.File {
-		return true
+		return m.manifest.APK
 	}
 	if m.manifest.HotUpdate != nil && name == m.manifest.HotUpdate.File {
-		return true
+		return m.manifest.HotUpdate
 	}
-	return false
+	return nil
 }
 
 func (m *Module) artifactURL(file string) string {

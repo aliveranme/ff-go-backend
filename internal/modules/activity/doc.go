@@ -81,20 +81,15 @@
 //	GET  /api/v5/get_spend_plan_gift_list/{action}
 //	POST /api/v5/receive_spend_plan_gift_list/{action}
 //
-// # 未实现端点与原因
+// # 相邻活动路由归属
 //
-// Python 在 activities.py 里还写了下面这些处理函数, 但它们不属于 ENDPOINTS 的
-// 39 条, 官方归 action_festival 路由; festival 模块也把账本责任让给了本模块。
-// 本轮按目标范围跳过, 路由保持未实现 (fallback, 不伪造成功), 供下一轮补齐:
+// 下列入口不属于 activities.py 的 39 个 ENDPOINTS，已由相邻模块实现，不重复注册：
 //
-//	POST /api/v5/buy_luck_box_good        天缘奇盒购买货架行
-//	POST /api/v5/get_luck_box_good        天缘奇盒货架明细
-//	POST /api/v5/add_training_task_point  限时历练加分
-//	POST /api/v5/refresh_training_task_list 限时历练刷新
-//	POST /api/v5/get_training_task_reward 限时历练领奖
-//	POST /api/v5/exchange_award_to_sachet_new 香囊秘阁兑换
-//	POST /api/v5/expel_nian               年兽驱赶 (festival 已实现该账本)
-//	POST /api/v5/get_expel_reward         年兽领奖 (festival 已实现该账本)
+//	POST /api/v5/buy_luck_box_good / get_luck_box_good  -> common
+//	POST /api/v5/add_training_task_point / refresh_training_task_list /
+//	     get_training_task_reward                       -> tasksystem
+//	POST /api/v5/exchange_award_to_sachet_new            -> activity (module.go)
+//	POST /api/v5/expel_nian / get_expel_reward           -> festival
 //
 // claim_luck_box 在 Python 存在但没有官方路由, 跳过。
 //

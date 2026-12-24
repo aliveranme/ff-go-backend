@@ -113,4 +113,7 @@ func TestVersion(t *testing.T) {
 	if info.GoVersion == "" {
 		t.Fatal("go_version is empty")
 	}
+	if info.ContentVersion == "" || len(info.ContentDigest) != 64 {
+		t.Fatalf("content metadata = %q/%q", info.ContentVersion, info.ContentDigest)
+	}
 }

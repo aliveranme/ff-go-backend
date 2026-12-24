@@ -7,7 +7,7 @@
 | 能力 | 本地实现 | 验证 |
 | --- | --- | --- |
 | 启动和通告 | Go 在回环地址提供游戏配置、版本查询和热更新接口。业务和更新通道使用同一入口 | `TestProtocolHandshakeAndRoleBootstrap`、官方路由遍历 |
-| 更新发布 | 本地 manifest 只发布登记过的 APK/已验证 MZIP；启动时强制校验 MD5/大小与签名 | `internal/platform/release`、`TestLocalReleaseGate` |
+| 更新发布 | 本地 manifest 只发布登记过的 APK/已验证 MZIP；启动时强制校验 MD5/大小，配置 `FF_RELEASE_PUBLIC_KEY` 时再校验 Ed25519 签名（未配置则不验签）；每次下载前再次校验文件 MD5/大小 | `internal/platform/release`、`TestLocalReleaseGate`、`TestReleaseManifestSignatureGate` |
 | 多租户鉴权 | 可选 token 模式：哈希租户令牌、管理员租户 API、角色归属校验，默认 `off` 保持客户端兼容 | `internal/platform/auth`、`TestTokenAuthTenantIsolation` |
 | 账号和角色 | 使用本机持久化账号、角色及槽位。保存客户端会读取的账号和角色字段 | 跨账号读写、登录及存档回归 |
 | 排行 | 从本机所有有效角色的已保存分数计算分页和名次。按门派筛选，同分算法稳定 | 榜单单测覆盖两个账号、同分和分页 |

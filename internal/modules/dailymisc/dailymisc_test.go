@@ -1,9 +1,60 @@
 package dailymisc
 
 import (
+	"encoding/json"
 	"sync"
 	"testing"
 )
+
+func TestChallengeLeaveClearsActiveState(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["_challengemap"] = `{"version":1,"current_map":"tzfb0101","attempt":{"map_id":"tzfb0101","strain":15,"charged":true},"pending_award":{"map_id":"tzfb0101","finish_type":1}}`
+	env := newTestEnv(t, doc)
+
+	response := env.call(t, "POST", "/api/v5/challengemap_leave", map[string]any{"type": 1})
+	mustData(t, response)
+
+	state := struct {
+		CurrentMap string `json:"current_map"`
+		Attempt    struct {
+			MapID string `json:"map_id"`
+		} `json:"attempt"`
+		Pending struct {
+			MapID string `json:"map_id"`
+		} `json:"pending_award"`
+	}{}
+	if err := json.Unmarshal([]byte(env.role(t).String("_challengemap")), &state); err != nil {
+		t.Fatalf("decoding challenge state: %v", err)
+	}
+	if state.CurrentMap != "" || state.Attempt.MapID != "" || state.Pending.MapID != "" {
+		t.Fatalf("active state was not cleared: %+v", state)
+	}
+}
+
+func TestChallengeReconnectLeavePreservesActiveState(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["_challengemap"] = `{"version":1,"current_map":"tzfb0101","attempt":{"map_id":"tzfb0101","strain":15,"charged":true},"pending_award":{"map_id":"tzfb0101","finish_type":1}}`
+	env := newTestEnv(t, doc)
+
+	response := env.call(t, "POST", "/api/v5/challengemap_leave", map[string]any{"type": 3})
+	mustData(t, response)
+
+	state := struct {
+		CurrentMap string `json:"current_map"`
+		Attempt    struct {
+			MapID string `json:"map_id"`
+		} `json:"attempt"`
+		Pending struct {
+			MapID string `json:"map_id"`
+		} `json:"pending_award"`
+	}{}
+	if err := json.Unmarshal([]byte(env.role(t).String("_challengemap")), &state); err != nil {
+		t.Fatalf("decoding challenge state: %v", err)
+	}
+	if state.CurrentMap != "tzfb0101" || state.Attempt.MapID != "tzfb0101" || state.Pending.MapID != "tzfb0101" {
+		t.Fatalf("reconnect leave lost active state: %+v", state)
+	}
+}
 
 func TestDailyPointEndpoint(t *testing.T) {
 	t.Parallel()

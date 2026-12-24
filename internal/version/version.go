@@ -4,6 +4,8 @@ package version
 import (
 	"runtime"
 	"runtime/debug"
+
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 var (
@@ -14,10 +16,12 @@ var (
 
 // Info 是可序列化的构建信息。
 type Info struct {
-	Version   string `json:"version"`
-	Commit    string `json:"commit"`
-	Date      string `json:"date"`
-	GoVersion string `json:"go_version"`
+	Version        string `json:"version"`
+	Commit         string `json:"commit"`
+	Date           string `json:"date"`
+	GoVersion      string `json:"go_version"`
+	ContentVersion string `json:"content_version,omitempty"`
+	ContentDigest  string `json:"content_digest,omitempty"`
 }
 
 // Get 返回当前构建信息: 显式注入的值优先, 其余从 VCS 信息补齐。
@@ -27,6 +31,10 @@ func Get() Info {
 		Commit:    Commit,
 		Date:      Date,
 		GoVersion: runtime.Version(),
+	}
+	if content, err := contentmeta.Load(); err == nil {
+		info.ContentVersion = content.Version
+		info.ContentDigest = content.Digest
 	}
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {

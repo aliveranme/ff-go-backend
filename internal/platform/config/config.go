@@ -80,6 +80,7 @@ type PaymentConfig struct {
 type ReleaseConfig struct {
 	Dir         string
 	BaseURL     string
+	PublicKey   string
 	VersionCode int64
 	VersionName string
 	Force       bool
@@ -204,6 +205,7 @@ func Load() (Config, error) {
 	cfg.Release = ReleaseConfig{
 		Dir:         getString("FF_RELEASE_DIR", filepath.Join(cfg.DataDir, "release")),
 		BaseURL:     strings.TrimRight(releaseBase, "/"),
+		PublicKey:   getString("FF_RELEASE_PUBLIC_KEY", ""),
 		VersionCode: 2102,
 		VersionName: "2.1.02",
 		Force:       false,

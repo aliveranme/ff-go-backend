@@ -146,6 +146,41 @@ func ValidateArtifacts(dir string, manifest *Manifest) error {
 	return nil
 }
 
+// OpenVerified opens a manifest artifact and verifies its current bytes
+// against the trusted MD5 and size before returning a seeked-to-start file.
+// Callers must close the returned file.
+func OpenVerified(dir string, artifact *Artifact) (*os.File, error) {
+	if artifact == nil || artifact.File == "" {
+		return nil, errors.New("release: artifact is empty")
+	}
+	if !isMD5Hex(artifact.MD5) || artifact.Size <= 0 {
+		return nil, fmt.Errorf("release: artifact %s has no valid md5/size", artifact.File)
+	}
+	clean, err := SafeName(artifact.File)
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.Open(filepath.Join(dir, filepath.FromSlash(clean)))
+	if err != nil {
+		return nil, err
+	}
+	hash := md5.New()
+	size, err := io.Copy(hash, file)
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	if size != artifact.Size || !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), artifact.MD5) {
+		_ = file.Close()
+		return nil, fmt.Errorf("release: artifact %s changed after manifest verification", artifact.File)
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
 func isMD5Hex(value string) bool {
 	if len(value) != 32 {
 		return false

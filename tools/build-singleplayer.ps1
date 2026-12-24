@@ -1,6 +1,8 @@
 param(
     [string]$BaseApk = "third_party/official/base.apk",
     [string]$OutDir = "dist",
+    [string]$VersionCode = "",
+    [string]$VersionName = "",
     [string]$BuildTools = $env:ANDROID_BUILD_TOOLS,
     [string]$AndroidJar = $env:ANDROID_JAR,
     [string]$Apktool = "apktool",
@@ -15,6 +17,10 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 function Log([string]$Message) { Write-Host "[ff-go-backend] $Message" }
+
+Log "Checking content manifest"
+go run ./tools/contentpack -check
+if ($LASTEXITCODE -ne 0) { throw "Content manifest check failed" }
 
 function LatestSdkDirectory([string]$Parent, [string]$Pattern) {
     if (-not $Parent -or -not (Test-Path $Parent -PathType Container)) { return }
@@ -101,6 +107,15 @@ $manifest = New-Object System.Xml.XmlDocument
 $manifest.PreserveWhitespace = $true
 $manifest.Load($manifestPath)
 $android = "http://schemas.android.com/apk/res/android"
+if ($VersionCode) {
+    if ($VersionCode -notmatch '^\d+$' -or [int64]$VersionCode -le 0) {
+        throw "VersionCode must be a positive integer: $VersionCode"
+    }
+    [void]$manifest.DocumentElement.SetAttribute("versionCode", $android, ([int64]$VersionCode).ToString())
+}
+if ($VersionName) {
+    [void]$manifest.DocumentElement.SetAttribute("versionName", $android, $VersionName)
+}
 $app = $manifest.SelectSingleNode("/manifest/application")
 if (-not $app) { throw "Baseline manifest has no application element." }
 [void]$app.SetAttribute("name", $android, "io.aliveranme.ff.BootstrapApplication")

@@ -52,7 +52,7 @@ Python 独有的 50 个端点主要是**私服运营/调试扩展**：
 | 存储 | MySQL 事务/索引 | 多 JSON 文件 + 原子写；跨文件无事务 | SQLite + 显式事务 |
 | 内容 | DB/配置表 | 运行时解析客户端 Lua（`client_fz/res/script`） | 构建期嵌入快照 + 模块内配置 |
 | 路由 | Slim Controller 注册 | 模块自动扫描 + boot 内联 + 宽容兜底 | 官方全量路由表 + 显式 registry |
-| 更新 | CDN + MD5 清单 | `checkUpdate`/`getMd5List` 本地闸门（errcode 5 跳过校验） | 本地 manifest 闸门；APK/热更文件 MD5+大小强制校验 |
+| 更新 | CDN + MD5 清单 | `checkUpdate`/`getMd5List` 本地闸门（`/v1/getMd5List` 回 errcode 5 跳过校验） | 本地 manifest 闸门（`/v1/getMd5List` 同样回 errcode 5）；APK/热更文件 MD5+大小强制校验 |
 | 支付 | 真实渠道/订单/回调/验签 | `check_pay_sign` 短路开通，无真实订单 | 单机短路发货（钱包/月卡/累计充值，幂等）；生产或 off 保持官方失败 |
 | GM | Web 后台 22 控制器 + TestController | 游戏内 GM 50 接口 + 私服调试端点 | 官方路由 + `FF_GM_MODE=test/all/off`；生产守卫 |
 | 日志 | 线上日志/统计 | `boot_log.txt` + 本地流水 | slog + SQLite 流水 |
@@ -73,7 +73,8 @@ Python 独有的 50 个端点主要是**私服运营/调试扩展**：
 - **`primeryKey`**：官方每次上传/下载轮换，用于 SL 检测；Python 历史上用角色 key
   代替，Go 已改为按 userid 轮换并注入下载档。
 - **`dataVer`**：官方/Python 都要求数字；Go 后续业务接口需保持。
-- **MD5 闸门**：官方清单会让客户端逐字节校验；私服统一回 `errcode=5` 跳过，
+- **MD5 闸门**：官方清单会让客户端逐字节校验；Python 和 Go 的 `/v1/getMd5List` 都回
+  `errcode=5` 跳过全量校验（Go 的 `/api/service/get_md5_list` 回 `errcode=1`“无更新文件”），
   否则热更层与 APK 内置文件互相遮蔽会永久“文件损坏”。
 
 ## 4. 存档 / 钱包
@@ -120,8 +121,11 @@ Python 独有的 50 个端点主要是**私服运营/调试扩展**：
   未实现端点不会被伪装成成功。默认 `FF_AUTH_MODE=off` 保持官方客户端兼容；开启
   `token` 后 `/api/v5/*` 需要租户令牌，并由中间件校验角色归属。单机监听回环地址，
   GM 由 `FF_GM_MODE` 控制，生产默认拒绝。
-- Go APK 走 `tools/build-singleplayer.ps1`：注入 `libffserver.so`、移除 Python 载荷；
-  `ffrelease` 只发布带 `officialupdate` 可信 MD5/size 的 MZIP 和签名 manifest。
+- Go APK 走 `tools/build-singleplayer.ps1`：注入 `libffserver.so`、移除 Python 载荷。
+  `ffrelease` 只发布带 `officialupdate` 可信 MD5/size 的 MZIP 和签名 manifest；服务端启动强制校验
+  manifest 的文件存在性、MD5/大小，配置 `FF_RELEASE_PUBLIC_KEY` 时再校验 Ed25519 签名
+  （未配置则不验签）；每次下载前重新校验当前文件 MD5/大小，启动后替换会被拒绝。
+  `ffrelease verify` 可手工验签。
 
 ## 7. 对 Go 全量复现的约束
 

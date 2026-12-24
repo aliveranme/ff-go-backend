@@ -59,6 +59,8 @@ func buildAPK(args []string) error {
 	fs := flag.NewFlagSet("build-apk", flag.ContinueOnError)
 	base := fs.String("base-apk", "third_party/official/base.apk", "official baseline APK")
 	outDir := fs.String("out-dir", "dist", "output directory")
+	versionCode := fs.Int64("version-code", 0, "Android versionCode; set above the installed APK for overwrite install")
+	versionName := fs.String("version-name", "", "Android versionName")
 	buildTools := fs.String("build-tools", "", "Android build-tools directory")
 	androidJar := fs.String("android-jar", "", "android.jar")
 	keystore := fs.String("keystore", "", "signing keystore")
@@ -78,8 +80,17 @@ func buildAPK(args []string) error {
 		if runtime.GOOS != "windows" {
 			shell = "pwsh"
 		}
+		if *versionCode < 0 {
+			return errors.New("build-apk: -version-code must be non-negative")
+		}
 		cmdArgs := []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
 			"-BaseApk", *base, "-OutDir", *outDir, "-KeyAlias", *alias}
+		if *versionCode > 0 {
+			cmdArgs = append(cmdArgs, "-VersionCode", fmt.Sprint(*versionCode))
+		}
+		if *versionName != "" {
+			cmdArgs = append(cmdArgs, "-VersionName", *versionName)
+		}
 		if *buildTools != "" {
 			cmdArgs = append(cmdArgs, "-BuildTools", *buildTools)
 		}
@@ -115,7 +126,7 @@ func buildAPK(args []string) error {
 	if err := release.VerifyAPK(ctx, apk); err != nil {
 		return err
 	}
-	return printJSON(map[string]any{"apk": apk, "verified": true})
+	return printJSON(map[string]any{"apk": apk, "verified": true, "version_code": *versionCode, "version_name": *versionName})
 }
 
 func clientUpdate(args []string) error {
@@ -350,7 +361,7 @@ func printJSON(value any) error {
 func usage() {
 	fmt.Fprint(os.Stderr, `ffrelease - Android release chain
 
-  ffrelease build-apk -out-dir dist -keystore release.jks
+  ffrelease build-apk -out-dir dist -version-code 2103 -version-name 2.1.03 -keystore release.jks
   ffrelease client-update -package third_party/official/hotupdate/<ver>-<md5>/updatePackage \
       -out data/release -version <ver> -key config/release_ed25519.pem
   ffrelease sign -in patched.apk -out signed.apk -keystore release.jks -alias fz

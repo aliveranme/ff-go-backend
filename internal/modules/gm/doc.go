@@ -25,9 +25,8 @@
 //	)
 //	modules = append(modules, gmMod)
 //
-// 模块本身没有迁移; 注册时会按上述门禁包装每个 handler。app.go 目前尚未装配
-// 本模块 (本任务只新增 internal/modules/gm), 装配后 OfficialPatterns 会自动
-// 让 officialapi.InstallAll 跳过这些路径。
+// 模块本身没有迁移; 注册时会按上述门禁包装每个 handler。app.go 已按上面的组合根
+// 示例装配，OfficialPatterns 会自动让 officialapi.InstallAll 跳过这些路径。
 //
 // # 官方校准的端点 (36 条官方路径; 含 51 条清单外的 test_currency_clear)
 //

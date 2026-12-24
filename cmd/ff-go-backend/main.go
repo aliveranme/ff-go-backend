@@ -52,6 +52,8 @@ func run() (err error) {
 		"db", cfg.DBPath,
 		"version", info.Version,
 		"commit", info.Commit,
+		"content_version", info.ContentVersion,
+		"content_digest", info.ContentDigest,
 		"go", info.GoVersion,
 	)
 

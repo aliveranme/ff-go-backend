@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"aliveranme.io/ff-go-backend/internal/modules/challengemap"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
@@ -204,7 +205,14 @@ func (m *Module) handleChallengeLeave(w http.ResponseWriter, r *http.Request) {
 		if leaveType != 1 && leaveType != 2 && leaveType != 3 {
 			return nil, fail("参数出错")
 		}
-		return m.mutate(c, func(_ *roledata.Role, st *state) (any, error) {
+		return m.mutate(c, func(role *roledata.Role, st *state) (any, error) {
+			// type 1/2 是主动/失败退出：同时结束挑战副本的进行中状态。
+			// type 3 是重连，保留 CurrentMap/Attempt/Pending 供 reenter 使用。
+			if leaveType != 3 {
+				if err := challengemap.ClearActiveState(role); err != nil {
+					return nil, err
+				}
+			}
 			st.Challenge = append(st.Challenge, challengeLeaveState{Type: leaveType, At: m.unix()})
 			return map[string]any{"type": leaveType, "state": 0}, nil
 		})

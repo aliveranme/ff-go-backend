@@ -3,14 +3,15 @@
 Windows 构建使用本仓库固定的 Go 工具链、JDK、Apktool、Android SDK Build Tools、`tar` 和 `zip`。通过 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 发现 SDK，也可以指定 `-BuildTools` 和 `-AndroidJar`。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-singleplayer.ps1 `
+  -VersionCode 2103 -VersionName 2.1.03
 ```
 
 ## 输入与产物
 
 - `third_party/official/base.apk` 是用户放入仓库的基线包，目前是 2.1.02。热更新通过构建期检查获取版本，缓存到 `third_party/official/hotupdate/<版本>-<MD5>/updatePackage`。缓存通过校验后可以复用。构建脚本在官方检查失败时可读取已校验的本地缓存。
 - 官方输入只在构建目录内解包。热更新覆盖同名资源，资源最终各有一份。`template/src` 用于核对字段和规则。Go 代码、Android 启动器和本地功能由本仓库实现。
-- 新产物写到 `dist/ff-go-backend-singleplayer-<版本>-arm64.apk`。脚本检查归档条目唯一、原生库对齐和 APK 签名。
+- 新产物写到 `dist/ff-go-backend-singleplayer-<版本>-arm64.apk`。脚本先执行 `go run ./tools/contentpack -check` 校验内容清单，检查归档条目唯一、原生库对齐和 APK 签名；`-VersionCode` / `-VersionName` 写入 `AndroidManifest.xml`，用于覆盖安装时递增版本。
 
 ## 打包步骤
 

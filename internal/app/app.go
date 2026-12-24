@@ -305,6 +305,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 			gameapi.WithProduction(cfg.IsProduction()),
 			gameapi.WithSinglePlayer(cfg.SinglePlayer),
 			gameapi.WithRelease(cfg.Release.Dir, cfg.Release.BaseURL),
+			gameapi.WithReleasePublicKey(cfg.Release.PublicKey),
 			gameapi.WithUpdateDefaults(cfg.Release.VersionCode, cfg.Release.VersionName, cfg.Release.Force)))
 	}
 

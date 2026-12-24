@@ -51,6 +51,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("FF_SHUTDOWN_TIMEOUT", "3s")
 	t.Setenv("FF_DATA_DIR", "saves")
 	t.Setenv("FF_DB_PATH", filepath.Join("saves", "custom.db"))
+	t.Setenv("FF_RELEASE_PUBLIC_KEY", "config/release_ed25519.pub.pem")
 
 	cfg, err := Load()
 	if err != nil {
@@ -73,6 +74,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if want := filepath.Join("saves", "custom.db"); cfg.DBPath != want {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, want)
+	}
+	if cfg.Release.PublicKey != "config/release_ed25519.pub.pem" {
+		t.Errorf("Release.PublicKey = %q", cfg.Release.PublicKey)
 	}
 }
 
@@ -186,7 +190,7 @@ func configEnvKeys() []string {
 		"FF_DATA_DIR", "FF_DB_PATH", "FF_BOOTSTRAP_KEY_HEX", "FF_BOOTSTRAP_IV_HEX",
 		"FF_BACKEND_HOST", "FF_SOCKET_HOST", "FF_SINGLE_PLAYER",
 		"FF_AUTH_MODE", "FF_AUTH_HEADER", "FF_ADMIN_TOKEN", "FF_GM_MODE", "FF_PAY_MODE",
-		"FF_RELEASE_DIR", "FF_RELEASE_BASE_URL", "FF_UPDATE_VERSION_CODE",
+		"FF_RELEASE_DIR", "FF_RELEASE_BASE_URL", "FF_RELEASE_PUBLIC_KEY", "FF_UPDATE_VERSION_CODE",
 		"FF_UPDATE_VERSION_NAME", "FF_UPDATE_FORCE",
 	}
 }
