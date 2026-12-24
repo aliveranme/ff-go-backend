@@ -191,41 +191,49 @@ func genHomelandHouses(files map[string][]byte, loader *luaLoader) (any, error) 
 
 var fubenInsertPattern = regexp.MustCompile("(?s)INSERT INTO `tbl_fuben`\\s*\\(([^)]*)\\)\\s*VALUES\\s*\\(")
 
-// genWorldFuben extracts the fbId column from every tbl_fuben INSERT seed row.
-func genWorldFuben(files map[string][]byte, _ *luaLoader) (any, error) {
+// parseTblFubenRows extracts every tbl_fuben INSERT seed row as column -> raw
+// string value, using column names from each INSERT's column list.
+func parseTblFubenRows(files map[string][]byte) ([]map[string]string, error) {
 	raw, ok := files["sql/tbl_fuben_data.sql"]
 	if !ok {
 		return nil, fmt.Errorf("missing SQL seed sql/tbl_fuben_data.sql")
 	}
 	sqlText := string(raw)
-	seen := map[string]struct{}{}
+	rows := make([]map[string]string, 0)
 	for _, match := range fubenInsertPattern.FindAllStringSubmatchIndex(sqlText, -1) {
 		columns := splitSQLLabels(sqlText[match[2]:match[3]])
-		index := -1
-		for i, column := range columns {
-			if column == "fbId" {
-				index = i
-				break
-			}
-		}
-		if index < 0 {
-			return nil, fmt.Errorf("tbl_fuben INSERT without fbId column")
-		}
 		fields, err := parseSQLTuple(sqlText, match[1])
 		if err != nil {
 			return nil, err
 		}
-		if index >= len(fields) {
-			return nil, fmt.Errorf("tbl_fuben row has %d fields, want fbId index %d", len(fields), index)
+		if len(fields) != len(columns) {
+			return nil, fmt.Errorf("tbl_fuben row has %d fields, want %d columns", len(fields), len(columns))
 		}
-		fbID := unquoteSQL(fields[index])
+		row := make(map[string]string, len(columns))
+		for i, column := range columns {
+			row[column] = unquoteSQL(fields[i])
+		}
+		rows = append(rows, row)
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("no tbl_fuben rows found")
+	}
+	return rows, nil
+}
+
+// genWorldFuben extracts the fbId column from every tbl_fuben INSERT seed row.
+func genWorldFuben(files map[string][]byte, _ *luaLoader) (any, error) {
+	rows, err := parseTblFubenRows(files)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]struct{}{}
+	for _, row := range rows {
+		fbID := row["fbId"]
 		if fbID == "" {
 			return nil, fmt.Errorf("tbl_fuben row has empty fbId")
 		}
 		seen[fbID] = struct{}{}
-	}
-	if len(seen) == 0 {
-		return nil, fmt.Errorf("no tbl_fuben rows found")
 	}
 	ids := make([]string, 0, len(seen))
 	for id := range seen {

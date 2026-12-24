@@ -6,6 +6,7 @@ var commonLuckRewardOrder = []int64{51, 1, 597, 598, 609, 610, 611, 649, 650, 65
 
 func init() {
 	customGenerators["common/assets/luck.json"] = genCommonLuck
+	customGenerators["common/assets/fuben.json"] = genCommonFuben
 }
 
 func genCommonLuck(files map[string][]byte, loader *luaLoader) (any, error) {
@@ -42,4 +43,31 @@ func genCommonLuck(files map[string][]byte, loader *luaLoader) (any, error) {
 		"rewards":   filtered,
 		"discounts": table["discounts"],
 	}, nil
+}
+
+func genCommonFuben(files map[string][]byte, _ *luaLoader) (any, error) {
+	rows, err := parseTblFubenRows(files)
+	if err != nil {
+		return nil, err
+	}
+	wanted := map[string]bool{}
+	for id := 311; id <= 318; id++ {
+		wanted[fmt.Sprintf("fb%d", id)] = true
+	}
+	dungeons := map[string]any{}
+	for _, row := range rows {
+		fbID := row["fbId"]
+		if !wanted[fbID] {
+			continue
+		}
+		dungeons[fbID] = map[string]any{
+			"status": intOf(row["state"]),
+			"name":   row["name"],
+			"title":  row["title"],
+		}
+	}
+	if len(dungeons) != len(wanted) {
+		return nil, fmt.Errorf("tbl_fuben seed has %d/8 home dungeon rows (fb311..fb318)", len(dungeons))
+	}
+	return map[string]any{"dungeons": dungeons}, nil
 }
