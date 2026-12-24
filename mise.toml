@@ -50,6 +50,10 @@ run = "go run ./tools/contentpack -check"
 description = "重新生成内容库清单（保留现有版本）"
 run = "go run ./tools/contentpack -write"
 
+[tasks."content:regen"]
+description = "校验配方可生成的快照与官方基线一致"
+run = "go run ./tools/contentgen -check"
+
 [tasks.check]
 description = "提交前检查: 内容清单 + vet + test"
 depends = ["content:check", "vet", "test", "test:takeover"]

@@ -1,0 +1,344 @@
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+//go:embed recipes.json
+var recipeData []byte
+
+type recipe struct {
+	Source string             `json:"source"`
+	Table  []string           `json:"table"`
+	Rows   string             `json:"rows"`
+	Keys   []string           `json:"keys,omitempty"`
+	Fields map[string]fieldOp `json:"fields"`
+	Order  []string           `json:"-"`
+}
+
+type fieldOp struct {
+	From      string          `json:"from,omitempty"`
+	Trunc     int             `json:"trunc,omitempty"`
+	Const     json.RawMessage `json:"const,omitempty"`
+	OmitEmpty bool            `json:"omitEmpty,omitempty"`
+}
+
+type recipeFile struct {
+	Recipes  map[string]recipe `json:"recipes"`
+	Coverage struct {
+		Generated int `json:"generated"`
+		Pending   int `json:"pending"`
+	} `json:"-"`
+}
+
+func parseRecipes() (map[string]recipe, error) {
+	var recipes map[string]recipe
+	if err := json.Unmarshal(recipeData, &recipes); err != nil {
+		return nil, fmt.Errorf("decoding embedded recipes: %w", err)
+	}
+	// encoding/json does not preserve object key order, so keep field order from
+	// the snapshot files themselves: the recipe file is emitted in output order,
+	// decoded here by scanning the raw JSON keys per recipe.
+	orders, err := recipeFieldOrders(recipeData)
+	if err != nil {
+		return nil, err
+	}
+	for path, rc := range recipes {
+		order := orders[path]
+		if len(order) == 0 {
+			for name := range rc.Fields {
+				order = append(order, name)
+			}
+			sort.Strings(order)
+		}
+		rc.Order = order
+		recipes[path] = rc
+	}
+	return recipes, nil
+}
+
+func recipeFieldOrders(raw []byte) (map[string][]string, error) {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &top); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for path, message := range top {
+		var holder struct {
+			Fields json.RawMessage `json:"fields"`
+		}
+		if err := json.Unmarshal(message, &holder); err != nil {
+			return nil, err
+		}
+		decoder := json.NewDecoder(bytes.NewReader(holder.Fields))
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		if delim, ok := token.(json.Delim); !ok || delim != '{' {
+			return nil, fmt.Errorf("recipe %s: fields must be an object", path)
+		}
+		var order []string
+		for decoder.More() {
+			key, err := decoder.Token()
+			if err != nil {
+				return nil, err
+			}
+			order = append(order, key.(string))
+			var skip json.RawMessage
+			if err := decoder.Decode(&skip); err != nil {
+				return nil, err
+			}
+		}
+		out[path] = order
+	}
+	return out, nil
+}
+
+type orderedFields struct {
+	keys   []string
+	values map[string]any
+}
+
+func (o orderedFields) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i, key := range o.keys {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		encodedKey, err := json.Marshal(key)
+		if err != nil {
+			return nil, err
+		}
+		buf.Write(encodedKey)
+		buf.WriteByte(':')
+		encodedValue, err := json.Marshal(o.values[key])
+		if err != nil {
+			return nil, err
+		}
+		buf.Write(encodedValue)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
+func generateSnapshots(files map[string][]byte) (map[string][]byte, error) {
+	recipes, err := parseRecipes()
+	if err != nil {
+		return nil, err
+	}
+	loader := &luaLoader{files: files, cache: map[string]any{}, loading: map[string]bool{}}
+	decoded := map[string]any{}
+	generated := make(map[string][]byte, len(recipes))
+	for assetPath, rc := range recipes {
+		root, err := loadRecipeSource(files, loader, rc.Source, decoded)
+		if err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", assetPath, err)
+		}
+		table, err := walkTable(root, rc.Table)
+		if err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", assetPath, err)
+		}
+		value, err := projectTable(table, rc)
+		if err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", assetPath, err)
+		}
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("encoding %s: %w", assetPath, err)
+		}
+		generated[assetPath] = raw
+	}
+	return generated, nil
+}
+
+func loadRecipeSource(files map[string][]byte, loader *luaLoader, source string, cache map[string]any) (any, error) {
+	if value, ok := cache[source]; ok {
+		return value, nil
+	}
+	var (
+		value any
+		err   error
+	)
+	switch {
+	case strings.HasSuffix(strings.ToLower(source), ".lua"):
+		value, err = loader.parse(source)
+	default:
+		raw, ok := files["backend/"+source]
+		if !ok {
+			return nil, fmt.Errorf("missing backend source %q", source)
+		}
+		err = json.Unmarshal(raw, &value)
+	}
+	if err != nil {
+		return nil, err
+	}
+	cache[source] = value
+	return value, nil
+}
+
+func walkTable(root any, path []string) (any, error) {
+	current := root
+	for _, part := range path {
+		switch typed := current.(type) {
+		case map[string]any:
+			next, ok := typed[part]
+			if !ok {
+				return nil, fmt.Errorf("table path %q: missing key %q", strings.Join(path, "."), part)
+			}
+			current = next
+		case []any:
+			index, err := strconv.Atoi(part)
+			if err != nil || index < 0 || index >= len(typed) {
+				return nil, fmt.Errorf("table path %q: invalid index %q", strings.Join(path, "."), part)
+			}
+			current = typed[index]
+		default:
+			return nil, fmt.Errorf("table path %q: cannot descend into %T", strings.Join(path, "."), current)
+		}
+	}
+	return current, nil
+}
+
+func projectTable(table any, rc recipe) (any, error) {
+	switch rc.Rows {
+	case "map":
+		rows, ok := table.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("rows=map requires an object table, got %T", table)
+		}
+		keys := rc.Keys
+		if len(keys) == 0 {
+			keys = make([]string, 0, len(rows))
+			for key := range rows {
+				keys = append(keys, key)
+			}
+		}
+		out := make(map[string]any, len(keys))
+		for _, key := range keys {
+			row, ok := rows[key]
+			if !ok {
+				return nil, fmt.Errorf("missing source row %q", key)
+			}
+			projected, err := projectRow(row, rc)
+			if err != nil {
+				return nil, fmt.Errorf("row %q: %w", key, err)
+			}
+			out[key] = projected
+		}
+		return out, nil
+	case "map_list":
+		rows, ok := table.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("rows=map_list requires an object table, got %T", table)
+		}
+		keys := rc.Keys
+		if len(keys) == 0 {
+			return nil, fmt.Errorf("rows=map_list requires explicit keys")
+		}
+		out := make([]any, 0, len(keys))
+		for _, key := range keys {
+			row, ok := rows[key]
+			if !ok {
+				return nil, fmt.Errorf("missing source row %q", key)
+			}
+			projected, err := projectRow(row, rc)
+			if err != nil {
+				return nil, fmt.Errorf("row %q: %w", key, err)
+			}
+			out = append(out, projected)
+		}
+		return out, nil
+	case "map_sorted":
+		rows, ok := table.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("rows=map_sorted requires an object table, got %T", table)
+		}
+		keys := make([]string, 0, len(rows))
+		for key := range rows {
+			keys = append(keys, key)
+		}
+		sort.Slice(keys, func(i, j int) bool { return lessNatural(keys[i], keys[j]) })
+		out := make([]any, 0, len(keys))
+		for _, key := range keys {
+			projected, err := projectRow(rows[key], rc)
+			if err != nil {
+				return nil, fmt.Errorf("row %q: %w", key, err)
+			}
+			out = append(out, projected)
+		}
+		return out, nil
+	default:
+		return nil, fmt.Errorf("unsupported rows mode %q", rc.Rows)
+	}
+}
+
+func projectRow(row any, rc recipe) (orderedFields, error) {
+	source, ok := row.(map[string]any)
+	if !ok {
+		return orderedFields{}, fmt.Errorf("source row is %T, want object", row)
+	}
+	values := make(map[string]any, len(rc.Order))
+	keys := make([]string, 0, len(rc.Order))
+	for _, name := range rc.Order {
+		op := rc.Fields[name]
+		if len(op.Const) > 0 {
+			var value any
+			if err := json.Unmarshal(op.Const, &value); err != nil {
+				return orderedFields{}, fmt.Errorf("constant %q: %w", name, err)
+			}
+			keys = append(keys, name)
+			values[name] = value
+			continue
+		}
+		value, ok := source[op.From]
+		if !ok {
+			return orderedFields{}, fmt.Errorf("missing source field %q for %q", op.From, name)
+		}
+		if op.OmitEmpty && isEmptyValue(value) {
+			continue
+		}
+		if op.Trunc > 0 {
+			if text, ok := value.(string); ok {
+				runes := []rune(text)
+				if len(runes) > op.Trunc {
+					value = string(runes[:op.Trunc])
+				}
+			}
+		}
+		keys = append(keys, name)
+		values[name] = value
+	}
+	return orderedFields{keys: keys, values: values}, nil
+}
+
+func isEmptyValue(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return true
+	case string:
+		return typed == ""
+	case []any:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
+	default:
+		return false
+	}
+}
+
+func lessNatural(a, b string) bool {
+	ai, aerr := strconv.ParseInt(a, 10, 64)
+	bi, berr := strconv.ParseInt(b, 10, 64)
+	if aerr == nil && berr == nil {
+		return ai < bi
+	}
+	return a < b
+}

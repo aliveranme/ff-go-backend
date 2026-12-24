@@ -63,7 +63,8 @@ Python 单机实现（例如隐居地/铸剑谷批量购买）只作为扩展参
 标准流程：
 
 ```bash
-# 1. 从官方原版 APK + 对应版本官方热更新包重新生成各模块 assets/*.json（本仓库目前不含 Lua 解析器）
+# 1. 用生成器校验可配方化的快照（解包 base.apk/热更包 + JHHU02 解密 + Lua 解析）
+go run ./tools/contentgen -check
 # 2. 更新内容清单
 go run ./tools/contentpack -write -version client-<版本>
 # 3. 跑完整检查
@@ -83,8 +84,9 @@ powershell -File tools/verify-singleplayer-apk.ps1 -Apk dist/ff-go-backend-singl
 
 ## 当前边界
 
-- 仓库内只有内容快照校验/清单/schema 工具；从客户端 Lua 自动生成快照的 Go 工具在内容源侧运行，见 `tools/contentgen`。
-- 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；生成器不在仓库内，清单不能证明这些文件真的生成了当前快照，也不能复核 Lua 表转换是否正确。
+- 生成器在仓库内：`tools/contentgen` 会解包官方 base APK 与热更 MZIP，使用 `config/protocol.json` 的 JHHU02 密钥解密脚本，解析 `res/script/**/*.lua`（含 `require`、`local`、长字符串）与官方 PHP 后端 `template/src/.../res/**/*.json`，并按 `tools/contentgen/recipes.json` 生成快照（`-check` 语义比对、`-parse-report`、`-dump-dir`、`-extract-dir`）。
+- 当前配方只覆盖 8 个可直接投影的快照（`activity` 的 daily_tasks/dailygift/goods/store_goods、`dreamworld/goods`、`shenbing/skill_break`、`tasksystem/goods`、`zhenpinge/goods`）；其余 96 个快照来自配置合并与派生规则，尚无声明式配方，仍按模块内分析维护，属于显式 gap。
+- 清单只记录“写入时选择了哪份 base APK 与热更包（哈希）”并与当前缓存文件比对；它不核对 README，也不能单凭哈希证明转换正确；`contentgen -check` 只对其配方覆盖范围内的输出做语义校验。
 - 内容快照以官方原版 APK 与官方热更新包为基线；部分后台配置/概率表仍由模块内的等价规则补足，详见各模块 `doc.go` 的 gaps。
 - Python 单机实现中的自造端点/货架/内容（如隐居地/铸剑谷批量购买）属于扩展，不进入官方基线内容库。
 - 覆盖安装保留旧数据是 Android 应用数据目录的语义；如果用户清除应用数据，SQLite 存档不会保留。
