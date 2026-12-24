@@ -86,24 +86,34 @@ func loadContent() (*Content, error) {
 		rewards:  map[string]rewardRow{},
 		talents:  map[string]talentRow{},
 	}
-	if err := readAsset("assets/goods.json", &content.goods); err != nil {
+	goodsRaw, err := assetsFS.ReadFile("assets/goods.json")
+	if err != nil {
+		return nil, fmt.Errorf("dreamworld: reading goods.json: %w", err)
+	}
+	if content.goods, err = decodeGoods(goodsRaw); err != nil {
 		return nil, err
 	}
-	if err := readAsset("assets/rewards.json", &content.rewards); err != nil {
+	rewardsRaw, err := assetsFS.ReadFile("assets/rewards.json")
+	if err != nil {
+		return nil, fmt.Errorf("dreamworld: reading rewards.json: %w", err)
+	}
+	if content.rewards, err = decodeRewards(rewardsRaw); err != nil {
 		return nil, err
 	}
-	if err := readAsset("assets/talents.json", &content.talents); err != nil {
+	talentsRaw, err := assetsFS.ReadFile("assets/talents.json")
+	if err != nil {
+		return nil, fmt.Errorf("dreamworld: reading talents.json: %w", err)
+	}
+	if content.talents, err = decodeTalents(talentsRaw); err != nil {
 		return nil, err
 	}
-	var floors struct {
-		Dream []floorExp `json:"dream"`
-		Fond  []floorExp `json:"fond"`
+	floorRaw, err := assetsFS.ReadFile("assets/floor_exp.json")
+	if err != nil {
+		return nil, fmt.Errorf("dreamworld: reading floor_exp.json: %w", err)
 	}
-	if err := readAsset("assets/floor_exp.json", &floors); err != nil {
+	if content.dreamExp, content.fondExp, err = decodeFloorExp(floorRaw); err != nil {
 		return nil, err
 	}
-	content.dreamExp = floors.Dream
-	content.fondExp = floors.Fond
 	if len(content.goods) == 0 || len(content.rewards) == 0 || len(content.dreamExp) == 0 {
 		return nil, fmt.Errorf("dreamworld: embedded content is incomplete")
 	}
@@ -113,17 +123,6 @@ func loadContent() (*Content, error) {
 		content.byOnlyID[row.OnlyID] = row
 	}
 	return content, nil
-}
-
-func readAsset(name string, dst any) error {
-	raw, err := assetsFS.ReadFile(name)
-	if err != nil {
-		return fmt.Errorf("dreamworld: reading %s: %w", name, err)
-	}
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return fmt.Errorf("dreamworld: decoding %s: %w", name, err)
-	}
-	return nil
 }
 
 // Goods 返回按 onlyId 升序的商品表。

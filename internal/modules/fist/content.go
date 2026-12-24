@@ -1,8 +1,6 @@
 package fist
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -115,28 +113,28 @@ type content struct {
 
 // loadContent 读取内嵌快照并做完整性校验。
 func loadContent() (*content, error) {
-	var p params
-	if err := decodeAsset("assets/params.json", &p); err != nil {
+	p, err := decodeParams(mustReadAssets("assets/params.json"))
+	if err != nil {
 		return nil, err
 	}
-	var branches map[string][]int64
-	if err := decodeAsset("assets/branches.json", &branches); err != nil {
+	branches, err := decodeBranches(mustReadAssets("assets/branches.json"))
+	if err != nil {
 		return nil, err
 	}
-	var tasks []taskConfig
-	if err := decodeAsset("assets/tasks.json", &tasks); err != nil {
+	tasks, err := decodeTasks(mustReadAssets("assets/tasks.json"))
+	if err != nil {
 		return nil, err
 	}
-	var techniques map[string]techniqueConfig
-	if err := decodeAsset("assets/techniques.json", &techniques); err != nil {
+	techniques, err := decodeTechniques(mustReadAssets("assets/techniques.json"))
+	if err != nil {
 		return nil, err
 	}
-	var chars charactersSnapshot
-	if err := decodeAsset("assets/characters.json", &chars); err != nil {
+	chars, err := decodeCharacters(mustReadAssets("assets/characters.json"))
+	if err != nil {
 		return nil, err
 	}
-	var progression progressionSnapshot
-	if err := decodeAsset("assets/progression.json", &progression); err != nil {
+	progression, err := decodeProgression(mustReadAssets("assets/progression.json"))
+	if err != nil {
 		return nil, err
 	}
 
@@ -189,17 +187,12 @@ func loadContent() (*content, error) {
 	return c, nil
 }
 
-func decodeAsset(name string, dst any) error {
+func mustReadAssets(name string) []byte {
 	raw, err := assetsFS.ReadFile(name)
 	if err != nil {
-		return fmt.Errorf("fist: reading %s: %w", name, err)
+		panic(fmt.Errorf("fist: reading %s: %w", name, err))
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(dst); err != nil {
-		return fmt.Errorf("fist: decoding %s: %w", name, err)
-	}
-	return nil
+	return raw
 }
 
 func lessTaskID(a, b string) bool {
