@@ -153,16 +153,96 @@ func decodeTableActivityDailygift(raw []byte) (TableActivityDailygift, error) {
 
 // TableActivityDailypay is the typed row shape for activity/assets/dailypay.json.
 type TableActivityDailypay struct {
-		Gifts map[string]struct {
+		Gifts struct {
+		Field31 struct {
 		Goods []json.Number `json:"goods"`
 		Icon string `json:"icon"`
 		Name string `json:"name"`
 		Type json.Number `json:"type"`
+	} `json:"1"`
+		Field32 struct {
+		Goods []json.Number `json:"goods"`
+		Icon string `json:"icon"`
+		Name string `json:"name"`
+		Type json.Number `json:"type"`
+	} `json:"2"`
 	} `json:"gifts"`
-		Goods map[string]struct {
+		Goods struct {
+		Field31303031 struct {
 		Id string `json:"id"`
 		Num json.Number `json:"num"`
 		Weight json.Number `json:"weight"`
+	} `json:"1001"`
+		Field31303032 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1002"`
+		Field31303033 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1003"`
+		Field31303034 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1004"`
+		Field32303031 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2001"`
+		Field32303032 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2002"`
+		Field32303033 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2003"`
+		Field32303034 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2004"`
+		Field32303035 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2005"`
+		Field32303036 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2006"`
+		Field32303037 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2007"`
+		Field32303038 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2008"`
+		Field32303039 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2009"`
+		Field32303130 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2010"`
+		Field32303131 struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2011"`
 	} `json:"goods"`
 		Tiers []struct {
 		Gifts [][]json.Number `json:"gifts"`
@@ -272,16 +352,66 @@ type TableActivityFistshop struct {
 		Multiple json.Number `json:"multiple"`
 		Rewards [][]any `json:"rewards"`
 	} `json:"cost"`
-		Days map[string]struct {
+		Days struct {
+		Field31 struct {
 		Bonus []json.Number `json:"bonus"`
 		Discount json.Number `json:"discount"`
 		Id json.Number `json:"id"`
 		Probability []json.Number `json:"probability"`
 		Rewards [][]any `json:"rewards"`
+	} `json:"1"`
+		Field32 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"2"`
+		Field33 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"3"`
+		Field34 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"4"`
+		Field35 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"5"`
+		Field36 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"6"`
+		Field37 struct {
+		Bonus []json.Number `json:"bonus"`
+		Discount json.Number `json:"discount"`
+		Id json.Number `json:"id"`
+		Probability []json.Number `json:"probability"`
+		Rewards [][]any `json:"rewards"`
+	} `json:"7"`
 	} `json:"days"`
-		Rewards map[string]struct {
+		Rewards struct {
+		Field31 struct {
 		GoodsId string `json:"goodsId"`
 		Price json.Number `json:"price"`
+	} `json:"1"`
+		Field32 struct {
+		GoodsId string `json:"goodsId"`
+		Price json.Number `json:"price"`
+	} `json:"2"`
 	} `json:"rewards"`
 	}
 
@@ -369,9 +499,95 @@ func decodeTableActivityLuck(raw []byte) (TableActivityLuck, error) {
 
 // TableActivityNian is the typed row shape for activity/assets/nian.json.
 type TableActivityNian struct {
-		Gifts map[string][]struct {
+		Gifts struct {
+		Field32303031 []struct {
 		Id string `json:"id"`
 		Num json.Number `json:"num"`
+	} `json:"2001"`
+		Field32303032 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2002"`
+		Field32303033 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2003"`
+		Field32303034 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2004"`
+		Field32303035 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2005"`
+		Field32303036 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2006"`
+		Field32303037 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2007"`
+		Field32303038 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2008"`
+		Field32303039 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2009"`
+		Field32303130 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2010"`
+		Field32303131 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2011"`
+		Field32303132 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2012"`
+		Field32303133 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2013"`
+		Field32303134 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2014"`
+		Field32303135 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2015"`
+		Field32303136 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2016"`
+		Field32303137 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2017"`
+		Field32303138 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2018"`
+		Field32303139 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2019"`
+		Field32303230 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2020"`
+		Field32303231 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2021"`
+		Field32303232 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2022"`
 	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
@@ -494,9 +710,95 @@ func decodeTableActivitySutra(raw []byte) (TableActivitySutra, error) {
 
 // TableActivityToast is the typed row shape for activity/assets/toast.json.
 type TableActivityToast struct {
-		Gifts map[string][]struct {
+		Gifts struct {
+		Field32303031 []struct {
 		Id string `json:"id"`
 		Num json.Number `json:"num"`
+	} `json:"2001"`
+		Field32303032 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2002"`
+		Field32303033 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2003"`
+		Field32303034 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2004"`
+		Field32303035 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2005"`
+		Field32303036 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2006"`
+		Field32303037 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2007"`
+		Field32303038 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2008"`
+		Field32303039 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2009"`
+		Field32303130 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2010"`
+		Field32303131 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2011"`
+		Field32303132 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2012"`
+		Field32303133 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2013"`
+		Field32303134 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2014"`
+		Field32303135 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2015"`
+		Field32303136 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2016"`
+		Field32303137 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2017"`
+		Field32303138 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2018"`
+		Field32303139 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2019"`
+		Field32303230 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2020"`
+		Field32303231 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2021"`
+		Field32303232 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2022"`
 	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
@@ -535,7 +837,31 @@ type TableActivityTraining struct {
 		RefreshMoney json.Number `json:"refreshMoney"`
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
-		Gifts map[string][][]any `json:"gifts"`
+		Gifts struct {
+		Field31303030 [][]any `json:"1000"`
+		Field31303031 [][]any `json:"1001"`
+		Field31303032 [][]any `json:"1002"`
+		Field31303033 [][]any `json:"1003"`
+		Field31303034 [][]any `json:"1004"`
+		Field31303035 [][]any `json:"1005"`
+		Field31303036 [][]any `json:"1006"`
+		Field31303037 [][]any `json:"1007"`
+		Field31303038 [][]any `json:"1008"`
+		Field31303039 [][]any `json:"1009"`
+		Field32303030 [][]any `json:"2000"`
+		Field32303031 [][]any `json:"2001"`
+		Field32303032 [][]any `json:"2002"`
+		Field32303033 [][]any `json:"2003"`
+		Field32303034 [][]any `json:"2004"`
+		Field32303035 [][]any `json:"2005"`
+		Field32303036 [][]any `json:"2006"`
+		Field32303037 [][]any `json:"2007"`
+		Field32303038 [][]any `json:"2008"`
+		Field32303039 [][]any `json:"2009"`
+		Field32303130 [][]any `json:"2010"`
+		Field32303131 [][]any `json:"2011"`
+		Field32303132 [][]any `json:"2012"`
+	} `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`
 		Desc string `json:"desc"`
@@ -745,11 +1071,67 @@ func decodeTableCommonFuben(raw []byte) (TableCommonFuben, error) {
 
 // TableCommonGoods is the typed row shape for common/assets/goods.json.
 type TableCommonGoods struct {
-		Goods map[string]struct {
+		Goods struct {
+		Field313030303139 struct {
 		Icon string `json:"icon"`
 		ItemId string `json:"itemId"`
 		Itype json.Number `json:"itype"`
 		Name string `json:"name"`
+	} `json:"100019"`
+		Field313030323336 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"100236"`
+		Field333030303036 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300006"`
+		Field333030313432 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300142"`
+		Field333030313433 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300143"`
+		Field333030363332 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300632"`
+		Field333030363333 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300633"`
+		Field333030363334 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300634"`
+		Field353030323137 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500217"`
+		Field353030323431 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500241"`
 	} `json:"goods"`
 	}
 
@@ -902,7 +1284,8 @@ type TableContentfillFestivalGifts struct {
 		Orig string `json:"orig"`
 	} `json:"first"`
 		TierOrder []json.Number `json:"tierOrder"`
-		Tiers map[string][]struct {
+		Tiers struct {
+		Field313030 []struct {
 		Count json.Number `json:"count"`
 		Dsc string `json:"dsc"`
 		Icon string `json:"icon"`
@@ -910,6 +1293,43 @@ type TableContentfillFestivalGifts struct {
 		Key string `json:"key"`
 		Name string `json:"name"`
 		Orig string `json:"orig"`
+	} `json:"100"`
+		Field3330 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"30"`
+		Field333030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"300"`
+		Field353030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"500"`
+		Field383030 []struct {
+		Count json.Number `json:"count"`
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Key string `json:"key"`
+		Name string `json:"name"`
+		Orig string `json:"orig"`
+	} `json:"800"`
 	} `json:"tiers"`
 	}
 
@@ -927,11 +1347,187 @@ func decodeTableContentfillFestivalGifts(raw []byte) (TableContentfillFestivalGi
 }
 
 // TableContentfillFestivalMaps is the typed row shape for contentfill/assets/festival_maps.json.
-type TableContentfillFestivalMaps map[string][]struct {
+type TableContentfillFestivalMaps struct {
+		Field313030 []struct {
 		Activity json.Number `json:"activity"`
 		Daily json.Number `json:"daily"`
 		Id string `json:"id"`
 		Index json.Number `json:"index"`
+	} `json:"100"`
+		Field31303031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1001"`
+		Field313031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"101"`
+		Field313032 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"102"`
+		Field31313031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1101"`
+		Field31323031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1201"`
+		Field31333031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1301"`
+		Field31343031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1401"`
+		Field31353031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1501"`
+		Field31363031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1601"`
+		Field31373031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1701"`
+		Field31373038 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1708"`
+		Field31373039 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1709"`
+		Field31373130 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1710"`
+		Field31373131 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1711"`
+		Field31373132 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1712"`
+		Field31373133 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1713"`
+		Field31373134 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1714"`
+		Field31383031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1801"`
+		Field31393031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1901"`
+		Field31393032 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"1902"`
+		Field32303031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"2001"`
+		Field32313031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"2101"`
+		Field333031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"301"`
+		Field343031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"401"`
+		Field353031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"501"`
+		Field363031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"601"`
+		Field373031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"701"`
+		Field383031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"801"`
+		Field393031 []struct {
+		Activity json.Number `json:"activity"`
+		Daily json.Number `json:"daily"`
+		Id string `json:"id"`
+		Index json.Number `json:"index"`
+	} `json:"901"`
 	}
 
 func decodeTableContentfillFestivalMaps(raw []byte) (TableContentfillFestivalMaps, error) {
@@ -965,7 +1561,8 @@ func decodeTableContentfillFestivalProducts(raw []byte) (TableContentfillFestiva
 
 // TableContentfillPursue is the typed row shape for contentfill/assets/pursue.json.
 type TableContentfillPursue struct {
-		Effects map[string]struct {
+		Effects struct {
+		Field32333030 struct {
 		BuildCondition [][]any `json:"buildCondition"`
 		BuildGetRewardNum json.Number `json:"buildGetRewardNum"`
 		BuildReward [][]any `json:"buildReward"`
@@ -973,8 +1570,10 @@ type TableContentfillPursue struct {
 		CondilevelCondition []any `json:"condilevelCondition"`
 		Eligibility [][]any `json:"eligibility"`
 		FunctionId json.Number `json:"functionId"`
+	} `json:"2300"`
 	} `json:"effects"`
-		States map[string]struct {
+		States struct {
+		Field3130303030 struct {
 		ConditionType json.Number `json:"conditionType"`
 		ConditionValue json.Number `json:"conditionValue"`
 		IconId string `json:"iconId"`
@@ -982,6 +1581,7 @@ type TableContentfillPursue struct {
 		Name string `json:"name"`
 		RefreshType json.Number `json:"refreshType"`
 		Text string `json:"text"`
+	} `json:"10000"`
 	} `json:"states"`
 	}
 
@@ -1191,11 +1791,43 @@ func decodeTableEconomyBagUpgrade(raw []byte) (TableEconomyBagUpgrade, error) {
 }
 
 // TableEconomyShenbingCarry is the typed row shape for economy/assets/shenbing_carry.json.
-type TableEconomyShenbingCarry map[string]struct {
+type TableEconomyShenbingCarry struct {
+		Field31 struct {
 		Bagcount json.Number `json:"bagcount"`
 		Count json.Number `json:"count"`
 		Currency json.Number `json:"currency"`
 		Id json.Number `json:"id"`
+	} `json:"1"`
+		Field32 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"2"`
+		Field33 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"3"`
+		Field34 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"4"`
+		Field35 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"5"`
+		Field36 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"6"`
 	}
 
 func decodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, error) {
@@ -1212,11 +1844,73 @@ func decodeTableEconomyShenbingCarry(raw []byte) (TableEconomyShenbingCarry, err
 }
 
 // TableEconomyShenbingHold is the typed row shape for economy/assets/shenbing_hold.json.
-type TableEconomyShenbingHold map[string]struct {
+type TableEconomyShenbingHold struct {
+		Field31 struct {
 		Bagcount json.Number `json:"bagcount"`
 		Count json.Number `json:"count"`
 		Currency json.Number `json:"currency"`
 		Id json.Number `json:"id"`
+	} `json:"1"`
+		Field3130 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"10"`
+		Field3131 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"11"`
+		Field32 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"2"`
+		Field33 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"3"`
+		Field34 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"4"`
+		Field35 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"5"`
+		Field36 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"6"`
+		Field37 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"7"`
+		Field38 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"8"`
+		Field39 struct {
+		Bagcount json.Number `json:"bagcount"`
+		Count json.Number `json:"count"`
+		Currency json.Number `json:"currency"`
+		Id json.Number `json:"id"`
+	} `json:"9"`
 	}
 
 func decodeTableEconomyShenbingHold(raw []byte) (TableEconomyShenbingHold, error) {
@@ -1338,9 +2032,95 @@ type TableFestivalConfig struct {
 	} `json:"windows"`
 	} `json:"mingshi"`
 		Nian struct {
-		Gifts map[string][]struct {
+		Gifts struct {
+		Field32303031 []struct {
 		Id string `json:"id"`
 		Num json.Number `json:"num"`
+	} `json:"2001"`
+		Field32303032 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2002"`
+		Field32303033 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2003"`
+		Field32303034 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2004"`
+		Field32303035 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2005"`
+		Field32303036 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2006"`
+		Field32303037 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2007"`
+		Field32303038 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2008"`
+		Field32303039 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2009"`
+		Field32303130 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2010"`
+		Field32303131 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2011"`
+		Field32303132 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2012"`
+		Field32303133 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2013"`
+		Field32303134 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2014"`
+		Field32303135 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2015"`
+		Field32303136 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2016"`
+		Field32303137 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2017"`
+		Field32303138 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2018"`
+		Field32303139 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2019"`
+		Field32303230 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2020"`
+		Field32303231 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2021"`
+		Field32303232 []struct {
+		Id string `json:"id"`
+		Num json.Number `json:"num"`
+	} `json:"2022"`
 	} `json:"gifts"`
 		Jackpot []struct {
 		GoodsId string `json:"goodsId"`
@@ -1498,7 +2278,36 @@ type TableFestivalLua struct {
 		Name string `json:"name"`
 		Noname string `json:"noname"`
 	} `json:"menpai"`
-		WeekNames map[string]string `json:"weekNames"`
+		WeekNames struct {
+		Field3430303134 string `json:"40014"`
+		Field3430303135 string `json:"40015"`
+		Field3430303136 string `json:"40016"`
+		Field3430303137 string `json:"40017"`
+		Field3430303138 string `json:"40018"`
+		Field3430303139 string `json:"40019"`
+		Field3430303230 string `json:"40020"`
+		Field3430303231 string `json:"40021"`
+		Field3430303232 string `json:"40022"`
+		Field3430303233 string `json:"40023"`
+		Field3430303234 string `json:"40024"`
+		Field3430303235 string `json:"40025"`
+		Field3430303236 string `json:"40026"`
+		Field3430303237 string `json:"40027"`
+		Field3430303238 string `json:"40028"`
+		Weekdmxb string `json:"weekdmxb"`
+		Weekgszx string `json:"weekgszx"`
+		Weekhztc string `json:"weekhztc"`
+		Weekjzyx string `json:"weekjzyx"`
+		Weekldhy string `json:"weekldhy"`
+		Weekljcs string `json:"weekljcs"`
+		Weekmjtx string `json:"weekmjtx"`
+		Weekslcd string `json:"weekslcd"`
+		Weekwjhl string `json:"weekwjhl"`
+		Weekwjhw string `json:"weekwjhw"`
+		Weekxkl string `json:"weekxkl"`
+		Zhouhuodongtx4 string `json:"zhouhuodongtx4"`
+		Zhouhuodongtx5 string `json:"zhouhuodongtx5"`
+	} `json:"weekNames"`
 		Weeks []struct {
 		EndValidTime string `json:"endValidTime"`
 		Id string `json:"id"`
@@ -1522,7 +2331,13 @@ func decodeTableFestivalLua(raw []byte) (TableFestivalLua, error) {
 }
 
 // TableFistBranches is the typed row shape for fist/assets/branches.json.
-type TableFistBranches map[string][]json.Number
+type TableFistBranches struct {
+		Field3130303130 []json.Number `json:"10010"`
+		Field3130303230 []json.Number `json:"10020"`
+		Field3130303330 []json.Number `json:"10030"`
+		Field3130303430 []json.Number `json:"10040"`
+		Field3130303530 []json.Number `json:"10050"`
+	}
 
 func decodeTableFistBranches(raw []byte) (TableFistBranches, error) {
 	var value TableFistBranches
@@ -1540,9 +2355,67 @@ func decodeTableFistBranches(raw []byte) (TableFistBranches, error) {
 // TableFistCharacters is the typed row shape for fist/assets/characters.json.
 type TableFistCharacters struct {
 		Ids []string `json:"ids"`
-		Pools map[string][]struct {
+		Pools struct {
+		Field313031 []struct {
 		Id string `json:"id"`
 		Weight json.Number `json:"weight"`
+	} `json:"101"`
+		Field313032 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"102"`
+		Field313033 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"103"`
+		Field323031 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"201"`
+		Field323032 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"202"`
+		Field323033 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"203"`
+		Field333031 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"301"`
+		Field333032 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"302"`
+		Field333033 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"303"`
+		Field343031 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"401"`
+		Field343032 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"402"`
+		Field343033 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"403"`
+		Field353031 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"501"`
+		Field353032 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"502"`
+		Field353033 []struct {
+		Id string `json:"id"`
+		Weight json.Number `json:"weight"`
+	} `json:"503"`
 	} `json:"pools"`
 	}
 
@@ -1696,7 +2569,36 @@ type TableHomelandHome struct {
 		Usedsc any `json:"usedsc"`
 		Usepossible json.Number `json:"usepossible"`
 	} `json:"furniture"`
-		Itypes map[string]string `json:"itypes"`
+		Itypes struct {
+		Field30 string `json:"0"`
+		Field31 string `json:"1"`
+		Field3130 string `json:"10"`
+		Field3131 string `json:"11"`
+		Field3132 string `json:"12"`
+		Field3133 string `json:"13"`
+		Field3134 string `json:"14"`
+		Field3135 string `json:"15"`
+		Field3136 string `json:"16"`
+		Field3137 string `json:"17"`
+		Field3138 string `json:"18"`
+		Field3139 string `json:"19"`
+		Field32 string `json:"2"`
+		Field3230 string `json:"20"`
+		Field3231 string `json:"21"`
+		Field3232 string `json:"22"`
+		Field3233 string `json:"23"`
+		Field3234 string `json:"24"`
+		Field3235 string `json:"25"`
+		Field3236 string `json:"26"`
+		Field3237 string `json:"27"`
+		Field33 string `json:"3"`
+		Field34 string `json:"4"`
+		Field35 string `json:"5"`
+		Field36 string `json:"6"`
+		Field37 string `json:"7"`
+		Field38 string `json:"8"`
+		Field39 string `json:"9"`
+	} `json:"itypes"`
 		Rooms []struct {
 		Admit json.Number `json:"admit"`
 		Desc any `json:"desc"`
@@ -2052,120 +2954,18 @@ func decodeTableInheritskinContent(raw []byte) (TableInheritskinContent, error) 
 
 // TableMapshopWishRewards is the typed row shape for mapshop/assets/wish_rewards.json.
 type TableMapshopWishRewards struct {
-		Caiyuanguangjin map[string]struct {
-		Currency any `json:"currency"`
-		Daoju any `json:"daoju"`
-		Shuxing struct {
-		Money json.Number `json:"money"`
-	} `json:"shuxing"`
-	} `json:"caiyuanguangjin"`
-		Huarongyuemao map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Dundifu json.Number `json:"dundifu"`
-		Xiyanshui json.Number `json:"xiyanshui"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"huarongyuemao"`
-		Jianghumeiyu map[string]struct {
-		Currency any `json:"currency"`
-		Daoju any `json:"daoju"`
-		Shuxing struct {
-		Weiwang json.Number `json:"weiwang"`
-	} `json:"shuxing"`
-	} `json:"jianghumeiyu"`
-		Jinglichongpei map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Dundifu json.Number `json:"dundifu"`
-		Liuyunganlu json.Number `json:"liuyunganlu"`
-		Tianxiangyulu1 json.Number `json:"tianxiangyulu1"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"jinglichongpei"`
-		Jingmaiyoucheng map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Jingmai100 json.Number `json:"jingmai100"`
-		Jingmai101 json.Number `json:"jingmai101"`
-		Jingmai102 json.Number `json:"jingmai102"`
-		Jingmai103 json.Number `json:"jingmai103"`
-		Jingmai105 json.Number `json:"jingmai105"`
-		Jingmai107 json.Number `json:"jingmai107"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"jingmaiyoucheng"`
-		Juexuezhaoshi map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Dundifu json.Number `json:"dundifu"`
-		Menpaicanye1 json.Number `json:"menpaicanye1"`
-		Menpaicanye2 json.Number `json:"menpaicanye2"`
-		Menpaicanye3 json.Number `json:"menpaicanye3"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"juexuezhaoshi"`
-		Meishijiayao map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Qixishiwu1 json.Number `json:"qixishiwu1"`
-		Qixishiwu2 json.Number `json:"qixishiwu2"`
-		Qixishiwu3 json.Number `json:"qixishiwu3"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"meishijiayao"`
-		Shangdenghaojiu map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Dundifu json.Number `json:"dundifu"`
-		Jiu106 json.Number `json:"jiu106"`
-		Jiu107 json.Number `json:"jiu107"`
-		Jiu108 json.Number `json:"jiu108"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"shangdenghaojiu"`
-		Shenbingliqi map[string]struct {
-		Currency any `json:"currency"`
-		Daoju any `json:"daoju"`
-		Shuxing struct {
-		Gold json.Number `json:"gold"`
-	} `json:"shuxing"`
-	} `json:"shenbingliqi"`
-		Shimenxingwang map[string]struct {
-		Currency struct {
-		Gongxiandian json.Number `json:"gongxiandian"`
-	} `json:"currency"`
-		Daoju any `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"shimenxingwang"`
-		Wugongyoucheng map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Dundifu json.Number `json:"dundifu"`
-		Jingxinwan json.Number `json:"jingxinwan"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"wugongyoucheng"`
-		Xuefuwuche map[string]struct {
-		Currency any `json:"currency"`
-		Daoju struct {
-		Yeshushuji11 json.Number `json:"yeshushuji11"`
-		Yeshushuji12 json.Number `json:"yeshushuji12"`
-		Yeshushuji17 json.Number `json:"yeshushuji17"`
-		Yeshushuji18 json.Number `json:"yeshushuji18"`
-		Yeshushuji19 json.Number `json:"yeshushuji19"`
-		Yeshushuji20 json.Number `json:"yeshushuji20"`
-		Yeshushuji23 json.Number `json:"yeshushuji23"`
-		Yeshushuji24 json.Number `json:"yeshushuji24"`
-		Yeshushuji26 json.Number `json:"yeshushuji26"`
-		Yeshushuji28 json.Number `json:"yeshushuji28"`
-		Yeshushuji30 json.Number `json:"yeshushuji30"`
-		Yeshushuji32 json.Number `json:"yeshushuji32"`
-		Yeshushuji38 json.Number `json:"yeshushuji38"`
-		Yeshushuji8 json.Number `json:"yeshushuji8"`
-	} `json:"daoju"`
-		Shuxing any `json:"shuxing"`
-	} `json:"xuefuwuche"`
+		Caiyuanguangjin map[string]any `json:"caiyuanguangjin"`
+		Huarongyuemao map[string]any `json:"huarongyuemao"`
+		Jianghumeiyu map[string]any `json:"jianghumeiyu"`
+		Jinglichongpei map[string]any `json:"jinglichongpei"`
+		Jingmaiyoucheng map[string]any `json:"jingmaiyoucheng"`
+		Juexuezhaoshi map[string]any `json:"juexuezhaoshi"`
+		Meishijiayao map[string]any `json:"meishijiayao"`
+		Shangdenghaojiu map[string]any `json:"shangdenghaojiu"`
+		Shenbingliqi map[string]any `json:"shenbingliqi"`
+		Shimenxingwang map[string]any `json:"shimenxingwang"`
+		Wugongyoucheng map[string]any `json:"wugongyoucheng"`
+		Xuefuwuche map[string]any `json:"xuefuwuche"`
 	}
 
 func decodeTableMapshopWishRewards(raw []byte) (TableMapshopWishRewards, error) {
@@ -2383,10 +3183,152 @@ func decodeTableMiscextraFamilies(raw []byte) (TableMiscextraFamilies, error) {
 
 // TableMiscextraGoodsMap is the typed row shape for miscextra/assets/goods_map.json.
 type TableMiscextraGoodsMap struct {
-		Goods map[string]struct {
+		Goods struct {
+		Field323030303133 struct {
 		ItemId string `json:"itemId"`
 		Itype json.Number `json:"itype"`
 		Name string `json:"name"`
+	} `json:"200013"`
+		Field323030303134 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200014"`
+		Field323030303135 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200015"`
+		Field323030303136 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200016"`
+		Field323030303138 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200018"`
+		Field323030303139 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200019"`
+		Field323030303230 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"200020"`
+		Field333030303034 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300004"`
+		Field333030303035 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300005"`
+		Field333030303036 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300006"`
+		Field333030303134 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300014"`
+		Field333030303335 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300035"`
+		Field333030303336 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300036"`
+		Field333030313434 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300144"`
+		Field333030313737 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300177"`
+		Field333030313738 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300178"`
+		Field333030313739 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300179"`
+		Field333030313830 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300180"`
+		Field333030353330 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"300530"`
+		Field343030303031 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400001"`
+		Field343030303032 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400002"`
+		Field343030303035 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400005"`
+		Field343030303039 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400009"`
+		Field343030303137 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400017"`
+		Field353030303033 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500003"`
+		Field353030303034 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500004"`
+		Field353030303035 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500005"`
+		Field353030303037 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500007"`
+		Field353030353739 struct {
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500579"`
 	} `json:"goods"`
 	}
 
@@ -2412,10 +3354,82 @@ type TableMiscextraRecharge struct {
 		GiftType json.Number `json:"giftType"`
 		RidList []json.Number `json:"ridList"`
 	} `json:"giftList"`
-		GoodsList map[string]struct {
+		GoodsList struct {
+		Field31303031 struct {
 		GoodsId string `json:"goodsId"`
 		Num json.Number `json:"num"`
 		Weight json.Number `json:"weight"`
+	} `json:"1001"`
+		Field31303032 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1002"`
+		Field31303033 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1003"`
+		Field31303034 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"1004"`
+		Field32303031 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2001"`
+		Field32303032 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2002"`
+		Field32303033 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2003"`
+		Field32303034 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2004"`
+		Field32303035 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2005"`
+		Field32303036 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2006"`
+		Field32303037 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2007"`
+		Field32303038 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2008"`
+		Field32303039 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2009"`
+		Field32303130 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2010"`
+		Field32303131 struct {
+		GoodsId string `json:"goodsId"`
+		Num json.Number `json:"num"`
+		Weight json.Number `json:"weight"`
+	} `json:"2011"`
 	} `json:"goodsList"`
 		Tiers []struct {
 		Gift [][]json.Number `json:"gift"`
@@ -2672,7 +3686,23 @@ type TableSelfskillCatalog struct {
 		CompleteAllNum json.Number `json:"completeAllNum"`
 		CompleteGeneralNum json.Number `json:"completeGeneralNum"`
 		QualityWeights [][]json.Number `json:"qualityWeights"`
-		ZhaoMax map[string]json.Number `json:"zhaoMax"`
+		ZhaoMax struct {
+		Field31303031 json.Number `json:"1001"`
+		Field31303032 json.Number `json:"1002"`
+		Field31303033 json.Number `json:"1003"`
+		Field31303034 json.Number `json:"1004"`
+		Field31303035 json.Number `json:"1005"`
+		Field32303031 json.Number `json:"2001"`
+		Field32303032 json.Number `json:"2002"`
+		Field32303033 json.Number `json:"2003"`
+		Field32303034 json.Number `json:"2004"`
+		Field32303035 json.Number `json:"2005"`
+		Field32303036 json.Number `json:"2006"`
+		Field32303037 json.Number `json:"2007"`
+		Field33303031 json.Number `json:"3001"`
+		Field34303031 json.Number `json:"4001"`
+		Field35303031 json.Number `json:"5001"`
+	} `json:"zhaoMax"`
 	} `json:"params"`
 		Props []struct {
 		PropId string `json:"propId"`
@@ -2808,7 +3838,36 @@ type TableShenbingFurnace struct {
 		Weapon string `json:"weapon"`
 		Weight json.Number `json:"weight"`
 	} `json:"base"`
-		DescByWeapon map[string]string `json:"descByWeapon"`
+		DescByWeapon struct {
+		FieldE4B889E88A82E6A38D string `json:"三节棍"`
+		FieldE4B99DE88A82E99EAD string `json:"九节鞭"`
+		FieldE588BAE58991 string `json:"刺剑"`
+		FieldE58F8CE58883E696A7 string `json:"双刃斧"`
+		FieldE58F8CE78EAF string `json:"双环"`
+		FieldE58F8CE992A9 string `json:"双钩"`
+		FieldE58FA4E790B4 string `json:"古琴"`
+		FieldE59C86E5BDA2E69A97E599A8 string `json:"圆形暗器"`
+		FieldE5A4A7E78EAFE58880 string `json:"大环刀"`
+		FieldE5AFB9E58991 string `json:"对剑"`
+		FieldE5BCAFE58880 string `json:"弯刀"`
+		FieldE68898E6889F string `json:"战戟"`
+		FieldE69D86E5AD90E99EAD string `json:"杆子鞭"`
+		FieldE78BBCE78999E6A392 string `json:"狼牙棒"`
+		FieldE79FADE58880 string `json:"短刀"`
+		FieldE79FADE58991 string `json:"短剑"`
+		FieldE7AC9BE5AD90 string `json:"笛子"`
+		FieldE8BDAFE58991 string `json:"软剑"`
+		FieldE8BDAFE99EAD string `json:"软鞭"`
+		FieldE9878DE58991 string `json:"重剑"`
+		FieldE99288E5BDA2E69A97E599A8 string `json:"针形暗器"`
+		FieldE993BEE69EB7 string `json:"链枷"`
+		FieldE994A5E5BDA2E69A97E599A8 string `json:"锥形暗器"`
+		FieldE995BFE58880 string `json:"长刀"`
+		FieldE995BFE58991 string `json:"长剑"`
+		FieldE995BFE69EAA string `json:"长枪"`
+		FieldE995BFE6A38D string `json:"长棍"`
+		FieldE995BFE99EAD string `json:"长鞭"`
+	} `json:"descByWeapon"`
 	}
 
 func decodeTableShenbingFurnace(raw []byte) (TableShenbingFurnace, error) {
@@ -2841,12 +3900,84 @@ func decodeTableShenbingMaskWords(raw []byte) (TableShenbingMaskWords, error) {
 }
 
 // TableShenbingSkillBreak is the typed row shape for shenbing/assets/skill_break.json.
-type TableShenbingSkillBreak map[string]struct {
+type TableShenbingSkillBreak struct {
+		Field313030303031 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource []any `json:"resource"`
+	} `json:"100001"`
+		Field313030303032 struct {
 		Blevel json.Number `json:"blevel"`
 		Class json.Number `json:"class"`
 		Id string `json:"id"`
 		Reitem []any `json:"reitem"`
 		Resource [][]any `json:"resource"`
+	} `json:"100002"`
+		Field313030303033 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100003"`
+		Field313030303034 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100004"`
+		Field313030303035 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100005"`
+		Field313030303036 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100006"`
+		Field313030303037 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100007"`
+		Field313030303038 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100008"`
+		Field313030303039 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100009"`
+		Field313030303130 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100010"`
+		Field313030303131 struct {
+		Blevel json.Number `json:"blevel"`
+		Class json.Number `json:"class"`
+		Id string `json:"id"`
+		Reitem []any `json:"reitem"`
+		Resource [][]any `json:"resource"`
+	} `json:"100011"`
 	}
 
 func decodeTableShenbingSkillBreak(raw []byte) (TableShenbingSkillBreak, error) {
@@ -2901,7 +4032,8 @@ func decodeTableShenbingTakeoff(raw []byte) (TableShenbingTakeoff, error) {
 }
 
 // TableShenbingWeaponDesc is the typed row shape for shenbing/assets/weapon_desc.json.
-type TableShenbingWeaponDesc map[string]struct {
+type TableShenbingWeaponDesc struct {
+		FieldE4B990E599A8 struct {
 		Rendu []struct {
 		Down json.Number `json:"down"`
 		Dsc string `json:"dsc"`
@@ -2917,6 +4049,109 @@ type TableShenbingWeaponDesc map[string]struct {
 		Dsc string `json:"dsc"`
 		Up json.Number `json:"up"`
 	} `json:"yindu"`
+	} `json:"乐器"`
+		FieldE58880 struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"刀"`
+		FieldE58991 struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"剑"`
+		FieldE58F8CE68C81 struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"双持"`
+		FieldE69A97E599A8 struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"暗器"`
+		FieldE6A38D struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"棍"`
+		FieldE99EAD struct {
+		Rendu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"rendu"`
+		Weight []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"weight"`
+		Yindu []struct {
+		Down json.Number `json:"down"`
+		Dsc string `json:"dsc"`
+		Up json.Number `json:"up"`
+	} `json:"yindu"`
+	} `json:"鞭"`
 	}
 
 func decodeTableShenbingWeaponDesc(raw []byte) (TableShenbingWeaponDesc, error) {
@@ -3319,10 +4554,32 @@ type TableShopMeritStore struct {
 		Threshold [][]any `json:"threshold"`
 		ThresholdText string `json:"thresholdText"`
 	} `json:"goods"`
-		Tiers map[string]struct {
+		Tiers struct {
+		Field313030 struct {
 		PurchaseCount json.Number `json:"purchaseCount"`
 		Quantity [][]any `json:"quantity"`
 		Refresh json.Number `json:"refresh"`
+	} `json:"100"`
+		Field313031 struct {
+		PurchaseCount json.Number `json:"purchaseCount"`
+		Quantity [][]any `json:"quantity"`
+		Refresh json.Number `json:"refresh"`
+	} `json:"101"`
+		Field313032 struct {
+		PurchaseCount json.Number `json:"purchaseCount"`
+		Quantity [][]any `json:"quantity"`
+		Refresh json.Number `json:"refresh"`
+	} `json:"102"`
+		Field313033 struct {
+		PurchaseCount json.Number `json:"purchaseCount"`
+		Quantity [][]any `json:"quantity"`
+		Refresh json.Number `json:"refresh"`
+	} `json:"103"`
+		Field313034 struct {
+		PurchaseCount json.Number `json:"purchaseCount"`
+		Quantity [][]any `json:"quantity"`
+		Refresh json.Number `json:"refresh"`
+	} `json:"104"`
 	} `json:"tiers"`
 	}
 
@@ -3368,7 +4625,8 @@ func decodeTableShopPrestigeGoods(raw []byte) (TableShopPrestigeGoods, error) {
 type TableShopPrivilege struct {
 		CapturedAtUtc string `json:"_captured_at_utc"`
 		Source string `json:"_source"`
-		Endpoints map[string]struct {
+		Endpoints struct {
+		Field2F6170692F76352F6765745F6A686D735F64657363 struct {
 		CapturedAtUtc string `json:"captured_at_utc"`
 		Host string `json:"host"`
 		Method string `json:"method"`
@@ -3412,6 +4670,7 @@ type TableShopPrivilege struct {
 	} `json:"data"`
 		Errcode json.Number `json:"errcode"`
 	} `json:"payload"`
+	} `json:"/api/v5/get_jhms_desc"`
 	} `json:"endpoints"`
 	}
 
@@ -3483,7 +4742,8 @@ type TableShopStore struct {
 		CapturedAtUtc string `json:"_captured_at_utc"`
 		Notes string `json:"_notes"`
 		Source string `json:"_source"`
-		Endpoints map[string]struct {
+		Endpoints struct {
+		Field2F6170692F76352F6765745F73746F72655F6C6973745F34 struct {
 		CapturedAtUtc string `json:"captured_at_utc"`
 		Dataset string `json:"dataset"`
 		Host string `json:"host"`
@@ -3529,6 +4789,7 @@ type TableShopStore struct {
 		Errcode json.Number `json:"errcode"`
 		RandT json.Number `json:"rand_t"`
 	} `json:"payload"`
+	} `json:"/api/v5/get_store_list_4"`
 	} `json:"endpoints"`
 	}
 
@@ -3547,7 +4808,38 @@ func decodeTableShopStore(raw []byte) (TableShopStore, error) {
 
 // TableSocialFamilies is the typed row shape for social/assets/families.json.
 type TableSocialFamilies struct {
-		Families map[string]string `json:"families"`
+		Families struct {
+		FieldE4B887E781B5E8B0B7 string `json:"万灵谷"`
+		FieldE4B890E5B8AE string `json:"丐帮"`
+		FieldE4BC8FE9BE99E5B1B1 string `json:"伏龙山"`
+		FieldE585A8E79C9FE69599 string `json:"全真教"`
+		FieldE58D8EE5B1B1 string `json:"华山"`
+		FieldE59490E997A8 string `json:"唐门"`
+		FieldE5A4A9E78BBCE69599 string `json:"天狼教"`
+		FieldE5A4A9E7AB9EE997A8 string `json:"天竞门"`
+		FieldE5A4A9E9BE99E5AFBA string `json:"天龙寺"`
+		FieldE5AE98E5BA9C string `json:"官府"`
+		FieldE5B091E69E97E6B4BE string `json:"少林派"`
+		FieldE5B3A8E79C89E6B4BE string `json:"峨眉派"`
+		FieldE5B486E5B392E6B4BE string `json:"崆峒派"`
+		FieldE5B9BDE586A5E69599 string `json:"幽冥教"`
+		FieldE5BD92E99A90 string `json:"归隐"`
+		FieldE68B9CE697A5E69599 string `json:"拜日教"`
+		FieldE695A3E4BABA string `json:"散人"`
+		FieldE69886E4BB91E6B4BE string `json:"昆仑派"`
+		FieldE6988EE69599 string `json:"明教"`
+		FieldE6ADA6E5BD93E6B4BE string `json:"武当派"`
+		FieldE6B0B8E5A49CE6A5BC string `json:"永夜楼"`
+		FieldE6B5B7E9B2B8E5B8AE string `json:"海鲸帮"`
+		FieldE78795E6B08FE79A87E6978F string `json:"燕氏皇族"`
+		FieldE890BDE69C88E5B1B1E5BA84 string `json:"落月山庄"`
+		FieldE893ACE88EB1E5B29B string `json:"蓬莱岛"`
+		FieldE8999AE6B8BAE5AEAB string `json:"虚渺宫"`
+		FieldE8B4A2E7A59EE5B8AE string `json:"财神帮"`
+		FieldE997AEE68385E5AEAB string `json:"问情宫"`
+		FieldE99BAAE5B1B1E5AFBA string `json:"雪山寺"`
+		FieldE9B8A9E7BEBDE5B1B1 string `json:"鸩羽山"`
+	} `json:"families"`
 	}
 
 func decodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
@@ -3565,7 +4857,36 @@ func decodeTableSocialFamilies(raw []byte) (TableSocialFamilies, error) {
 
 // TableSocialGifts is the typed row shape for social/assets/gifts.json.
 type TableSocialGifts struct {
-		Families map[string][]string `json:"families"`
+		Families struct {
+		FieldE4B887E781B5E8B0B7 []string `json:"万灵谷"`
+		FieldE4B890E5B8AE []string `json:"丐帮"`
+		FieldE4BC8FE9BE99E5B1B1 []string `json:"伏龙山"`
+		FieldE585A8E79C9FE69599 []string `json:"全真教"`
+		FieldE58D8EE5B1B1 []string `json:"华山"`
+		FieldE59490E997A8 []string `json:"唐门"`
+		FieldE5A4A9E78BBCE69599 []string `json:"天狼教"`
+		FieldE5A4A9E7AB9EE997A8 []string `json:"天竞门"`
+		FieldE5A4A9E9BE99E5AFBA []string `json:"天龙寺"`
+		FieldE5AE98E5BA9C []string `json:"官府"`
+		FieldE5B091E69E97E6B4BE []string `json:"少林派"`
+		FieldE5B3A8E79C89E6B4BE []string `json:"峨眉派"`
+		FieldE5B486E5B392E6B4BE []string `json:"崆峒派"`
+		FieldE5B9BDE586A5E69599 []string `json:"幽冥教"`
+		FieldE68B9CE697A5E69599 []string `json:"拜日教"`
+		FieldE69886E4BB91E6B4BE []string `json:"昆仑派"`
+		FieldE6988EE69599 []string `json:"明教"`
+		FieldE6ADA6E5BD93E6B4BE []string `json:"武当派"`
+		FieldE6B0B8E5A49CE6A5BC []string `json:"永夜楼"`
+		FieldE6B5B7E9B2B8E5B8AE []string `json:"海鲸帮"`
+		FieldE78795E6B08FE79A87E6978F []string `json:"燕氏皇族"`
+		FieldE890BDE69C88E5B1B1E5BA84 []string `json:"落月山庄"`
+		FieldE893ACE88EB1E5B29B []string `json:"蓬莱岛"`
+		FieldE8999AE6B8BAE5AEAB []string `json:"虚渺宫"`
+		FieldE8B4A2E7A59EE5B8AE []string `json:"财神帮"`
+		FieldE997AEE68385E5AEAB []string `json:"问情宫"`
+		FieldE99BAAE5B1B1E5AFBA []string `json:"雪山寺"`
+		FieldE9B8A9E7BEBDE5B1B1 []string `json:"鸩羽山"`
+	} `json:"families"`
 		Gifts []string `json:"gifts"`
 	}
 
@@ -3662,7 +4983,10 @@ func decodeTableSocialSectDonations(raw []byte) (TableSocialSectDonations, error
 
 // TableSocialSectEffects is the typed row shape for social/assets/sect_effects.json.
 type TableSocialSectEffects struct {
-		Effects map[string]json.Number `json:"effects"`
+		Effects struct {
+		Field31303030 json.Number `json:"1000"`
+		Field31303031 json.Number `json:"1001"`
+	} `json:"effects"`
 	}
 
 func decodeTableSocialSectEffects(raw []byte) (TableSocialSectEffects, error) {
@@ -3761,7 +5085,31 @@ type TableTasksystemConfig struct {
 		Start string `json:"start"`
 		TaskTimes json.Number `json:"taskTimes"`
 	} `json:"activities"`
-		Gifts map[string][][]any `json:"gifts"`
+		Gifts struct {
+		Field31303030 [][]any `json:"1000"`
+		Field31303031 [][]any `json:"1001"`
+		Field31303032 [][]any `json:"1002"`
+		Field31303033 [][]any `json:"1003"`
+		Field31303034 [][]any `json:"1004"`
+		Field31303035 [][]any `json:"1005"`
+		Field31303036 [][]any `json:"1006"`
+		Field31303037 [][]any `json:"1007"`
+		Field31303038 [][]any `json:"1008"`
+		Field31303039 [][]any `json:"1009"`
+		Field32303030 [][]any `json:"2000"`
+		Field32303031 [][]any `json:"2001"`
+		Field32303032 [][]any `json:"2002"`
+		Field32303033 [][]any `json:"2003"`
+		Field32303034 [][]any `json:"2004"`
+		Field32303035 [][]any `json:"2005"`
+		Field32303036 [][]any `json:"2006"`
+		Field32303037 [][]any `json:"2007"`
+		Field32303038 [][]any `json:"2008"`
+		Field32303039 [][]any `json:"2009"`
+		Field32303130 [][]any `json:"2010"`
+		Field32303131 [][]any `json:"2011"`
+		Field32303132 [][]any `json:"2012"`
+	} `json:"gifts"`
 		Tasks []struct {
 		Cnumber json.Number `json:"cnumber"`
 		Desc string `json:"desc"`
@@ -3794,11 +5142,67 @@ func decodeTableTasksystemConfig(raw []byte) (TableTasksystemConfig, error) {
 }
 
 // TableTasksystemGoods is the typed row shape for tasksystem/assets/goods.json.
-type TableTasksystemGoods map[string]struct {
+type TableTasksystemGoods struct {
+		Field333030303035 struct {
 		Icon string `json:"icon"`
 		ItemId string `json:"itemId"`
 		Itype json.Number `json:"itype"`
 		Name string `json:"name"`
+	} `json:"300005"`
+		Field343030303032 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400002"`
+		Field343030303035 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400005"`
+		Field343030303037 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400007"`
+		Field343030303137 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400017"`
+		Field343030303331 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400031"`
+		Field343030303334 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400034"`
+		Field343030303339 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400039"`
+		Field343030303533 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"400053"`
+		Field353030303037 struct {
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"500007"`
 	}
 
 func decodeTableTasksystemGoods(raw []byte) (TableTasksystemGoods, error) {

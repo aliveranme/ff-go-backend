@@ -213,7 +213,7 @@ func inferValue(value any, depth int) *Value {
 		}
 		return &Value{Type: "array", Items: item}
 	case map[string]any:
-		if len(v) > mapLikeThreshold || hasMapOnlyKeys(v) {
+		if len(v) > mapLikeThreshold {
 			var values *Value
 			for _, field := range v {
 				values = mergeValues(values, inferValue(field, depth+1))
@@ -233,23 +233,6 @@ func inferValue(value any, depth int) *Value {
 	default:
 		return &Value{Type: "any"}
 	}
-}
-
-// hasMapOnlyKeys reports whether an object uses keys that cannot become Go
-// struct fields (non-ASCII or non-identifier), so it should be typed as a map.
-func hasMapOnlyKeys(v map[string]any) bool {
-	for key := range v {
-		for i, r := range key {
-			ok := r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '_'
-			if i > 0 {
-				ok = ok || r >= '0' && r <= '9'
-			}
-			if !ok {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func mergeValues(a, b *Value) *Value {
