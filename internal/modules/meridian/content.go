@@ -131,18 +131,18 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("meridian: reading embedded meridian table: %w", err)
 	}
-	var meridianTable meridianFile
-	if err := json.Unmarshal(rawMeridian, &meridianTable); err != nil {
-		return nil, fmt.Errorf("meridian: decoding embedded meridian table: %w", err)
+	meridianTable, err := decodeMeridianTyped(rawMeridian)
+	if err != nil {
+		return nil, fmt.Errorf("meridian: %w", err)
 	}
 
 	rawInsight, err := assetsFS.ReadFile("assets/insight.json")
 	if err != nil {
 		return nil, fmt.Errorf("meridian: reading embedded insight table: %w", err)
 	}
-	var insightTable insightFile
-	if err := json.Unmarshal(rawInsight, &insightTable); err != nil {
-		return nil, fmt.Errorf("meridian: decoding embedded insight table: %w", err)
+	insightTable, err := decodeInsightTyped(rawInsight)
+	if err != nil {
+		return nil, fmt.Errorf("meridian: %w", err)
 	}
 
 	content := &Content{

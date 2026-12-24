@@ -41,7 +41,7 @@ func generateTypedGo(schema contentmeta.Schema) ([]byte, error) {
 		fmt.Fprintf(&out, "// %s is the typed row shape for %s.\n", name, path)
 		fmt.Fprintf(&out, "type %s %s\n\n", name, goType(table, 0))
 		lower := strings.ToLower(name[:1]) + name[1:]
-		fmt.Fprintf(&out, "func decode%s(raw []byte) (%s, error) {\n\tvar value %s\n", name, name, name)
+		fmt.Fprintf(&out, "func Decode%s(raw []byte) (%s, error) {\n\tvar value %s\n", name, name, name)
 		out.WriteString("\tdecoder := json.NewDecoder(bytes.NewReader(raw))\n\tdecoder.DisallowUnknownFields()\n")
 		fmt.Fprintf(&out, "\tif err := decoder.Decode(&value); err != nil {\n\t\treturn value, fmt.Errorf(\"%s: %%w\", err)\n\t}\n\tif decoder.More() {\n\t\treturn value, fmt.Errorf(\"%s: trailing JSON data\")\n\t}\n\treturn value, nil\n}\n\n", path, path)
 		_ = lower
@@ -50,7 +50,7 @@ func generateTypedGo(schema contentmeta.Schema) ([]byte, error) {
 	out.WriteString("var typedDecoders = map[string]func([]byte) error{\n")
 	for _, path := range paths {
 		name := names[path]
-		fmt.Fprintf(&out, "\t%q: func(raw []byte) error {\n\t\t_, err := decode%s(raw)\n\t\treturn err\n\t},\n", path, name)
+		fmt.Fprintf(&out, "\t%q: func(raw []byte) error {\n\t\t_, err := Decode%s(raw)\n\t\treturn err\n\t},\n", path, name)
 	}
 	out.WriteString("}\n\n")
 	out.WriteString("// VerifyTyped decodes every embedded snapshot into its generated strong Go\n// type, rejecting structural drift and unknown fields at startup.\n")
