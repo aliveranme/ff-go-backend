@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "9572daf6906637deb29b95057df2a06d798b870cab7ac1609cfe92117daa9884",
+  "digest": "de649706fd84e3b7b71b496118661173719973de9dd9feed808ab7a516f00d54",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -221,8 +221,8 @@
     },
     {
       "path": "festival/assets/lua.json",
-      "sha256": "8d7b034cc3f76950e94656431ffac036d53a3fa0d8b201bbaf2fcb9f6a06dcfa",
-      "size": 4779
+      "sha256": "d1f5866c45b79ac14bf8b7ea6ca5b094bed6a56a128cb38f3f116e7ba21750ce",
+      "size": 4796
     },
     {
       "path": "fist/assets/branches.json",

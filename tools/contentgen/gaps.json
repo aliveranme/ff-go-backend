@@ -34,11 +34,8 @@
     "missing": "旧版 shoplist 快照及 store 选取规则",
     "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。"
   },
-  "festival/assets/lua.json": {
-    "reason": "weekNames 同时包含当前 newRoleTitleConf 的 title id 与历史周活动别名（weekjzyx/weekldhy/weekjhw/weekxkl/zhouhuodongtx4/5 等），别名在当前客户端脚本中不存在，无法从现有官方包推导。",
     "missing": "历史周活动别名到称号的官方映射",
     "origin": "weekNames 的 40014..40028 可取自 newRoleTitleConf.lua，但旧周活动别名 weekxkl/weekjzyx/weekldhy/weekljcs 等在当前客户端（ActivityCalendarUtils.lua）与参考 action_festival.py WEEK_TITLE 中已换成 weekbgsq/weekxqdm/zhouhuodongtx1..3，历史别名映射无官方来源。"
-  },
   "inheritskin/assets/content.json": {
     "reason": "主题/规则/道具大部分可取官方表，但 skills.recordCost/learnCost 来自后台 Options 的 skills_cost_config；源码包内没有该默认配置，快照中的 1/1 无法从静态基线唯一确定。",
     "missing": "Options 中 skills_cost_config",

@@ -8,6 +8,7 @@ import (
 
 func init() {
 	customGenerators["festival/assets/config.json"] = genFestivalConfig
+	customGenerators["festival/assets/lua.json"] = genFestivalLua
 }
 
 func sheetRows(files map[string][]byte, rel string) ([]map[string]any, error) {
