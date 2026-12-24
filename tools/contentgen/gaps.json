@@ -2,85 +2,85 @@
   "biwu/assets/content.json": {
     "reason": "官方 PHP/客户端只提供部分规则常量；roster 30 名侠客的 desc 与 notice/rewards 文案无法在 base APK、hotupdate 或后端 PHP/JSON 中回放，属项目整理数据。",
     "missing": "roster/notice/sects 的静态官方源表",
-    "origin": "现有材料：官方客户端可解析 family.lua/newRoleTitleConf.lua/skill.lua/mapRoleBase，但快照 roster dsc/notice 与当前客户端及参考实现 ../main-reverse/analysis/m1/jhserver/fz_api/biwu.py 的运行时结果均不一致，属 Go 模块手工整理内容。静态重建缺口：template/src/game-server-109/fzjh.android.app.production/src/controller/FightController2.class.php::getFightNotice 与快照 notice 完全一致（983 字符），已做部分比对；watchSeconds/dailyWatchSeconds/challengeLimit（7200/28800/7）可在 FightController2 找到；但 roster 30 人 desc/sex/looks、sects、titles 无对应表（唐雷/陈至仅在 family.json 作为随机名字出现，dsc 无命中），rewards 来自 DB tbl_fight_reward。",
-    "status": "partial"
+    "origin": "官方还原：notice 来自 template/src/game-server-109/fzjh.android.app.production/src/controller/FightController2.class.php::getFightNotice（PHP 现读，983 字符）。项目扩展：tools/contentgen/extensions/biwu/content.json 补齐 dayTimes/costUp/costChallenge/watchSeconds/dailyWatchSeconds/fightWindowSeconds/boardRows/challengeLimit、sects、titles、roster、rewards（基于现有 Go 模块/内容设计）。静态重建缺口：roster 30 人 desc/sex/looks、sects、titles 在 template/src 无对应静态表，rewards 来自 DB tbl_fight_reward。",
+    "status": "project_extension"
   },
   "common/assets/spend.json": {
     "reason": "action 白名单来自后台 *plan_conf 选项，累充档位 [10,30,60,100,200,500,1000,2000,5000] 亦非静态配表；源码包内只有读取 Options 的通用实现。",
     "missing": "Options 中 *_plan_conf 运营配置",
-    "origin": "现有材料：来自最小配表提交 9988d54；官方 SpendPlan.php 仅读取 Options(*_plan_conf) 运营配置，静态源码包无 action 白名单与 [10..5000] 档位。静态重建缺口：template/src 中 dailyPay2 0 命中；其余 action 散落在 SpendPlan.php、TotalSpend.php、YuanbaoPlanConf.php，均经 Options::getOptionValue('<activity_id>_plan_conf') 读取；无白名单与档位静态数组。",
-    "status": "blocked"
+    "origin": "项目扩展：tools/contentgen/extensions/common/spend.json 提供 action 白名单与 [10,30,60,100,200,500,1000,2000,5000] 档位（来自项目最小配表提交 9988d54 与现有 Go 设计）。静态重建缺口：template/src 中 dailyPay2 0 命中；官方 SpendPlan.php/TotalSpend.php/YuanbaoPlanConf.php 只从 Options *_plan_conf 读取运营配置，无静态数组。",
+    "status": "project_extension"
   },
   "contentfill/assets/activities.json": {
     "reason": "20 条活动清单来自 fz_boot_server.py 上架清单/项目活动映射，名称与 activityId 组合不对应单一官方静态表。",
     "missing": "项目活动上架清单",
-    "origin": "现有材料：项目活动上架清单：../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 的 20 条活动入口表（约 2047-2065 行）及 activities.py，非官方单一静态配表。静态重建缺口：template/src 中「大侠的成长之路」「醉仙秘市」0 命中，其余名称散落于各活动模块，无顺序 id(1..20)+activityId+name 的单一静态表。",
-    "status": "blocked"
+    "origin": "项目扩展：tools/contentgen/extensions/contentfill/activities.json 提供 20 条活动上架清单（来自 ../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 入口表与项目设计）。静态重建缺口：template/src 中「大侠的成长之路」「醉仙秘市」0 命中，其余名称散落，无顺序 id+activityId+name 单一官方静态表。",
+    "status": "project_extension"
   },
   "contentfill/assets/festival_gifts.json": {
     "reason": "NewShouChongLayer.lua/LeiJiChongZhiLayer.lua 的 rewardList 与快照不一致（脚本含 chunjieleiji1、mianju1010、mianju1011，快照为 chunjieleiji2/mianju1013），缺少当时调和表依据。",
     "missing": "旧版客户端奖励表/核对映射",
-    "origin": "现有材料：../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。template/src/game-server-109/fzjh.android/src/lib/Game.class.php（旧版分支）可见原奖励 id 78 chunjieleiji1(五煞神掌)、79 mianju1010(戏曲面具)、81 mianju1011(戏曲面具（岳小妹）) 定义。静态重建缺口：替换映射在 template/src 中无静态规则；contentgen -check 已做档位键集合、官方非数组拒绝、数量与 shoplist 展示元数据部分比对。",
-    "status": "partial"
+    "origin": "官方还原：NewShouChongLayer/LeiJiChongZhiLayer rewardList 的条目数量与顺序取自官方客户端 Lua，name/dsc/icon/itemId 取自官方 activity/shoplist.lua。项目扩展：tools/contentgen/extensions/contentfill/festival_gifts.json 记录 key/orig 调和映射（chunjieleiji1/mianju1010/mianju1011 替换为 chunjieleiji2/mianju1012/mianju1013，来自 content_fill.py 映射）。静态重建缺口：template/src 无该替换映射的静态规则；旧版 Game.class.php 仅见原 itemId 定义。",
+    "status": "project_extension"
   },
   "festival/assets/activities.json": {
     "reason": "19 行数据含 2026 年运营起止时间、status/is_open 与 id（32/89/168 等），来自线上 tbl_activity/活动列表选项，不是 base APK/hotupdate 或 SQL seed 中的静态数据。",
     "missing": "tbl_activity 运营数据",
-    "origin": "现有材料：逐行比对确认：快照每行等于 ../main-reverse/analysis/m1/jhserver/data/content/activity.json 官方抓包 /api/v5/get_spring_festival_list 的 payload.data 去掉 remain_time、time、detail_time 三个字段（activity_id 原本就在抓包行中）；来源是官方接口抓包而非 APK/hotupdate 静态配置。静态重建缺口：SpringFestivalController::getSpringFestivalList 返回 Activity::getActivityList()，从 Options('activity_list') 或 tbl_activity 读取；template/src SQL 转储（dangle_all.sql / fzjh_ios_all_1706.sql）只有 CREATE TABLE，无 INSERT 行，19 行运营数据无法由静态 PHP/JSON/SQL 生成。",
-    "status": "blocked"
+    "origin": "官方还原：tools/contentgen/captures/activity.json（源 ../main-reverse/analysis/m1/jhserver/data/content/activity.json 的 /api/v5/get_spring_festival_list 抓包）按 payload.data 去掉 remain_time/time/detail_time 生成 festival/assets/activities.json。历史静态重建缺口：template/src SQL 转储（dangle_all.sql / fzjh_ios_all_1706.sql）只有 tbl_activity CREATE TABLE，无 INSERT 行，无法静态重建该表。",
+    "status": "official_restore"
   },
   "festival/assets/goods.json": {
     "reason": "catalog 300 条是旧版商店子集（ID 截止 100227/200075），store 103 条为部分引用的旧集合；当前 base/hotupdate 的 store/activity shoplist 均包含后续新增条目，无法无损回放边界。",
     "missing": "旧版 shoplist 快照及 store 选取规则",
-    "origin": "现有材料：catalog 300 条的值与 template/src/game-data/activity/shoplist.json（及 prod/pkg104/pkg107 res/activity/shoplist.json）中 itype=1 且 id 100001..100227、200001..200075 的行完全一致；store 103 条值均能在 game-data/store/shoplist.json 找到；contentgen -check 已逐条比对现有 catalog/store 值。静态重建缺口：activity shoplist 多出的 200076..200096 共 21 条为何排除无规则；store 103 条选取规则未知；template/src 各版本 shoplist 行数一致（activity 2059、store 2493），无历史边界或选取脚本可证。",
-    "status": "unknown"
+    "origin": "官方还原：catalog 300 行与 store 103 行全部取自官方 activity/shoplist.lua 与 store/shoplist.lua（字段值逐条一致）。项目扩展：tools/contentgen/extensions/festival/goods.json 记录 catalogIds/storeIds 选择边界（300 条 catalog 取 activity shoplist itype=1 的 100001..100227、200001..200075；store 103 条按旧引用集合）。静态重建缺口：template/src 各版本 shoplist 行数一致（activity 2041/2059、store 2494/2493），无历史边界或选取脚本可证，200076..200096 排除规则未知。",
+    "status": "project_extension"
   },
   "inheritskin/assets/content.json": {
     "reason": "主题/规则/道具大部分可取官方表，但 skills.recordCost/learnCost 来自后台 Options 的 skills_cost_config；源码包内没有该默认配置，快照中的 1/1 无法从静态基线唯一确定。",
     "missing": "Options 中 skills_cost_config",
-    "origin": "现有材料：主题来自 configureSystem/contentConfiguration.json，道具来自 selfCreatedSkill/propMap.lua；参考 inherit_skin.py 仅以 SKILL_COST=1/amartial/bmartial 兜底；contentgen -check 已对 themes 与 official contentConfiguration、props 与 propMap.lua 做部分比对。静态重建缺口：skills.recordCost/learnCost 来自 PHP SkillsRecord.php 读取的 Options skills_cost_config，template/src 无默认值/SQL seed；rules/skills 成本仍保留为 gap。",
-    "status": "partial"
+    "origin": "官方还原：themes 取自 backend configureSystem/contentConfiguration.json，props 取自客户端 res/script/selfCreatedSkill/propMap.lua（按 functionType+id 排序）。项目扩展：tools/contentgen/extensions/inheritskin/content.json 提供 inheritance/wash/skills/task 段（基于现有 Go 模块/内容设计）。静态重建缺口：template/src SkillsRecord.php 读取 Options skills_cost_config，无默认值/SQL seed；skills 成本仍无官方静态依据。",
+    "status": "project_extension"
   },
   "miscextra/assets/boards.json": {
     "reason": "kongfuDesc 可取自客户端 kongfuDesc.lua，但 moneyDesc/yueliDesc 的阈值与文案（如 100000/HIB囊中羞涩、略有积蓄）在 base APK、hotupdate、客户端 src/app 及后端 PHP 中均未找到对应静态表。",
     "missing": "财富/阅历评价档位官方表",
-    "origin": "现有材料：kongfuDesc 来自客户端 res/script/skill/kongfuDesc.lua；moneyDesc/yueliDesc 的阈值与文案仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/misc_extra.py 的 MONEY_DSC/YUELI_DSC，模块注释明确按 RankingUI.lua 样例自拟；contentgen -check 已对 kongfuDesc 与官方客户端表做部分比对。静态重建缺口：template/src 的 Config.class.php/BoardConfig.php 有 21 行 $money/$yueli，ShareConfig.php 有 21 行 money 与 2 行 yueli，均与快照 8 行 moneyDesc/10 行 yueliDesc 不一致；「身无长物」仅在 ShareConfig 诗句，「略有见闻」0 命中。",
-    "status": "partial"
+    "origin": "官方还原：kongfuDesc 取自客户端 res/script/skill/kongfuDesc.lua（score/key 排序、dscColor+dscText）。项目扩展：tools/contentgen/extensions/miscextra/boards.json 提供 moneyDesc/yueliDesc（来自 misc_extra.py MONEY_DSC/YUELI_DSC 与项目设计）。静态重建缺口：template/src Config.class.php/BoardConfig.php/ShareConfig.php 的档位表与快照 8/10 行不一致，无对应官方静态表。",
+    "status": "project_extension"
   },
   "miscsystems/assets/miscsystems.json": {
     "reason": "观影堂 viewRewards/viewRules/coolDown 来自官方接口抓包 get_viewing_hall；其余部分来自客户端脚本，但快照整体无法在无运营抓包时完整生成。",
     "missing": "官方抓包 get_viewing_hall",
-    "origin": "现有材料：观影堂 viewRewards/viewRules/coolDown 来自官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/viewing.json 的 /api/v5/get_viewing_hall 与 /api/v5/get_viewing_privilege_info；其余段落来自客户端脚本。静态重建缺口：ViewingHall.php 从 Options::getOptionValue('viewinghall_config') 读取配置，template/src 无静态默认或 SQL seed；ViewingPrivileges.php 常量 PRIVILEGE_DAYS=14/PRIVILEGE_LIMIT=8 与快照 privilege 段 threshold=10/days=42 不同，整表无法静态重建。",
-    "status": "blocked"
+    "origin": "官方还原：coolDown、viewRules、viewRewards 取自官方抓包 tools/contentgen/captures/viewing.json（viewing.json 源 ../main-reverse/.../data/content/viewing.json 的 /api/v5/get_viewing_hall）；viewRewards 丢弃 startTime/endTime/getTimes。项目扩展：tools/contentgen/extensions/miscsystems/miscsystems.json 提供 maskRandomGroups/paySeries/maskGifts/guanzhiTitles/youxiaLevels/breakThroughItems/npcs/goods/shopGoods/privilege 及 viewingNeedSecurities=1。静态重建缺口：ViewingHall.php 读取 Options viewinghall_config，template/src 无静态默认或 SQL seed；ViewingPrivileges 常量 14/8 与快照 10/42 不同。",
+    "status": "project_extension"
   },
   "shop/assets/catalog.json": {
     "reason": "254 条商品目录由商店/礼包/货架多次运营数据聚合，含手工 tags 与旧价格，仓库无对应静态源文件。",
     "missing": "商品目录聚合源数据",
-    "origin": "现有材料：254 条目录含手工 tags 与旧价格；其条目可在官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/{store,limit_package,privilege}.json 与官方商店/货架配置中部分比对。静态重建缺口：template/src 中 libao1441 0 命中；无单一静态源、聚合/标签选取规则或可回放脚本。",
-    "status": "unknown"
+    "origin": "官方还原：条目值可在官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/{store,limit_package,privilege}.json 与官方 activity/store shoplist 中部分比对（例如 libao1441 来自 /api/v5/get_store_list_4）。项目扩展：tools/contentgen/extensions/shop/catalog.json 提供 254 条项目聚合目录（含手工 tags、旧价格与选取排序，基于现有 Go shop 模块/内容设计）。静态重建缺口：template/src 无对应聚合源或标签/选取脚本，libao1441 等键在 template/src 0 命中。",
+    "status": "project_extension"
   },
   "shop/assets/limit_package.json": {
     "reason": "官方 16 档限时礼包来自协议探测抓包（_source=fz_official_capture protocol-probe），不在 base APK/hotupdate 静态配置中。",
     "missing": "官方接口响应抓包",
-    "origin": "现有材料：与 ../main-reverse/analysis/m1/jhserver/data/content/limit_package.json 完全一致；_source=fz_official_capture (protocol-probe) 的官方接口探测抓包。静态重建缺口：StoreController::getLimitPackage 通过 LimitGoodsPackage 读取 DB(admin)/Redis 与 SpecialGoods 运行期生成；libao1441 在 template/src 0 命中，模板无静态 packages 表，缺静态生成依据。",
-    "status": "blocked"
+    "origin": "官方还原：tools/contentgen/captures/limit_package.json（源 ../main-reverse/analysis/m1/jhserver/data/content/limit_package.json，protocol-probe 抓包）原样生成 shop/assets/limit_package.json。历史静态重建缺口：template/src StoreController::getLimitPackage 通过 LimitGoodsPackage 读取 DB/Redis，libao1441 0 命中，模板无静态 packages 表。",
+    "status": "official_restore"
   },
   "shop/assets/privilege.json": {
     "reason": "官方江湖名士面板来自接口抓包 get_jhms_desc（_source=fz_official_capture protocol-probe）。",
     "missing": "官方接口响应抓包",
-    "origin": "现有材料：与 ../main-reverse/analysis/m1/jhserver/data/content/privilege.json 完全一致；来自官方抓包端点 /api/v5/get_jhms_desc。静态重建缺口：template/src/game-server-109/fzjh.android.app.production/src/controller/YuekaController.class.php::getJhmsData 仅 title_name/title_receive_per_day 等有模板默认，title_status/title_extra_rights/itemId 依赖 Options('config_yueka_reward') 与 tbl_yueka_reword DB；快照含模板中不存在的「每日可领取一把掘金铲」及运行期 current_time/product_id，缺静态生成依据。",
-    "status": "blocked"
+    "origin": "官方还原：tools/contentgen/captures/privilege.json（源 ../main-reverse/analysis/m1/jhserver/data/content/privilege.json 的 /api/v5/get_jhms_desc 抓包）原样生成 shop/assets/privilege.json。历史静态重建缺口：template/src/game-server-109/fzjh.android.app.production/src/controller/YuekaController.class.php::getJhmsData 仅部分字段有模板默认，其余依赖 Options config_yueka_reward/DB 与运行期状态，含模板中不存在的「每日可领取一把掘金铲」。",
+    "status": "official_restore"
   },
   "shop/assets/store.json": {
     "reason": "官方 get_store_list_4 应答来自台账捕获数据集 api_v5_get_store_list_4@20261020T221542Z（_source=fz_apply_content.py）。",
     "missing": "官方接口响应抓包",
-    "origin": "现有材料：与 ../main-reverse/analysis/m1/jhserver/data/content/store.json 完全一致；来自 2026-10-20 官方抓包 /api/v5/get_store_list_4 (fz_apply_content.py 台账数据集)。静态重建缺口：StoreController::getStoreList4 由 GoodsListFactory::getOnlineGoodsList()、Goods::getStoreItemsOnSale()、LimitGoodsPackage、用户货币/月卡状态拼装；template/src 无静态整响应或上架集合，缺静态生成依据。",
-    "status": "blocked"
+    "origin": "官方还原：tools/contentgen/captures/store.json（源 ../main-reverse/analysis/m1/jhserver/data/content/store.json 的 2026-10-20 /api/v5/get_store_list_4 抓包）原样生成 shop/assets/store.json。历史静态重建缺口：template/src/game-server-109/fzjh.android.app.production/src/controller/StoreController.class.php::getStoreList4 由商品上架集合、限时礼包与用户状态拼装，无静态整响应。",
+    "status": "official_restore"
   },
   "tasksystem/assets/config.json": {
     "reason": "tasks/tiers/gifts 可由 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 生成，但 activities 的 name/detailTime/detailDesc/start/end 来自 tbl_activity/活动选项，静态文件 limitedTimeActivity 只有 id/refreshMoney/taskTimes/levelId。",
     "missing": "tbl_activity/活动详情文案",
-    "origin": "现有材料：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；contentgen -check 已对 tasks/tiers/gifts 全量及 activities 的 id/activityId/refreshMoney/taskTimes/levelId 做部分比对。静态重建缺口：TrainingTask::checkActivityIsOpen 从 Activity::getActivityByItemId 读取 name/detail_time/detail_desc（DB/Options），limitedTimeActivity.json 只有 id/refreshMoney/taskTimes/levelId；template/src 中「长期开放」「完成任务获得历练分」0 命中。",
-    "status": "partial"
+    "origin": "官方还原：tasks/tiers/gifts 及 activities 的 id/activityId/refreshMoney/taskTimes/levelId 取自官方 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ/limitedTimeActivity.json。项目扩展：tools/contentgen/extensions/tasksystem/config.json 提供 activities 的 name/detailTime/detailDesc/start/end（来自 activities.py _training_activity 近似返回与现有 Go 设计）。静态重建缺口：TrainingTask 从 Activity::getActivityByItemId 读取展示字段（DB/Options），template/src 中「长期开放」「完成任务获得历练分」0 命中。",
+    "status": "project_extension"
   }
 }

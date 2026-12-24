@@ -1,0 +1,64 @@
+{
+ "endpoints": {
+  "/api/v5/get_jhms_desc": {
+   "captured_at_utc": "2026-10-20T22:30:17Z",
+   "host": "android.fzjh.xiaohoutiaotiao.com",
+   "method": "GET",
+   "payload": {
+    "errcode": 0,
+    "data": {
+     "title_name": {
+      "title": "HIY【江湖名士】",
+      "desc": "最大精力值+100"
+     },
+     "title_receive_per_day": {
+      "yuanbao": 100,
+      "money": 20000,
+      "exp": 10000,
+      "pot": 10000,
+      "meiyu": 5,
+      "yinpiao": 0
+     },
+     "title_receive_once_prize": {
+      "fuyuandan": 2,
+      "jingli_max": 100,
+      "desc": "（福缘影响挂机收益和部分江湖探索内容）"
+     },
+     "title_status": {
+      "expired_time": 0,
+      "price_desc": "（30元/月）",
+      "refresh_time": "每天凌晨00:00刷新",
+      "not_received_days": 0,
+      "notjia_received_days": 0,
+      "today_not_received_days": 0
+     },
+     "title_extra_rights": [
+      "每日可领取一把掘金铲",
+      "每日可领取江湖美誉5点",
+      "每日可领取100银票（家园开启后）",
+      "每日请安额外+2000师门贡献点",
+      "每日师门残页商人免费刷新一次",
+      "每日吃药上限4次",
+      "每日可兑换家园货币次数上限增加5次",
+      "家园管家每日获得的忠诚度增加4点",
+      "每周游字令获取上限增加30",
+      "梦境玩法入梦概率提高10%",
+      "(更多特权即将开放)",
+      ""
+     ],
+     "product_id": "com.mkjump.mud.product5",
+     "current_time": 1792535423,
+     "status": "OPEN",
+     "message": "江湖名士最长只能购买2年",
+     "errmsg": "江湖名士功能暂时关闭",
+     "canBuy": true,
+     "itemId": {
+      "juejinchan": 1
+     }
+    }
+   }
+  }
+ },
+ "_captured_at_utc": "2026-10-20T22:30:17Z",
+ "_source": "fz_official_capture (protocol-probe)"
+}

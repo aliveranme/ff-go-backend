@@ -1,0 +1,462 @@
+{
+  "dayTimes": 5,
+  "costUp": 20,
+  "costChallenge": 10,
+  "watchSeconds": 7200,
+  "dailyWatchSeconds": 28800,
+  "fightWindowSeconds": 600,
+  "boardRows": 10,
+  "challengeLimit": 7,
+  "sects": [
+    {
+      "id": "huashan",
+      "name": "华山派",
+      "skill": "华山剑法"
+    },
+    {
+      "id": "wudang",
+      "name": "武当派",
+      "skill": "太极剑法"
+    },
+    {
+      "id": "shaolin",
+      "name": "少林派",
+      "skill": "易筋经"
+    },
+    {
+      "id": "emei",
+      "name": "峨眉派",
+      "skill": "金顶绵掌"
+    },
+    {
+      "id": "gaibang",
+      "name": "丐帮",
+      "skill": "打狗棒法"
+    },
+    {
+      "id": "mingjiao",
+      "name": "明教",
+      "skill": "乾坤大挪移"
+    },
+    {
+      "id": "riyue",
+      "name": "日月神教",
+      "skill": "吸星大法"
+    },
+    {
+      "id": "xiaoyao",
+      "name": "逍遥派",
+      "skill": "北冥神功"
+    },
+    {
+      "id": "guanfu",
+      "name": "官府",
+      "skill": "兵法战策"
+    },
+    {
+      "id": "youxia",
+      "name": "江湖散人",
+      "skill": "基本内功"
+    }
+  ],
+  "titles": [
+    {
+      "text": "丹心赤忱",
+      "color": "HIW"
+    },
+    {
+      "text": "肝胆相照",
+      "color": "HIW"
+    },
+    {
+      "text": "义薄云天",
+      "color": "HIW"
+    },
+    {
+      "text": "剑荡八方",
+      "color": "YEL"
+    },
+    {
+      "text": "七品翰林",
+      "color": "HIW"
+    },
+    {
+      "text": "武林豪杰",
+      "color": "HIB"
+    },
+    {
+      "text": "江湖浪人",
+      "color": "HIM"
+    },
+    {
+      "text": "女中豪杰",
+      "color": "HIB"
+    },
+    {
+      "text": "南山隐侠",
+      "color": "HIC"
+    },
+    {
+      "text": "凡尘散仙",
+      "color": "HIC"
+    }
+  ],
+  "roster": [
+    {
+      "name": "唐雷",
+      "sex": "男",
+      "looks": 18,
+      "lv": 80,
+      "dsc": "一柄长剑，行走江湖"
+    },
+    {
+      "name": "陈至",
+      "sex": "男",
+      "looks": 21,
+      "lv": 80,
+      "dsc": "醉里挑灯看剑"
+    },
+    {
+      "name": "何应",
+      "sex": "男",
+      "looks": 15,
+      "lv": 80,
+      "dsc": "铁掌开碑"
+    },
+    {
+      "name": "陆无双",
+      "sex": "女",
+      "looks": 26,
+      "lv": 80,
+      "dsc": "剑走轻灵"
+    },
+    {
+      "name": "尹全安",
+      "sex": "男",
+      "looks": 13,
+      "lv": 80,
+      "dsc": "运筹帷幄"
+    },
+    {
+      "name": "沈孤鸿",
+      "sex": "男",
+      "looks": 23,
+      "lv": 90,
+      "dsc": "孤鸿照影"
+    },
+    {
+      "name": "萧别离",
+      "sex": "男",
+      "looks": 19,
+      "lv": 90,
+      "dsc": "多情自古伤离别"
+    },
+    {
+      "name": "燕十三",
+      "sex": "男",
+      "looks": 22,
+      "lv": 95,
+      "dsc": "夺命十三剑"
+    },
+    {
+      "name": "叶孤城",
+      "sex": "男",
+      "looks": 24,
+      "lv": 99,
+      "dsc": "天外飞仙"
+    },
+    {
+      "name": "花满楼",
+      "sex": "男",
+      "looks": 20,
+      "lv": 88,
+      "dsc": "听风辨雨"
+    },
+    {
+      "name": "西门吹雪",
+      "sex": "男",
+      "looks": 25,
+      "lv": 100,
+      "dsc": "剑神一笑"
+    },
+    {
+      "name": "李寻欢",
+      "sex": "男",
+      "looks": 27,
+      "lv": 98,
+      "dsc": "小李飞刀"
+    },
+    {
+      "name": "楚留香",
+      "sex": "男",
+      "looks": 28,
+      "lv": 96,
+      "dsc": "盗帅夜留香"
+    },
+    {
+      "name": "陆小凤",
+      "sex": "男",
+      "looks": 22,
+      "lv": 94,
+      "dsc": "灵犀一指"
+    },
+    {
+      "name": "令狐冲",
+      "sex": "男",
+      "looks": 26,
+      "lv": 97,
+      "dsc": "独孤九剑"
+    },
+    {
+      "name": "任盈盈",
+      "sex": "女",
+      "looks": 30,
+      "lv": 95,
+      "dsc": "笑傲江湖"
+    },
+    {
+      "name": "赵敏",
+      "sex": "女",
+      "looks": 29,
+      "lv": 93,
+      "dsc": "灿若玫瑰"
+    },
+    {
+      "name": "周芷若",
+      "sex": "女",
+      "looks": 31,
+      "lv": 92,
+      "dsc": "秀若芝兰"
+    },
+    {
+      "name": "王语嫣",
+      "sex": "女",
+      "looks": 32,
+      "lv": 86,
+      "dsc": "神仙姐姐"
+    },
+    {
+      "name": "阿朱",
+      "sex": "女",
+      "looks": 27,
+      "lv": 84,
+      "dsc": "易容无双"
+    },
+    {
+      "name": "乔峰",
+      "sex": "男",
+      "looks": 24,
+      "lv": 100,
+      "dsc": "降龙十八掌"
+    },
+    {
+      "name": "段誉",
+      "sex": "男",
+      "looks": 25,
+      "lv": 91,
+      "dsc": "凌波微步"
+    },
+    {
+      "name": "虚竹",
+      "sex": "男",
+      "looks": 18,
+      "lv": 92,
+      "dsc": "天山六阳掌"
+    },
+    {
+      "name": "杨过",
+      "sex": "男",
+      "looks": 29,
+      "lv": 99,
+      "dsc": "黯然销魂掌"
+    },
+    {
+      "name": "小龙女",
+      "sex": "女",
+      "looks": 33,
+      "lv": 97,
+      "dsc": "玉女心经"
+    },
+    {
+      "name": "郭靖",
+      "sex": "男",
+      "looks": 21,
+      "lv": 100,
+      "dsc": "侠之大者"
+    },
+    {
+      "name": "黄蓉",
+      "sex": "女",
+      "looks": 28,
+      "lv": 96,
+      "dsc": "机智百出"
+    },
+    {
+      "name": "张无忌",
+      "sex": "男",
+      "looks": 24,
+      "lv": 98,
+      "dsc": "九阳神功"
+    },
+    {
+      "name": "东方不败",
+      "sex": "男",
+      "looks": 17,
+      "lv": 100,
+      "dsc": "葵花宝典"
+    },
+    {
+      "name": "风清扬",
+      "sex": "男",
+      "looks": 40,
+      "lv": 100,
+      "dsc": "剑道宗师"
+    }
+  ],
+  "rewards": [
+    {
+      "minRenqi": 15000,
+      "group": "宗师组",
+      "tiers": [
+        {
+          "maxRank": 1,
+          "money": 1000000,
+          "items": {
+            "tianxiangyulu1": 7,
+            "jiu106": 3
+          }
+        },
+        {
+          "maxRank": 2,
+          "money": 400000,
+          "items": {
+            "tianxiangyulu1": 6,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 3,
+          "money": 300000,
+          "items": {
+            "tianxiangyulu1": 6,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 4,
+          "money": 260000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 5,
+          "money": 250000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 6,
+          "money": 240000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 7,
+          "money": 230000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 8,
+          "money": 220000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 9,
+          "money": 210000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 10,
+          "money": 200000,
+          "items": {
+            "tianxiangyulu1": 4,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 100,
+          "money": 170000,
+          "items": {
+            "tianxiangyulu1": 2,
+            "jiu106": 2
+          }
+        },
+        {
+          "maxRank": 500,
+          "money": 140000,
+          "items": {
+            "tianxiangyulu1": 2,
+            "jiu106": 1
+          }
+        },
+        {
+          "maxRank": 1000,
+          "money": 110000,
+          "items": {
+            "tianxiangyulu1": 2,
+            "jiu106": 1
+          }
+        },
+        {
+          "maxRank": 2147483647,
+          "money": 80000,
+          "items": {
+            "tianxiangyulu1": 2,
+            "jiu106": 1
+          }
+        }
+      ]
+    },
+    {
+      "minRenqi": 6000,
+      "group": "高手组",
+      "tiers": [
+        {
+          "maxRank": 2147483647,
+          "money": 50000,
+          "items": {
+            "jiu106": 1
+          }
+        }
+      ]
+    },
+    {
+      "minRenqi": 1200,
+      "group": "新秀组",
+      "tiers": [
+        {
+          "maxRank": 2147483647,
+          "money": 30000,
+          "items": {
+            "jiu106": 1
+          }
+        }
+      ]
+    }
+  ]
+}

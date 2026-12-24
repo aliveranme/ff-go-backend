@@ -1,0 +1,31 @@
+{
+  "actions": [
+    "totalPay1",
+    "dailyPay1",
+    "dailyPay2",
+    "dailyPay3",
+    "newdayPay1",
+    "totalSpend",
+    "totalSpend1",
+    "haoliheguosui",
+    "yuanbaoxiaohao",
+    "jianghumibao",
+    "jianghumibao1",
+    "mingshidenglu",
+    "mingshidenglu1",
+    "rizhidoujin",
+    "ZhaoCaiJinBao",
+    "ZhaoCaiJinBao1"
+  ],
+  "tiers": [
+    10,
+    30,
+    60,
+    100,
+    200,
+    500,
+    1000,
+    2000,
+    5000
+  ]
+}

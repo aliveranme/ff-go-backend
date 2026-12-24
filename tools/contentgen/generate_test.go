@@ -70,6 +70,28 @@ func TestProjectTableModes(t *testing.T) {
 	}
 }
 
+func TestCoverageCompleteAndProvenance(t *testing.T) {
+	mapped, blocked, unmapped, err := coverage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocked) != 0 || len(unmapped) != 0 {
+		t.Fatalf("blocked=%v unmapped=%v, want all snapshots generated", blocked, unmapped)
+	}
+	if len(mapped) != 104 {
+		t.Fatalf("mapped = %d, want 104", len(mapped))
+	}
+	gaps, err := parseGaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, gap := range gaps {
+		if gap.Status != "official_restore" && gap.Status != "project_extension" {
+			t.Fatalf("gap %s status = %q, want official_restore or project_extension", path, gap.Status)
+		}
+	}
+}
+
 func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 	mapped, blocked, unmapped, err := coverage()
 	if err != nil {
@@ -85,20 +107,34 @@ func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gaps) != len(blocked) {
-		t.Fatalf("gaps = %d, blocked = %d", len(gaps), len(blocked))
+	mappedSet := map[string]bool{}
+	for _, path := range mapped {
+		mappedSet[path] = true
 	}
+	blockedSet := map[string]bool{}
 	for _, path := range blocked {
-		if gaps[path].Reason == "" || gaps[path].Missing == "" || gaps[path].Origin == "" || gaps[path].Status == "" {
+		blockedSet[path] = true
+	}
+	for path, gap := range gaps {
+		if gap.Reason == "" || gap.Missing == "" || gap.Origin == "" || gap.Status == "" {
 			t.Fatalf("gap %s lacks reason/missing/origin/status", path)
 		}
-		switch gaps[path].Status {
-		case "blocked", "partial", "unknown":
+		switch gap.Status {
+		case "official_restore", "project_extension", "static_gap":
 		default:
-			t.Fatalf("gap %s has invalid status %q", path, gaps[path].Status)
+			t.Fatalf("gap %s has invalid status %q", path, gap.Status)
 		}
-		if !strings.Contains(gaps[path].Origin, "template/src") {
+		if !strings.Contains(gap.Origin, "template/src") {
 			t.Fatalf("gap %s origin lacks template/src audit evidence", path)
+		}
+		if gap.Status == "official_restore" || gap.Status == "project_extension" {
+			if !mappedSet[path] {
+				t.Fatalf("resolved gap %s (%s) has no generator", path, gap.Status)
+			}
+			continue
+		}
+		if !blockedSet[path] {
+			t.Fatalf("unresolved gap %s (%s) is not reported as blocked", path, gap.Status)
 		}
 	}
 }

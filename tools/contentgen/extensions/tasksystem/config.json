@@ -1,0 +1,24 @@
+{
+  "activities": {
+    "trainingtask": {
+      "name": "限时历练",
+      "detailTime": "长期开放",
+      "detailDesc": [
+        "完成任务获得历练分，累积历练分领取奖励。",
+        "历练分越高奖励越好。"
+      ],
+      "start": "",
+      "end": ""
+    },
+    "trainingtask1": {
+      "name": "限时历练",
+      "detailTime": "长期开放",
+      "detailDesc": [
+        "完成任务获得历练分，累积历练分领取奖励。",
+        "历练分越高奖励越好。"
+      ],
+      "start": "",
+      "end": ""
+    }
+  }
+}
