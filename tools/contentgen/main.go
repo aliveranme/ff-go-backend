@@ -156,7 +156,9 @@ func main() {
 		changed++
 	}
 	if *check {
-		if err := verifyPartialGaps(*out, files, blocked); err != nil {
+		// -out may be a fresh directory containing only generated snapshots;
+		// declared source gaps are checked against the repository snapshot tree.
+		if err := verifyPartialGaps(".", files, blocked); err != nil {
 			fail(err)
 		}
 		fmt.Printf("contentgen: OK %d generated snapshots match existing files\n", len(generated))
