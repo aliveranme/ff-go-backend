@@ -330,33 +330,33 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("festival: reading embedded config: %w", err)
 	}
-	var config configData
-	if err := json.Unmarshal(raw, &config); err != nil {
-		return nil, fmt.Errorf("festival: decoding embedded config: %w", err)
+	config, err := decodeConfig(raw)
+	if err != nil {
+		return nil, err
 	}
 	raw, err = assetsFS.ReadFile("assets/goods.json")
 	if err != nil {
 		return nil, fmt.Errorf("festival: reading embedded goods: %w", err)
 	}
-	var catalog goodsData
-	if err := json.Unmarshal(raw, &catalog); err != nil {
-		return nil, fmt.Errorf("festival: decoding embedded goods: %w", err)
+	catalog, err := decodeGoods(raw)
+	if err != nil {
+		return nil, err
 	}
 	raw, err = assetsFS.ReadFile("assets/lua.json")
 	if err != nil {
 		return nil, fmt.Errorf("festival: reading embedded lua snapshot: %w", err)
 	}
-	var snapshot luaData
-	if err := json.Unmarshal(raw, &snapshot); err != nil {
-		return nil, fmt.Errorf("festival: decoding embedded lua snapshot: %w", err)
+	snapshot, err := decodeLua(raw)
+	if err != nil {
+		return nil, err
 	}
 	raw, err = assetsFS.ReadFile("assets/activities.json")
 	if err != nil {
 		return nil, fmt.Errorf("festival: reading embedded activities: %w", err)
 	}
-	var activities []activityEntry
-	if err := json.Unmarshal(raw, &activities); err != nil {
-		return nil, fmt.Errorf("festival: decoding embedded activities: %w", err)
+	activities, err := decodeActivities(raw)
+	if err != nil {
+		return nil, err
 	}
 	content := &Content{config: config, goods: catalog, lua: snapshot, activities: activities}
 	content.storeByKey = make(map[string]goods, len(catalog.Store))
