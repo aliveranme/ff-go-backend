@@ -20,6 +20,7 @@ type recipe struct {
 	Table  []string           `json:"table"`
 	Rows   string             `json:"rows"`
 	Keys   []string           `json:"keys,omitempty"`
+	Wrap   string             `json:"wrap,omitempty"`
 	Fields map[string]fieldOp `json:"fields"`
 	Order  []string           `json:"-"`
 }
@@ -166,6 +167,9 @@ func generateSnapshots(files map[string][]byte) (map[string][]byte, error) {
 		value, err := projectTable(table, rc)
 		if err != nil {
 			return nil, fmt.Errorf("recipe %s: %w", assetPath, err)
+		}
+		if rc.Wrap != "" {
+			value = map[string]any{rc.Wrap: value}
 		}
 		raw, err := json.Marshal(value)
 		if err != nil {

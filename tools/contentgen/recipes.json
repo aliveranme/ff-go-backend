@@ -1466,5 +1466,39 @@
         "from": "drtftext"
       }
     }
+  },
+  "common/assets/goods.json": {
+    "source": "store/shoplist.json",
+    "table": [
+      "Sheet1"
+    ],
+    "rows": "map",
+    "keys": [
+      "100019",
+      "100236",
+      "300006",
+      "300142",
+      "300143",
+      "300632",
+      "300633",
+      "300634",
+      "500217",
+      "500241"
+    ],
+    "fields": {
+      "itemId": {
+        "from": "itemId"
+      },
+      "name": {
+        "from": "name"
+      },
+      "icon": {
+        "from": "icon"
+      },
+      "itype": {
+        "from": "itype"
+      }
+    },
+    "wrap": "goods"
   }
 }
