@@ -1,11 +1,9 @@
 package shop
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"sort"
 	"strings"
 
@@ -162,16 +160,14 @@ func loadContent() (*Content, error) {
 		meritGoods: make(map[string]MeritGood),
 	}
 
-	var catalogFile struct {
-		Items []CatalogItem `json:"items"`
-	}
-	if err := decodeAsset("catalog.json", &catalogFile); err != nil {
+	catalogItems, err := decodeCatalogAsset()
+	if err != nil {
 		return nil, err
 	}
-	if len(catalogFile.Items) == 0 {
+	if len(catalogItems) == 0 {
 		return nil, errors.New("shop: embedded catalog is empty")
 	}
-	for _, item := range catalogFile.Items {
+	for _, item := range catalogItems {
 		if item.ItemID == "" {
 			return nil, errors.New("shop: catalog item with empty id")
 		}
@@ -184,22 +180,11 @@ func loadContent() (*Content, error) {
 		sort.Strings(c.byTag[tag])
 	}
 
-	var storeFile struct {
-		Endpoints map[string]struct {
-			Payload struct {
-				Data map[string]any `json:"data"`
-			} `json:"payload"`
-		} `json:"endpoints"`
-	}
-	if err := decodeAsset("store.json", &storeFile); err != nil {
+	store, err := decodeStoreAsset()
+	if err != nil {
 		return nil, err
 	}
-	for _, endpoint := range storeFile.Endpoints {
-		if endpoint.Payload.Data != nil {
-			c.store = endpoint.Payload.Data
-			break
-		}
-	}
+	c.store = store
 	if c.store == nil {
 		return nil, errors.New("shop: embedded store snapshot has no get_store_list_4 payload")
 	}
@@ -231,55 +216,37 @@ func loadContent() (*Content, error) {
 		}
 	}
 
-	var limitFile struct {
-		Packages map[string]map[string]any `json:"packages"`
-	}
-	if err := decodeAsset("limit_package.json", &limitFile); err != nil {
+	packages, err := decodeLimitPackageAsset()
+	if err != nil {
 		return nil, err
 	}
-	c.packages = limitFile.Packages
+	c.packages = packages
 	if len(c.packages) == 0 {
 		return nil, errors.New("shop: embedded limit packages are empty")
 	}
 
-	var privilegeFile struct {
-		Endpoints map[string]struct {
-			Payload struct {
-				Data map[string]any `json:"data"`
-			} `json:"payload"`
-		} `json:"endpoints"`
-	}
-	if err := decodeAsset("privilege.json", &privilegeFile); err != nil {
+	privilege, err := decodePrivilegeAsset()
+	if err != nil {
 		return nil, err
 	}
-	for _, endpoint := range privilegeFile.Endpoints {
-		if endpoint.Payload.Data != nil {
-			c.privilege = endpoint.Payload.Data
-			break
-		}
-	}
+	c.privilege = privilege
 	if c.privilege == nil {
 		return nil, errors.New("shop: embedded privilege snapshot has no get_jhms_desc payload")
 	}
 
-	var exchangeFile struct {
-		Entries []ExchangeEntry `json:"entries"`
-	}
-	if err := decodeAsset("sect_exchange.json", &exchangeFile); err != nil {
+	exchange, err := decodeSectExchangeAsset()
+	if err != nil {
 		return nil, err
 	}
-	c.exchange = exchangeFile.Entries
+	c.exchange = exchange
 	sort.SliceStable(c.exchange, func(i, j int) bool { return c.exchange[i].ID < c.exchange[j].ID })
 
-	var meritFile struct {
-		Tiers map[string]MeritTier `json:"tiers"`
-		Goods map[string]MeritGood `json:"goods"`
-	}
-	if err := decodeAsset("merit_store.json", &meritFile); err != nil {
+	meritTiers, meritGoods, err := decodeMeritStoreAsset()
+	if err != nil {
 		return nil, err
 	}
-	c.meritTiers = meritFile.Tiers
-	c.meritGoods = meritFile.Goods
+	c.meritTiers = meritTiers
+	c.meritGoods = meritGoods
 	if len(c.meritTiers) == 0 || len(c.meritGoods) == 0 {
 		return nil, errors.New("shop: embedded merit store config is empty")
 	}
@@ -289,26 +256,22 @@ func loadContent() (*Content, error) {
 		}
 	}
 
-	var prestigeFile struct {
-		Goods []PrestigeGood `json:"goods"`
-	}
-	if err := decodeAsset("prestige_goods.json", &prestigeFile); err != nil {
+	prestige, err := decodePrestigeGoodsAsset()
+	if err != nil {
 		return nil, err
 	}
-	c.prestige = prestigeFile.Goods
+	c.prestige = prestige
 	for _, good := range c.prestige {
 		if good.ID != "" && good.ItemID != "" {
 			c.numericIDs[good.ID] = good.ItemID
 		}
 	}
 
-	var boxFile struct {
-		Boxes []StorageBox `json:"boxes"`
-	}
-	if err := decodeAsset("storage_boxes.json", &boxFile); err != nil {
+	boxes, err := decodeStorageBoxesAsset()
+	if err != nil {
 		return nil, err
 	}
-	c.boxes = boxFile.Boxes
+	c.boxes = boxes
 	sort.SliceStable(c.boxes, func(i, j int) bool {
 		if c.boxes[i].AddCapacity != c.boxes[j].AddCapacity {
 			return c.boxes[i].AddCapacity < c.boxes[j].AddCapacity
@@ -319,19 +282,6 @@ func loadContent() (*Content, error) {
 		return nil, errors.New("shop: embedded storage boxes are empty")
 	}
 	return c, nil
-}
-
-func decodeAsset(name string, dst any) error {
-	raw, err := fs.ReadFile(assetsFS, "assets/"+name)
-	if err != nil {
-		return fmt.Errorf("shop: reading embedded asset %q: %w", name, err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(dst); err != nil {
-		return fmt.Errorf("shop: decoding embedded asset %q: %w", name, err)
-	}
-	return nil
 }
 
 // Item 返回一件商品目录条目。

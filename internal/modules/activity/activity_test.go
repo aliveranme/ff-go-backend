@@ -240,6 +240,9 @@ func (e *testEnv) content() *Content { return e.module.Service().Content() }
 // ownedAmount 返回某 itemId 的持有量（货币读角色档币种, 物品读背包）。
 func ownedAmount(t *testing.T, env *testEnv, itemID string) int64 {
 	t.Helper()
+	if itemID == "yxjianghuling1" {
+		return env.currency(t, "jianghuling")
+	}
 	if _, isCurrency := currencyItems[itemID]; isCurrency {
 		return env.currency(t, itemID)
 	}

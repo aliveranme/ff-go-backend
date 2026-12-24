@@ -109,32 +109,24 @@ type Content struct {
 	appearanceIDs  []string
 }
 
-type rawSkillBreak struct {
-	ID       string  `json:"id"`
-	Class    int64   `json:"class"`
-	BLevel   int64   `json:"blevel"`
-	Resource [][]any `json:"resource"`
-	Reitem   [][]any `json:"reitem"`
-}
-
-type rawZhaoBreak struct {
-	ID              string  `json:"id"`
-	Skill           int64   `json:"skill"`
-	ActiveSkillType int64   `json:"activeSkillType"`
-	BLevel          int64   `json:"blevel"`
-	Reitem          [][]any `json:"reitem"`
-}
-
 func loadContent() (*Content, error) {
 	c := &Content{}
-	if err := readAsset("assets/takeoff.json", &c.Takeoff); err != nil {
+	raw, err := readAsset("assets/takeoff.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.Takeoff, err = decodeTakeoff(raw); err != nil {
 		return nil, err
 	}
 	if len(c.Takeoff) == 0 {
 		return nil, fmt.Errorf("shenbing: takeoff table is empty: %w", ErrConfig)
 	}
-	var furnace furnaceContent
-	if err := readAsset("assets/furnace.json", &furnace); err != nil {
+	raw, err = readAsset("assets/furnace.json")
+	if err != nil {
+		return nil, err
+	}
+	furnace, err := decodeFurnace(raw)
+	if err != nil {
 		return nil, err
 	}
 	c.Furnace = furnace
@@ -142,62 +134,82 @@ func loadContent() (*Content, error) {
 	for _, row := range furnace.Base {
 		c.furnaceByBase[row.Weapon] = row
 	}
-	if err := readAsset("assets/appearance.json", &c.Appearance); err != nil {
+	raw, err = readAsset("assets/appearance.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.Appearance, err = decodeAppearance(raw); err != nil {
 		return nil, err
 	}
 	c.appearanceIDs = make([]string, 0, len(c.Appearance))
 	for id := range c.Appearance {
 		c.appearanceIDs = append(c.appearanceIDs, id)
 	}
-	if err := readAsset("assets/specials.json", &c.Specials); err != nil {
+	raw, err = readAsset("assets/specials.json")
+	if err != nil {
 		return nil, err
 	}
-	if err := readAsset("assets/weapon_desc.json", &c.WeaponDesc); err != nil {
+	if c.Specials, err = decodeSpecials(raw); err != nil {
 		return nil, err
 	}
-	var cuilian []string
-	if err := readAsset("assets/cuilian.json", &cuilian); err != nil {
+	raw, err = readAsset("assets/weapon_desc.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.WeaponDesc, err = decodeWeaponDesc(raw); err != nil {
+		return nil, err
+	}
+	raw, err = readAsset("assets/cuilian.json")
+	if err != nil {
+		return nil, err
+	}
+	cuilian, err := decodeCuilian(raw)
+	if err != nil {
 		return nil, err
 	}
 	c.CuilianItems = make(map[string]struct{}, len(cuilian))
 	for _, id := range cuilian {
 		c.CuilianItems[id] = struct{}{}
 	}
-	if err := readAsset("assets/mask_words.json", &c.MaskWords); err != nil {
+	raw, err = readAsset("assets/mask_words.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.MaskWords, err = decodeMaskWords(raw); err != nil {
 		return nil, err
 	}
 	if len(c.MaskWords) == 0 {
 		return nil, fmt.Errorf("shenbing: mask word table is empty: %w", ErrConfig)
 	}
-	var skill map[string]rawSkillBreak
-	if err := readAsset("assets/skill_break.json", &skill); err != nil {
+	raw, err = readAsset("assets/skill_break.json")
+	if err != nil {
 		return nil, err
 	}
-	c.SkillBreak = make(map[string]SkillBreak, len(skill))
-	for key, row := range skill {
-		c.SkillBreak[key] = SkillBreak{
-			ID: row.ID, Class: row.Class, BLevel: row.BLevel,
-			Resource: decodeCosts(row.Resource), Reitem: decodeCosts(row.Reitem),
-		}
+	if c.SkillBreak, err = decodeSkillBreak(raw); err != nil {
+		return nil, err
 	}
 	if len(c.SkillBreak) == 0 {
 		return nil, fmt.Errorf("shenbing: martial breakthrough table is empty: %w", ErrConfig)
 	}
-	var zhao map[string]rawZhaoBreak
-	if err := readAsset("assets/zhao_break.json", &zhao); err != nil {
+	raw, err = readAsset("assets/zhao_break.json")
+	if err != nil {
 		return nil, err
 	}
-	c.ZhaoBreak = make(map[string]ZhaoBreak, len(zhao))
-	for key, row := range zhao {
-		c.ZhaoBreak[key] = ZhaoBreak{
-			ID: row.ID, Skill: row.Skill, ActiveSkillType: row.ActiveSkillType,
-			BLevel: row.BLevel, Reitem: decodeCosts(row.Reitem),
-		}
-	}
-	if err := readAsset("assets/break_items.json", &c.BreakItemNames); err != nil {
+	if c.ZhaoBreak, err = decodeZhaoBreak(raw); err != nil {
 		return nil, err
 	}
-	if err := readAsset("assets/zhao_types.json", &c.ZhaoTypes); err != nil {
+	raw, err = readAsset("assets/break_items.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.BreakItemNames, err = decodeBreakItems(raw); err != nil {
+		return nil, err
+	}
+	raw, err = readAsset("assets/zhao_types.json")
+	if err != nil {
+		return nil, err
+	}
+	if c.ZhaoTypes, err = decodeZhaoTypes(raw); err != nil {
 		return nil, err
 	}
 	if err := mergeZhaoTypeExtensions(c.ZhaoTypes); err != nil {
@@ -206,34 +218,12 @@ func loadContent() (*Content, error) {
 	return c, nil
 }
 
-func readAsset(name string, dst any) error {
+func readAsset(name string) ([]byte, error) {
 	raw, err := assetsFS.ReadFile(name)
 	if err != nil {
-		return fmt.Errorf("shenbing: reading %s: %w", name, err)
+		return nil, fmt.Errorf("shenbing: reading %s: %w", name, err)
 	}
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return fmt.Errorf("shenbing: decoding %s: %w", name, err)
-	}
-	return nil
-}
-
-func decodeCosts(rows [][]any) []Cost {
-	out := make([]Cost, 0, len(rows))
-	for _, row := range rows {
-		if len(row) < 2 {
-			continue
-		}
-		id, ok := row[0].(string)
-		if !ok || strings.TrimSpace(id) == "" {
-			continue
-		}
-		num, ok := asInt64(row[1])
-		if !ok || num <= 0 {
-			continue
-		}
-		out = append(out, Cost{ID: id, Num: num})
-	}
-	return out
+	return raw, nil
 }
 
 // baseFor 返回某武器类型对应的锻造基础值。

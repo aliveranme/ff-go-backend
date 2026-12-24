@@ -5,9 +5,13 @@ import (
 )
 
 func TestZhaoTypesOfficialAndExtensionComposition(t *testing.T) {
-	var official map[string]int64
-	if err := readAsset("assets/zhao_types.json", &official); err != nil {
+	raw, err := readAsset("assets/zhao_types.json")
+	if err != nil {
 		t.Fatalf("reading official zhao types: %v", err)
+	}
+	official, err := decodeZhaoTypes(raw)
+	if err != nil {
+		t.Fatalf("decoding official zhao types: %v", err)
 	}
 	if len(official) != 7379 {
 		t.Fatalf("official zhao_types = %d entries, want 7379", len(official))

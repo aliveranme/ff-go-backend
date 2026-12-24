@@ -1,8 +1,6 @@
 package miscsystems
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -150,11 +148,9 @@ func LoadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("miscsystems: reading embedded content: %w", err)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	var content Content
-	if err := decoder.Decode(&content); err != nil {
-		return nil, fmt.Errorf("miscsystems: decoding embedded content: %w", err)
+	content, err := decodeContent(raw)
+	if err != nil {
+		return nil, err
 	}
 	if len(content.ViewRewards) == 0 {
 		return nil, fmt.Errorf("miscsystems: embedded content has no viewing rewards")
@@ -162,7 +158,7 @@ func LoadContent() (*Content, error) {
 	if content.CoolDown <= 0 {
 		content.CoolDown = 60
 	}
-	return &content, nil
+	return content, nil
 }
 
 // ViewReward 按 id 查观影堂奖励。

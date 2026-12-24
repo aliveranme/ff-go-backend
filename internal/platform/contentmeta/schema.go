@@ -38,6 +38,7 @@ type Value struct {
 	Values   *Value            `json:"values,omitempty"` // map-like object: arbitrary keys, shared value schema
 	Items    *Value            `json:"items,omitempty"`
 	Tuple    []*Value          `json:"tuple,omitempty"` // fixed-length heterogeneous array positions
+	Nullable bool              `json:"nullable,omitempty"`
 }
 
 // mapLikeThreshold switches wide id-keyed tables to a shared value schema so
@@ -276,6 +277,12 @@ func inferTuple(elements []any, depth int) *Value {
 	return &Value{Type: "tuple", Tuple: parts}
 }
 
+// MergeValues combines two value schemas, preserving tuple positions and
+// nullable/optional branches; exported for the typed generator's map fallback.
+func MergeValues(a, b *Value) *Value {
+	return mergeValues(a, b)
+}
+
 func mergeValues(a, b *Value) *Value {
 	if a == nil {
 		return b
@@ -283,15 +290,26 @@ func mergeValues(a, b *Value) *Value {
 	if b == nil {
 		return a
 	}
+	if a.Type == "null" && b.Type != "null" {
+		merged := cloneValue(b)
+		merged.Nullable = true
+		return merged
+	}
+	if b.Type == "null" && a.Type != "null" {
+		merged := cloneValue(a)
+		merged.Nullable = true
+		return merged
+	}
 	if a.Type == "any" || b.Type == "any" {
 		return &Value{Type: "any"}
 	}
 	if a.Type != b.Type {
 		return &Value{Type: "any"}
 	}
+	nullable := a.Nullable || b.Nullable
 	switch a.Type {
 	case "array":
-		return &Value{Type: "array", Items: mergeValues(a.Items, b.Items)}
+		return &Value{Type: "array", Items: mergeValues(a.Items, b.Items), Nullable: nullable}
 	case "tuple":
 		if len(a.Tuple) != len(b.Tuple) {
 			return &Value{Type: "any"}
@@ -300,10 +318,10 @@ func mergeValues(a, b *Value) *Value {
 		for i := range a.Tuple {
 			parts[i] = mergeValues(a.Tuple[i], b.Tuple[i])
 		}
-		return &Value{Type: "tuple", Tuple: parts}
+		return &Value{Type: "tuple", Tuple: parts, Nullable: nullable}
 	case "object":
 		if a.Values != nil || b.Values != nil {
-			return &Value{Type: "object", Values: mergeValues(objectValueSchema(a), objectValueSchema(b))}
+			return &Value{Type: "object", Values: mergeValues(objectValueSchema(a), objectValueSchema(b)), Nullable: nullable}
 		}
 		total := make(map[string]*Value, len(a.Fields)+len(b.Fields))
 		for name, field := range a.Fields {
@@ -319,10 +337,20 @@ func mergeValues(a, b *Value) *Value {
 			}
 		}
 		sort.Strings(required)
-		return &Value{Type: "object", Fields: total, Required: required}
+		return &Value{Type: "object", Fields: total, Required: required, Nullable: nullable}
 	default:
-		return a
+		merged := cloneValue(a)
+		merged.Nullable = nullable
+		return merged
 	}
+}
+
+func cloneValue(value *Value) *Value {
+	if value == nil {
+		return nil
+	}
+	copyValue := *value
+	return &copyValue
 }
 
 func objectValueSchema(value *Value) *Value {
@@ -353,7 +381,7 @@ func validateValue(expected *Value, value any, path, where string) error {
 		return nil
 	}
 	if value == nil {
-		if expected.Type == "null" {
+		if expected.Type == "null" || expected.Nullable {
 			return nil
 		}
 		return fmt.Errorf("%s: got null, want %s", where, expected.Type)
