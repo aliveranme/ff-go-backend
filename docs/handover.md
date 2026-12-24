@@ -49,17 +49,21 @@ Go 离线单机服务端已完成 SQLite 读写池、内容库清单/强类型 S
 
 ## 剩余 14 个 gap（按 `tools/contentgen/gaps.json`）
 
-完整 `reason` / `missing` / `origin` 以 `tools/contentgen/gaps.json` 为准。按状态分组：
+完整 `reason` / `missing` / `origin` 以 `tools/contentgen/gaps.json` 为准。每个 `origin` 区分两段：
+**现有材料**（已有抓包/项目目录/官方静态表及转换）与**静态重建缺口**（无法用 `template/src` 静态重建的部分）。
+`festival/activities`、`shop/store`、`shop/limit_package`、`shop/privilege`、`miscsystems` 已有官方抓包材料且快照与抓包一致，
+缺的是静态生成依据；`contentfill/*`、`biwu`、`miscextra` 等保留了旧项目参考路径，但不等同于官方静态源。
+按状态分组：
 
-### blocked（7 项，template/src 与抓包均无法静态重建）
+### blocked（7 项，缺少可用的静态生成依据；部分已有抓包或项目材料）
 
 - `common/assets/spend.json`：`dailyPay2` 在 `template/src` 0 命中；其余 action 由 Options `*_plan_conf` 运营配置读取，无静态白名单/档位数组。
 - `contentfill/assets/activities.json`：「大侠的成长之路」「醉仙秘市」在 `template/src` 0 命中；无顺序 id+activityId+name 的单一静态表。
-- `festival/assets/activities.json`：`Activity::getActivityList` 读取 Options/tbl_activity；`template/src` SQL 转储仅有 CREATE TABLE，无 INSERT 行。
-- `miscsystems/assets/miscsystems.json`：`ViewingHall.php` 读取 Options `viewinghall_config`，模板无静态默认或 SQL seed。
-- `shop/assets/limit_package.json`：`LimitGoodsPackage` 读取 DB/Redis，`libao1441` 在 `template/src` 0 命中；仅协议探测抓包。
-- `shop/assets/privilege.json`：`getJhmsData` 混合 Options `config_yueka_reward`/DB 与运行期字段；快照含模板中不存在的「每日可领取一把掘金铲」。
-- `shop/assets/store.json`：`getStoreList4` 由商品上架集合、限时礼包与用户状态拼装；无静态整响应。
+- `festival/assets/activities.json`：**现有材料**为 `../main-reverse/analysis/m1/jhserver/data/content/activity.json` 抓包 `/api/v5/get_spring_festival_list`（payload.data 去掉 remain_time/time/detail_time）；**静态缺口**：`Activity::getActivityList` 读取 Options/tbl_activity，`template/src` SQL 转储仅有 CREATE TABLE，无 INSERT 行。
+- `miscsystems/assets/miscsystems.json`：**现有材料**为 `../main-reverse/.../data/content/viewing.json` 的 `get_viewing_hall`/`get_viewing_privilege_info` 抓包；**静态缺口**：`ViewingHall.php` 读取 Options `viewinghall_config`，模板无静态默认或 SQL seed。
+- `shop/assets/limit_package.json`：**现有材料**与 `../main-reverse/.../data/content/limit_package.json` 完全一致（protocol-probe 抓包）；**静态缺口**：`LimitGoodsPackage` 读取 DB/Redis，`libao1441` 在 `template/src` 0 命中。
+- `shop/assets/privilege.json`：**现有材料**与 `../main-reverse/.../data/content/privilege.json` 完全一致（抓包 `/api/v5/get_jhms_desc`）；**静态缺口**：`getJhmsData` 混合 Options `config_yueka_reward`/DB 与运行期字段，快照含模板中不存在的「每日可领取一把掘金铲」。
+- `shop/assets/store.json`：**现有材料**与 `../main-reverse/.../data/content/store.json` 完全一致（抓包 `/api/v5/get_store_list_4`）；**静态缺口**：`getStoreList4` 由商品上架集合、限时礼包与用户状态拼装，无静态整响应。
 
 ### partial（5 项，template/src 可证部分已在 `-check` 中比对）
 
