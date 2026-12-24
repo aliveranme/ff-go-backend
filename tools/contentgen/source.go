@@ -70,6 +70,9 @@ func collectOfficialSources(baseAPK, hotupdatePackage string, keys protocolKeys)
 	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/src/modules/Teacher/TeacherShop.php"); err == nil {
 		files["php/TeacherShop.php"] = raw
 	}
+	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/src/lib/SpringFestival.class.php"); err == nil {
+		files["php/SpringFestival.php"] = raw
+	}
 	for name, raw := range files {
 		plain, err := decryptIfNeeded(raw, keys)
 		if err != nil {

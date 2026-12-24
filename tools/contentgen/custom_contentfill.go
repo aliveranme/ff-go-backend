@@ -3,11 +3,15 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 )
 
 func init() {
 	customGenerators["contentfill/assets/teacher_goods.json"] = genContentfillTeacherGoods
+	customGenerators["contentfill/assets/festival_maps.json"] = genContentfillFestivalMaps
+	customGenerators["contentfill/assets/festival_products.json"] = genContentfillFestivalProducts
 }
 
 func genContentfillTeacherGoods(files map[string][]byte, loader *luaLoader) (any, error) {
@@ -78,4 +82,58 @@ func genContentfillTeacherGoods(files map[string][]byte, loader *luaLoader) (any
 		"baseYuanbao": intOf(config.BaseYuanbao), "goodsNum": intOf(config.GoodsNum),
 		"goods": goods,
 	}, nil
+}
+
+func genContentfillFestivalMaps(_ map[string][]byte, loader *luaLoader) (any, error) {
+	value, err := loader.parse("res/script/challengeMap/mapInfo.lua")
+	if err != nil {
+		return nil, err
+	}
+	table := asMap(asMap(value)["map"])
+	groups := map[string][]map[string]any{}
+	for id, raw := range table {
+		row := asMap(raw)
+		if intOf(row["type"]) != 2 {
+			continue
+		}
+		section := asList(row["section"])
+		if len(section) != 2 {
+			continue
+		}
+		group := strconv.FormatInt(intOf(section[0]), 10)
+		groups[group] = append(groups[group], map[string]any{
+			"id": id, "index": intOf(section[1]), "daily": intOf(row["daily"]),
+			"activity": intOf(row["activity"]),
+		})
+	}
+	out := make(map[string]any, len(groups))
+	for group, rows := range groups {
+		sort.Slice(rows, func(i, j int) bool { return intOf(rows[i]["index"]) < intOf(rows[j]["index"]) })
+		items := make([]any, 0, len(rows))
+		for _, row := range rows {
+			items = append(items, row)
+		}
+		out[group] = items
+	}
+	return out, nil
+}
+
+func genContentfillFestivalProducts(files map[string][]byte, _ *luaLoader) (any, error) {
+	raw, ok := files["php/SpringFestival.php"]
+	if !ok {
+		return nil, fmt.Errorf("missing official PHP source php/SpringFestival.php")
+	}
+	value, err := parsePHPProperty(string(raw), "_money")
+	if err != nil {
+		return nil, fmt.Errorf("SpringFestival::$_money: %w", err)
+	}
+	table, ok := value.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("SpringFestival::$_money is %T, want associative array", value)
+	}
+	products := make(map[string]any, len(table))
+	for key, rawRow := range table {
+		products[key] = intOf(asMap(rawRow)["real_price"])
+	}
+	return products, nil
 }
