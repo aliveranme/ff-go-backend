@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 //go:embed recipes.json
@@ -27,6 +29,7 @@ type fieldOp struct {
 	Trunc     int             `json:"trunc,omitempty"`
 	Const     json.RawMessage `json:"const,omitempty"`
 	OmitEmpty bool            `json:"omitEmpty,omitempty"`
+	As        string          `json:"as,omitempty"`
 }
 
 type recipeFile struct {
@@ -305,6 +308,13 @@ func projectRow(row any, rc recipe) (orderedFields, error) {
 		if op.OmitEmpty && isEmptyValue(value) {
 			continue
 		}
+		if op.As == "int" {
+			converted, err := toInt(value)
+			if err != nil {
+				return orderedFields{}, fmt.Errorf("field %q: %w", name, err)
+			}
+			value = converted
+		}
 		if op.Trunc > 0 {
 			if text, ok := value.(string); ok {
 				runes := []rune(text)
@@ -317,6 +327,58 @@ func projectRow(row any, rc recipe) (orderedFields, error) {
 		values[name] = value
 	}
 	return orderedFields{keys: keys, values: values}, nil
+}
+
+func toInt(value any) (int64, error) {
+	switch typed := value.(type) {
+	case int64:
+		return typed, nil
+	case float64:
+		return int64(typed), nil
+	case string:
+		parsed, err := strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("cannot convert %q to int", typed)
+		}
+		return parsed, nil
+	default:
+		return 0, fmt.Errorf("cannot convert %T to int", value)
+	}
+}
+
+// coverage reports which manifest snapshots have a generator recipe and which
+// remain unmapped curated snapshots.
+func coverage() (mapped, unmapped []string, err error) {
+	recipes, err := parseRecipes()
+	if err != nil {
+		return nil, nil, err
+	}
+	manifest, err := contentmeta.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, file := range manifest.Files {
+		if _, ok := recipes[file.Path]; ok {
+			mapped = append(mapped, file.Path)
+		} else {
+			unmapped = append(unmapped, file.Path)
+		}
+	}
+	for path := range recipes {
+		found := false
+		for _, file := range manifest.Files {
+			if file.Path == path {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, nil, fmt.Errorf("recipe %q does not match any manifest snapshot", path)
+		}
+	}
+	sort.Strings(mapped)
+	sort.Strings(unmapped)
+	return mapped, unmapped, nil
 }
 
 func isEmptyValue(value any) bool {

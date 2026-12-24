@@ -51,8 +51,12 @@ description = "重新生成内容库清单（保留现有版本）"
 run = "go run ./tools/contentpack -write"
 
 [tasks."content:regen"]
-description = "校验配方可生成的快照与官方基线一致"
+description = "校验配方可生成的快照与官方基线一致（未映射快照会让严格校验失败）"
 run = "go run ./tools/contentgen -check"
+
+[tasks."content:coverage"]
+description = "列出每个快照的生成器配方覆盖状态"
+run = "go run ./tools/contentgen -coverage"
 
 [tasks.check]
 description = "提交前检查: 内容清单 + vet + test"

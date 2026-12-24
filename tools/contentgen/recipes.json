@@ -1216,5 +1216,73 @@
         "from": "icon"
       }
     }
+  },
+  "economy/assets/shenbing_carry.json": {
+    "source": "others/godweaponCarry.json",
+    "table": [
+      "Sheet1"
+    ],
+    "rows": "map",
+    "fields": {
+      "bagcount": {
+        "from": "bagcount"
+      },
+      "count": {
+        "from": "count"
+      },
+      "currency": {
+        "from": "currency"
+      },
+      "id": {
+        "from": "id",
+        "as": "int"
+      }
+    }
+  },
+  "economy/assets/shenbing_hold.json": {
+    "source": "others/godweaponhold.json",
+    "table": [
+      "Sheet1"
+    ],
+    "rows": "map",
+    "fields": {
+      "bagcount": {
+        "from": "bagcount"
+      },
+      "count": {
+        "from": "count"
+      },
+      "currency": {
+        "from": "currency"
+      },
+      "id": {
+        "from": "id",
+        "as": "int"
+      }
+    }
+  },
+  "shenbing/assets/zhao_break.json": {
+    "source": "skill/zhaoBreakThrough.json",
+    "table": [
+      "技能突破"
+    ],
+    "rows": "map",
+    "fields": {
+      "activeSkillType": {
+        "from": "activeSkillType"
+      },
+      "blevel": {
+        "from": "Blevel"
+      },
+      "id": {
+        "from": "id"
+      },
+      "reitem": {
+        "from": "reitem"
+      },
+      "skill": {
+        "from": "skill"
+      }
+    }
   }
 }

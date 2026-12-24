@@ -10,8 +10,8 @@ func TestParseRecipesPreservesFieldOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recipes) != 8 {
-		t.Fatalf("got %d recipes, want 8", len(recipes))
+	if len(recipes) != 11 {
+		t.Fatalf("got %d recipes, want 11", len(recipes))
 	}
 	order := recipes["activity/assets/goods.json"].Order
 	want := []string{"id", "itemId", "name", "dsc", "icon"}
