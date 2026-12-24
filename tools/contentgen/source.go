@@ -64,6 +64,9 @@ func collectOfficialSources(baseAPK, hotupdatePackage string, keys protocolKeys)
 	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/sql/tbl_fuben_data.sql"); err == nil {
 		files["sql/tbl_fuben_data.sql"] = raw
 	}
+	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/src/modules/Wishs/WishConfig.php"); err == nil {
+		files["php/WishConfig.php"] = raw
+	}
 	for name, raw := range files {
 		plain, err := decryptIfNeeded(raw, keys)
 		if err != nil {
@@ -178,9 +181,13 @@ func readUpdatePackage(pkgPath string, files sourceFiles) error {
 }
 
 // sourceName keeps official res/** Lua/JSON files (scripts, Layer UI tables,
-// sentence/config JSON) that can hold content tables.
+// sentence/config JSON) that can hold content tables, plus the exact client
+// model file that defines the furniture type labels.
 func sourceName(name string) (string, bool) {
 	clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
+	if clean == "src/app/models/HomelandModel/FurnitureModel/FurnitureModel.lua" {
+		return clean, true
+	}
 	if !strings.HasPrefix(clean, "res/") || strings.HasPrefix(clean, "res/Image/") || strings.HasPrefix(clean, "res/Anim/") || strings.HasPrefix(clean, "res/OtherImage/") {
 		return "", false
 	}
