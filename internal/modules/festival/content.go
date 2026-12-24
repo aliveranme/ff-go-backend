@@ -570,9 +570,6 @@ var weekActivityDisplayFallback = map[string]string{
 	"weekwjhl": "以武会侠",
 }
 
-// calendarName returns a client-facing calendar activity name without mixing
-// it into the title mapping. Official PHP reads tbl_activity_calendar; the
-// static snapshot uses title aliases plus explicit schedule-id fallbacks.
 // calendarName returns the client-facing calendar activity name. Official PHP
 // reads tbl_activity_calendar/activity_calendar, which is absent from the
 // static baseline: seven scheduled ids still borrow the title mapping as a
