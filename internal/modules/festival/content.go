@@ -570,21 +570,15 @@ var weekActivityDisplayFallback = map[string]string{
 	"weekwjhl": "以武会侠",
 }
 
-// calendarName returns a client-facing calendar activity name without mixing
-// it into the title mapping. Official PHP reads tbl_activity_calendar; the
-// static snapshot uses title aliases plus explicit schedule-id fallbacks.
+// calendarName returns the client-facing calendar activity name. Official PHP
+// reads tbl_activity_calendar/activity_calendar, which is absent from the
+// static baseline: seven scheduled ids still borrow the title mapping as a
+// fallback, while the three historical schedule ids keep explicit display
+// fallbacks. None of these seven names are official operational calendar names.
 func (c *Content) calendarName(id string) string {
 	if name, ok := weekActivityDisplayFallback[id]; ok && name != "" {
 		return name
 	}
-	if name, ok := c.lua.WeekNames[id]; ok && name != "" {
-		return name
-	}
-	return id
-}
-
-// weekName keeps the title/reward mapping entry point.
-func (c *Content) weekName(id string) string {
 	if name, ok := c.lua.WeekNames[id]; ok && name != "" {
 		return name
 	}
