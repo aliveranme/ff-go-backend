@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "6f673f511693fb0da0d3144b0534b5c41e98eceb335b6c29842d25a52a803041",
+  "digest": "dfbe40a7c31f1ee02cd4441551d2b80b36808e2ed46b1138a48c6f1c637933a2",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -36,8 +36,8 @@
     },
     {
       "path": "activity/assets/danqing.json",
-      "sha256": "aa5c98927a3214ec220b376d2650b043ad721febc21a4ec7047361be219a102f",
-      "size": 16270
+      "sha256": "91b0954e2eaaf378a10c0f82025a50908d8bf6a03860aceabcb043c49c847afd",
+      "size": 16232
     },
     {
       "path": "activity/assets/duobao.json",
