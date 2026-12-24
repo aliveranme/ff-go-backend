@@ -96,25 +96,35 @@ func main() {
 		return
 	}
 
-	mapped, unmapped, err := coverage()
+	mapped, blocked, unmapped, err := coverage()
 	if err != nil {
 		fail(err)
 	}
+	gaps, err := parseGaps()
+	if err != nil {
+		fail(err)
+	}
+	total := len(mapped) + len(blocked) + len(unmapped)
 	if *listCoverage {
 		for _, path := range mapped {
 			fmt.Printf("MAPPED  %s\n", path)
 		}
+		for _, path := range blocked {
+			fmt.Printf("BLOCKED %s — %s (missing: %s)\n", path, gaps[path].Reason, gaps[path].Missing)
+		}
 		for _, path := range unmapped {
 			fmt.Printf("PENDING %s\n", path)
 		}
-		fmt.Printf("contentgen: coverage %d/%d (%d pending)\n", len(mapped), len(mapped)+len(unmapped), len(unmapped))
+		fmt.Printf("contentgen: coverage %d/%d (%d source-blocked, %d pending)\n", len(mapped), total, len(blocked), len(unmapped))
 		return
 	}
 	if len(unmapped) > 0 {
 		if !*allowUnmapped {
-			fail(fmt.Errorf("coverage %d/%d: %d snapshots have no generator recipe (first: %s); add recipes or pass -allow-unmapped", len(mapped), len(mapped)+len(unmapped), len(unmapped), unmapped[0]))
+			fail(fmt.Errorf("coverage %d/%d: %d snapshots have neither a generator recipe nor a declared source gap (first: %s); add recipes/gaps or pass -allow-unmapped", len(mapped), total, len(unmapped), unmapped[0]))
 		}
-		fmt.Printf("contentgen: WARNING coverage %d/%d (%d pending recipes)\n", len(mapped), len(mapped)+len(unmapped), len(unmapped))
+		fmt.Printf("contentgen: WARNING coverage %d/%d (%d source-blocked, %d pending recipes)\n", len(mapped), total, len(blocked), len(unmapped))
+	} else if len(blocked) > 0 {
+		fmt.Printf("contentgen: coverage %d/%d (%d source-blocked gaps declared in gaps.json)\n", len(mapped), total, len(blocked))
 	}
 
 	generated, err := generateSnapshots(files)

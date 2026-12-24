@@ -15,6 +15,27 @@ import (
 //go:embed recipes.json
 var recipeData []byte
 
+//go:embed gaps.json
+var gapData []byte
+
+type sourceGap struct {
+	Reason  string `json:"reason"`
+	Missing string `json:"missing"`
+}
+
+func parseGaps() (map[string]sourceGap, error) {
+	var gaps map[string]sourceGap
+	if err := json.Unmarshal(gapData, &gaps); err != nil {
+		return nil, fmt.Errorf("decoding embedded source gaps: %w", err)
+	}
+	for path, gap := range gaps {
+		if path == "" || gap.Reason == "" || gap.Missing == "" {
+			return nil, fmt.Errorf("source gap %q needs reason and missing", path)
+		}
+	}
+	return gaps, nil
+}
+
 type recipe struct {
 	Source string             `json:"source"`
 	Table  []string           `json:"table"`
@@ -388,45 +409,62 @@ func toInt(value any) (int64, error) {
 
 // coverage reports which manifest snapshots have a generator recipe and which
 // remain unmapped curated snapshots.
-func coverage() (mapped, unmapped []string, err error) {
+func coverage() (mapped, blocked, unmapped []string, err error) {
 	recipes, err := parseRecipes()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
+	}
+	gaps, err := parseGaps()
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	manifest, err := contentmeta.Load()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, file := range manifest.Files {
 		_, isRecipe := recipes[file.Path]
 		_, isCustom := customGenerators[file.Path]
-		if isRecipe || isCustom {
+		_, isGap := gaps[file.Path]
+		switch {
+		case isRecipe || isCustom:
+			if isGap {
+				return nil, nil, nil, fmt.Errorf("snapshot %q has both a generator and a source gap", file.Path)
+			}
 			mapped = append(mapped, file.Path)
-		} else {
+		case isGap:
+			blocked = append(blocked, file.Path)
+		default:
 			unmapped = append(unmapped, file.Path)
 		}
 	}
-	checkPath := func(path string) error {
+	checkPath := func(kind, path string) error {
 		for _, file := range manifest.Files {
 			if file.Path == path {
 				return nil
 			}
 		}
-		return fmt.Errorf("recipe %q does not match any manifest snapshot", path)
+		return fmt.Errorf("%s %q does not match any manifest snapshot", kind, path)
 	}
 	for path := range recipes {
-		if err := checkPath(path); err != nil {
-			return nil, nil, err
+		if err := checkPath("recipe", path); err != nil {
+			return nil, nil, nil, err
 		}
 	}
 	for path := range customGenerators {
-		if err := checkPath(path); err != nil {
-			return nil, nil, err
+		if err := checkPath("generator", path); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	for path := range gaps {
+		if err := checkPath("source gap", path); err != nil {
+			return nil, nil, nil, err
 		}
 	}
 	sort.Strings(mapped)
+	sort.Strings(blocked)
 	sort.Strings(unmapped)
-	return mapped, unmapped, nil
+	return mapped, blocked, unmapped, nil
 }
 
 func isEmptyValue(value any) bool {
