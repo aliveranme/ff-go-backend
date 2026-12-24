@@ -1438,5 +1438,33 @@
         "from": "id"
       }
     }
+  },
+  "dreamworld/assets/talents.json": {
+    "source": "res/script/dreamworld/dreamtfskill.lua",
+    "table": [
+      "天赋表"
+    ],
+    "rows": "map",
+    "fields": {
+      "name": {
+        "from": "drtfname",
+        "as": "string"
+      },
+      "money": {
+        "from": "drtfmoney"
+      },
+      "exp": {
+        "from": "drtfexp"
+      },
+      "group": {
+        "from": "tfgroupid"
+      },
+      "level": {
+        "from": "tfleveLs"
+      },
+      "text": {
+        "from": "drtftext"
+      }
+    }
   }
 }
