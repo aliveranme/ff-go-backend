@@ -27,13 +27,11 @@
   "festival/assets/activities.json": {
     "reason": "19 行数据含 2026 年运营起止时间、status/is_open 与 id（32/89/168 等），来自线上 tbl_activity/活动列表选项，不是 base APK/hotupdate 或 SQL seed 中的静态数据。",
     "missing": "tbl_activity 运营数据",
-    "origin": "../main-reverse/analysis/m1/jhserver/data/content/activity.json 官方抓包端点 /api/v5/get_spring_festival_list 的 payload.data(19 条)；快照补入 activity_id 并去掉 remain_time/time，属官方接口抓包而非 APK/hotupdate 静态配置。"
     "origin": "逐行比对确认：快照每行等于 ../main-reverse/analysis/m1/jhserver/data/content/activity.json 官方抓包 /api/v5/get_spring_festival_list 的 payload.data 去掉 remain_time、time、detail_time 三个字段（activity_id 原本就在抓包行中）；来源是官方接口抓包而非 APK/hotupdate 静态配置。"
   },
   "festival/assets/goods.json": {
     "reason": "catalog 300 条是旧版商店子集（ID 截止 100227/200075），store 103 条为部分引用的旧集合；当前 base/hotupdate 的 store/activity shoplist 均包含后续新增条目，无法无损回放边界。",
     "missing": "旧版 shoplist 快照及 store 选取规则",
-    "origin": "catalog 300 条为旧版 activity/shoplist 子集(ID 截止 100227/200075)，当前 template/src/game-data/activity/shoplist.json(2059 行,321 选中)与 client 脚本包含后续新增条目 100228..、200076..；store 103 条为旧引用集合，仓库没有对应历史 shoplist 文件。"
     "origin": "待追溯：catalog 300 条的值与 template/src/game-data/activity/shoplist.json 中 itype=1 且键前缀 100/200 的 321 行完全匹配 300 行，但多出的 200076..200096 共 21 行为何排除尚未查明；store 103 条的值均能在 game-data/store/shoplist.json 找到，但选取规则未知；仓库无对应历史 shoplist 或明确选取脚本。"
   },
   "festival/assets/lua.json": {
@@ -59,7 +57,6 @@
   "shop/assets/catalog.json": {
     "reason": "254 条商品目录由商店/礼包/货架多次运营数据聚合，含手工 tags 与旧价格，仓库无对应静态源文件。",
     "missing": "商品目录聚合源数据",
-    "origin": "254 条目录由商店/礼包/货架抓包聚合并含人工 tags 与旧价格；来源为 ../main-reverse/analysis/m1/jhserver/data/content/{store,limit_package,privilege}.json 与官方商店货架配置的聚合过程，仓库无单一静态源。"
     "origin": "待追溯：254 条目录含手工 tags 与旧价格；其条目可在官方抓包 data/content/{store,limit_package,privilege}.json 与官方商店/货架配置中部分比对，但聚合与标签生成的选取规则未知，仓库无单一静态源或可回放脚本。"
   },
   "shop/assets/limit_package.json": {
@@ -80,7 +77,6 @@
   "tasksystem/assets/config.json": {
     "reason": "tasks/tiers/gifts 可由 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 生成，但 activities 的 name/detailTime/detailDesc/start/end 来自 tbl_activity/活动选项，静态文件 limitedTimeActivity 只有 id/refreshMoney/taskTimes/levelId。",
     "missing": "tbl_activity/活动详情文案",
-    "origin": "tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ；activities 的 name/detailTime/detailDesc/start/end 仅见于 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回，官方 limitedTimeActivity.json 只有 id/refreshMoney/taskTimes/levelId。"
     "origin": "部分匹配：tasks/tiers/gifts 来自 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 官方 JSON；activities 的 name/detailDesc 与 ../main-reverse/analysis/m1/jhserver/fz_api/activities.py 的 _training_activity 硬编码返回近似但不完全一致，且该返回未包含/未证实 detailTime、start、end 字段；这些字段来源待追溯。"
   }
 }
