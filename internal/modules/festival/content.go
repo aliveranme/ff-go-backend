@@ -559,7 +559,31 @@ func (c *Content) caishenGifts(giftID string) []itemPair {
 	return c.config.Caishenbang.Gifts[giftID]
 }
 
-// weekName 把周活动 id 换成客户端称号表里的中文名。
+// weekActivityDisplayFallback covers current weekactivity.lua schedule ids
+// that are not present in the official title mapping (ActivityCalendarUtils).
+// Official calendar names come from the server-side tbl_activity_calendar /
+// activity_calendar option; static baseline has no table rows, so keep these
+// display-only fallbacks separate from the title/reward mapping.
+var weekActivityDisplayFallback = map[string]string{
+	"weekgszx": "斗酒将行",
+	"weekmjtx": "秀字藏客",
+	"weekwjhl": "以武会侠",
+}
+
+// calendarName returns a client-facing calendar activity name without mixing
+// it into the title mapping. Official PHP reads tbl_activity_calendar; the
+// static snapshot uses title aliases plus explicit schedule-id fallbacks.
+func (c *Content) calendarName(id string) string {
+	if name, ok := weekActivityDisplayFallback[id]; ok && name != "" {
+		return name
+	}
+	if name, ok := c.lua.WeekNames[id]; ok && name != "" {
+		return name
+	}
+	return id
+}
+
+// weekName keeps the title/reward mapping entry point.
 func (c *Content) weekName(id string) string {
 	if name, ok := c.lua.WeekNames[id]; ok && name != "" {
 		return name

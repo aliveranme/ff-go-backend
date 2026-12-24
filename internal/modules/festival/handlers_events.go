@@ -672,7 +672,7 @@ func (s *Service) calendar(ctx context.Context, c *call) (any, error) {
 			status: status,
 			start:  startText,
 			row: map[string]any{
-				"name":       s.content.weekName(id),
+				"name":       s.content.calendarName(id),
 				"start_time": startText,
 				"end_time":   endText,
 				"gift":       "每日参与可获游字令与称号奖励",
@@ -710,7 +710,7 @@ func (s *Service) gameActivity(ctx context.Context, c *call) (any, error) {
 		}
 		start = s.stamp(week.StartValidTime)
 		end = s.stamp(week.EndValidTime)
-		name = s.content.weekName(key)
+		name = s.content.calendarName(key)
 		break
 	}
 	if start == 0 {
