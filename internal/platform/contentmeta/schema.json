@@ -3345,7 +3345,7 @@
             "type": "string"
           },
           "notcleaningtime": {
-            "type": "object"
+            "type": "any"
           },
           "rsesources": {
             "type": "array",

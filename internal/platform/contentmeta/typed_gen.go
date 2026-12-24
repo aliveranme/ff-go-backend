@@ -988,7 +988,7 @@ type TableChallengemapMaps map[string]struct {
 		Id string `json:"id"`
 		Level json.Number `json:"level"`
 		Name string `json:"name"`
-		Notcleaningtime map[string]any `json:"notcleaningtime"`
+		Notcleaningtime any `json:"notcleaningtime"`
 		Rsesources [][]any `json:"rsesources"`
 		Section []json.Number `json:"section"`
 		Sign any `json:"sign"`
