@@ -14,6 +14,13 @@ func TestContentFSMatchesEmbeddedManifest(t *testing.T) {
 	if err := manifest.Verify(ContentFS()); err != nil {
 		t.Fatalf("embedded content does not match manifest: %v", err)
 	}
+	schema, err := contentmeta.LoadSchema()
+	if err != nil {
+		t.Fatalf("loading schema: %v", err)
+	}
+	if err := schema.Verify(ContentFS()); err != nil {
+		t.Fatalf("embedded content does not match schema: %v", err)
+	}
 }
 
 func TestModuleFSKeepsAssetPaths(t *testing.T) {

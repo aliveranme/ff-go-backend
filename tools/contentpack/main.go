@@ -61,6 +61,7 @@ func run(root, out, version, hotupdateID string, write bool) error {
 	if !filepath.IsAbs(manifestPath) {
 		manifestPath = filepath.Join(root, manifestPath)
 	}
+	schemaPath := filepath.Join(filepath.Dir(manifestPath), "schema.json")
 	if write {
 		existingVersion, existingID := readManifestHints(manifestPath)
 		if version == "" {
@@ -111,7 +112,23 @@ func run(root, out, version, hotupdateID string, write bool) error {
 		if err := os.WriteFile(manifestPath, raw, 0o644); err != nil {
 			return err
 		}
-		fmt.Printf("contentpack: wrote %d files, digest=%s version=%s hotupdate_id=%s\n", len(files), manifest.Digest, manifest.Version, manifest.Source.HotUpdateID)
+		rawFiles, err := readAssetFiles(root, files)
+		if err != nil {
+			return err
+		}
+		schema, err := contentmeta.InferSchema(version, rawFiles)
+		if err != nil {
+			return err
+		}
+		schemaRaw, err := json.MarshalIndent(schema, "", "  ")
+		if err != nil {
+			return fmt.Errorf("encoding schema: %w", err)
+		}
+		schemaRaw = append(schemaRaw, '\n')
+		if err := os.WriteFile(schemaPath, schemaRaw, 0o644); err != nil {
+			return err
+		}
+		fmt.Printf("contentpack: wrote %d files, %d schema tables, digest=%s version=%s hotupdate_id=%s\n", len(files), len(schema.Tables), manifest.Digest, manifest.Version, manifest.Source.HotUpdateID)
 		return nil
 	}
 
@@ -124,6 +141,29 @@ func run(root, out, version, hotupdateID string, write bool) error {
 	}
 	if existing.Digest != contentmeta.ComputeDigest(files) || !sameFiles(existing.Files, files) {
 		return fmt.Errorf("content manifest is out of date; run: go run ./tools/contentpack -write -version %q", existing.Version)
+	}
+	schemaRaw, err := os.ReadFile(schemaPath)
+	if err != nil {
+		return fmt.Errorf("reading content schema: %w (run: go run ./tools/contentpack -write -version %q)", err, existing.Version)
+	}
+	schema, err := contentmeta.DecodeSchema(schemaRaw)
+	if err != nil {
+		return err
+	}
+	if schema.Version != existing.Version {
+		return fmt.Errorf("content schema version %q does not match manifest %q", schema.Version, existing.Version)
+	}
+	if len(schema.Tables) != len(files) {
+		return fmt.Errorf("content schema has %d tables, manifest has %d files", len(schema.Tables), len(files))
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(file.Path)))
+		if err != nil {
+			return err
+		}
+		if err := schema.ValidateFile(file.Path, raw); err != nil {
+			return fmt.Errorf("%w (run: go run ./tools/contentpack -write -version %q)", err, existing.Version)
+		}
 	}
 	ids, err := listHotUpdateIDs(root)
 	if err != nil {
@@ -239,6 +279,18 @@ func fileMD5(path string) (string, int64, error) {
 		return "", 0, err
 	}
 	return hex.EncodeToString(hash.Sum(nil)), size, nil
+}
+
+func readAssetFiles(root string, files []contentmeta.File) (map[string][]byte, error) {
+	rawFiles := make(map[string][]byte, len(files))
+	for _, file := range files {
+		raw, err := os.ReadFile(filepath.Join(root, "internal", "modules", filepath.FromSlash(file.Path)))
+		if err != nil {
+			return nil, err
+		}
+		rawFiles[file.Path] = raw
+	}
+	return rawFiles, nil
 }
 
 func readManifest(path string) (contentmeta.Manifest, error) {

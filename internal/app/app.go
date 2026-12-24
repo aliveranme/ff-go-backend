@@ -91,6 +91,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err = manifest.Verify(modules.ContentFS()); err != nil {
 		return nil, fmt.Errorf("app: verifying embedded content: %w", err)
 	}
+	schema, err := contentmeta.LoadSchema()
+	if err != nil {
+		return nil, fmt.Errorf("app: loading content schema: %w", err)
+	}
+	if err = schema.Verify(modules.ContentFS()); err != nil {
+		return nil, fmt.Errorf("app: validating embedded content schema: %w", err)
+	}
 
 	db, err := database.Open(cfg.DBPath)
 	if err != nil {
