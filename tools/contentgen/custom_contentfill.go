@@ -12,6 +12,7 @@ func init() {
 	customGenerators["contentfill/assets/teacher_goods.json"] = genContentfillTeacherGoods
 	customGenerators["contentfill/assets/festival_maps.json"] = genContentfillFestivalMaps
 	customGenerators["contentfill/assets/festival_products.json"] = genContentfillFestivalProducts
+	customGenerators["contentfill/assets/sect_buildings.json"] = genContentfillSectBuildings
 }
 
 func genContentfillTeacherGoods(files map[string][]byte, loader *luaLoader) (any, error) {

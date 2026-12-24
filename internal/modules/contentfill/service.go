@@ -236,15 +236,15 @@ func currencyLabel(currency string) string {
 	case "bmaterials1":
 		return "三合土"
 	case "bmaterials2":
-		return "青砖"
+		return "青石砖"
 	case "bmaterials3":
-		return "木料"
+		return "楠木"
 	case "bmaterials4":
-		return "石料"
+		return "汉白玉"
 	case "bmaterials5":
-		return "铁料"
+		return "琉璃瓦"
 	case "bmaterials6":
-		return "漆料"
+		return "生漆"
 	default:
 		return currency
 	}
