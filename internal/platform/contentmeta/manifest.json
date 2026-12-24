@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "de649706fd84e3b7b71b496118661173719973de9dd9feed808ab7a516f00d54",
+  "digest": "26c83343c8d701435ad3a58a94be55ff43cf98e98d526b2f409de0694261ff1a",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -156,8 +156,8 @@
     },
     {
       "path": "contentfill/assets/sect_buildings.json",
-      "sha256": "8c97bcc3a45bdaa5f173db3dc101c9b5a33ee98feba3d27feba189d0b2c1c285",
-      "size": 11039
+      "sha256": "f402017ca69d0c1214bc9f5b7203f5231502cae81d124c7bcbf7632682962109",
+      "size": 5521
     },
     {
       "path": "contentfill/assets/teacher_goods.json",

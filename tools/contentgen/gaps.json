@@ -19,11 +19,6 @@
     "missing": "旧版客户端奖励表/核对映射",
     "origin": "../main-reverse/analysis/m1/jhserver/fz_api/content_fill.py 约 2183-2201 行显式把 NewShouChongLayer/LeiJiChongZhiLayer 的 chunjieleiji1、mianju1010、mianju1011 替换为 shoplist 同类真货 chunjieleiji2/mianju1013/mianju1012；快照记录的是该替代结果，不是原始 rewardList。"
   },
-  "contentfill/assets/sect_buildings.json": {
-    "reason": "建筑等级/上限可由 sectBuildInfo 推出，但 materialNames 使用项目简化名（青砖/木料/石料/铁料/漆料），与官方 PHP BmaterialsB-F 名称（青石砖/楠木/汉白玉/琉璃瓦/生漆）不一致。",
-    "missing": "快照建材名称/覆盖值的官方来源",
-    "origin": "官方 game-server-109/res/family/sectBuildInfo.json 与 PHP BmaterialsA-F.php 提供等级/上限/官方建材名，但快照 materialNames 使用项目简化名(青砖/木料/石料/铁料/漆料)，与官方 BmaterialsB-F(青石砖/楠木/汉白玉/琉璃瓦/生漆)不同。"
-  },
   "festival/assets/activities.json": {
     "reason": "19 行数据含 2026 年运营起止时间、status/is_open 与 id（32/89/168 等），来自线上 tbl_activity/活动列表选项，不是 base APK/hotupdate 或 SQL seed 中的静态数据。",
     "missing": "tbl_activity 运营数据",

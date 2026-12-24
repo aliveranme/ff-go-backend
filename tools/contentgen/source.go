@@ -73,6 +73,12 @@ func collectOfficialSources(baseAPK, hotupdatePackage string, keys protocolKeys)
 	if raw, err := os.ReadFile("template/src/game-server-109/fzjh.android.app.production/src/lib/SpringFestival.class.php"); err == nil {
 		files["php/SpringFestival.php"] = raw
 	}
+	for _, letter := range []string{"A", "B", "C", "D", "E", "F"} {
+		rel := fmt.Sprintf("template/src/game-server-109/fzjh.android.app.production/src/modules/Currency/OldCurrency/Bmaterials%s.php", letter)
+		if raw, err := os.ReadFile(rel); err == nil {
+			files["php/Bmaterials"+letter+".php"] = raw
+		}
+	}
 	for name, raw := range files {
 		plain, err := decryptIfNeeded(raw, keys)
 		if err != nil {
