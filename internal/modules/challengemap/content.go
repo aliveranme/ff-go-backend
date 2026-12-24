@@ -65,9 +65,9 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, fmt.Errorf("challengemap: reading embedded maps: %w", err)
 	}
-	var maps map[string]*mapDef
-	if err := json.Unmarshal(raw, &maps); err != nil {
-		return nil, fmt.Errorf("challengemap: decoding embedded maps: %w", err)
+	maps, err := decodeMapsTyped(raw)
+	if err != nil {
+		return nil, fmt.Errorf("challengemap: %w", err)
 	}
 	content := &Content{maps: maps, byGroup: map[int64][]*mapDef{}}
 	for id, def := range maps {
