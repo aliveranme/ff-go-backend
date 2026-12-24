@@ -27,6 +27,8 @@ func main() {
 	dumpDir := flag.String("dump-dir", "", "write parsed official script values as JSON to this directory and exit")
 	out := flag.String("out", ".", "repository root for snapshot output (internal/modules/*/assets)")
 	check := flag.Bool("check", false, "verify generated snapshots match existing files instead of writing")
+	allowUnmapped := flag.Bool("allow-unmapped", false, "allow snapshots without a generator recipe (gap inventory still reported)")
+	listCoverage := flag.Bool("coverage", false, "print recipe coverage for every manifest snapshot and exit")
 	flag.Parse()
 
 	if *hotupdateID == "" && *update == "" {
@@ -92,6 +94,27 @@ func main() {
 		}
 		fmt.Printf("contentgen: wrote parsed sources to %s\n", *dumpDir)
 		return
+	}
+
+	mapped, unmapped, err := coverage()
+	if err != nil {
+		fail(err)
+	}
+	if *listCoverage {
+		for _, path := range mapped {
+			fmt.Printf("MAPPED  %s\n", path)
+		}
+		for _, path := range unmapped {
+			fmt.Printf("PENDING %s\n", path)
+		}
+		fmt.Printf("contentgen: coverage %d/%d (%d pending)\n", len(mapped), len(mapped)+len(unmapped), len(unmapped))
+		return
+	}
+	if len(unmapped) > 0 {
+		if !*allowUnmapped {
+			fail(fmt.Errorf("coverage %d/%d: %d snapshots have no generator recipe (first: %s); add recipes or pass -allow-unmapped", len(mapped), len(mapped)+len(unmapped), len(unmapped), unmapped[0]))
+		}
+		fmt.Printf("contentgen: WARNING coverage %d/%d (%d pending recipes)\n", len(mapped), len(mapped)+len(unmapped), len(unmapped))
 	}
 
 	generated, err := generateSnapshots(files)
