@@ -53,6 +53,10 @@ func decodeMapsTyped(raw []byte) (map[string]*mapDef, error) {
 		expend := rawPayload(rawRow, "expend")
 		sign := rawPayload(rawRow, "sign")
 		notCleaning := rawPayload(rawRow, "notcleaningtime")
+		resources := make([][]any, 0, len(row.Rsesources))
+		for _, pair := range row.Rsesources {
+			resources = append(resources, []any{pair.First, pair.Second})
+		}
 		out[id] = &mapDef{
 			ID:             row.Id,
 			Name:           row.Name,
@@ -63,7 +67,7 @@ func decodeMapsTyped(raw []byte) (map[string]*mapDef, error) {
 			Expend:         expend,
 			AwardID:        row.AwardId,
 			CleanID:        row.CleanId,
-			RseResources:   row.Rsesources,
+			RseResources:   resources,
 			Sign:           sign,
 			StartTime:      row.StartTime,
 			EndTime:        row.EndTime,

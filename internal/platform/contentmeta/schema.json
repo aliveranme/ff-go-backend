@@ -57,10 +57,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "type": {
@@ -336,10 +341,15 @@
           "rewards": {
             "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "type": "any"
-              }
+              "type": "tuple",
+              "tuple": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             }
           }
         },
@@ -821,10 +831,15 @@
               "gifts": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "jackpotId": {
@@ -914,10 +929,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "rid": {
@@ -1007,10 +1027,15 @@
             "rewards": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -1049,10 +1074,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1088,10 +1118,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1127,10 +1162,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1166,10 +1206,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1205,10 +1250,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1244,10 +1294,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -1283,10 +1338,15 @@
                 "rewards": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 }
               },
@@ -2035,10 +2095,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "text": {
@@ -2762,208 +2827,323 @@
             "1000": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1001": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1002": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1003": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1004": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1005": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1006": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1007": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1008": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1009": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2000": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2001": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2002": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2003": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2004": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2005": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2006": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2007": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2008": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2009": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2010": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2011": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2012": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -3084,10 +3264,15 @@
                 "type": "number"
               },
               "gift": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "id": {
                 "type": "number"
@@ -3109,10 +3294,7 @@
                 "type": "string"
               },
               "gift": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "any"
               },
               "gifttype": {
                 "type": "number"
@@ -3350,10 +3532,15 @@
           "rsesources": {
             "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "type": "any"
-              }
+              "type": "tuple",
+              "tuple": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             }
           },
           "section": {
@@ -4074,10 +4261,15 @@
                 "type": "number"
               },
               "completion": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "id": {
                 "type": "string"
@@ -5201,10 +5393,15 @@
                 "buildCondition": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "buildGetRewardNum": {
@@ -5213,10 +5410,15 @@
                 "buildReward": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "buildtext": {
@@ -5228,10 +5430,15 @@
                 "eligibility": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "functionId": {
@@ -7739,10 +7946,15 @@
                   "rewards": {
                     "type": "array",
                     "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "any"
-                      }
+                      "type": "tuple",
+                      "tuple": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
                     }
                   },
                   "rid": {
@@ -7815,10 +8027,15 @@
               "values": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               }
             },
@@ -7843,10 +8060,7 @@
                     "type": "number"
                   },
                   "poollock": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "any"
                   },
                   "poolname": {
                     "type": "string"
@@ -8460,10 +8674,15 @@
                 "type": "object",
                 "fields": {
                   "conditionNumber": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   },
                   "conditionType": {
                     "type": "number"
@@ -8483,10 +8702,15 @@
                   "rewards": {
                     "type": "array",
                     "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "any"
-                      }
+                      "type": "tuple",
+                      "tuple": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
                     }
                   },
                   "skillId": {
@@ -8676,10 +8900,18 @@
               "conditions": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "gift": {
@@ -8753,10 +8985,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               }
             },
@@ -13764,10 +14001,15 @@
               "cost": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "level": {
@@ -13910,10 +14152,15 @@
               "resource": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "time": {
@@ -13947,10 +14194,15 @@
               "resource": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "type": {
@@ -13987,10 +14239,15 @@
               "consList": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "contentText": {
@@ -13999,10 +14256,15 @@
               "getList": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "titleText": {
@@ -14011,10 +14273,15 @@
               "unlockCondition": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "unlockText": {
@@ -14204,10 +14471,7 @@
             "type": "object",
             "fields": {
               "condition": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "any"
               },
               "desc": {
                 "type": "string"
@@ -14218,10 +14482,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "title": {
@@ -15749,10 +16018,15 @@
               "rewards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "rewardsdays": {
@@ -15990,10 +16264,15 @@
               "unlockcondition": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               }
             },
@@ -16709,10 +16988,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16742,10 +17026,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16775,10 +17064,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16808,10 +17102,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16841,10 +17140,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16874,10 +17178,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16907,10 +17216,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16940,10 +17254,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -16973,10 +17292,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -17006,10 +17330,15 @@
             "resource": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
@@ -17635,10 +17964,15 @@
           "reitem": {
             "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "type": "any"
-              }
+              "type": "tuple",
+              "tuple": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             }
           },
           "skill": {
@@ -18970,10 +19304,15 @@
               "threshold": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "thresholdText": {
@@ -19003,10 +19342,15 @@
                 "quantity": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "refresh": {
@@ -19028,10 +19372,15 @@
                 "quantity": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "refresh": {
@@ -19053,10 +19402,15 @@
                 "quantity": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "refresh": {
@@ -19078,10 +19432,15 @@
                 "quantity": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "refresh": {
@@ -19103,10 +19462,15 @@
                 "quantity": {
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "any"
-                    }
+                    "type": "tuple",
+                    "tuple": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
                   }
                 },
                 "refresh": {
@@ -19391,16 +19755,26 @@
             "type": "object",
             "fields": {
               "cost": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "goods": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "id": {
                 "type": "string"
@@ -19411,10 +19785,15 @@
               "unlock": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "unlockText": {
@@ -20164,10 +20543,15 @@
               "conditions": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "donate": {
@@ -20265,10 +20649,15 @@
               "awards": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               },
               "hours": {
@@ -20292,10 +20681,15 @@
               "unlock": {
                 "type": "array",
                 "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "any"
-                  }
+                  "type": "tuple",
+                  "tuple": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
                 }
               }
             },
@@ -20410,208 +20804,323 @@
             "1000": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1001": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1002": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1003": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1004": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1005": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1006": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1007": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1008": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "1009": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2000": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2001": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2002": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2003": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2004": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2005": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2006": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2007": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2008": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2009": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2010": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2011": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             },
             "2012": {
               "type": "array",
               "items": {
-                "type": "array",
-                "items": {
-                  "type": "any"
-                }
+                "type": "tuple",
+                "tuple": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               }
             }
           },
