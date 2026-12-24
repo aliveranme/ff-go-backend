@@ -1,7 +1,6 @@
 package social
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -116,50 +115,35 @@ func loadContent() (*Content, error) {
 		pray:        map[string]prayItem{},
 	}
 
-	var families struct {
-		Families map[string]string `json:"families"`
-	}
-	if err := readAsset("families.json", &families); err != nil {
+	fami, err := decodeFamilies(mustReadAsset("families.json"))
+	if err != nil {
 		return nil, err
 	}
-	for name, id := range families.Families {
+	for name, id := range fami {
 		c.familyCN2ID[name] = id
 	}
-
-	var titles struct {
-		Titles []Title `json:"titles"`
-	}
-	if err := readAsset("titles.json", &titles); err != nil {
+	c.titles, err = decodeTitles(mustReadAsset("titles.json"))
+	if err != nil {
 		return nil, err
 	}
-	c.titles = titles.Titles
-
-	var gifts struct {
-		Gifts []string `json:"gifts"`
-	}
-	if err := readAsset("gifts.json", &gifts); err != nil {
+	giftIDs, err := decodeGiftIDs(mustReadAsset("gifts.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, id := range gifts.Gifts {
+	for _, id := range giftIDs {
 		c.gifts[id] = struct{}{}
 	}
-
-	var levels struct {
-		Levels []SectLevel `json:"levels"`
-	}
-	if err := readAsset("sect_levels.json", &levels); err != nil {
+	c.levels, err = decodeLevels(mustReadAsset("sect_levels.json"))
+	if err != nil {
 		return nil, err
 	}
-	c.levels = levels.Levels
 	sort.Slice(c.levels, func(i, j int) bool { return c.levels[i].Level < c.levels[j].Level })
 
-	var buildings struct {
-		Buildings []*Building `json:"buildings"`
-	}
-	if err := readAsset("sect_buildings.json", &buildings); err != nil {
+	buildings, err := decodeBuildings(mustReadAsset("sect_buildings.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, b := range buildings.Buildings {
+	for _, b := range buildings {
 		if b == nil || b.ID == "" {
 			continue
 		}
@@ -169,13 +153,11 @@ func loadContent() (*Content, error) {
 	}
 	sort.Strings(c.buildingIDs)
 
-	var donations struct {
-		Donations []*Donation `json:"donations"`
-	}
-	if err := readAsset("sect_donations.json", &donations); err != nil {
+	donations, err := decodeDonations(mustReadAsset("sect_donations.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, d := range donations.Donations {
+	for _, d := range donations {
 		if d == nil || d.ID == "" {
 			continue
 		}
@@ -191,21 +173,15 @@ func loadContent() (*Content, error) {
 		c.pray[fmt.Sprintf("qixiqifu%d", index+25)] = prayItem{Value: 20, Type: name, Tape: "qixiqiyuan3"}
 	}
 
-	var effects struct {
-		Effects map[string]int64 `json:"effects"`
-	}
-	if err := readAsset("sect_effects.json", &effects); err != nil {
+	c.effects, err = decodeEffects(mustReadAsset("sect_effects.json"))
+	if err != nil {
 		return nil, err
 	}
-	c.effects = effects.Effects
-
-	var tasks struct {
-		Tasks []*Task `json:"tasks"`
-	}
-	if err := readAsset("sect_tasks.json", &tasks); err != nil {
+	tasks, err := decodeTasks(mustReadAsset("sect_tasks.json"))
+	if err != nil {
 		return nil, err
 	}
-	for _, t := range tasks.Tasks {
+	for _, t := range tasks {
 		if t == nil || t.ID == "" {
 			continue
 		}
@@ -214,13 +190,11 @@ func loadContent() (*Content, error) {
 	}
 	sort.Strings(c.taskIDs)
 
-	var npcs struct {
-		NPCs []NPC `json:"npcs"`
-	}
-	if err := readAsset("npcs.json", &npcs); err != nil {
+	npcs, err := decodeNPCs(mustReadAsset("npcs.json"))
+	if err != nil {
 		return nil, err
 	}
-	c.npcs = npcs.NPCs
+	c.npcs = npcs
 
 	if len(c.buildings) == 0 || len(c.tasks) == 0 || len(c.donations) == 0 {
 		return nil, fmt.Errorf("social: content snapshot is empty (buildings=%d tasks=%d donations=%d)",
@@ -229,15 +203,12 @@ func loadContent() (*Content, error) {
 	return c, nil
 }
 
-func readAsset(name string, dst any) error {
+func mustReadAsset(name string) []byte {
 	raw, err := assets.ReadFile("assets/" + name)
 	if err != nil {
-		return fmt.Errorf("social: reading embedded %s: %w", name, err)
+		panic(fmt.Errorf("social: reading embedded %s: %w", name, err))
 	}
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return fmt.Errorf("social: decoding embedded %s: %w", name, err)
-	}
-	return nil
+	return raw
 }
 
 // familyKey 归一化门派输入: 中文名走 family.lua 的映射, 其余小写比对 (同 Python sect_key)。

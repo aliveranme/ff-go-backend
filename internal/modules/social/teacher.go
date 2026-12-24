@@ -2,6 +2,7 @@ package social
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -713,6 +714,12 @@ func conditionAmount(pair [2]any) int64 {
 	switch value := pair[1].(type) {
 	case float64:
 		return int64(value)
+	case json.Number:
+		parsed, err := value.Int64()
+		if err != nil {
+			return 0
+		}
+		return parsed
 	case string:
 		parsed, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 		if err != nil {
