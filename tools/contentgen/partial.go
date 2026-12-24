@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"sort"
 
 	"aliveranme.io/ff-go-backend/internal/platform/luaparse"
 )
@@ -332,5 +333,72 @@ func checkFestivalGiftItem(item, want, shopRows map[string]any, where string) er
 			return fmt.Errorf("contentfill/festival_gifts partial mismatch: %s.%s differs from activity/shoplist", where, field)
 		}
 	}
+	return nil
+}
+
+func checkInheritskinPartial(root string, files map[string][]byte) error {
+	existing, err := readPartialJSON(root, "inheritskin/assets/content.json")
+	if err != nil {
+		return err
+	}
+	configRaw, err := backendJSON(files, "configureSystem/contentConfiguration.json")
+	if err != nil {
+		return err
+	}
+	configTable, ok := asMap(configRaw)["界面内容配置表"].(map[string]any)
+	if !ok {
+		return fmt.Errorf("inheritskin partial: contentConfiguration missing 界面内容配置表")
+	}
+	themeKeys := sortedNumericKeys(configTable)
+	themes := make([]any, 0, len(themeKeys))
+	for _, key := range themeKeys {
+		row := asMap(configTable[key])
+		themes = append(themes, map[string]any{
+			"id": intOf(row["id"]), "uiId": strOf(row["uiId"]), "uiName": strOf(row["uiName"]),
+			"price": intOf(row["price"]), "type": intOf(row["type"]), "rarity": intOf(row["rarity"]),
+			"buttonbg": strOf(row["buttonbg"]), "button": strOf(row["button"]),
+		})
+	}
+	if !partialJSONEqual(existing["themes"], themes) {
+		return fmt.Errorf("inheritskin partial mismatch: themes differ from official configureSystem/contentConfiguration.json")
+	}
+
+	loader := newPartialLoader(files)
+	propRaw, err := loader.parse("res/script/selfCreatedSkill/propMap.lua")
+	if err != nil {
+		return fmt.Errorf("inheritskin partial: parsing propMap.lua: %w", err)
+	}
+	propRows := asMap(asMap(propRaw)["Sheet1"])
+	propKeys := make([]string, 0, len(propRows))
+	for key := range propRows {
+		propKeys = append(propKeys, key)
+	}
+	sort.Slice(propKeys, func(i, j int) bool {
+		left, right := asMap(propRows[propKeys[i]]), asMap(propRows[propKeys[j]])
+		lf, rf := intOf(left["functionType"]), intOf(right["functionType"])
+		if lf != rf {
+			return lf < rf
+		}
+		return strOf(left["id"]) < strOf(right["id"])
+	})
+	props := make([]any, 0, len(propKeys))
+	for _, key := range propKeys {
+		row := asMap(propRows[key])
+		entry := map[string]any{
+			"propId": strOf(row["id"]), "name": strOf(row["name"]),
+			"functionType": intOf(row["functionType"]), "needLevel": intOf(row["needLevel"]),
+			"needZhaoQuality": intOf(row["needZhaoQuality"]), "inconformityText": strOf(row["inconformityText"]),
+		}
+		for _, optional := range []string{"costCutDown", "createToQ2Weights", "createToQ3Weights"} {
+			if value := intOf(row[optional]); value != 0 {
+				entry[optional] = value
+			}
+		}
+		props = append(props, entry)
+	}
+	if !partialJSONEqual(existing["props"], props) {
+		return fmt.Errorf("inheritskin partial mismatch: props differ from official selfCreatedSkill/propMap.lua")
+	}
+	// inheritance rules/wash/skills/task sections remain the declared gap.
 	return nil
 }

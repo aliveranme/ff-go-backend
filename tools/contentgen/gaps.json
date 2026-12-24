@@ -38,7 +38,7 @@
   "inheritskin/assets/content.json": {
     "reason": "主题/规则/道具大部分可取官方表，但 skills.recordCost/learnCost 来自后台 Options 的 skills_cost_config；源码包内没有该默认配置，快照中的 1/1 无法从静态基线唯一确定。",
     "missing": "Options 中 skills_cost_config",
-    "origin": "主题来自 configureSystem/contentConfiguration.json，道具来自 selfCreatedSkill/propMap.lua；skills.recordCost/learnCost 来自 PHP SkillsRecord.php 读取的 Options skills_cost_config，静态包无默认值；参考 inherit_skin.py 仅以 SKILL_COST=1/amartial/bmartial 兜底。",
+    "origin": "主题来自 configureSystem/contentConfiguration.json，道具来自 selfCreatedSkill/propMap.lua；skills.recordCost/learnCost 来自 PHP SkillsRecord.php 读取的 Options skills_cost_config，静态包无默认值；参考 inherit_skin.py 仅以 SKILL_COST=1/amartial/bmartial 兜底。 contentgen -check 已对 themes 与 official contentConfiguration、props 与 propMap.lua 做部分比对；rules/skills 成本仍保留为 gap。",
     "status": "blocked"
   },
   "miscextra/assets/boards.json": {
