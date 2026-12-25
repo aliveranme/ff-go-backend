@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -192,9 +193,15 @@ func (s *Store) DecryptBootstrap(raw []byte) ([]byte, error) {
 // BootstrapConfig 构造官方 get_game_config 的三层嵌套应答，返回 JHHU02 容器。
 func (s *Store) BootstrapConfig() ([]byte, error) {
 	host := s.cfg.BackendHost
+	if host != "" && !strings.HasSuffix(host, "/") {
+		host += "/"
+	}
 	updateHost := s.cfg.UpdateHost
 	if updateHost == "" {
 		updateHost = host
+	}
+	if updateHost != "" && !strings.HasSuffix(updateHost, "/") {
+		updateHost += "/"
 	}
 	inner := map[string]any{
 		"_common": map[string]any{
@@ -214,7 +221,7 @@ func (s *Store) BootstrapConfig() ([]byte, error) {
 			"updateList": []map[string]string{{"host": updateHost}},
 		},
 	}
-	innerJSON, err := json.Marshal(inner)
+	innerJSON, err := MarshalJSON(inner)
 	if err != nil {
 		return nil, fmt.Errorf("protocol: encoding game config: %w", err)
 	}
@@ -228,15 +235,28 @@ func (s *Store) ExchangePublicKey() ([]byte, error) {
 		{"k": s.SessionKey(), "h": s.cfg.SessionMagic, "i": string(s.cfg.IV)},
 		{"k": s.ClientKey(), "h": "FXXF03"},
 	}
-	inline, err := json.Marshal(table)
+	inline, err := MarshalJSON(table)
 	if err != nil {
 		return nil, fmt.Errorf("protocol: encoding key table: %w", err)
 	}
 	return s.BootstrapJSON(map[string]any{"errcode": 0, "data": string(inline)})
 }
 
+// MarshalJSON 输出与官方 PHP json_encode 一致的 UTF-8 JSON：不把 < > & 转成
+// \uXXXX。客户端 JSON4Lua 通过 loadstring 解析字符串，遇到 Go 默认 HTML 转义
+// 会解码失败并返回 nil。
+func MarshalJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
 func (s *Store) encryptJSON(v any, magic string, key []byte) ([]byte, error) {
-	plain, err := json.Marshal(v)
+	plain, err := MarshalJSON(v)
 	if err != nil {
 		return nil, fmt.Errorf("protocol: encoding payload: %w", err)
 	}

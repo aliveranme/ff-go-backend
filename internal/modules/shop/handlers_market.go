@@ -787,7 +787,7 @@ func (m *Module) handleBuyMatters(w http.ResponseWriter, r *http.Request) {
 // ---- 贡献点商人 ----
 
 const (
-	devoteItems    = 6
+	devoteItems    = 4
 	devoteDailyCap = 4000
 	// prestigeRefreshCost 是声望商人的刷新价 (元宝), 与 Python 一致。
 	prestigeRefreshCost int64 = 50
@@ -797,9 +797,22 @@ func (s *Service) devoteSpec(typ, menpai string) shelfSpec {
 	return shelfSpec{
 		Scope:  "devote:" + typ + ":" + menpai,
 		Period: s.gameDay(),
-		Pool:   s.content.Pool(tagDevote),
+		Pool:   s.content.DevotePool(typ, menpai),
 		N:      devoteItems,
 	}
+}
+
+// roleFamily 返回角色当前门派 (师门界面商人的官方货架过滤口径)。
+func roleFamily(role *roledata.Role) string {
+	if role == nil {
+		return "youxia"
+	}
+	if family, ok := role.Doc["family"].(map[string]any); ok {
+		if name, _ := family["name"].(string); strings.TrimSpace(name) != "" {
+			return strings.TrimSpace(name)
+		}
+	}
+	return "youxia"
 }
 
 // handleDevoteList 返回贡献点商人货架; refresh=true 时(元宝刷新)换货并清零已售。
@@ -819,6 +832,17 @@ func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 		if menpai == "" {
 			menpai = "youxia"
 		}
+		if officialRows, official, err := m.service.DevoteOfficialList(r.Context(), accountID, userID, typ, menpai, refresh); err != nil {
+			m.fail(w, r, err)
+			return
+		} else if official {
+			m.ok(w, r, map[string]any{
+				"list":     officialRows,
+				"yuanbao":  int64(0),
+				"order_id": stringParam(body, "order_id"),
+			})
+			return
+		}
 		spec := m.service.devoteSpec(typ, menpai)
 		var view shelfView
 		if refresh {
@@ -832,11 +856,30 @@ func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 		}
 		rows := make([]map[string]any, 0, len(view.Keys))
 		for _, itemID := range view.Keys {
+			devItem, isDevote := m.service.content.DevoteItem(itemID)
 			item, ok := m.service.content.Item(itemID)
+			if !ok && isDevote {
+				item = CatalogItem{ItemID: devItem.ItemID, Name: devItem.Name, Dsc: devItem.Dsc, Unit: devItem.Unit, Price: devItem.Price}
+				ok = true
+			}
 			if !ok {
 				continue
 			}
 			buy := m.service.content.priceOf(item.ItemID, ShopDevote)
+			sale := maxInt64(1, buy/2)
+			if isDevote {
+				buy = devItem.Price
+				sale = devItem.Sale
+				if devItem.Name != "" {
+					item.Name = devItem.Name
+				}
+				if devItem.Dsc != "" {
+					item.Dsc = devItem.Dsc
+				}
+				if devItem.Unit != "" {
+					item.Unit = devItem.Unit
+				}
+			}
 			stock := view.Stocks[itemID]
 			status := int64(0)
 			if stock <= 0 {
@@ -849,9 +892,9 @@ func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 				"dsc":       item.Dsc,
 				"unit":      item.Unit,
 				"buyPrice":  buy,
-				"salePrice": maxInt64(1, buy/2),
+				"salePrice": sale,
 				"priceUnit": "gongxiandian",
-				"type":      "",
+				"type":      "秘籍残页",
 				"status":    status,
 				"count":     1,
 				"stock":     maxInt64(0, stock),
@@ -981,6 +1024,12 @@ func (s *Service) devoteReward(ctx context.Context, accountID string, userID int
 		if stateOf(role).privilegeUntil("yueka") > s.now().Unix() {
 			amount = 2500
 		}
+		devote := stateOf(role).sub("devote")
+		// 旧存档只有 greet_day、没有 greet_paid_day。保留每日守卫，
+		// 不再盲目补发整笔 2500/500，避免对已到账或已消费的旧档重复加贡献点。
+		if asString(devote["greet_paid_day"]) == day || asString(devote["greet_day"]) == day {
+			return 0, fmt.Errorf("shop: greeting already claimed: %w", ErrPurchaseLimit)
+		}
 		key = "add_devote_point|" + accountID + "|" + strconv.FormatInt(userID, 10) + "|greet|" + day
 	case 2:
 		amount = 20
@@ -1007,10 +1056,11 @@ func (s *Service) devoteReward(ctx context.Context, accountID string, userID int
 		}
 		switch ptype {
 		case 1:
-			if asString(node["greet_day"]) == day {
+			if asString(node["greet_day"]) == day || asString(node["greet_paid_day"]) == day {
 				return fmt.Errorf("shop: greeting already claimed: %w", ErrPurchaseLimit)
 			}
 			node["greet_day"] = day
+			node["greet_paid_day"] = day
 			return nil
 		case 5:
 			if _, ok := node["award_"+recordID]; ok {
@@ -1104,12 +1154,73 @@ func (s *Service) SettleDevote(
 	if typ == "" {
 		typ = "1"
 	}
-	if menpai == "" {
-		menpai = "youxia"
+	if menpai == "" || menpai == "seclusion" {
+		if typ == "2" {
+			menpai = "youxia"
+		} else if role, err := s.roles.Load(ctx, accountID, userID); err == nil {
+			menpai = roleFamily(role)
+		} else {
+			menpai = "youxia"
+		}
 	}
 	buy := points < 0
 	buyPrice := s.content.priceOf(item.ItemID, ShopDevote)
 	salePrice := maxInt64(1, buyPrice/2)
+	if devItem, ok := s.content.DevoteItem(item.ItemID); ok {
+		buyPrice = devItem.Price
+		salePrice = devItem.Sale
+	}
+	if npc, rows, official := s.devoteOfficialRows(typ, menpai); official {
+		var matched []devoteOfficialRow
+		for _, row := range rows {
+			if row.ItemID == item.ItemID {
+				matched = append(matched, row)
+			}
+		}
+		if len(matched) == 0 {
+			return nil, fmt.Errorf("shop: goods %q: %w", item.ItemID, ErrUnknownItem)
+		}
+		buyPrice = matched[0].Price
+		salePrice = matched[0].Sale
+		settled := buyPrice
+		if !buy {
+			settled = salePrice
+		}
+		key := devoteNodeKey(typ, menpai)
+		day := s.gameDay()
+		req := purchaseRequest{
+			Endpoint:   "update_menpai_gongxiangdian",
+			RequestKey: "update_menpai_gongxiangdian|" + accountID + "|" + strconv.FormatInt(userID, 10) + "|" + orderID,
+			ItemID:     item.ItemID,
+			Response: func(role *roledata.Role, _ *roleState) map[string]any {
+				return map[string]any{
+					"itemId":    item.ItemID,
+					"points":    settled,
+					"dev_point": role.Currency("gongxiandian"),
+					"order_id":  orderID,
+				}
+			},
+		}
+		if buy {
+			req.Charges = []charge{{Currency: "gongxiandian", Amount: buyPrice}}
+			req.Grants = []grant{{ItemID: item.ItemID, Count: 1}}
+			req.Prepare = func(st *roleState) error {
+				_, err := takeDevoteOfficial(st, key, day, npc, rows, item.ItemID)
+				if err != nil {
+					return fmt.Errorf("shop: shelf %q out of stock: %w", item.ItemID, ErrOutOfStock)
+				}
+				return nil
+			}
+		} else {
+			req.Consumes = []grant{{ItemID: item.ItemID, Count: 1}}
+			req.Gains = []charge{{Currency: "gongxiandian", Amount: salePrice}}
+		}
+		result, err := s.purchase(ctx, accountID, userID, req)
+		if err != nil {
+			return nil, err
+		}
+		return result.Payload, nil
+	}
 	spec := s.devoteSpec(typ, menpai)
 
 	settled := buyPrice
@@ -1136,6 +1247,7 @@ func (s *Service) SettleDevote(
 			return s.take(st, spec, item.ItemID)
 		}
 	} else {
+		req.Consumes = []grant{{ItemID: item.ItemID, Count: 1}}
 		req.Gains = []charge{{Currency: "gongxiandian", Amount: salePrice}}
 	}
 	result, err := s.purchase(ctx, accountID, userID, req)
@@ -1218,6 +1330,28 @@ func currencyName(currency string) string {
 		return "贡献昌盛度"
 	case "yinpiao":
 		return "银票"
+	case "amartial":
+		return "武学要领"
+	case "bmartial":
+		return "武学心得"
+	case "cmartial":
+		return "武学至极"
+	case "dmartial":
+		return "功法学识"
+	case "canyechoice":
+		return "醉仙武意"
+	case "canyechoice2":
+		return "醉仙武意"
+	case "prewxplus":
+		return "素笺武谱"
+	case "jiaochangcoin":
+		return "半弦"
+	case "jiaozi":
+		return "饺子"
+	case "zongheng":
+		return "纵横令"
+	case "prestige":
+		return "师门声望"
 	default:
 		return currency
 	}

@@ -94,6 +94,42 @@ func encryptedCall(t *testing.T, proto *protocol.Store, server *httptest.Server,
 	return out
 }
 
+func TestCreateAccountMismatchedDocumentRollsBackActiveRole(t *testing.T) {
+	proto, server, _ := newAccountServer(t)
+	const accountID = "uuid-atomic-rollback"
+
+	if resp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_account", accountID, -1, nil); resp["errcode"].(float64) != 0 {
+		t.Fatalf("create_account errcode = %v", resp["errcode"])
+	}
+	role := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_role", accountID, 0, nil)
+	if role["errcode"].(float64) != 0 {
+		t.Fatalf("create_role errcode = %v", role["errcode"])
+	}
+	userID := int64(role["data"].(map[string]any)["userid"].(float64))
+	if userID <= 0 {
+		t.Fatalf("create_role userid = %d", userID)
+	}
+
+	bad := []byte(`[{"userid":999999,"name":"Mismatch"}]`)
+	resp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_account", accountID, -3, bad)
+	if resp["errcode"].(float64) != 2 {
+		t.Fatalf("create_account(-3) errcode = %v, want 2", resp["errcode"])
+	}
+
+	info := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/view_account_info", accountID, userID, nil)
+	if info["errcode"].(float64) != 0 {
+		t.Fatalf("view_account_info errcode = %v", info["errcode"])
+	}
+	data := info["data"].(map[string]any)
+	if got := int64(num(data["active_userid"])); got != userID {
+		t.Fatalf("active_userid = %d, want %d", got, userID)
+	}
+	roles, ok := data["roles"].([]any)
+	if !ok || len(roles) != 1 {
+		t.Fatalf("roles = %v, want one existing role", data["roles"])
+	}
+}
+
 func TestCreateAccountAndRoleFlow(t *testing.T) {
 	proto, server, savesStore := newAccountServer(t)
 	const accountID = "uuid-test-account"
@@ -124,6 +160,9 @@ func TestCreateAccountAndRoleFlow(t *testing.T) {
 	}
 	if !bytes.Contains(save.Document, []byte(`"Alice"`)) {
 		t.Fatalf("stored document = %s", save.Document)
+	}
+	if !bytes.Contains(save.Document, []byte(`"userid":`+strconv.FormatInt(newID, 10))) {
+		t.Fatalf("stored document missing assigned userid %d: %s", newID, save.Document)
 	}
 
 	info := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/get_game_user_info_2", accountID, newID, nil)
@@ -214,5 +253,32 @@ func TestLoginPayloadIsStableAcrossAccounts(t *testing.T) {
 	}
 	if userA == userB {
 		t.Fatalf("userids must differ: %d", userA)
+	}
+}
+
+func TestCreateRoleAllocatesRandomUserID(t *testing.T) {
+	proto, server, _ := newAccountServer(t)
+	const accountID = "uuid-random-role"
+	createAccount := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_account", accountID, -1, []byte(`{}`))
+	if errcode := num(createAccount["errcode"]); errcode != 0 {
+		t.Fatalf("create_account errcode = %v", errcode)
+	}
+	firstResp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_role", accountID, -1, nil)
+	data1, ok := firstResp["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("create_role response missing data: %v", firstResp)
+	}
+	first := int64(num(data1["userid"]))
+	if first < publicIDMin || first > publicIDMax {
+		t.Fatalf("first role userid = %d, want random 9-digit id", first)
+	}
+	secondResp := encryptedCall(t, proto, server, http.MethodPost, "/api/v5/create_role", accountID, first, nil)
+	data2, ok := secondResp["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("second create_role response missing data: %v", secondResp)
+	}
+	second := int64(num(data2["userid"]))
+	if second < publicIDMin || second > publicIDMax || second == first {
+		t.Fatalf("second role userid = %d, first = %d", second, first)
 	}
 }

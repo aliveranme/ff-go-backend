@@ -285,6 +285,27 @@ func (s *Store) finishPending(ctx context.Context, in finishInput) error {
 	return nil
 }
 
+// resetThemes 清空账号皮肤并重新装配默认皮肤 (GM test_delete_all_ui_themes)。
+func (s *Store) resetThemes(ctx context.Context, accountID string, theme Theme, nowMS int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("inheritskin: beginning theme reset: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inheritskin_theme WHERE account_id = ?`, accountID); err != nil {
+		return fmt.Errorf("inheritskin: deleting ui themes: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO inheritskin_theme (account_id, ui_id, ui_name, price, is_used, purchased_at_ms)
+		 VALUES (?, ?, ?, 0, 1, ?)`, accountID, theme.UIID, theme.Name, nowMS); err != nil {
+		return fmt.Errorf("inheritskin: reseeding default ui theme: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("inheritskin: committing theme reset: %w", err)
+	}
+	return nil
+}
+
 // themes 返回账号已拥有的皮肤 (购买顺序)。
 func (s *Store) themes(ctx context.Context, accountID string) ([]PurchasedTheme, error) {
 	rows, err := s.db.QueryContext(ctx,

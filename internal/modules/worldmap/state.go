@@ -147,6 +147,17 @@ func (s *state) cacheMapRow(fbID string, row *mapListRow) {
 		list = map[string]*mapListRow{}
 		s.MapList[fbID] = list
 	}
+	// 单角色只有一处当前房屋：搬家后移除同 UID/Mid 在旧城/旧地块的登记。
+	for otherFB, rows := range s.MapList {
+		for dpID, cached := range rows {
+			if cached == nil {
+				continue
+			}
+			if cached.UID == row.UID && cached.Mid == row.Mid && (otherFB != fbID || dpID != row.DPID) {
+				delete(rows, dpID)
+			}
+		}
+	}
 	list[row.DPID] = row
 }
 

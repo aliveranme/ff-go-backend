@@ -63,7 +63,7 @@ func (r Responder) Bootstrap(w http.ResponseWriter, payload any) {
 
 // Plain 写出不加密的运维响应。
 func (r Responder) Plain(w http.ResponseWriter, payload any) {
-	body, err := json.Marshal(payload)
+	body, err := protocol.MarshalJSON(payload)
 	if err != nil {
 		r.Log.Error("encoding plain response", "err", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)

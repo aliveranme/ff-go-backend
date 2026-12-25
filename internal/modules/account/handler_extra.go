@@ -126,7 +126,7 @@ func (m *Module) handleIsChangedName(w http.ResponseWriter, r *http.Request) {
 		role, err := m.roles.Load(r.Context(), accountID, userID)
 		switch {
 		case err == nil:
-			changed, anomaly = nameChanged(role)
+			changed, anomaly = roleNameChanged(role)
 		case errors.Is(err, roledata.ErrNotFound):
 			// 没有存档 = 没改过名。
 		default:
@@ -198,7 +198,7 @@ func (m *Module) handleUpdateUsername(w http.ResponseWriter, r *http.Request) {
 		m.resp.Business(w, r, payload(540, name+"名字已被使用"))
 		return
 	}
-	if changed, anomaly := nameChanged(role); changed || anomaly {
+	if changed, anomaly := roleNameChanged(role); changed || anomaly {
 		if anomaly {
 			m.resp.Business(w, r, payload(2, "角色名称异常，请修改角色名称后才能登记排行榜信息"))
 			return
@@ -669,6 +669,21 @@ func (m *Module) decodeObject(r *http.Request) (map[string]any, error) {
 		body = map[string]any{}
 	}
 	return body, nil
+}
+
+func roleNameChanged(role *roledata.Role) (changed bool, anomaly bool) {
+	if role == nil {
+		return false, false
+	}
+	changed, anomaly = nameChanged(role)
+	if changed || anomaly {
+		return changed, anomaly
+	}
+	state, err := loadAccountState(role)
+	if err != nil {
+		return false, true
+	}
+	return state.Profile.NameChangedAt > 0, false
 }
 
 func nameChanged(role *roledata.Role) (changed bool, anomaly bool) {

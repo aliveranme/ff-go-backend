@@ -455,6 +455,11 @@ func (m *Module) handleDeleteAllUIThemes(w http.ResponseWriter, r *http.Request)
 		m.failErr(w, r, err)
 		return
 	}
+	if m.service.themeReset != nil {
+		if err := m.service.themeReset(r.Context(), account); err != nil {
+			m.log.Warn("resetting ui themes", "err", err)
+		}
+	}
 	m.ok(w, r, nil)
 }
 

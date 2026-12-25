@@ -218,17 +218,21 @@ func (m *Module) handleAddCurrencyNumber(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	addType := stringParam(body, "addType")
-	if addType == "guajiTask" {
-		// 该分支依赖 content_fill 的师门贡献日账, 尚未移植。
-		m.resp.Error(w, r, 1, "师门挂机奖励接口尚未实现")
-		return
-	}
 	changes, err := currencyDeltas(body)
 	if err != nil {
 		m.fail(w, r, err)
 		return
 	}
 
+	if addType == "guajiTask" {
+		payload, err := m.service.GrantGuajiRewards(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), changes)
+		if err != nil {
+			m.fail(w, r, err)
+			return
+		}
+		m.ok(w, r, payload)
+		return
+	}
 	result, err := m.service.GrantCurrencyNumbers(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), changes)
 	if err != nil {
 		m.fail(w, r, err)

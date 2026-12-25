@@ -108,3 +108,65 @@ func (s *Store) CountRequest(ctx context.Context, accountID string, userID int64
 	}
 	return count, nil
 }
+
+// Buyer 是 shop_purchases 里的一个 (account, user) 键。
+type Buyer struct {
+	AccountID string
+	UserID    int64
+}
+
+// Buyers 返回有购买审计记录的所有角色 (启动时回放旧结算用)。
+func (s *Store) Buyers(ctx context.Context) ([]Buyer, error) {
+	if s == nil || s.db == nil {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT DISTINCT account_id, user_id FROM shop_purchases WHERE user_id > 0 ORDER BY account_id, user_id`)
+	if err != nil {
+		return nil, fmt.Errorf("shop: listing buyers: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Buyer
+	for rows.Next() {
+		var buyer Buyer
+		if err := rows.Scan(&buyer.AccountID, &buyer.UserID); err != nil {
+			return nil, fmt.Errorf("shop: scanning buyer: %w", err)
+		}
+		out = append(out, buyer)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("shop: iterating buyers: %w", err)
+	}
+	return out, nil
+}
+
+// PurchasesAfter 返回某角色 seq 大于 afterSeq 的购买流水 (旧→新)。
+func (s *Store) PurchasesAfter(ctx context.Context, accountID string, userID, afterSeq int64) ([]PurchaseRecord, error) {
+	if s == nil || s.db == nil {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT seq, account_id, user_id, request_key, endpoint, item_id, currency, amount, quantity, created_at_ms
+		 FROM shop_purchases WHERE account_id = ? AND user_id = ? AND seq > ?
+		 ORDER BY seq ASC`, accountID, userID, afterSeq)
+	if err != nil {
+		return nil, fmt.Errorf("shop: listing legacy purchases: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []PurchaseRecord
+	for rows.Next() {
+		var record PurchaseRecord
+		var createdAt int64
+		if err := rows.Scan(&record.Seq, &record.AccountID, &record.UserID, &record.RequestKey,
+			&record.Endpoint, &record.ItemID, &record.Currency, &record.Amount,
+			&record.Quantity, &createdAt); err != nil {
+			return nil, fmt.Errorf("shop: scanning legacy purchase: %w", err)
+		}
+		record.CreatedAt = time.UnixMilli(createdAt)
+		out = append(out, record)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("shop: iterating legacy purchases: %w", err)
+	}
+	return out, nil
+}

@@ -210,6 +210,38 @@ func TestUpload4QuarantinesWithoutOverwriting(t *testing.T) {
 	}
 }
 
+func TestUploadDownloadInjectsServerUserID(t *testing.T) {
+	proto, server := newTestServer(t)
+	client := server.Client()
+
+	role := []byte(`[{"name":"NoID","money":10}]`)
+	body, _ := doEncrypted(t, client, http.MethodPost,
+		server.URL+"/api/v5/upload_user_file_3/3/3", role, proto)
+	outer := decryptOuter(t, proto, body)
+	if string(outer["errcode"]) != "0" {
+		t.Fatalf("upload errcode = %s", outer["errcode"])
+	}
+
+	downBody, _ := doEncrypted(t, client, http.MethodGet,
+		server.URL+"/api/v5/download_user_file_2", nil, proto)
+	down := decryptOuter(t, proto, downBody)
+	var innerHex string
+	if err := json.Unmarshal(down["data"], &innerHex); err != nil {
+		t.Fatalf("download data is not a string: %v", err)
+	}
+	innerPlain, err := proto.DecryptBusiness([]byte(innerHex))
+	if err != nil {
+		t.Fatalf("inner decrypt error = %v", err)
+	}
+	var doc []map[string]json.RawMessage
+	if err := json.Unmarshal(innerPlain, &doc); err != nil {
+		t.Fatalf("role JSON error = %v: %s", err, innerPlain)
+	}
+	if string(doc[0]["userid"]) != "42" {
+		t.Fatalf("userid = %s, want 42", doc[0]["userid"])
+	}
+}
+
 func TestUploadRejectsOtherRole(t *testing.T) {
 	proto, server := newTestServer(t)
 	client := server.Client()

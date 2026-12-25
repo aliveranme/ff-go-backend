@@ -7,7 +7,7 @@
     "hotupdate_md5": "64a20ff36b861824eaa5ab986435203d",
     "hotupdate_size": 307192155
   },
-  "digest": "ca3b97e225ee6d0b7ddaf28c7d526ae6330acb5692854911f9944d68b7aea499",
+  "digest": "d1db403f1314e893241dd2aca4f113c3fb084dc21e91c6db564231183a78aa27",
   "files": [
     {
       "path": "activity/assets/cuilian.json",
@@ -355,9 +355,29 @@
       "size": 138113
     },
     {
+      "path": "shop/assets/devote_items.json",
+      "sha256": "0a45063782219e1cedb7ab0eccc2d1aec9a3d751c456f7d025b5fefc87dab21b",
+      "size": 218691
+    },
+    {
       "path": "shop/assets/limit_package.json",
       "sha256": "ada69cefc9061d9de01f37dfbcb87cb99d0dfba3eafb2681e27636238a0a26c1",
       "size": 13127
+    },
+    {
+      "path": "shop/assets/merchant_config.json",
+      "sha256": "8c81b1dde5b12636ab0979ecf3c8e7174ffa6d5fa66ae01ca8b3c026bee92939",
+      "size": 37622
+    },
+    {
+      "path": "shop/assets/merchant_goods.json",
+      "sha256": "976f735811e9757dd761c4a226b2cde2ac036155466a29c320c6e45f590f848a",
+      "size": 244587
+    },
+    {
+      "path": "shop/assets/merchant_shelves.json",
+      "sha256": "a4752869e91b81b03dabb461a99eabcd610bb9aaec169d508bb1f9d12197e647",
+      "size": 395144
     },
     {
       "path": "shop/assets/merit_store.json",
@@ -370,6 +390,11 @@
       "size": 13682
     },
     {
+      "path": "shop/assets/prestige_items.json",
+      "sha256": "82c49668b153beae9e70e246e560161272398aee2530f231c000db233ab47040",
+      "size": 47641
+    },
+    {
       "path": "shop/assets/privilege.json",
       "sha256": "4278ae415b5f644141d72913c86afa24389eee8126b77a686b9bcc44936f55a2",
       "size": 1884
@@ -378,6 +403,16 @@
       "path": "shop/assets/sect_exchange.json",
       "sha256": "6935cc9115ecfa5a958fc62799a6f27bc2e5062719bfe6fb15ea395d780540bc",
       "size": 2033
+    },
+    {
+      "path": "shop/assets/sect_sales_npcs.json",
+      "sha256": "7edd553ab8f5660d0527607b38542bd27a4e3050b7675c51c6bfcfff1fa259ff",
+      "size": 1046
+    },
+    {
+      "path": "shop/assets/shop_item_aliases.json",
+      "sha256": "4a5478087700d90d9fe3246f48b5a3ade100adb5c64287f0d91e425a41c80836",
+      "size": 76324
     },
     {
       "path": "shop/assets/storage_boxes.json",
@@ -401,13 +436,18 @@
     },
     {
       "path": "social/assets/npcs.json",
-      "sha256": "61d5d119169b91416f2edc11fe82d67bd725ba30338598a00639426960538cda",
-      "size": 6047
+      "sha256": "2f81c016c68f99e36daf5808c5eb2a6d4cbe63c27fa283d53061f165ccc4ca47",
+      "size": 12902
     },
     {
       "path": "social/assets/sect_buildings.json",
       "sha256": "a81885c7e0a42019a760d9a8024c12a93761a950d5f1bd1029866aa8d0168b62",
       "size": 12033
+    },
+    {
+      "path": "social/assets/sect_disciples.json",
+      "sha256": "7df4e7351849cbba82cf018f2f155f4dafb299445038382a330eec632be92eaf",
+      "size": 1729372
     },
     {
       "path": "social/assets/sect_donations.json",

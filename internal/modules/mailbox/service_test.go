@@ -702,3 +702,30 @@ func TestClaimPrunesStaleMarkers(t *testing.T) {
 		t.Fatalf("claims = %v, want key 1", claims)
 	}
 }
+
+func TestPrivilegeGiftDeliveredOnceToActiveYueka(t *testing.T) {
+	env := newTestEnv(t)
+	env.putRole(t, `{"userid":42,"_shop":{"privilege":{"yueka_expired_time":`+strconv.FormatInt(fixtureUnix+86400, 10)+`}}}`)
+	result, err := env.svc.List(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(result.Mails) != 4 {
+		t.Fatalf("Mails len = %d, want 4 (seeds + privilege gift)", len(result.Mails))
+	}
+	gift := result.Mails[3]
+	if gift.Title != "江湖名士赠礼" || len(gift.LocItems) != 1 ||
+		gift.LocItems[0].ID != "fuyuandan" || gift.LocItems[0].Num != 2 {
+		t.Fatalf("privilege gift = %+v", gift)
+	}
+	if err := env.svc.Delete(t.Context(), testAccount, testUserID, gift.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	again, err := env.svc.List(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatalf("second List() error = %v", err)
+	}
+	if len(again.Mails) != 3 {
+		t.Fatalf("privilege gift resent: %d mails", len(again.Mails))
+	}
+}

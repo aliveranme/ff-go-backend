@@ -214,7 +214,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
 		gm.WithProduction(cfg.IsProduction()),
 		gm.WithAllowAll(cfg.GM.Mode == "all"),
-		gm.WithDisabled(cfg.GM.Mode == "off"))
+		gm.WithDisabled(cfg.GM.Mode == "off"),
+		gm.WithThemeReset(inheritskinMod.Service().ResetUIThemes))
 	worldMapMod := worldmap.New(roleData, dataVer, proto, log, worldmap.WithProduction(cfg.IsProduction()))
 	luckyMod := lucky.New(roleData, economyMod.Service(), dataVer, proto, log, lucky.WithProduction(cfg.IsProduction()))
 	commonMod, err := common.New(roleData, dataVer, walletMod.Ledger(), proto, log)
@@ -339,6 +340,32 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err = database.Migrate(ctx, db, sources...); err != nil {
 		err = fmt.Errorf("app: migrating database: %w", err)
 		return nil, err
+	}
+
+	// 一次性回放旧版本购买：补齐限时特权到期时间、一次性礼包限购，以及
+	// 旧观影堂 4 天订单的 10 天差额。各模块内部按订单/序列幂等。
+	if rows, queryErr := db.QueryContext(ctx,
+		`SELECT account_id, userid FROM account_roles WHERE userid > 0
+		 UNION SELECT account_id, userid FROM role_saves WHERE userid > 0`); queryErr != nil {
+		log.Warn("listing roles for legacy purchase backfill", "error", queryErr)
+	} else {
+		for rows.Next() {
+			var accountID string
+			var userID int64
+			if scanErr := rows.Scan(&accountID, &userID); scanErr != nil {
+				log.Warn("scanning role for legacy purchase backfill", "error", scanErr)
+				continue
+			}
+			if err := shopMod.Service().BackfillLegacyPurchases(ctx, accountID, userID); err != nil {
+				log.Warn("backfilling legacy shop purchases", "account", accountID, "user", userID, "error", err)
+			}
+			if err := miscExtraMod.Service().CompensateLegacyViewing(ctx, accountID, userID); err != nil {
+				log.Warn("compensating legacy viewing privilege", "account", accountID, "user", userID, "error", err)
+			}
+		}
+		if err := rows.Close(); err != nil {
+			log.Warn("closing legacy purchase backfill rows", "error", err)
+		}
 	}
 
 	mux := http.NewServeMux()

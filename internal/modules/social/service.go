@@ -142,6 +142,9 @@ func (s *Service) mutateTeacher(ctx context.Context, accountID string, userID in
 		if err := fn(role, st); err != nil {
 			return err
 		}
+		if _, legacyField := role.Doc["gbpoint"]; legacyField && st.DefaultMaxApplied && role.Currency("gbpoint") < startGBPoint {
+			role.SetInt("gbpoint", startGBPoint)
+		}
 		return storeState(role, teacherKey, st)
 	})
 	if err != nil {
@@ -322,6 +325,8 @@ func (s *Service) ensureGroup(role *roledata.Role, st *socialState) {
 			Lv:       npc.Lv,
 			Intimacy: groupIntimacy,
 			NPC:      true,
+			Looks:    npc.Looks,
+			Age:      npc.Age,
 		})
 	}
 	st.Group = members

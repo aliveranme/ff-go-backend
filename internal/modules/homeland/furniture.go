@@ -86,6 +86,12 @@ func (s *Service) PutinFurniture(ctx context.Context, accountID string, userID i
 		fid := home.nextFID()
 		record := furniture{FID: fid, JJID: jjID, FjID: roomID, IType: item.IType, Extra: extraCopy}
 		home.Furniture = append(home.Furniture, record)
+		if home.FurnPaid == nil {
+			home.FurnPaid = map[string]bool{}
+		}
+		// false is an explicit player-placed marker: the fixture came from the
+		// bag, not from room initial furniture, even when its jjId matches one.
+		home.FurnPaid[fid] = false
 		stateVer := st.bumpVer()
 		result = map[string]any{
 			"furn_info": s.furnitureRecord(record, s.content),
@@ -112,12 +118,38 @@ func (s *Service) RemoveFurniture(ctx context.Context, accountID string, userID 
 			return failf(1, "少侠，此副本异常")
 		}
 		home := st.home(mid)
-		if home.findFurniture(fid) == nil {
+		record := home.findFurniture(fid)
+		if record == nil {
 			return failf(1, "这位少侠房间内暂无此家具")
+		}
+		// Legacy saves may have lost the builtin flag / furn_builtin entry. Do
+		// not let those records fall through as ordinary collectible furniture:
+		// a room's neizhiitem with no furn_paid proof is a builtin fixture.
+		_, paidKnown := home.FurnPaid[fid]
+		if !record.Builtin && !home.FurnBuiltin[fid] && !paidKnown {
+			for _, room := range s.houseRooms(role, st, mid) {
+				if room.FjID != record.FjID {
+					continue
+				}
+				if containsString(s.builtinItems(room.RoomType), record.JJID) {
+					record.Builtin = true
+					if home.FurnBuiltin == nil {
+						home.FurnBuiltin = map[string]bool{}
+					}
+					home.FurnBuiltin[fid] = true
+				}
+				break
+			}
 		}
 		if !checkVersion(ver, st) {
 			result = map[string]any{"ver": st.Ver}
 			return failf(-1, "版本不一致")
+		}
+		if record.Builtin || home.FurnBuiltin[fid] {
+			if home.BuiltinRemoved == nil {
+				home.BuiltinRemoved = map[string]int64{}
+			}
+			home.BuiltinRemoved[fid] = s.nowUnix()
 		}
 		home.removeFurniture(fid)
 		stateVer := st.bumpVer()

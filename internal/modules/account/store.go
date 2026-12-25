@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"uuid"
@@ -38,6 +39,26 @@ type Role struct {
 // NewStore 构造存储。
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
 
+// UsedUITheme 返回账号当前装备的界面皮肤 uiId。
+// 皮肤账在 inheritskin_theme（账号级），登录响应必须与 use_ui_theme 同源，
+// 否则客户端退出重登时拿不到 usedUiId 会回落默认皮肤。
+func (s *Store) UsedUITheme(ctx context.Context, accountID string) (string, error) {
+	var uiID string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT ui_id FROM inheritskin_theme WHERE account_id = ? AND is_used = 1 ORDER BY purchased_at_ms DESC LIMIT 1`,
+		accountID).Scan(&uiID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "no such table") {
+			return "", nil
+		}
+		return "", fmt.Errorf("account: reading used ui theme: %w", err)
+	}
+	return uiID, nil
+}
+
 // EnsureAccount 幂等创建账号。
 func (s *Store) EnsureAccount(ctx context.Context, accountID, channel string) error {
 	_, err := s.EnsureAccountRecord(ctx, accountID, channel, "")
@@ -45,9 +66,8 @@ func (s *Store) EnsureAccount(ctx context.Context, accountID, channel string) er
 }
 
 // EnsureAccountRecord creates or updates an account and returns its stable
-// public cid. cid mirrors rowid so it is monotonic even when account_id is an
-// opaque UUID; the transaction keeps concurrent first logins from racing on
-// the unique index.
+// public cid. New accounts receive a random 9-digit cid so local single-player
+// identities do not collide with future online IDs; existing cids stay stable.
 func (s *Store) EnsureAccountRecord(ctx context.Context, accountID, channel, platform string) (Account, error) {
 	if accountID == "" {
 		return Account{}, errors.New("account: empty account id")
@@ -59,22 +79,65 @@ func (s *Store) EnsureAccountRecord(ctx context.Context, accountID, channel, pla
 	defer tx.Rollback()
 
 	now := time.Now().UnixMilli()
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO accounts (account_id, channel, platform, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(account_id) DO UPDATE SET
-		   channel = CASE WHEN excluded.channel <> '' THEN excluded.channel ELSE accounts.channel END,
-		   platform = CASE WHEN excluded.platform <> '' THEN excluded.platform ELSE accounts.platform END,
-		   updated_at_ms = excluded.updated_at_ms`,
-		accountID, channel, platform, now, now,
-	); err != nil {
-		return Account{}, fmt.Errorf("account: ensuring account %s: %w", accountID, err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE accounts SET cid = rowid WHERE account_id = ? AND (cid IS NULL OR cid = 0)`,
-		accountID,
-	); err != nil {
-		return Account{}, fmt.Errorf("account: assigning cid %s: %w", accountID, err)
+	var existingCID int64
+	lookupErr := tx.QueryRowContext(ctx,
+		`SELECT cid FROM accounts WHERE account_id = ?`, accountID,
+	).Scan(&existingCID)
+	switch {
+	case errors.Is(lookupErr, sql.ErrNoRows):
+		var insertErr error
+		for attempt := 0; attempt < 16; attempt++ {
+			cid, idErr := randomPublicID()
+			if idErr != nil {
+				return Account{}, idErr
+			}
+			_, insertErr = tx.ExecContext(ctx,
+				`INSERT INTO accounts (account_id, cid, channel, platform, created_at_ms, updated_at_ms)
+				 VALUES (?, ?, ?, ?, ?, ?)`,
+				accountID, cid, channel, platform, now, now,
+			)
+			if insertErr == nil {
+				existingCID = cid
+				break
+			}
+			if !isUniqueConstraint(insertErr) {
+				break
+			}
+		}
+		if insertErr != nil {
+			return Account{}, fmt.Errorf("account: creating account %s: %w", accountID, insertErr)
+		}
+	case lookupErr != nil:
+		return Account{}, fmt.Errorf("account: reading account %s: %w", accountID, lookupErr)
+	default:
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE accounts SET
+			   channel = CASE WHEN ? <> '' THEN ? ELSE channel END,
+			   platform = CASE WHEN ? <> '' THEN ? ELSE platform END,
+			   updated_at_ms = ?
+			 WHERE account_id = ?`,
+			channel, channel, platform, platform, now, accountID,
+		); err != nil {
+			return Account{}, fmt.Errorf("account: updating account %s: %w", accountID, err)
+		}
+		if existingCID == 0 {
+			for attempt := 0; attempt < 16; attempt++ {
+				cid, idErr := randomPublicID()
+				if idErr != nil {
+					return Account{}, idErr
+				}
+				_, err := tx.ExecContext(ctx,
+					`UPDATE accounts SET cid = ? WHERE account_id = ? AND (cid IS NULL OR cid = 0)`,
+					cid, accountID,
+				)
+				if err == nil {
+					break
+				}
+				if !isUniqueConstraint(err) {
+					return Account{}, fmt.Errorf("account: assigning cid %s: %w", accountID, err)
+				}
+			}
+		}
 	}
 	var (
 		acc       Account
@@ -152,32 +215,49 @@ func (s *Store) Role(ctx context.Context, userID int64) (Role, error) {
 
 // CreateRole 分配新的 userid 并写入角色元数据。
 func (s *Store) CreateRole(ctx context.Context, accountID, name string) (int64, error) {
-	now := time.Now().UnixMilli()
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO account_roles (account_id, role_id, name, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?, ?)`,
-		accountID, uuid.New().String(), name, now, now,
-	)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("account: creating role for %s: %w", accountID, err)
+		return 0, fmt.Errorf("account: beginning role creation: %w", err)
 	}
-	userID, err := res.LastInsertId()
+	defer func() { _ = tx.Rollback() }()
+	userID, err := s.CreateRoleInTx(ctx, tx, accountID, name)
 	if err != nil {
-		return 0, fmt.Errorf("account: reading new userid: %w", err)
-	}
-	if err := s.SetActiveRole(ctx, accountID, userID); err != nil {
 		return 0, err
+	}
+	if err := s.SetActiveRoleInTx(ctx, tx, accountID, userID); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("account: committing role creation: %w", err)
 	}
 	return userID, nil
 }
 
-// DeleteRole 用于保存失败时回收半成品角色。
-func (s *Store) DeleteRole(ctx context.Context, userID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM account_roles WHERE userid = ?`, userID)
-	if err != nil {
-		return fmt.Errorf("account: deleting role %d: %w", userID, err)
+// CreateRoleInTx 在调用方事务中分配随机 userid 并写入角色元数据。
+func (s *Store) CreateRoleInTx(ctx context.Context, tx *sql.Tx, accountID, name string) (int64, error) {
+	now := time.Now().UnixMilli()
+	for attempt := 0; attempt < 16; attempt++ {
+		userID, err := randomPublicID()
+		if err != nil {
+			return 0, err
+		}
+		res, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO account_roles (userid, account_id, role_id, name, created_at_ms, updated_at_ms)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+			userID, accountID, uuid.New().String(), name, now, now,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("account: creating role for %s: %w", accountID, err)
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return 0, fmt.Errorf("account: reading role insert attestation: %w", err)
+		}
+		if affected == 1 {
+			return userID, nil
+		}
 	}
-	return nil
+	return 0, fmt.Errorf("account: allocating unique userid for %s: exhausted attempts", accountID)
 }
 
 // RoleAccount 返回 userid 所属账号。
@@ -206,6 +286,23 @@ func (s *Store) SetActiveRole(ctx context.Context, accountID string, userID int6
 		return fmt.Errorf("account: setting active role: %w", err)
 	}
 	return nil
+}
+
+// SetActiveRoleInTx 在调用方事务中记录账号当前角色。
+func (s *Store) SetActiveRoleInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE accounts SET active_userid = ?, updated_at_ms = ? WHERE account_id = ?`,
+		userID, time.Now().UnixMilli(), accountID,
+	)
+	if err != nil {
+		return fmt.Errorf("account: setting active role: %w", err)
+	}
+	return nil
+}
+
+// BeginTx 开启账号库事务，供跨模块原子操作使用。
+func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return s.db.BeginTx(ctx, nil)
 }
 
 // RoleName 返回角色元数据里的名字。

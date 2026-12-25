@@ -221,7 +221,7 @@ func (s *Service) Login(ctx context.Context, accountID string, headerUserID int6
 		role, err := s.roles.Load(ctx, accountID, userID)
 		switch {
 		case err == nil:
-			result.YuekaExpire = role.Int("yuekaTime")
+			result.YuekaExpire = loginYuekaExpiry(role)
 		case errors.Is(err, roledata.ErrNotFound):
 		default:
 			s.log.Warn("loading login role", "account", accountID, "userid", userID, "err", err)
@@ -281,4 +281,27 @@ func stringValue(value any) string {
 		return s
 	}
 	return ""
+}
+
+// loginYuekaExpiry 优先读商城权威账 _shop.privilege.yueka_expired_time。
+func loginYuekaExpiry(role *roledata.Role) int64 {
+	if shop, ok := role.Doc["_shop"].(map[string]any); ok {
+		if privilege, ok := shop["privilege"].(map[string]any); ok {
+			switch value := privilege["yueka_expired_time"].(type) {
+			case int64:
+				if value > 0 {
+					return value
+				}
+			case int:
+				if value > 0 {
+					return int64(value)
+				}
+			case float64:
+				if value > 0 {
+					return int64(value)
+				}
+			}
+		}
+	}
+	return role.Int("yuekaTime")
 }

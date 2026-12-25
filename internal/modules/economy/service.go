@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -335,6 +336,134 @@ func (s *Service) GrantCurrencyNumbers(ctx context.Context, accountID string, us
 		entries[currency] = CurrencyEntry{Value: requested[currency], Count: balance}
 	}
 	return CurrencyNumberResult{Entries: entries, DataVer: dataVer}, nil
+}
+
+// guajiRewardMax / guajiDailyCap 对应参考实现里师门挂机奖励的白名单与贡献点日上限。
+var guajiRewardMax = map[string]int64{
+	"prestige":     5000,
+	"yinpiao":      1000000,
+	"gongxiandian": 4000,
+}
+
+const guajiDailyCap int64 = 4000
+
+// GrantGuajiRewards 处理 add_currency_number 的 addType=guajiTask 分支:
+// 白名单校验、师门贡献日上限、以及掌门令生效时师门声望 +10%。
+func (s *Service) GrantGuajiRewards(
+	ctx context.Context,
+	accountID string,
+	userID int64,
+	changes []CurrencyDelta,
+) (map[string]any, error) {
+	if len(changes) == 0 {
+		return nil, fmt.Errorf("economy: empty guaji reward: %w", ErrInvalidRequest)
+	}
+	now := time.Now()
+	day := now.Add(-5 * time.Hour).Format("20060102")
+	var payload map[string]any
+	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		shop := ensureMap(role.Doc, "_shop")
+		privilege := ensureMap(shop, "privilege")
+		devote := ensureMap(shop, "devote")
+		if text(devote["day"]) != day {
+			devote["day"] = day
+			devote["today"] = int64(0)
+		}
+		today := int64Value(devote["today"])
+		shimenActive := int64Value(privilege["shimenbuff1_expired_time"]) > now.Unix()
+		entries := make(map[string]any, len(changes))
+		buff := map[string]any{}
+		for _, change := range changes {
+			limit, ok := guajiRewardMax[change.Currency]
+			if !ok {
+				return fmt.Errorf("economy: unsupported guaji currency %q: %w", change.Currency, ErrInvalidRequest)
+			}
+			amount := change.Amount
+			if amount < 0 {
+				return fmt.Errorf("economy: negative guaji reward %q=%d: %w", change.Currency, amount, ErrInvalidRequest)
+			}
+			if amount > limit {
+				amount = limit
+			}
+			if change.Currency == "prestige" && amount > 0 && shimenActive {
+				bonus := amount / 10
+				if bonus > 0 {
+					amount += bonus
+					buff["shimenbuff1"] = bonus
+				}
+			}
+			if change.Currency == "gongxiandian" {
+				remaining := max(int64(0), guajiDailyCap-today)
+				if amount > remaining {
+					amount = remaining
+				}
+				today += amount
+			}
+			before := role.Currency(change.Currency)
+			after := before
+			if amount > 0 {
+				next, err := role.AddCurrency(change.Currency, amount, 0)
+				if err != nil {
+					return fmt.Errorf("economy: granting guaji %q: %w", change.Currency, err)
+				}
+				after = next
+			}
+			entries[change.Currency] = map[string]any{"value": amount, "count": after, "desc": ""}
+		}
+		devote["today"] = today
+		payload = map[string]any{
+			"currency":    entries,
+			"addType":     "guajiTask",
+			"buff":        buff,
+			"today_point": today,
+			"daily_cap":   guajiDailyCap,
+			"dataVer":     roleDataVer(role),
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("economy: updating guaji rewards for %q/%d: %w", accountID, userID, err)
+	}
+	return payload, nil
+}
+
+func ensureMap(parent map[string]any, key string) map[string]any {
+	if child, ok := parent[key].(map[string]any); ok && child != nil {
+		return child
+	}
+	child := make(map[string]any)
+	parent[key] = child
+	return child
+}
+
+func text(value any) string {
+	if value == nil {
+		return ""
+	}
+	if s, ok := value.(string); ok {
+		return s
+	}
+	return fmt.Sprint(value)
+}
+
+func int64Value(value any) int64 {
+	switch typed := value.(type) {
+	case int:
+		return int64(typed)
+	case int64:
+		return typed
+	case float64:
+		return int64(typed)
+	case json.Number:
+		n, _ := typed.Int64()
+		return n
+	case string:
+		var out int64
+		if _, err := fmt.Sscan(typed, &out); err == nil {
+			return out
+		}
+	}
+	return 0
 }
 
 // mutation 是三类货币写入口共用的结算参数。

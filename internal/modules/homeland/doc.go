@@ -1,4 +1,4 @@
-// Package homeland implements the 54 client-facing homeland endpoints: 42
+// Package homeland implements the 55 client-facing homeland endpoints: 42
 // ported from fz_api/homeland_furniture.py (15), homeland_land.py (14),
 // homeland_life.py (1) and homeland_person.py (12), the three 房契商店
 // endpoints of the PHP HomeStoreController (get_house_store_list,
@@ -14,6 +14,7 @@
 //	POST /api/v5/upload_furniture_extra
 //	POST /api/v5/revamp_room_attr
 //	POST /api/v5/transform_room
+//	POST /api/v5/extension_room
 //	POST /api/v5/update_home_attr
 //	POST /api/v5/push_affair
 //	POST /api/v5/process_affair

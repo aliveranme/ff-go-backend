@@ -158,6 +158,12 @@ func TestGroupRankAndDefaultTeammates(t *testing.T) {
 	if dataInt(t, member, "userid") == 0 {
 		t.Fatalf("teammate userid = %v, want non-zero", member["userid"])
 	}
+	if got := dataInt(t, member, "looks"); got < 60 {
+		t.Fatalf("default teammate looks = %d, want >= 60", got)
+	}
+	if got := dataInt(t, member, "age"); got <= 0 {
+		t.Fatalf("default teammate age = %d, want > 0", got)
+	}
 
 	// 再读一次必须同名单 (按门派做种的幂等生成)。
 	again := mustList(t, env.call(t, "POST", "/api/v5/get_user_group", nil))

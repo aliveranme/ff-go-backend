@@ -1,6 +1,7 @@
 package gm
 
 import (
+	"context"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -90,10 +91,11 @@ var _ module.Module = (*Module)(nil)
 type Option func(*options)
 
 type options struct {
-	production bool
-	allowAll   bool
-	disabled   bool
-	now        func() int64
+	production  bool
+	allowAll    bool
+	disabled    bool
+	now         func() int64
+	themeReset  func(context.Context, string) error
 }
 
 // WithProduction 注入运行环境判定: true 时只有 uuid 头含 "fzjhtest" 才放行。
@@ -110,6 +112,11 @@ func WithAllowAll(allowAll bool) Option {
 // WithDisabled 让全部 GM 路由返回 404（生产环境可选择完全关闭）。
 func WithDisabled(disabled bool) Option {
 	return func(o *options) { o.disabled = disabled }
+}
+
+// WithThemeReset 注入账号皮肤账重置回调（GM 清空皮肤时同步删除 inheritskin_theme）。
+func WithThemeReset(fn func(context.Context, string) error) Option {
+	return func(o *options) { o.themeReset = fn }
 }
 
 // WithClock 注入秒级时钟, 供测试固定时间。
@@ -140,6 +147,7 @@ func New(
 	}
 	svc := newService(roles, economySvc, ledger, counter, log)
 	svc.now = cfg.now
+	svc.themeReset = cfg.themeReset
 	return &Module{
 		service:    svc,
 		resp:       officialapi.NewResponder(proto, log),

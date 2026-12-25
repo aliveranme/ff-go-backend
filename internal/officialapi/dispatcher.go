@@ -1,7 +1,6 @@
 package officialapi
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -71,4 +70,4 @@ func unimplemented(route Route, proto *protocol.Store, log *slog.Logger) http.Ha
 	}
 }
 
-func jsonPayload(v any) ([]byte, error) { return json.Marshal(v) }
+func jsonPayload(v any) ([]byte, error) { return protocol.MarshalJSON(v) }

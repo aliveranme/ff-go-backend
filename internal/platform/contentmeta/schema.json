@@ -18008,6 +18008,67 @@
         "type": "number"
       }
     },
+    "shop/assets/devote_items.json": {
+      "type": "object",
+      "fields": {
+        "items": {
+          "type": "object",
+          "values": {
+            "type": "object",
+            "fields": {
+              "dsc": {
+                "type": "string"
+              },
+              "families": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "icon": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "price": {
+                "type": "number"
+              },
+              "sale": {
+                "type": "number"
+              },
+              "strong": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "dsc",
+              "families",
+              "icon",
+              "itemId",
+              "name",
+              "price",
+              "sale",
+              "strong",
+              "unit"
+            ]
+          }
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "source"
+      ]
+    },
     "shop/assets/limit_package.json": {
       "type": "object",
       "fields": {
@@ -19231,6 +19292,200 @@
         "packages"
       ]
     },
+    "shop/assets/merchant_config.json": {
+      "type": "object",
+      "fields": {
+        "merchants": {
+          "type": "object",
+          "values": {
+            "type": "object",
+            "fields": {
+              "bag_type": {
+                "type": "string"
+              },
+              "display_currency": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "id": {
+                "type": "string"
+              },
+              "inventory_reset": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "location": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "merchant_type": {
+                "type": "string"
+              },
+              "refresh_recall": {
+                "type": "number"
+              },
+              "refresh_time": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "refresh_type": {
+                "type": "any"
+              },
+              "sell": {
+                "type": "number"
+              },
+              "shelf_groups": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "shelf_rotation": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "shownums": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "bag_type",
+              "display_currency",
+              "id",
+              "inventory_reset",
+              "location",
+              "merchant_type",
+              "refresh_recall",
+              "refresh_time",
+              "refresh_type",
+              "sell",
+              "shelf_groups",
+              "shelf_rotation",
+              "shownums"
+            ]
+          }
+        }
+      },
+      "required": [
+        "merchants"
+      ]
+    },
+    "shop/assets/merchant_goods.json": {
+      "type": "object",
+      "fields": {
+        "goods": {
+          "type": "object",
+          "values": {
+            "type": "object",
+            "fields": {
+              "dsc": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "itemId": {
+                "type": "string"
+              },
+              "itype": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "dsc",
+              "icon",
+              "itemId",
+              "itype",
+              "name"
+            ]
+          }
+        }
+      },
+      "required": [
+        "goods"
+      ]
+    },
+    "shop/assets/merchant_shelves.json": {
+      "type": "object",
+      "fields": {
+        "shelves": {
+          "type": "object",
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "fields": {
+                "currency": {
+                  "type": "string"
+                },
+                "goods_id": {
+                  "type": "string"
+                },
+                "limit_count": {
+                  "type": "number"
+                },
+                "limit_type": {
+                  "type": "number"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "recall": {
+                  "type": "number"
+                },
+                "reset": {
+                  "type": "number"
+                },
+                "stock": {
+                  "type": "number"
+                },
+                "store_id": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "currency",
+                "goods_id",
+                "limit_count",
+                "limit_type",
+                "price",
+                "quantity",
+                "recall",
+                "reset",
+                "stock",
+                "store_id",
+                "weight"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "shelves"
+      ]
+    },
     "shop/assets/merit_store.json": {
       "type": "object",
       "fields": {
@@ -19491,6 +19746,2009 @@
       },
       "required": [
         "goods"
+      ]
+    },
+    "shop/assets/prestige_items.json": {
+      "type": "object",
+      "fields": {
+        "families": {
+          "type": "object",
+          "fields": {
+            "baituoshan": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "dali": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "emei": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "gaibang": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "guanfu": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "gumu": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "haijing": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "huashan": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "jinqianbang": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "kongtong": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "kunlun": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "luoyue": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "mingjiao": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "mizong": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "murong": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "quanzhen": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "riyueshenjiao": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "shaolin": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "tangmen": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "taohuadao": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "tianjingmen": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "tianshan": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "tiezhang": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "wudang": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "wudu": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "xingxiu": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "yongyelou": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            },
+            "youming": {
+              "type": "object",
+              "fields": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": {
+                      "dsc": {
+                        "type": "string"
+                      },
+                      "goods_id": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "itype": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "price": {
+                        "type": "number"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "shelf_id": {
+                        "type": "string"
+                      },
+                      "stock": {
+                        "type": "number"
+                      },
+                      "threshold": {
+                        "type": "number"
+                      },
+                      "thresholdText": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dsc",
+                      "goods_id",
+                      "icon",
+                      "itemId",
+                      "itype",
+                      "name",
+                      "price",
+                      "quantity",
+                      "shelf_id",
+                      "stock",
+                      "threshold",
+                      "thresholdText"
+                    ]
+                  }
+                },
+                "npc_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "items",
+                "npc_id"
+              ]
+            }
+          },
+          "required": [
+            "baituoshan",
+            "dali",
+            "emei",
+            "gaibang",
+            "guanfu",
+            "gumu",
+            "haijing",
+            "huashan",
+            "jinqianbang",
+            "kongtong",
+            "kunlun",
+            "luoyue",
+            "mingjiao",
+            "mizong",
+            "murong",
+            "quanzhen",
+            "riyueshenjiao",
+            "shaolin",
+            "tangmen",
+            "taohuadao",
+            "tianjingmen",
+            "tianshan",
+            "tiezhang",
+            "wudang",
+            "wudu",
+            "xingxiu",
+            "yongyelou",
+            "youming"
+          ]
+        }
+      },
+      "required": [
+        "families"
       ]
     },
     "shop/assets/privilege.json": {
@@ -19766,6 +22024,163 @@
       },
       "required": [
         "entries"
+      ]
+    },
+    "shop/assets/sect_sales_npcs.json": {
+      "type": "object",
+      "fields": {
+        "npc_by_family": {
+          "type": "object",
+          "fields": {
+            "baituoshan": {
+              "type": "string"
+            },
+            "dali": {
+              "type": "string"
+            },
+            "emei": {
+              "type": "string"
+            },
+            "gaibang": {
+              "type": "string"
+            },
+            "guanfu": {
+              "type": "string"
+            },
+            "gumu": {
+              "type": "string"
+            },
+            "haijing": {
+              "type": "string"
+            },
+            "huashan": {
+              "type": "string"
+            },
+            "jinqianbang": {
+              "type": "string"
+            },
+            "kongtong": {
+              "type": "string"
+            },
+            "kunlun": {
+              "type": "string"
+            },
+            "luoyue": {
+              "type": "string"
+            },
+            "mingjiao": {
+              "type": "string"
+            },
+            "mizong": {
+              "type": "string"
+            },
+            "murong": {
+              "type": "string"
+            },
+            "quanzhen": {
+              "type": "string"
+            },
+            "riyueshenjiao": {
+              "type": "string"
+            },
+            "seclusion": {
+              "type": "string"
+            },
+            "shaolin": {
+              "type": "string"
+            },
+            "tangmen": {
+              "type": "string"
+            },
+            "taohuadao": {
+              "type": "string"
+            },
+            "tianjingmen": {
+              "type": "string"
+            },
+            "tianshan": {
+              "type": "string"
+            },
+            "tiezhang": {
+              "type": "string"
+            },
+            "wudang": {
+              "type": "string"
+            },
+            "wudu": {
+              "type": "string"
+            },
+            "xingxiu": {
+              "type": "string"
+            },
+            "yongyelou": {
+              "type": "string"
+            },
+            "youming": {
+              "type": "string"
+            },
+            "youxia": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "baituoshan",
+            "dali",
+            "emei",
+            "gaibang",
+            "guanfu",
+            "gumu",
+            "haijing",
+            "huashan",
+            "jinqianbang",
+            "kongtong",
+            "kunlun",
+            "luoyue",
+            "mingjiao",
+            "mizong",
+            "murong",
+            "quanzhen",
+            "riyueshenjiao",
+            "seclusion",
+            "shaolin",
+            "tangmen",
+            "taohuadao",
+            "tianjingmen",
+            "tianshan",
+            "tiezhang",
+            "wudang",
+            "wudu",
+            "xingxiu",
+            "yongyelou",
+            "youming",
+            "youxia"
+          ]
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "npc_by_family",
+        "source"
+      ]
+    },
+    "shop/assets/shop_item_aliases.json": {
+      "type": "object",
+      "fields": {
+        "aliases": {
+          "type": "object",
+          "values": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "aliases",
+        "source"
       ]
     },
     "shop/assets/storage_boxes.json": {
@@ -20458,8 +22873,14 @@
           "items": {
             "type": "object",
             "fields": {
+              "age": {
+                "type": "number"
+              },
               "id": {
                 "type": "string"
+              },
+              "looks": {
+                "type": "number"
               },
               "lv": {
                 "type": "number"
@@ -20472,7 +22893,9 @@
               }
             },
             "required": [
+              "age",
               "id",
+              "looks",
               "lv",
               "name",
               "sex"
@@ -20549,6 +22972,2083 @@
       },
       "required": [
         "buildings"
+      ]
+    },
+    "social/assets/sect_disciples.json": {
+      "type": "object",
+      "fields": {
+        "families": {
+          "type": "object",
+          "fields": {
+            "baituoshan": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "dali": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "emei": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "gaibang": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "guanfu": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "gumu": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "haijing": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "huashan": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "jinqianbang": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "kongtong": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "kunlun": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "luoyue": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "mingjiao": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "mizong": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "murong": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "quanzhen": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "riyueshenjiao": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "shaolin": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "tangmen": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "taohuadao": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "tianjingmen": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "tianshan": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "tiezhang": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "wudang": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "wudu": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "xingxiu": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "yongyelou": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            },
+            "youming": {
+              "type": "object",
+              "fields": {
+                "map": {
+                  "type": "string"
+                },
+                "map_name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "values": {
+                      "type": "any"
+                    }
+                  }
+                },
+                "rooms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "map",
+                "map_name",
+                "members",
+                "rooms"
+              ]
+            }
+          },
+          "required": [
+            "baituoshan",
+            "dali",
+            "emei",
+            "gaibang",
+            "guanfu",
+            "gumu",
+            "haijing",
+            "huashan",
+            "jinqianbang",
+            "kongtong",
+            "kunlun",
+            "luoyue",
+            "mingjiao",
+            "mizong",
+            "murong",
+            "quanzhen",
+            "riyueshenjiao",
+            "shaolin",
+            "tangmen",
+            "taohuadao",
+            "tianjingmen",
+            "tianshan",
+            "tiezhang",
+            "wudang",
+            "wudu",
+            "xingxiu",
+            "yongyelou",
+            "youming"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "static_npcs": {
+          "type": "object",
+          "fields": {
+            "fb601": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb602": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb603": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb604": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb605": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb606": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb607": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb608": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb609": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb610": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb611": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb612": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb613": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb615": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb616": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb617": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb618": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb619": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb620": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb621": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb622": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb623": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb624": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb625": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb626": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb627": {
+              "type": "object",
+              "fields": {
+                "npc01": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc02": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc03": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc05": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07a": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07b": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07c": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07d": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07e": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07f": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07g": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07h": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc07i": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08": {
+                  "type": "object",
+                  "fields": {
+                    "age": {
+                      "type": "number"
+                    },
+                    "belt": {
+                      "type": "string"
+                    },
+                    "cloth": {
+                      "type": "string"
+                    },
+                    "con": {
+                      "type": "number"
+                    },
+                    "dex": {
+                      "type": "number"
+                    },
+                    "dsc": {
+                      "type": "string"
+                    },
+                    "family": {
+                      "type": "object",
+                      "fields": {
+                        "level": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "name"
+                      ]
+                    },
+                    "head": {
+                      "type": "string"
+                    },
+                    "int": {
+                      "type": "number"
+                    },
+                    "looks": {
+                      "type": "number"
+                    },
+                    "lv": {
+                      "type": "number"
+                    },
+                    "menpai": {
+                      "type": "string"
+                    },
+                    "necklace": {
+                      "type": "string"
+                    },
+                    "neigong": {
+                      "type": "string"
+                    },
+                    "neili": {
+                      "type": "number"
+                    },
+                    "pants": {
+                      "type": "string"
+                    },
+                    "portrait": {
+                      "type": "string"
+                    },
+                    "powerNeili": {
+                      "type": "number"
+                    },
+                    "qi": {
+                      "type": "number"
+                    },
+                    "qinggong": {
+                      "type": "string"
+                    },
+                    "quanjiao1": {
+                      "type": "string"
+                    },
+                    "ring": {
+                      "type": "string"
+                    },
+                    "sex": {
+                      "type": "string"
+                    },
+                    "shoes": {
+                      "type": "string"
+                    },
+                    "skillPrepare": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "fields": {
+                          "lv": {
+                            "type": "number"
+                          },
+                          "preSkillType": {
+                            "type": "number"
+                          },
+                          "skillId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "lv",
+                          "preSkillType",
+                          "skillId"
+                        ]
+                      }
+                    },
+                    "skillexp": {
+                      "type": "number"
+                    },
+                    "str": {
+                      "type": "number"
+                    },
+                    "weapon": {
+                      "type": "string"
+                    },
+                    "zhaojia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "age",
+                    "belt",
+                    "cloth",
+                    "con",
+                    "dex",
+                    "dsc",
+                    "family",
+                    "head",
+                    "int",
+                    "looks",
+                    "lv",
+                    "menpai",
+                    "necklace",
+                    "neigong",
+                    "neili",
+                    "pants",
+                    "portrait",
+                    "powerNeili",
+                    "qi",
+                    "qinggong",
+                    "quanjiao1",
+                    "ring",
+                    "sex",
+                    "shoes",
+                    "skillPrepare",
+                    "skillexp",
+                    "str",
+                    "weapon",
+                    "zhaojia"
+                  ]
+                },
+                "npc09a": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09b": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09c": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09d": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09e": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09f": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09g": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09h": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc09i": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10a": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10b": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10c": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10d": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10e": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10f": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10g": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10h": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc10i": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                }
+              },
+              "required": [
+                "npc01",
+                "npc02",
+                "npc03",
+                "npc05",
+                "npc07a",
+                "npc07b",
+                "npc07c",
+                "npc07d",
+                "npc07e",
+                "npc07f",
+                "npc07g",
+                "npc07h",
+                "npc07i",
+                "npc08",
+                "npc09a",
+                "npc09b",
+                "npc09c",
+                "npc09d",
+                "npc09e",
+                "npc09f",
+                "npc09g",
+                "npc09h",
+                "npc09i",
+                "npc10a",
+                "npc10b",
+                "npc10c",
+                "npc10d",
+                "npc10e",
+                "npc10f",
+                "npc10g",
+                "npc10h",
+                "npc10i"
+              ]
+            },
+            "fb628": {
+              "type": "object",
+              "values": {
+                "type": "object",
+                "values": {
+                  "type": "any"
+                }
+              }
+            },
+            "fb629": {
+              "type": "object",
+              "fields": {
+                "npc01": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc02": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc03": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc04": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc05": {
+                  "type": "object",
+                  "fields": {
+                    "age": {
+                      "type": "number"
+                    },
+                    "belt": {
+                      "type": "string"
+                    },
+                    "cloth": {
+                      "type": "string"
+                    },
+                    "con": {
+                      "type": "number"
+                    },
+                    "dex": {
+                      "type": "number"
+                    },
+                    "dsc": {
+                      "type": "string"
+                    },
+                    "family": {
+                      "type": "object",
+                      "fields": {
+                        "level": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "name"
+                      ]
+                    },
+                    "head": {
+                      "type": "string"
+                    },
+                    "int": {
+                      "type": "number"
+                    },
+                    "looks": {
+                      "type": "number"
+                    },
+                    "lv": {
+                      "type": "number"
+                    },
+                    "menpai": {
+                      "type": "string"
+                    },
+                    "necklace": {
+                      "type": "string"
+                    },
+                    "neigong": {
+                      "type": "string"
+                    },
+                    "neili": {
+                      "type": "number"
+                    },
+                    "pants": {
+                      "type": "string"
+                    },
+                    "portrait": {
+                      "type": "string"
+                    },
+                    "powerNeili": {
+                      "type": "number"
+                    },
+                    "qi": {
+                      "type": "number"
+                    },
+                    "qinggong": {
+                      "type": "string"
+                    },
+                    "quanjiao1": {
+                      "type": "string"
+                    },
+                    "ring": {
+                      "type": "string"
+                    },
+                    "sex": {
+                      "type": "string"
+                    },
+                    "shoes": {
+                      "type": "string"
+                    },
+                    "skillPrepare": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "fields": {
+                          "lv": {
+                            "type": "number"
+                          },
+                          "preSkillType": {
+                            "type": "number"
+                          },
+                          "skillId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "lv",
+                          "preSkillType",
+                          "skillId"
+                        ]
+                      }
+                    },
+                    "skillexp": {
+                      "type": "number"
+                    },
+                    "str": {
+                      "type": "number"
+                    },
+                    "weapon": {
+                      "type": "string"
+                    },
+                    "zhaojia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "age",
+                    "belt",
+                    "cloth",
+                    "con",
+                    "dex",
+                    "dsc",
+                    "family",
+                    "head",
+                    "int",
+                    "looks",
+                    "lv",
+                    "menpai",
+                    "necklace",
+                    "neigong",
+                    "neili",
+                    "pants",
+                    "portrait",
+                    "powerNeili",
+                    "qi",
+                    "qinggong",
+                    "quanjiao1",
+                    "ring",
+                    "sex",
+                    "shoes",
+                    "skillPrepare",
+                    "skillexp",
+                    "str",
+                    "weapon",
+                    "zhaojia"
+                  ]
+                },
+                "npc06": {
+                  "type": "object",
+                  "fields": {
+                    "age": {
+                      "type": "number"
+                    },
+                    "belt": {
+                      "type": "string"
+                    },
+                    "cloth": {
+                      "type": "string"
+                    },
+                    "con": {
+                      "type": "number"
+                    },
+                    "dex": {
+                      "type": "number"
+                    },
+                    "dsc": {
+                      "type": "string"
+                    },
+                    "family": {
+                      "type": "object",
+                      "fields": {
+                        "level": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "name"
+                      ]
+                    },
+                    "head": {
+                      "type": "string"
+                    },
+                    "int": {
+                      "type": "number"
+                    },
+                    "looks": {
+                      "type": "number"
+                    },
+                    "lv": {
+                      "type": "number"
+                    },
+                    "menpai": {
+                      "type": "string"
+                    },
+                    "necklace": {
+                      "type": "string"
+                    },
+                    "neigong": {
+                      "type": "string"
+                    },
+                    "neili": {
+                      "type": "number"
+                    },
+                    "pants": {
+                      "type": "string"
+                    },
+                    "portrait": {
+                      "type": "string"
+                    },
+                    "powerNeili": {
+                      "type": "number"
+                    },
+                    "qi": {
+                      "type": "number"
+                    },
+                    "qinggong": {
+                      "type": "string"
+                    },
+                    "quanjiao1": {
+                      "type": "string"
+                    },
+                    "ring": {
+                      "type": "string"
+                    },
+                    "sex": {
+                      "type": "string"
+                    },
+                    "shoes": {
+                      "type": "string"
+                    },
+                    "skillPrepare": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "fields": {
+                          "lv": {
+                            "type": "number"
+                          },
+                          "preSkillType": {
+                            "type": "number"
+                          },
+                          "skillId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "lv",
+                          "preSkillType",
+                          "skillId"
+                        ]
+                      }
+                    },
+                    "skillexp": {
+                      "type": "number"
+                    },
+                    "str": {
+                      "type": "number"
+                    },
+                    "weapon": {
+                      "type": "string"
+                    },
+                    "zhaojia": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "age",
+                    "belt",
+                    "cloth",
+                    "con",
+                    "dex",
+                    "dsc",
+                    "family",
+                    "head",
+                    "int",
+                    "looks",
+                    "lv",
+                    "menpai",
+                    "necklace",
+                    "neigong",
+                    "neili",
+                    "pants",
+                    "portrait",
+                    "powerNeili",
+                    "qi",
+                    "qinggong",
+                    "quanjiao1",
+                    "ring",
+                    "sex",
+                    "shoes",
+                    "skillPrepare",
+                    "skillexp",
+                    "str",
+                    "weapon",
+                    "zhaojia"
+                  ]
+                },
+                "npc08a": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08b": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08c": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08d": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08e": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08f": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08g": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08h": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08i": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08j": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08k": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08l": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08m": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08n": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08o": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08p": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08q": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08r": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08s": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                },
+                "npc08t": {
+                  "type": "object",
+                  "values": {
+                    "type": "any"
+                  }
+                }
+              },
+              "required": [
+                "npc01",
+                "npc02",
+                "npc03",
+                "npc04",
+                "npc05",
+                "npc06",
+                "npc08a",
+                "npc08b",
+                "npc08c",
+                "npc08d",
+                "npc08e",
+                "npc08f",
+                "npc08g",
+                "npc08h",
+                "npc08i",
+                "npc08j",
+                "npc08k",
+                "npc08l",
+                "npc08m",
+                "npc08n",
+                "npc08o",
+                "npc08p",
+                "npc08q",
+                "npc08r",
+                "npc08s",
+                "npc08t"
+              ]
+            }
+          },
+          "required": [
+            "fb601",
+            "fb602",
+            "fb603",
+            "fb604",
+            "fb605",
+            "fb606",
+            "fb607",
+            "fb608",
+            "fb609",
+            "fb610",
+            "fb611",
+            "fb612",
+            "fb613",
+            "fb615",
+            "fb616",
+            "fb617",
+            "fb618",
+            "fb619",
+            "fb620",
+            "fb621",
+            "fb622",
+            "fb623",
+            "fb624",
+            "fb625",
+            "fb626",
+            "fb627",
+            "fb628",
+            "fb629"
+          ]
+        }
+      },
+      "required": [
+        "families",
+        "source",
+        "static_npcs"
       ]
     },
     "social/assets/sect_donations.json": {

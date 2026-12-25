@@ -6,8 +6,8 @@ import (
 )
 
 func TestMergeServerFieldsProtectsModuleState(t *testing.T) {
-	stored := []byte(`{"name":"stored","_hangup":"server-hangup","_shop":"server-shop","_activity":"server-activity"}`)
-	uploaded := []byte(`{"name":"client","_hangup":"forged","_shop":"forged","_activity":"forged","_lucky":"forged","extra":1}`)
+	stored := []byte(`{"name":"stored","_hangup":"server-hangup","_shop":"server-shop","_activity":"server-activity","isChangeName":true,"gongxiandian":2340,"gbpoint":71950,"canghuangling":500}`)
+	uploaded := []byte(`{"name":"client","_hangup":"forged","_shop":"forged","_activity":"forged","_lucky":"forged","isChangeName":false,"gongxiandian":0,"gbpoint":0,"canghuangling":0,"extra":1}`)
 
 	doc, err := decodeRoleDocument(uploaded)
 	if err != nil {
@@ -33,7 +33,65 @@ func TestMergeServerFieldsProtectsModuleState(t *testing.T) {
 	if _, ok := fields["_lucky"]; ok {
 		t.Fatalf("client injected a server-only field: %v", fields)
 	}
+	if fields["isChangeName"] != true {
+		t.Fatalf("server isChangeName was overwritten: %v", fields)
+	}
+	if fields["gongxiandian"] != float64(2340) || fields["gbpoint"] != float64(71950) || fields["canghuangling"] != float64(500) {
+		t.Fatalf("server currencies were overwritten by stale client save: %v", fields)
+	}
 	if fields["extra"] != float64(1) {
 		t.Fatalf("extra field = %v", fields["extra"])
+	}
+}
+
+func TestMergeHomelandBindingPreservesServerPlot(t *testing.T) {
+	stored := []byte(`{"userid":1,"Homeland":{"fq":{"dpId":"suzhou064","location":"苏州城西虎丘巷1号","isbind":"Y","status":1,"mid":"1001","fqId":"yangzhou001","name":"听雨轩"},"dq":["old"]}}`)
+	uploaded := []byte(`{"userid":1,"Homeland":{"fq":{"dpId":"","location":"扬州城外","isbind":"N","status":0,"mid":"1001","fqId":"yangzhou001","name":"旧名"},"dq":[],"plant":["p1"]}}`)
+	doc, err := decodeRoleDocument(uploaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.mergeServerFields(stored); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := doc.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	homeland, _ := fields["Homeland"].(map[string]any)
+	if homeland["plant"] == nil {
+		t.Fatalf("client-only Homeland field was lost: %v", homeland)
+	}
+	fq, _ := homeland["fq"].(map[string]any)
+	if fq["dpId"] != "suzhou064" || fq["isbind"] != "Y" || fq["status"] != float64(1) || fq["location"] != "苏州城西虎丘巷1号" || fq["name"] != "听雨轩" {
+		t.Fatalf("server-owned Homeland.fq binding was overwritten: %v", fq)
+	}
+}
+
+func TestMergeInheritFlagsPreservesHomeGuideCompletion(t *testing.T) {
+	stored := []byte(`{"userid":1,"_inherit_flags":{"家园引导":2,"other":1}}`)
+	uploaded := []byte(`{"userid":1,"_inherit_flags":{"家园引导":0,"other":9}}`)
+	doc, err := decodeRoleDocument(uploaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.mergeServerFields(stored); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := doc.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	flags, _ := fields["_inherit_flags"].(map[string]any)
+	if flags["家园引导"] != float64(2) || flags["other"] != float64(9) {
+		t.Fatalf("inherit flags merge = %#v", flags)
 	}
 }

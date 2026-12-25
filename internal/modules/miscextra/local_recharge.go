@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/netip"
 	"regexp"
@@ -25,6 +26,7 @@ type rechargeProduct struct {
 	yuanbao int64
 	name    string
 	perk    string
+	days    int64
 }
 
 var localRechargeProducts = []rechargeProduct{
@@ -32,25 +34,27 @@ var localRechargeProducts = []rechargeProduct{
 	{id: 2, points: 18, yuanbao: 320, name: "320 元宝"},
 	{id: 3, points: 60, yuanbao: 1080, name: "1080 元宝"},
 	{id: 4, points: 168, yuanbao: 3200, name: "3200 元宝"},
-	{id: 5, points: 30, name: "江湖名士", perk: "yueka_expired_time"},
-	{id: 124, points: 30, name: "江湖雅士", perk: "yashi_expired_time"},
+	{id: 5, points: 30, name: "江湖名士", perk: "yueka_expired_time", days: 30},
+	{id: 124, points: 30, name: "江湖雅士", perk: "yashi_expired_time", days: 30},
+	{id: 102, points: 18, name: "观影堂特权", perk: "viewing_privilege", days: 14},
 }
 
 const rechargeProductPrefix = "com.mkjump.fzjha.product"
 
 var localOrderID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}$`)
 
-// LocalRechargeCatalog returns the single-player catalog in the game's store shape.
+// LocalRechargeCatalog returns the single-player yuanbao catalog in the game's
+// store shape. Identity perks are bought from their own panels and do not
+// appear in the yuanbao recharge list.
 func LocalRechargeCatalog() []map[string]any {
 	catalog := make([]map[string]any, 0, len(localRechargeProducts))
 	for _, product := range localRechargeProducts {
-		description := "单机赠送 · 不扣款"
 		if product.perk != "" {
-			description = "单机开通 30 天 · 不扣款"
+			continue
 		}
 		catalog = append(catalog, map[string]any{
 			"id": product.id, "key": rechargeProductPrefix + strconv.FormatInt(product.id, 10),
-			"name": product.name, "dsc": description, "price": "免费", "real_price": 0,
+			"name": product.name, "dsc": "", "price": "免费", "real_price": 0,
 			"yuanbao": product.yuanbao,
 		})
 	}
@@ -206,6 +210,9 @@ func perkDays(product rechargeProduct) int64 {
 	if product.perk == "" {
 		return 0
 	}
+	if product.days > 0 {
+		return product.days
+	}
 	return 30
 }
 
@@ -257,7 +264,16 @@ func (s *Service) completeLocalRecharge(ctx context.Context, id roledata.Identit
 			}
 			role.SetInt("currencyVersion", max(economy.DefaultCurrencyVersion, currencyVersion(role))+1)
 		}
-		if product.perk != "" {
+		if product.perk == "viewing_privilege" {
+			viewing := objectField(objectField(role.Doc, "_misc"), "viewing")
+			base := max(number(viewing["privilegeExpired"]), s.now().Unix())
+			viewing["privilegeExpired"] = base + perkDays(product)*86400
+			viewing["buyTimes"] = number(viewing["buyTimes"]) + 1
+			if st.Recharge.ViewingCompensated == nil {
+				st.Recharge.ViewingCompensated = map[string]int64{}
+			}
+			st.Recharge.ViewingCompensated[orderID] = 1
+		} else if product.perk != "" {
 			privilege := objectField(objectField(role.Doc, "_shop"), "privilege")
 			privilege[product.perk] = max(number(privilege[product.perk]), s.now().Unix()) + perkDays(product)*24*3600
 		}
@@ -277,4 +293,122 @@ func objectField(parent map[string]any, key string) map[string]any {
 	child := map[string]any{}
 	parent[key] = child
 	return child
+}
+
+const viewingCompensationVersion int64 = 2
+
+// CompensateLegacyViewing 把旧版本 4 天观影堂订单补成 14 天。
+//
+// v2 迁移：此前一版误把“所有 102 订单”都当成旧 4 天订单，导致 14 天新订单
+// 也被额外加了 10 天；这里按当前剩余时长与购买次数反推出 14 天订单数并扣回，
+// 首次迁移则按旧 4 天订单数补 +10 天/单。结果记录版本号并幂等。
+func (s *Service) CompensateLegacyViewing(ctx context.Context, accountID string, userID int64) error {
+	if s == nil || s.roles == nil {
+		return nil
+	}
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		if errors.Is(err, roledata.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return err
+	}
+	if st.Recharge.ViewingCompensationVer >= viewingCompensationVersion {
+		needs := false
+		for orderID, productID := range st.Recharge.LocalOrders {
+			if productID != 102 {
+				continue
+			}
+			if _, ok := st.Recharge.ViewingCompensated[orderID]; !ok {
+				needs = true
+				break
+			}
+		}
+		if !needs {
+			return nil
+		}
+	}
+	return s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		if st.Recharge.ViewingCompensationVer >= viewingCompensationVersion {
+			now := s.now().Unix()
+			viewing := objectField(objectField(role.Doc, "_misc"), "viewing")
+			expiry := max(number(viewing["privilegeExpired"]), now)
+			changed := false
+			for orderID, productID := range st.Recharge.LocalOrders {
+				if productID != 102 {
+					continue
+				}
+				if _, ok := st.Recharge.ViewingCompensated[orderID]; ok {
+					continue
+				}
+				expiry = max(expiry, now) + 10*86400
+				st.Recharge.ViewingCompensated[orderID] = 1
+				changed = true
+			}
+			if !changed {
+				return nil
+			}
+			viewing["privilegeExpired"] = expiry
+			return saveState(role, st)
+		}
+
+		now := s.now().Unix()
+		viewing := objectField(objectField(role.Doc, "_misc"), "viewing")
+		expiry := number(viewing["privilegeExpired"])
+		buyTimes := number(viewing["buyTimes"])
+		if buyTimes <= 0 {
+			for _, productID := range st.Recharge.LocalOrders {
+				if productID == 102 {
+					buyTimes++
+				}
+			}
+		}
+		remainingDays := float64(max(expiry-now, 0)) / 86400
+		if len(st.Recharge.ViewingCompensated) == 0 {
+			// 首次迁移：剩余时长 = 4*旧单 + 14*新单；NEW 单理论为 0。
+			count14 := int64(math.Round((remainingDays - 4*float64(buyTimes)) / 10))
+			if count14 < 0 {
+				count14 = 0
+			}
+			if count14 > buyTimes {
+				count14 = buyTimes
+			}
+			legacy := buyTimes - count14
+			if legacy > 0 {
+				expiry = max(expiry, now) + legacy*10*86400
+			}
+		} else {
+			// 修复旧迁移：它给所有订单都加了 10 天；剩余时长 = 14*订单 + 10*旧单
+			// 的相对关系可用 14天订单数反推多补的 10 天。
+			count14 := int64(math.Round((remainingDays - 14*float64(buyTimes)) / 10))
+			if count14 < 0 {
+				count14 = 0
+			}
+			if count14 > buyTimes {
+				count14 = buyTimes
+			}
+			if count14 > 0 {
+				expiry -= count14 * 10 * 86400
+				if expiry < now {
+					expiry = now
+				}
+			}
+		}
+		for orderID, productID := range st.Recharge.LocalOrders {
+			if productID == 102 {
+				st.Recharge.ViewingCompensated[orderID] = 1
+			}
+		}
+		viewing["privilegeExpired"] = expiry
+		st.Recharge.ViewingCompensationVer = viewingCompensationVersion
+		return saveState(role, st)
+	})
 }

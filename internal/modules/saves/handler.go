@@ -146,6 +146,13 @@ func (m *Module) handleUpload(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if userID > 0 {
+		if err := doc.setUserID(userID); err != nil {
+			m.log.Error("normalizing role userid", "err", err)
+			m.writeEncrypted(w, r, map[string]any{"errcode": 1, "errmsg": "服务器内部错误"})
+			return
+		}
+	}
 
 	if err := m.store.putRoleSave(r.Context(), RoleSave{
 		AccountID: accountID, UserID: userID, Document: plain,
@@ -191,7 +198,7 @@ func (m *Module) handleDownload(w http.ResponseWriter, r *http.Request) {
 		m.writeEncrypted(w, r, map[string]any{"errcode": 1, "errmsg": "服务器内部错误", "rand_t": now()})
 		return
 	}
-	withKey, err := doc.withPrimeryKey(key)
+	withKey, err := doc.withPrimeryKey(key, save.UserID)
 	if err != nil {
 		m.log.Error("injecting primery key", "err", err)
 		m.writeEncrypted(w, r, map[string]any{"errcode": 1, "errmsg": "获取存档失败", "rand_t": now()})

@@ -50,12 +50,13 @@ type furnitureView struct {
 }
 
 type roomView struct {
-	RoomType  string         `json:"roomType"`
-	RoomName  string         `json:"roomname"`
-	Desc      string         `json:"desc"`
-	DSC       string         `json:"dsc"`
-	IsDeleted string         `json:"isdeleted"`
-	Attrs     map[string]any `json:"attrs"`
+	RoomType  string            `json:"roomType"`
+	RoomName  string            `json:"roomname"`
+	Desc      string            `json:"desc"`
+	DSC       string            `json:"dsc"`
+	IsDeleted string            `json:"isdeleted"`
+	Attrs     map[string]any    `json:"attrs"`
+	Link      map[string]string `json:"link"`
 }
 
 type askView struct {

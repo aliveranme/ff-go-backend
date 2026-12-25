@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -116,6 +117,20 @@ func (s *Service) shelfRows(st *contentState) []any {
 	return rows
 }
 
+// teacherGongxiandian 读取并迁移客户端显示/经济模块使用的角色档贡献点。
+// 客户端师门界面读 role:getCHAttrName("gongxiandian") (即角色档字段)，
+// 而旧账本在 wallet 中；角色档缺失时把 wallet 余额迁入角色档一次。
+func (s *Service) teacherGongxiandian(ctx context.Context, accountID string, userID int64, role *roledata.Role) (int64, bool, error) {
+	if _, ok := role.Doc[gongxiandian]; ok {
+		return role.Currency(gongxiandian), true, nil
+	}
+	ledgerBalance, err := s.balance(ctx, accountID, userID, gongxiandian)
+	if err != nil {
+		return 0, false, err
+	}
+	return ledgerBalance, false, nil
+}
+
 // TeacherShop 实现 get_teacher_shop: 官方每人每日 3 件, 刷新费 50×(已刷新次数+1) 元宝。
 func (s *Service) TeacherShop(ctx context.Context, accountID string, userID int64, req teacherShopRequest) (map[string]any, error) {
 	if req.Type != "normal" && req.Type != "refresh" {
@@ -124,9 +139,15 @@ func (s *Service) TeacherShop(ctx context.Context, accountID string, userID int6
 	day := s.gameDay()
 	var rows []any
 	var next int64
+	var balance int64
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st := stateOf(role)
 		s.ensureTeacherShop(st, accountID, userID, req.Menpai, day)
+		if value, _, err := s.teacherGongxiandian(ctx, accountID, userID, role); err != nil {
+			return err
+		} else {
+			balance = value
+		}
 		if req.Type == "refresh" {
 			cost := s.content.teacher.BaseYuanbao * (st.TeacherShop.Refresh + 1)
 			key := fmt.Sprintf("contentfill:teachershop:%s:%d:%s:%d", accountID, userID, day, st.TeacherShop.Refresh)
@@ -141,10 +162,6 @@ func (s *Service) TeacherShop(ctx context.Context, accountID string, userID int6
 		next = s.content.teacher.BaseYuanbao * (st.TeacherShop.Refresh + 1)
 		return storeState(role, st)
 	})
-	if err != nil {
-		return nil, err
-	}
-	balance, err := s.balance(ctx, accountID, userID, gongxiandian)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +215,7 @@ func (s *Service) BuyTeacherGood(ctx context.Context, accountID string, userID i
 		if st.TeacherShop.Sold[good.ItemID] {
 			return fail("这件商品已经售出了")
 		}
-		have, err := s.balance(ctx, accountID, userID, gongxiandian)
+		have, fromRole, err := s.teacherGongxiandian(ctx, accountID, userID, role)
 		if err != nil {
 			return err
 		}
@@ -206,9 +223,26 @@ func (s *Service) BuyTeacherGood(ctx context.Context, accountID string, userID i
 			return fail("师门贡献点不足")
 		}
 		key := fmt.Sprintf("contentfill:teacherbuy:%s:%d:%s:%s", accountID, userID, day, good.ItemID)
-		after, err := s.debit(ctx, key, accountID, userID, gongxiandian, good.Price, "teacher shop buy "+good.ItemID)
-		if err != nil {
-			return err
+		var after int64
+		if fromRole {
+			after, err = role.AddCurrency(gongxiandian, -good.Price, 0)
+			if err != nil {
+				if errors.Is(err, roledata.ErrInsufficientCurrency) {
+					return fail("师门贡献点不足")
+				}
+				return err
+			}
+			// 旧 wallet 账本仍有余额时同步扣减，保持账本与角色档一致。
+			if ledgerBalance, err := s.balance(ctx, accountID, userID, gongxiandian); err == nil && ledgerBalance >= good.Price {
+				if _, err := s.debit(ctx, key, accountID, userID, gongxiandian, good.Price, "teacher shop buy "+good.ItemID); err != nil {
+					return err
+				}
+			}
+		} else {
+			after, err = s.debit(ctx, key, accountID, userID, gongxiandian, good.Price, "teacher shop buy "+good.ItemID)
+			if err != nil {
+				return err
+			}
 		}
 		role.AddItem(good.ItemID, 1)
 		st.TeacherShop.Sold[good.ItemID] = true

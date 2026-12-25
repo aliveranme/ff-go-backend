@@ -13,6 +13,7 @@
 | `endpoint-matrix.csv` | 官方端点与 Go/Python 实现的逐项矩阵（Python 列仅作对照） |
 | `endpoint-matrix.md` | 矩阵摘要与差异清单 |
 | `official-vs-singleplayer.md` | 语义层差异（协议/存档/经济/安全/构建） |
+| `python-bug-inventory.md` | Python 单机版已确认缺陷、风险、兼容差异与扩展缺口汇总 |
 | `domains.md` | 官方域名到 `aliveranme.io` 的映射 |
 
 ## 复现命令

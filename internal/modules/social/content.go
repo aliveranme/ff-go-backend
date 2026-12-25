@@ -71,10 +71,12 @@ type Title struct {
 
 // NPC 是 bfrw.lua["npc生成表"] 的一条候选同门。
 type NPC struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Sex  string `json:"sex"`
-	Lv   int64  `json:"lv"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Sex   string `json:"sex"`
+	Lv    int64  `json:"lv"`
+	Looks int64  `json:"looks"`
+	Age   int64  `json:"age"`
 }
 
 // prayItem 是 CVModel.lua:78-117 的祈福物品 (qixiqifu1..36) 的默认 value/type/tape。
@@ -360,4 +362,14 @@ func containsString(list []string, value string) bool {
 		}
 	}
 	return false
+}
+
+// NPCByName 返回默认同门候选 NPC 的外观数据（旧存档 group 里没存 looks/age 时回查）。
+func (c *Content) NPCByName(name string) (NPC, bool) {
+	for _, npc := range c.npcs {
+		if npc.Name == name {
+			return npc, true
+		}
+	}
+	return NPC{}, false
 }

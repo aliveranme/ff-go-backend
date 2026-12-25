@@ -267,7 +267,7 @@ func (s *Service) privilegeRules(threshold, days int64) []string {
 func (s *Service) privilegeDetails(threshold, days int64) []string {
 	return []string{
 		"1.每日8次跳过广告直接领取奖励次数",
-		"2.每购买一次，持续时间加4天",
+		"2.每购买一次，持续时间加14天",
 		"3.本角色活动期间内购买次数达到" + strconv.FormatInt(threshold, 10) + "次即可领取加送",
 		"4.加送的天数直接累加到当前特权到期时间上（本次 " + strconv.FormatInt(days, 10) + " 天）",
 	}

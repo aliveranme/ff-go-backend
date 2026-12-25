@@ -140,6 +140,15 @@ type Content struct {
 	meritGoods map[string]MeritGood
 	prestige   []PrestigeGood
 	boxes      []StorageBox
+
+	merchantConfigs  map[string]MerchantConfig
+	merchantShelves  map[string][]MerchantShelfRow
+	merchantGoods    map[string]MerchantGoods
+	prestigeFamilies map[string]PrestigeFamily
+	prestigeByNPC    map[string]string
+	devoteItems      map[string]DevoteItem
+	itemAliases       map[string]string
+	salesNPCByFamily  map[string]string
 }
 
 type storeClass struct {
@@ -151,13 +160,21 @@ type storeClass struct {
 // loadContent 解析内嵌资产; 任何缺失/损坏都在构造期报错, 不在请求期 panic。
 func loadContent() (*Content, error) {
 	c := &Content{
-		catalog:    make(map[string]CatalogItem),
-		byTag:      make(map[string][]string),
-		shelfIdx:   make(map[string]map[string]any),
-		numericIDs: make(map[string]string),
-		packages:   make(map[string]map[string]any),
-		meritTiers: make(map[string]MeritTier),
-		meritGoods: make(map[string]MeritGood),
+		catalog:          make(map[string]CatalogItem),
+		byTag:            make(map[string][]string),
+		shelfIdx:         make(map[string]map[string]any),
+		numericIDs:       make(map[string]string),
+		packages:         make(map[string]map[string]any),
+		meritTiers:       make(map[string]MeritTier),
+		meritGoods:       make(map[string]MeritGood),
+		merchantConfigs:  make(map[string]MerchantConfig),
+		merchantShelves:  make(map[string][]MerchantShelfRow),
+		merchantGoods:    make(map[string]MerchantGoods),
+		prestigeFamilies: make(map[string]PrestigeFamily),
+		prestigeByNPC:    make(map[string]string),
+		devoteItems:      make(map[string]DevoteItem),
+		itemAliases:      make(map[string]string),
+		salesNPCByFamily: make(map[string]string),
 	}
 
 	catalogItems, err := decodeCatalogAsset()
@@ -281,7 +298,88 @@ func loadContent() (*Content, error) {
 	if len(c.boxes) == 0 {
 		return nil, errors.New("shop: embedded storage boxes are empty")
 	}
+	if err := c.loadMerchantAssets(); err != nil {
+		return nil, err
+	}
+	if err := c.loadDevoteAssets(); err != nil {
+		return nil, err
+	}
+	if err := c.loadItemAliases(); err != nil {
+		return nil, err
+	}
+	if err := c.loadSectSalesNPCs(); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// SalesNPCForFamily 返回师门界面商人（官方 storeConfig 的 22*cynpc）。
+func (c *Content) SalesNPCForFamily(family string) string {
+	if c == nil {
+		return ""
+	}
+	family = strings.TrimSpace(family)
+	if family == "seclusion" {
+		family = "youxia"
+	}
+	return strings.TrimSpace(c.salesNPCByFamily[family])
+}
+
+func (c *Content) loadSectSalesNPCs() error {
+	raw, err := modules.ModuleFS("shop").ReadFile("assets/sect_sales_npcs.json")
+	if err != nil {
+		return fmt.Errorf("shop: read sect_sales_npcs.json: %w", err)
+	}
+	var asset struct {
+		NPCByFamily map[string]string `json:"npc_by_family"`
+	}
+	if err := json.Unmarshal(raw, &asset); err != nil {
+		return fmt.Errorf("shop: decode sect_sales_npcs.json: %w", err)
+	}
+	for family, npc := range asset.NPCByFamily {
+		family = strings.TrimSpace(family)
+		npc = strings.TrimSpace(npc)
+		if family != "" && npc != "" {
+			c.salesNPCByFamily[family] = npc
+		}
+	}
+	return nil
+}
+
+// ResolveStoreItemID 把官方 shoplist 的数字条目 id（如遁地符 300143）
+// 归一到客户端物品 itemId（dundifu），避免自动购买拿到占位商品。
+func (c *Content) ResolveStoreItemID(itemID string) string {
+	itemID = strings.TrimSpace(itemID)
+	if c == nil {
+		return itemID
+	}
+	if alias := strings.TrimSpace(c.itemAliases[itemID]); alias != "" {
+		if _, ok := c.catalog[alias]; ok {
+			return alias
+		}
+	}
+	return itemID
+}
+
+func (c *Content) loadItemAliases() error {
+	raw, err := modules.ModuleFS("shop").ReadFile("assets/shop_item_aliases.json")
+	if err != nil {
+		return fmt.Errorf("shop: read shop_item_aliases.json: %w", err)
+	}
+	var asset struct {
+		Aliases map[string]string `json:"aliases"`
+	}
+	if err := json.Unmarshal(raw, &asset); err != nil {
+		return fmt.Errorf("shop: decode shop_item_aliases.json: %w", err)
+	}
+	for from, to := range asset.Aliases {
+		from = strings.TrimSpace(from)
+		to = strings.TrimSpace(to)
+		if from != "" && to != "" {
+			c.itemAliases[from] = to
+		}
+	}
+	return nil
 }
 
 // Item 返回一件商品目录条目。
@@ -364,6 +462,11 @@ func (c *Content) priceOf(itemID string, shop ShopKind) int64 {
 	case ShopSect:
 		return maxInt64(1, 60*tier)
 	case ShopMerit:
+		return maxInt64(1, 100*tier)
+	case ShopDevote:
+		if item.Price > 0 {
+			return item.Price
+		}
 		return maxInt64(1, 100*tier)
 	default:
 		return maxInt64(1, 100*tier)

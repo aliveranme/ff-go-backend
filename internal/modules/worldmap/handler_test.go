@@ -1,6 +1,7 @@
 package worldmap
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -400,6 +401,11 @@ func TestHomeSwitch(t *testing.T) {
 	env := newTestEnv(t, nil)
 
 	opened := mustData(t, env.call(t, http.MethodPost, pathHomeSwitch, nil))
+	if flags, ok := env.role(t).Doc["_inherit_flags"].(map[string]any); !ok {
+		t.Fatalf("家园引导 flag not persisted: %#v", flags)
+	} else if n, _ := intValue(flags["家园引导"]); n != 2 {
+		t.Fatalf("家园引导 flag not persisted: %#v", flags)
+	}
 	if got := dataInt(t, opened, "yinpiao"); got != 1250 {
 		t.Fatalf("open gift = %d, want 1250", got)
 	}
@@ -552,5 +558,143 @@ func TestOfficialPatternsAreRegistered(t *testing.T) {
 		if found == "" {
 			t.Fatalf("pattern %q is not registered", pattern)
 		}
+	}
+}
+
+func TestUserMapUsesOnLandAndDropsStaleCommonFubenCache(t *testing.T) {
+	doc := boundRoleDoc()
+	homeland := doc["_homeland"].(map[string]any)
+	homeland["on_land"] = map[string]any{
+		"dpId": "suzhou064", "mid": testMid, "location": "苏州东大街浮游六巷8号", "moved_at": 1700000000,
+	}
+	// 模拟搬家前 get_common_fuben 留在旧城的缓存。
+	doc["_map"] = map[string]any{
+		"map_list": map[string]any{
+			"fb10": map[string]any{
+				"yangzhou057": map[string]any{
+					"mid": testMid, "uid": testUserID, "dpId": "yangzhou057",
+					"name": "旧家", "desc": "", "entryRoom": "fb319_01", "dpRoomId": "fb10;fb10_1",
+				},
+			},
+		},
+	}
+	env := newTestEnv(t, doc)
+	usermapData := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	usermap, _ := usermapData["usermap"].(map[string]any)
+	if got := dataString(t, usermap, "dpId"); got != "suzhou064" {
+		t.Fatalf("on_land usermap.dpId = %q, want suzhou064", got)
+	}
+	if got := dataString(t, usermap, "fbId"); got != "fb15" {
+		t.Fatalf("on_land usermap.fbId = %q, want fb15", got)
+	}
+	oldCity := mustData(t, env.call(t, http.MethodPost, pathCommonFuben, map[string]any{"fbId": "fb10"}))
+	if rows, ok := oldCity["usermap"].([]any); !ok || len(rows) != 0 {
+		t.Fatalf("stale fb10 common fuben = %v, want empty", oldCity["usermap"])
+	}
+	newCity := mustData(t, env.call(t, http.MethodPost, pathCommonFuben, map[string]any{"fbId": "fb15"}))
+	rows, ok := newCity["usermap"].([]any)
+	if !ok || len(rows) != 1 {
+		t.Fatalf("new fb15 common fuben = %v, want 1 row", newCity["usermap"])
+	}
+	row, _ := rows[0].(map[string]any)
+	if got := dataString(t, row, "dpId"); got != "suzhou064" {
+		t.Fatalf("new common fuben dpId = %q, want suzhou064", got)
+	}
+}
+
+func TestUserMapExposesPersistedExtensionRoomLinks(t *testing.T) {
+	doc := boundRoleDoc()
+	home := doc["_homeland"].(map[string]any)["homes"].(map[string]any)[testMid].(map[string]any)
+	home["rooms"] = map[string]any{
+		"fb319_99": map[string]any{
+			"roomType": "tsfangjian001", "roomname": "新书房", "desc": "扩建房间",
+			"ext": 1, "link": map[string]any{"left": "fb319_01"},
+		},
+	}
+	env := newTestEnv(t, doc)
+	data := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	rooms, _ := data["maproom"].([]any)
+	found := false
+	for _, raw := range rooms {
+		row, _ := raw.(map[string]any)
+		if dataString(t, row, "fjId") == "fb319_99" {
+			found = true
+			if got := dataString(t, row, "left"); got != "fb319_01" {
+				t.Fatalf("extension room left = %q, want fb319_01", got)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("persisted extension room was not rendered in get_user_map: %v", rooms)
+	}
+}
+
+func TestUserMapDropsLinksToDeletedRooms(t *testing.T) {
+	doc := boundRoleDoc()
+	home := doc["_homeland"].(map[string]any)["homes"].(map[string]any)[testMid].(map[string]any)
+	home["rooms"] = map[string]any{
+		"fb319_02": map[string]any{"isdeleted": "Y"},
+	}
+	env := newTestEnv(t, doc)
+	data := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	rooms, _ := data["maproom"].([]any)
+	for _, raw := range rooms {
+		row, _ := raw.(map[string]any)
+		if dataString(t, row, "fjId") == "fb319_01" {
+			if got := stringValue(row["up"]); got == "fb319_02" {
+				t.Fatalf("dangling up link to deleted room survived: %v", row)
+			}
+			return
+		}
+	}
+	t.Fatalf("fb319_01 missing from maproom: %v", rooms)
+}
+
+func TestUserMapGeneratesOverviewGridForUnboundAndExtendedHomes(t *testing.T) {
+	env := newTestEnv(t, defaultRoleDoc())
+	data := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	usermap, _ := data["usermap"].(map[string]any)
+	if got := stringValue(usermap["mapAppearance"]); got == "" {
+		t.Fatalf("unbound home mapAppearance is empty; client will render an empty lot: %v", usermap)
+	}
+	if got := stringValue(usermap["mapAppearanceIndex"]); got == "" {
+		t.Fatalf("unbound home mapAppearanceIndex is empty: %v", usermap)
+	}
+	rooms, _ := data["maproom"].([]any)
+	nameLines := len(strings.Split(stringValue(usermap["mapAppearance"]), "\n"))
+	idLines := len(strings.Split(stringValue(usermap["mapAppearanceIndex"]), "\n"))
+	if nameLines == 0 || idLines == 0 || len(rooms) == 0 {
+		t.Fatalf("empty overview: rooms=%d nameLines=%d idLines=%d", len(rooms), nameLines, idLines)
+	}
+}
+
+func TestUserMapMidIsNumericForStewardOwnership(t *testing.T) {
+	env := newTestEnv(t, defaultRoleDoc())
+	data := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	usermap, _ := data["usermap"].(map[string]any)
+	if _, ok := usermap["mid"].(json.Number); !ok {
+		if _, ok := usermap["mid"].(float64); !ok {
+			t.Fatalf("usermap.mid is %T, want JSON number for steward comparison", usermap["mid"])
+		}
+	}
+	rooms, _ := data["maproom"].([]any)
+	for _, raw := range rooms {
+		row, _ := raw.(map[string]any)
+		if _, ok := row["mid"].(json.Number); !ok {
+			if _, ok := row["mid"].(float64); !ok {
+				t.Fatalf("maproom.mid is %T, want JSON number", row["mid"])
+			}
+		}
+		break
 	}
 }

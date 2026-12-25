@@ -195,7 +195,9 @@ func decodeNPCs(raw []byte) ([]NPC, error) {
 		if err != nil {
 			return nil, fmt.Errorf("social: npc %s lv: %w", row.Id, err)
 		}
-		out = append(out, NPC{ID: row.Id, Name: row.Name, Sex: row.Sex, Lv: lv})
+		looks, _ := socialInt(row.Looks)
+		age, _ := socialInt(row.Age)
+		out = append(out, NPC{ID: row.Id, Name: row.Name, Sex: row.Sex, Lv: lv, Looks: looks, Age: age})
 	}
 	return out, nil
 }

@@ -1,0 +1,1712 @@
+{
+ "families": {
+  "dali": {
+   "npc_id": "shengwang04",
+   "items": [
+    {
+     "shelf_id": "24",
+     "goods_id": "500195",
+     "itemId": "dali1",
+     "name": "天龙寺低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天龙寺低级残页，可开出天龙寺低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "49",
+     "goods_id": "500196",
+     "itemId": "dali2",
+     "name": "天龙寺中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天龙寺中级残页，可开出天龙寺中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "79",
+     "goods_id": "500197",
+     "itemId": "dali5",
+     "name": "天龙寺高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天龙寺高级残页，可开出天龙寺高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "129",
+     "goods_id": "500198",
+     "itemId": "dali6",
+     "name": "天龙寺顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天龙寺顶级残页，可开出天龙寺顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "emei": {
+   "npc_id": "shengwang06",
+   "items": [
+    {
+     "shelf_id": "31",
+     "goods_id": "500191",
+     "itemId": "emei1",
+     "name": "峨眉派低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是峨眉派低级残页，可开出峨眉派低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "51",
+     "goods_id": "500192",
+     "itemId": "emei5",
+     "name": "峨眉派中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是峨眉派中级残页，可开出峨眉派中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "77",
+     "goods_id": "500193",
+     "itemId": "emei6",
+     "name": "峨眉派高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是峨眉派高级残页，可开出峨眉派高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "102",
+     "goods_id": "500194",
+     "itemId": "emei7",
+     "name": "峨眉派顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是峨眉派顶级残页，可开出峨眉派顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "guanfu": {
+   "npc_id": "shengwang01",
+   "items": [
+    {
+     "shelf_id": "30",
+     "goods_id": "500183",
+     "itemId": "guanfu1",
+     "name": "官府低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是官府低级残页，可开出官府低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "52",
+     "goods_id": "500184",
+     "itemId": "guanfu5",
+     "name": "官府中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是官府中级残页，可开出官府中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "101",
+     "goods_id": "500185",
+     "itemId": "guanfu6",
+     "name": "官府高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是官府高级残页，可开出官府高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "113",
+     "goods_id": "500186",
+     "itemId": "guanfu4",
+     "name": "官府顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是官府顶级残页，可开出官府顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "kunlun": {
+   "npc_id": "shengwang09",
+   "items": [
+    {
+     "shelf_id": "13",
+     "goods_id": "500163",
+     "itemId": "kunlun1",
+     "name": "昆仑派低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是昆仑派低级残页，可开出昆仑派低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "48",
+     "goods_id": "500164",
+     "itemId": "kunlun5",
+     "name": "昆仑派中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是昆仑派中级残页，可开出昆仑派中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "99",
+     "goods_id": "500165",
+     "itemId": "kunlun3",
+     "name": "昆仑派高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是昆仑派高级残页，可开出昆仑派高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "128",
+     "goods_id": "500166",
+     "itemId": "kunlun6",
+     "name": "昆仑派顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是昆仑派顶级残页，可开出昆仑派顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "luoyue": {
+   "npc_id": "shengwang25",
+   "items": [
+    {
+     "shelf_id": "14",
+     "goods_id": "500159",
+     "itemId": "luoyue1",
+     "name": "落月山庄低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是落月山庄低级残页，可开出落月山庄低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "43",
+     "goods_id": "500160",
+     "itemId": "luoyue5",
+     "name": "落月山庄中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是落月山庄中级残页，可开出落月山庄中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "88",
+     "goods_id": "500161",
+     "itemId": "luoyue6",
+     "name": "落月山庄高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是落月山庄高级残页，可开出落月山庄高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "126",
+     "goods_id": "500162",
+     "itemId": "luoyue7",
+     "name": "落月山庄顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是落月山庄顶级残页，可开出落月山庄顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "wudang": {
+   "npc_id": "shengwang07",
+   "items": [
+    {
+     "shelf_id": "34",
+     "goods_id": "500115",
+     "itemId": "wudang1",
+     "name": "武当派低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是武当派低级残页，可开出武当派低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "65",
+     "goods_id": "500116",
+     "itemId": "wudang2",
+     "name": "武当派中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是武当派中级残页，可开出武当派中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "84",
+     "goods_id": "500117",
+     "itemId": "wudang5",
+     "name": "武当派高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是武当派高级残页，可开出武当派高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "123",
+     "goods_id": "500118",
+     "itemId": "wudang6",
+     "name": "武当派顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是武当派顶级残页，可开出武当派顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "gaibang": {
+   "npc_id": "shengwang05",
+   "items": [
+    {
+     "shelf_id": "32",
+     "goods_id": "500187",
+     "itemId": "gaibang1",
+     "name": "丐帮低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是丐帮低级残页，可开出丐帮低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "44",
+     "goods_id": "500188",
+     "itemId": "gaibang2",
+     "name": "丐帮中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是丐帮中级残页，可开出丐帮中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "87",
+     "goods_id": "500189",
+     "itemId": "gaibang5",
+     "name": "丐帮高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是丐帮高级残页，可开出丐帮高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "110",
+     "goods_id": "500190",
+     "itemId": "gaibang4",
+     "name": "丐帮顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是丐帮顶级残页，可开出丐帮顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "huashan": {
+   "npc_id": "shengwang08",
+   "items": [
+    {
+     "shelf_id": "16",
+     "goods_id": "500171",
+     "itemId": "huashan1",
+     "name": "华山低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是华山低级残页，可开出华山低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "54",
+     "goods_id": "500172",
+     "itemId": "huashan2",
+     "name": "华山中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是华山中级残页，可开出华山中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "92",
+     "goods_id": "500173",
+     "itemId": "huashan5",
+     "name": "华山高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是华山高级残页，可开出华山高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "122",
+     "goods_id": "500174",
+     "itemId": "huashan6",
+     "name": "华山顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是华山顶级残页，可开出华山顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "shaolin": {
+   "npc_id": "shengwang02",
+   "items": [
+    {
+     "shelf_id": "33",
+     "goods_id": "500135",
+     "itemId": "shaolin5",
+     "name": "少林派低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是少林派低级残页，可开出少林派低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "62",
+     "goods_id": "500136",
+     "itemId": "shaolin6",
+     "name": "少林派中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是少林派中级残页，可开出少林派中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "90",
+     "goods_id": "500137",
+     "itemId": "shaolin8",
+     "name": "少林派高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是少林派高级残页，可开出少林派高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "109",
+     "goods_id": "500138",
+     "itemId": "shaolin7",
+     "name": "少林派顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是少林派顶级残页，可开出少林派顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "quanzhen": {
+   "npc_id": "shengwang03",
+   "items": [
+    {
+     "shelf_id": "18",
+     "goods_id": "500143",
+     "itemId": "quanzhen1",
+     "name": "全真教低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是全真教低级残页，可开出全真教低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "64",
+     "goods_id": "500144",
+     "itemId": "quanzhen5",
+     "name": "全真教中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是全真教中级残页，可开出全真教中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "96",
+     "goods_id": "500145",
+     "itemId": "quanzhen6",
+     "name": "全真教高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是全真教高级残页，可开出全真教高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "112",
+     "goods_id": "500146",
+     "itemId": "quanzhen4",
+     "name": "全真教顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是全真教顶级残页，可开出全真教顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "kongtong": {
+   "npc_id": "shengwang21",
+   "items": [
+    {
+     "shelf_id": "15",
+     "goods_id": "500167",
+     "itemId": "kongtong1",
+     "name": "崆峒派低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是崆峒派低级残页，可开出崆峒派低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "42",
+     "goods_id": "500168",
+     "itemId": "kongtong5",
+     "name": "崆峒派中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是崆峒派中级残页，可开出崆峒派中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "78",
+     "goods_id": "500169",
+     "itemId": "kongtong3",
+     "name": "崆峒派高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是崆峒派高级残页，可开出崆峒派高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "118",
+     "goods_id": "500170",
+     "itemId": "kongtong6",
+     "name": "崆峒派顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是崆峒派顶级残页，可开出崆峒派顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "wudu": {
+   "npc_id": "shengwang10",
+   "items": [
+    {
+     "shelf_id": "40",
+     "goods_id": "500111",
+     "itemId": "wudu1",
+     "name": "万灵谷低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是万灵谷低级残页，可开出万灵谷低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "67",
+     "goods_id": "500112",
+     "itemId": "wudu5",
+     "name": "万灵谷中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是万灵谷中级残页，可开出万灵谷中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "86",
+     "goods_id": "500113",
+     "itemId": "wudu6",
+     "name": "万灵谷高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是万灵谷高级残页，可开出万灵谷高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "119",
+     "goods_id": "500114",
+     "itemId": "wudu4",
+     "name": "万灵谷顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是万灵谷顶级残页，可开出万灵谷顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "mizong": {
+   "npc_id": "shengwang13",
+   "items": [
+    {
+     "shelf_id": "22",
+     "goods_id": "500151",
+     "itemId": "mizong1",
+     "name": "雪山寺低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是雪山寺低级残页，可开出雪山寺低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "59",
+     "goods_id": "500152",
+     "itemId": "mizong6",
+     "name": "雪山寺中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是雪山寺中级残页，可开出雪山寺中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "97",
+     "goods_id": "500153",
+     "itemId": "mizong7",
+     "name": "雪山寺高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是雪山寺高级残页，可开出雪山寺高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "107",
+     "goods_id": "500154",
+     "itemId": "mizong8",
+     "name": "雪山寺顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是雪山寺顶级残页，可开出雪山寺顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "xingxiu": {
+   "npc_id": "shengwang14",
+   "items": [
+    {
+     "shelf_id": "39",
+     "goods_id": "500107",
+     "itemId": "xingxiu1",
+     "name": "天狼教低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天狼教低级残页，可开出天狼教低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "69",
+     "goods_id": "500108",
+     "itemId": "xingxiu5",
+     "name": "天狼教中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天狼教中级残页，可开出天狼教中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "80",
+     "goods_id": "500109",
+     "itemId": "xingxiu7",
+     "name": "天狼教高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天狼教高级残页，可开出天狼教高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "105",
+     "goods_id": "500110",
+     "itemId": "xingxiu6",
+     "name": "天狼教顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天狼教顶级残页，可开出天狼教顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "youming": {
+   "npc_id": "shengwang23",
+   "items": [
+    {
+     "shelf_id": "17",
+     "goods_id": "500103",
+     "itemId": "youming1",
+     "name": "幽冥教低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是幽冥教低级残页，可开出幽冥教低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "60",
+     "goods_id": "500104",
+     "itemId": "youming5",
+     "name": "幽冥教中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是幽冥教中级残页，可开出幽冥教中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "82",
+     "goods_id": "500105",
+     "itemId": "youming3",
+     "name": "幽冥教高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是幽冥教高级残页，可开出幽冥教高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "114",
+     "goods_id": "500106",
+     "itemId": "youming4",
+     "name": "幽冥教顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是幽冥教顶级残页，可开出幽冥教顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "tiezhang": {
+   "npc_id": "shengwang11",
+   "items": [
+    {
+     "shelf_id": "35",
+     "goods_id": "500119",
+     "itemId": "tiezhang5",
+     "name": "伏龙山低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是伏龙山低级残页，可开出伏龙山低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "68",
+     "goods_id": "500120",
+     "itemId": "tiezhang6",
+     "name": "伏龙山中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是伏龙山中级残页，可开出伏龙山中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "75",
+     "goods_id": "500121",
+     "itemId": "tiezhang7",
+     "name": "伏龙山高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是伏龙山高级残页，可开出伏龙山高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "115",
+     "goods_id": "500122",
+     "itemId": "tiezhang4",
+     "name": "伏龙山顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是伏龙山顶级残页，可开出伏龙山顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "baituoshan": {
+   "npc_id": "shengwang15",
+   "items": [
+    {
+     "shelf_id": "23",
+     "goods_id": "500199",
+     "itemId": "baituoshan1",
+     "name": "鸩羽山低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是鸩羽山低级残页，可开出鸩羽山低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "53",
+     "goods_id": "500200",
+     "itemId": "baituoshan2",
+     "name": "鸩羽山中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是鸩羽山中级残页，可开出鸩羽山中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "85",
+     "goods_id": "500201",
+     "itemId": "baituoshan5",
+     "name": "鸩羽山高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是鸩羽山高级残页，可开出鸩羽山高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "120",
+     "goods_id": "500202",
+     "itemId": "baituoshan4",
+     "name": "鸩羽山顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是鸩羽山顶级残页，可开出鸩羽山顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "riyueshenjiao": {
+   "npc_id": "shengwang12",
+   "items": [
+    {
+     "shelf_id": "19",
+     "goods_id": "500139",
+     "itemId": "riyueshenjiao5",
+     "name": "拜日教低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是拜日教低级残页，可开出拜日教低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "63",
+     "goods_id": "500140",
+     "itemId": "riyueshenjiao2",
+     "name": "拜日教中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是拜日教中级残页，可开出拜日教中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "95",
+     "goods_id": "500141",
+     "itemId": "riyueshenjiao6",
+     "name": "拜日教高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是拜日教高级残页，可开出拜日教高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "111",
+     "goods_id": "500142",
+     "itemId": "riyueshenjiao7",
+     "name": "拜日教顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是拜日教顶级残页，可开出拜日教顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "gumu": {
+   "npc_id": "shengwang20",
+   "items": [
+    {
+     "shelf_id": "28",
+     "goods_id": "500179",
+     "itemId": "gumu1",
+     "name": "问情宫低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是问情宫低级残页，可开出问情宫低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "50",
+     "goods_id": "500180",
+     "itemId": "gumu2",
+     "name": "问情宫中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是问情宫中级残页，可开出问情宫中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "100",
+     "goods_id": "500181",
+     "itemId": "gumu5",
+     "name": "问情宫高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是问情宫高级残页，可开出问情宫高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "125",
+     "goods_id": "500182",
+     "itemId": "gumu4",
+     "name": "问情宫顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是问情宫顶级残页，可开出问情宫顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "murong": {
+   "npc_id": "shengwang16",
+   "items": [
+    {
+     "shelf_id": "20",
+     "goods_id": "500147",
+     "itemId": "murong1",
+     "name": "燕氏皇族低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是燕氏皇族低级残页，可开出燕氏皇族低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "58",
+     "goods_id": "500148",
+     "itemId": "murong5",
+     "name": "燕氏皇族中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是燕氏皇族中级残页，可开出燕氏皇族中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "98",
+     "goods_id": "500149",
+     "itemId": "murong6",
+     "name": "燕氏皇族高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是燕氏皇族高级残页，可开出燕氏皇族高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "103",
+     "goods_id": "500150",
+     "itemId": "murong4",
+     "name": "燕氏皇族顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是燕氏皇族顶级残页，可开出燕氏皇族顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "haijing": {
+   "npc_id": "shengwang22",
+   "items": [
+    {
+     "shelf_id": "29",
+     "goods_id": "500175",
+     "itemId": "haijing1",
+     "name": "海鲸帮低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是海鲸帮低级残页，可开出海鲸帮低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "56",
+     "goods_id": "500176",
+     "itemId": "haijing5",
+     "name": "海鲸帮中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是海鲸帮中级残页，可开出海鲸帮中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "91",
+     "goods_id": "500177",
+     "itemId": "haijing6",
+     "name": "海鲸帮高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是海鲸帮高级残页，可开出海鲸帮高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "121",
+     "goods_id": "500178",
+     "itemId": "haijing7",
+     "name": "海鲸帮顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是海鲸帮顶级残页，可开出海鲸帮顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "tangmen": {
+   "npc_id": "shengwang18",
+   "items": [
+    {
+     "shelf_id": "38",
+     "goods_id": "500131",
+     "itemId": "tangmen1",
+     "name": "唐门低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是唐门低级残页，可开出唐门低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "61",
+     "goods_id": "500132",
+     "itemId": "tangmen6",
+     "name": "唐门中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是唐门中级残页，可开出唐门中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "94",
+     "goods_id": "500133",
+     "itemId": "tangmen7",
+     "name": "唐门高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是唐门高级残页，可开出唐门高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "108",
+     "goods_id": "500134",
+     "itemId": "tangmen5",
+     "name": "唐门顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是唐门顶级残页，可开出唐门顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "mingjiao": {
+   "npc_id": "shengwang17",
+   "items": [
+    {
+     "shelf_id": "21",
+     "goods_id": "500155",
+     "itemId": "mingjiao1",
+     "name": "明教低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是明教低级残页，可开出明教低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "66",
+     "goods_id": "500156",
+     "itemId": "mingjiao2",
+     "name": "明教中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是明教中级残页，可开出明教中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "93",
+     "goods_id": "500157",
+     "itemId": "mingjiao5",
+     "name": "明教高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是明教高级残页，可开出明教高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "104",
+     "goods_id": "500158",
+     "itemId": "mingjiao6",
+     "name": "明教顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是明教顶级残页，可开出明教顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "tianshan": {
+   "npc_id": "shengwang24",
+   "items": [
+    {
+     "shelf_id": "36",
+     "goods_id": "500123",
+     "itemId": "tianshan1",
+     "name": "虚渺宫低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是虚渺宫低级残页，可开出虚渺宫低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "45",
+     "goods_id": "500124",
+     "itemId": "tianshan2",
+     "name": "虚渺宫中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是虚渺宫中级残页，可开出虚渺宫中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "76",
+     "goods_id": "500125",
+     "itemId": "tianshan3",
+     "name": "虚渺宫高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是虚渺宫高级残页，可开出虚渺宫高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "117",
+     "goods_id": "500126",
+     "itemId": "tianshan5",
+     "name": "虚渺宫顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是虚渺宫顶级残页，可开出虚渺宫顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "taohuadao": {
+   "npc_id": "shengwang19",
+   "items": [
+    {
+     "shelf_id": "37",
+     "goods_id": "500127",
+     "itemId": "taohuadao1",
+     "name": "蓬莱岛低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是蓬莱岛低级残页，可开出蓬莱岛低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "46",
+     "goods_id": "500128",
+     "itemId": "taohuadao6",
+     "name": "蓬莱岛中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是蓬莱岛中级残页，可开出蓬莱岛中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "89",
+     "goods_id": "500129",
+     "itemId": "taohuadao7",
+     "name": "蓬莱岛高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是蓬莱岛高级残页，可开出蓬莱岛高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "106",
+     "goods_id": "500130",
+     "itemId": "taohuadao5",
+     "name": "蓬莱岛顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是蓬莱岛顶级残页，可开出蓬莱岛顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "yongyelou": {
+   "npc_id": "shengwang27",
+   "items": [
+    {
+     "shelf_id": "27",
+     "goods_id": "500207",
+     "itemId": "yongyelou1",
+     "name": "永夜楼低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是永夜楼低级残页，可开出永夜楼低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "55",
+     "goods_id": "500208",
+     "itemId": "yongyelou5",
+     "name": "永夜楼中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是永夜楼中级残页，可开出永夜楼中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "81",
+     "goods_id": "500209",
+     "itemId": "yongyelou6",
+     "name": "永夜楼高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是永夜楼高级残页，可开出永夜楼高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "124",
+     "goods_id": "500210",
+     "itemId": "yongyelou7",
+     "name": "永夜楼顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是永夜楼顶级残页，可开出永夜楼顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "jinqianbang": {
+   "npc_id": "shengwang26",
+   "items": [
+    {
+     "shelf_id": "25",
+     "goods_id": "500203",
+     "itemId": "jinqianbang1",
+     "name": "财神帮低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是财神帮低级残页，可开出财神帮低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "57",
+     "goods_id": "500204",
+     "itemId": "jinqianbang2",
+     "name": "财神帮中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是财神帮中级残页，可开出财神帮中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "83",
+     "goods_id": "500205",
+     "itemId": "jinqianbang6",
+     "name": "财神帮高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是财神帮高级残页，可开出财神帮高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "116",
+     "goods_id": "500206",
+     "itemId": "jinqianbang7",
+     "name": "财神帮顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是财神帮顶级残页，可开出财神帮顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  },
+  "tianjingmen": {
+   "npc_id": "shengwang28",
+   "items": [
+    {
+     "shelf_id": "26",
+     "goods_id": "500211",
+     "itemId": "tianjingmen1",
+     "name": "天竞门低级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天竞门低级残页，可开出天竞门低级残页。",
+     "price": 80,
+     "stock": 3,
+     "quantity": 1,
+     "threshold": 1155,
+     "thresholdText": "累计昌盛度1155"
+    },
+    {
+     "shelf_id": "47",
+     "goods_id": "500212",
+     "itemId": "tianjingmen5",
+     "name": "天竞门中级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天竞门中级残页，可开出天竞门中级残页。",
+     "price": 160,
+     "stock": 2,
+     "quantity": 1,
+     "threshold": 1995,
+     "thresholdText": "累计昌盛度1995"
+    },
+    {
+     "shelf_id": "74",
+     "goods_id": "500213",
+     "itemId": "tianjingmen6",
+     "name": "天竞门高级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天竞门高级残页，可开出天竞门高级残页。",
+     "price": 240,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 2361,
+     "thresholdText": "累计昌盛度2361"
+    },
+    {
+     "shelf_id": "127",
+     "goods_id": "500214",
+     "itemId": "tianjingmen7",
+     "name": "天竞门顶级残页",
+     "icon": "Image/UI/StoreUI/xiangzi2.png",
+     "itype": 1,
+     "dsc": "这是天竞门顶级残页，可开出天竞门顶级残页。",
+     "price": 360,
+     "stock": 1,
+     "quantity": 1,
+     "threshold": 3093,
+     "thresholdText": "累计昌盛度3093"
+    }
+   ]
+  }
+ }
+}

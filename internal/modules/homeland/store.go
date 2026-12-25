@@ -434,6 +434,7 @@ func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int6
 			return err
 		}
 		home := st.home(mid)
+		home.FQID = deed.FQID
 		s.applyHomePurchase(home, st, layout, oldFQID != "")
 		home.IsChangeName = isChange
 		isbind := "N"
@@ -449,6 +450,9 @@ func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int6
 			"location": location,
 			"isbind":   isbind,
 		})
+		// A bought home is immediately reachable via the deed's "回家" entry,
+		// including village houses without a bound plot.
+		setFQNumber(role, "status", 1)
 		st.HomeNames = registerHomeName(st.HomeNames, name, "")
 		st.bumpVer()
 		result = map[string]any{
@@ -613,6 +617,20 @@ func (s *state) nextHomeID(role *roledata.Role) string {
 }
 
 // setHomeFields writes keys into Homeland.fq, preserving every other field.
+func setFQNumber(role *roledata.Role, key string, value int64) {
+	doc, _ := role.Doc["Homeland"].(map[string]any)
+	if doc == nil {
+		doc = map[string]any{}
+	}
+	fq, _ := doc["fq"].(map[string]any)
+	if fq == nil {
+		fq = map[string]any{}
+	}
+	fq[key] = value
+	doc["fq"] = fq
+	role.Doc["Homeland"] = doc
+}
+
 func setHomeFields(role *roledata.Role, fields map[string]string) {
 	doc, _ := role.Doc["Homeland"].(map[string]any)
 	if doc == nil {
@@ -623,6 +641,12 @@ func setHomeFields(role *roledata.Role, fields map[string]string) {
 		fq = map[string]any{}
 	}
 	for key, value := range fields {
+		if key == "mid" {
+			if n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil && n >= 0 {
+				fq[key] = n
+				continue
+			}
+		}
 		fq[key] = value
 	}
 	doc["fq"] = fq

@@ -239,7 +239,7 @@ func TestBuyHomeland(t *testing.T) {
 	if fq["fqId"] != fqID {
 		t.Fatalf("fq.fqId = %v, want %s", fq["fqId"], fqID)
 	}
-	if fq["mid"] != mid {
+	if valueString(fq["mid"]) != mid {
 		t.Fatalf("fq.mid = %v, want %s", fq["mid"], mid)
 	}
 	if fq["name"] != "普通房屋" {
@@ -408,7 +408,7 @@ func TestBuyHomelandRebuy(t *testing.T) {
 	if fq["fqId"] != fqID {
 		t.Fatalf("rebuy fq.fqId = %v, want %s", fq["fqId"], fqID)
 	}
-	if fq["mid"] != testMid {
+	if valueString(fq["mid"]) != testMid {
 		t.Fatalf("rebuy fq.mid = %v, want %s", fq["mid"], testMid)
 	}
 
@@ -547,4 +547,43 @@ func homelandFQ(t *testing.T, doc map[string]any) map[string]any {
 		t.Fatalf("Homeland.fq is %T, want object", homeland["fq"])
 	}
 	return fq
+}
+
+func TestPlayerPlacedBuiltinLookalikeSurvivesReloadAndRebuy(t *testing.T) {
+	env := newTestEnv(t, nil)
+	// chuang001 is also the initial furniture of tsfangjian011 (fb319_04).
+	placed := mustData(t, env.call(t, http.MethodPost, pathPutinFurniture, map[string]any{
+		"mid": testMid, "fjId": "fb319_04", "jjId": "chuang001",
+		"extra": map[string]any{}, "ver": "1",
+	}))
+	fid, _ := placed["furn_info"].(map[string]any)["fid"].(string)
+	if fid == "" {
+		t.Fatalf("missing placed fid")
+	}
+	role := env.role(t)
+	st, err := loadState(role)
+	if err != nil {
+		t.Fatalf("loadState: %v", err)
+	}
+	env.service.migrateLegacyHome(role, st)
+	home := st.home(testMid)
+	rec := home.findFurniture(fid)
+	if rec == nil || rec.Builtin || home.FurnBuiltin[fid] {
+		t.Fatalf("player-placed same-type furniture was classified builtin: %+v", rec)
+	}
+	if _, ok := home.FurnPaid[fid]; !ok {
+		t.Fatalf("furn_paid marker missing for player-placed furniture: %v", home.FurnPaid)
+	}
+
+	store := mustData(t, env.call(t, http.MethodPost, pathHouseStoreList, map[string]any{
+		"npcId": "yangzhou002",
+	}))
+	rows, _ := store["list"].([]any)
+	fqID := storeFqID(t, rows[1])
+	mustData(t, env.call(t, http.MethodPost, pathBuyHomeland, map[string]any{
+		"fqId": fqID, "npcId": "yangzhou002",
+	}))
+	if again := env.state(t).home(testMid).findFurniture(fid); again == nil {
+		t.Fatalf("player-placed furniture was dropped on rebuy")
+	}
 }

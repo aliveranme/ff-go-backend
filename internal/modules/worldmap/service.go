@@ -90,6 +90,7 @@ func (s *Service) update(
 		if err != nil {
 			return err
 		}
+		repairLegacyHome(role, homeland)
 		result, err := fn(role, st, homeland)
 		if err != nil {
 			return err
@@ -115,6 +116,7 @@ func (s *Service) load(ctx context.Context, accountID string, userID int64) (*ro
 	if err != nil {
 		return nil, nil, err
 	}
+	repairLegacyHome(role, homeland)
 	return role, homeland, nil
 }
 
@@ -145,11 +147,17 @@ func (s *Service) UserMap(ctx context.Context, accountID string, userID int64, u
 		}
 		deed, _ := s.content.Deed(fqID)
 		home := homeland.home(midArg)
-		dpID := fqString(fq, "dpId")
+		dpID := currentLandDP(fq, homeland)
 		land, bound := s.content.Land(dpID)
+		mapRooms := s.mapRooms(midArg, layout, home)
+		entry := entryRoom(layout, home)
+		appearance, appearanceIndex, overviewEntry := rebuildOverview(mapRooms, entry)
+		if overviewEntry != "" {
+			entry = overviewEntry
+		}
 
 		usermap := map[string]any{
-			"mid":                midArg,
+			"mid":                numericMid(midArg),
 			"fbId":               "",
 			"hxId":               layout.HxID,
 			"location":           fqString(fq, "location"),
@@ -158,10 +166,12 @@ func (s *Service) UserMap(ctx context.Context, accountID string, userID int64, u
 			"uid":                userID,
 			"name":               firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
 			"desc":               deed.TypeDSC,
-			"entryRoom":          entryRoom(layout, home),
-			"BGM":                fqString(fq, "BGM"),
-			"mapAppearance":      fqString(fq, "mapAppearance"),
-			"mapAppearanceIndex": fqString(fq, "mapAppearanceIndex"),
+			"entryRoom":          entry,
+			"BGM":                firstNonEmpty(fqString(fq, "BGM"), "bgm001"),
+			"mapAppearance":      appearance,
+			"mapAppearanceIndex": appearanceIndex,
+			"houseName":          firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
+			"roomnum":            int64(len(mapRooms)),
 			"extra":              mapExtra(home),
 			"isChangeName":       firstNonEmpty(homeIsChangeName(home), "N"),
 			"loc_mark":           markNumbers(fqString(fq, "loc_mark")),
@@ -175,8 +185,8 @@ func (s *Service) UserMap(ctx context.Context, accountID string, userID int64, u
 			usermap["dirMark"] = land.DirMark
 			// Official addMapListCache: the first get_user_map of a bound home
 			// fills the Redis hash used by get_common_fuben.
-			if dpID != "" && st.findMapRow(land.FBID, dpID) == nil {
-				st.cacheMapRow(land.FBID, s.mapListRow(role, fq, midArg, layout, deed, land))
+			if dpID != "" {
+				st.cacheMapRow(land.FBID, s.mapListRow(role, fq, midArg, layout, deed, land, dpID, home))
 			}
 		}
 		if homeland.onLand != nil && (homeland.onLand.DPID == dpID || homeland.onLand.Mid == midArg) {
@@ -186,7 +196,7 @@ func (s *Service) UserMap(ctx context.Context, accountID string, userID int64, u
 		result := map[string]any{
 			"owner":         role.String("name"),
 			"usermap":       usermap,
-			"maproom":       s.mapRooms(midArg, layout, home),
+			"maproom":       mapRooms,
 			"roomfurniture": s.mapFurniture(midArg, home),
 			"roomperson":    s.mapPersons(midArg, homeland.employees),
 			"ver":           homeland.ver,
@@ -322,8 +332,37 @@ func (s *Service) mapRooms(mid string, layout HouseLayout, home *homeView) []any
 		sort.Strings(extra)
 		for _, fjID := range extra {
 			stateRoom := home.rooms[fjID]
-			room := HouseRoom{FjID: fjID, Name: stateRoom.RoomName, RoomType: stateRoom.RoomType, Links: map[string]string{}}
+			links := map[string]string{}
+			for k, v := range stateRoom.Link {
+				if strings.TrimSpace(v) != "" {
+					links[k] = v
+				}
+			}
+			room := HouseRoom{FjID: fjID, Name: stateRoom.RoomName, RoomType: stateRoom.RoomType, Links: links}
 			rows = append(rows, s.roomRow(mid, room, stateRoom.RoomType, home))
+		}
+	}
+	// Remove doorway fields that point to a deleted or missing room.
+	valid := map[string]struct{}{}
+	for _, raw := range rows {
+		if row, ok := raw.(map[string]any); ok {
+			valid[stringValue(row["fjId"])] = struct{}{}
+		}
+	}
+	directions := []string{"up", "down", "left", "right", "leftUp", "rightUp", "leftDown", "rightDown"}
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, dir := range directions {
+			target := strings.TrimSpace(stringValue(row[dir]))
+			if target == "" {
+				continue
+			}
+			if _, ok := valid[target]; !ok {
+				row[dir] = ""
+			}
 		}
 	}
 	return rows
@@ -337,11 +376,21 @@ func (s *Service) roomRow(mid string, room HouseRoom, roomType string, home *hom
 		if stateRoom := home.rooms[room.FjID]; stateRoom != nil {
 			name = firstNonEmpty(stateRoom.RoomName, name)
 			desc = firstNonEmpty(stateRoom.DSC, stateRoom.Desc, desc)
+			if len(stateRoom.Link) > 0 && home != nil {
+				if room.Links == nil {
+					room.Links = map[string]string{}
+				}
+				for k, v := range stateRoom.Link {
+					if strings.TrimSpace(v) != "" {
+						room.Links[k] = v
+					}
+				}
+			}
 		}
 	}
 	return map[string]any{
 		"rid":         int64(0),
-		"mid":         mid,
+		"mid":         numericMid(mid),
 		"fjId":        room.FjID,
 		"name":        name,
 		"roomType":    roomType,
@@ -601,21 +650,12 @@ func (s *Service) CommonFuben(ctx context.Context, accountID string, userID int6
 	}
 	result, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state, homeland *homelandView) (any, error) {
 		rows := make([]any, 0)
-		if cached := st.MapList[fbID]; len(cached) > 0 {
-			keys := make([]string, 0, len(cached))
-			for dpID := range cached {
-				keys = append(keys, dpID)
-			}
-			sort.Strings(keys)
-			for _, dpID := range keys {
-				rows = append(rows, mapListFields(cached[dpID]))
-			}
-			return map[string]any{"usermap": rows}, nil
-		}
 		fq := roleFQ(role, false)
 		fqID := fqString(fq, "fqId")
 		mid := fqString(fq, "mid")
-		dpID := fqString(fq, "dpId")
+		dpID := currentLandDP(fq, homeland)
+		// 以真实房契 + on_land 为唯一来源重建当前宅院登记，清掉搬家前
+		// 旧城/旧地块残留的 _map.map_list 缓存。
 		if fqID == "" || mid == "" || dpID == "" {
 			return map[string]any{"usermap": rows}, nil
 		}
@@ -628,7 +668,7 @@ func (s *Service) CommonFuben(ctx context.Context, accountID string, userID int6
 			return map[string]any{"usermap": rows}, nil
 		}
 		deed, _ := s.content.Deed(fqID)
-		row := s.mapListRow(role, fq, mid, layout, deed, land)
+		row := s.mapListRow(role, fq, mid, layout, deed, land, dpID, homeland.home(mid))
 		st.cacheMapRow(fbID, row)
 		rows = append(rows, mapListFields(row))
 		return map[string]any{"usermap": rows}, nil
@@ -639,16 +679,32 @@ func (s *Service) CommonFuben(ctx context.Context, accountID string, userID int6
 	return result.(map[string]any), nil
 }
 
-func (s *Service) mapListRow(role *roledata.Role, fq map[string]any, mid string, layout HouseLayout, deed Deed, land Land) *mapListRow {
+func numericMid(raw string) any {
+	if n, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); err == nil {
+		return n
+	}
+	return raw
+}
+
+func (s *Service) mapListRow(role *roledata.Role, fq map[string]any, mid string, layout HouseLayout, deed Deed, land Land, dpID string, home *homeView) *mapListRow {
 	return &mapListRow{
 		Mid:       mid,
 		UID:       role.Int("userid"),
 		Name:      firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
 		Desc:      deed.TypeDSC,
-		EntryRoom: entryRoom(layout, nil),
+		EntryRoom: entryRoom(layout, home),
 		DPRoomID:  land.DPRoomID,
-		DPID:      fqString(fq, "dpId"),
+		DPID:      dpID,
 	}
+}
+
+// currentLandDP 返回当前真实绑定地皮：搬家权威落点 on_land 优先，
+// 旧存档没有 on_land 时才回退房契 dpId。
+func currentLandDP(fq map[string]any, homeland *homelandView) string {
+	if homeland != nil && homeland.onLand != nil && strings.TrimSpace(homeland.onLand.DPID) != "" {
+		return strings.TrimSpace(homeland.onLand.DPID)
+	}
+	return strings.TrimSpace(fqString(fq, "dpId"))
 }
 
 func mapListFields(row *mapListRow) map[string]any {
@@ -656,7 +712,7 @@ func mapListFields(row *mapListRow) map[string]any {
 		return map[string]any{}
 	}
 	return map[string]any{
-		"mid":       row.Mid,
+		"mid":       numericMid(row.Mid),
 		"uid":       row.UID,
 		"name":      row.Name,
 		"desc":      row.Desc,
@@ -676,6 +732,12 @@ func (s *Service) HomeSwitch(ctx context.Context, accountID string, userID int64
 			return nil, failf(1, "不允许重复开启家园")
 		}
 		st.HomeSwitch = &homeSwitch{Switchs: "1", CreateTime: s.nowUnix()}
+		flags, _ := role.Doc["_inherit_flags"].(map[string]any)
+		if flags == nil {
+			flags = map[string]any{}
+		}
+		flags["家园引导"] = int64(2)
+		role.Doc["_inherit_flags"] = flags
 		if _, err := role.AddCurrency("yinpiao", openYinpiao, 0); err != nil {
 			return nil, failf(2, "家园开启失败")
 		}
@@ -754,7 +816,7 @@ func (s *Service) UpgradeUserMap(ctx context.Context, accountID string, userID i
 		if dpID != "" {
 			land, bound := s.content.Land(dpID)
 			if bound {
-				row := s.mapListRow(role, target, mid, layout, newDeed, land)
+				row := s.mapListRow(role, target, mid, layout, newDeed, land, dpID, homeland.home(mid))
 				for fbID, list := range st.MapList {
 					if _, ok := list[dpID]; ok {
 						list[dpID] = row
@@ -820,6 +882,9 @@ func (s *Service) applyUpgrade(homeland *homelandView, mid string, layout HouseL
 	home["rooms"] = map[string]any{}
 	home["special"] = []any{}
 	home["builtin_removed"] = map[string]any{}
+	if fq, ok := homeland.doc["fq"].(map[string]any); ok {
+		home["fq_id"] = stringValue(fq["fqId"])
+	}
 
 	// Re-seed the new layout's 内置家具 (Map::generateFurnitureInsertSql).
 	for _, room := range layout.Rooms {

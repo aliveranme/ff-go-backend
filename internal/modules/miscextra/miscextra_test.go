@@ -742,3 +742,52 @@ func TestMerchantEventInfo(t *testing.T) {
 		"activityId": "martialexchange",
 	}), codeBusiness, "参数异常！")
 }
+
+func TestCompensateLegacyViewingOrders(t *testing.T) {
+	env := newTestEnv(t)
+	baseExpiry := env.now.Unix() + 4*24*3600
+	env.seedDoc("_misc", map[string]any{
+		"viewing": map[string]any{"privilegeExpired": baseExpiry, "buyTimes": 2},
+	})
+	env.seedDoc("_miscextra", `{"version":1,"recharge":{"localOrders":{"old-1":102,"old-2":102}}}`)
+
+	if err := env.module.service.CompensateLegacyViewing(t.Context(), "acc", 1); err != nil {
+		t.Fatalf("compensate: %v", err)
+	}
+	role := env.role()
+	viewing := role.Doc["_misc"].(map[string]any)["viewing"].(map[string]any)
+	want := baseExpiry + 2*10*24*3600
+	if got := number(viewing["privilegeExpired"]); got != want {
+		t.Fatalf("viewing expiry after compensation = %d, want %d", got, want)
+	}
+	// 幂等：再次执行不再加天数。
+	if err := env.module.service.CompensateLegacyViewing(t.Context(), "acc", 1); err != nil {
+		t.Fatalf("second compensate: %v", err)
+	}
+	role = env.role()
+	viewing = role.Doc["_misc"].(map[string]any)["viewing"].(map[string]any)
+	if got := number(viewing["privilegeExpired"]); got != want {
+		t.Fatalf("compensation not idempotent: %d vs %d", got, want)
+	}
+}
+
+func TestCompensateViewingRepairsOverAddedDays(t *testing.T) {
+	env := newTestEnv(t)
+	// 模拟旧迁移：3 个订单都被错误 +10 天，剩余 52 天（应为 42 天，多补了 1 个新单的 10 天）。
+	env.seedDoc("_misc", map[string]any{
+		"viewing": map[string]any{
+			"privilegeExpired": env.now.Unix() + 52*24*3600,
+			"buyTimes":         3,
+		},
+	})
+	env.seedDoc("_miscextra", `{"version":1,"recharge":{"localOrders":{"o1":102,"o2":102,"o3":102},"viewingCompensated":{"o1":1,"o2":1,"o3":1}}}`)
+	if err := env.module.service.CompensateLegacyViewing(t.Context(), "acc", 1); err != nil {
+		t.Fatalf("compensate: %v", err)
+	}
+	role := env.role()
+	viewing := role.Doc["_misc"].(map[string]any)["viewing"].(map[string]any)
+	want := env.now.Unix() + 42*24*3600
+	if got := number(viewing["privilegeExpired"]); got != want {
+		t.Fatalf("repaired viewing expiry = %d, want %d", got, want)
+	}
+}

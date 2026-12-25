@@ -2,8 +2,11 @@ package economy
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -128,8 +131,14 @@ func (s *Service) CheckGoodsValid(ctx context.Context, accountID string, userID 
 		return nil, fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
 	}
 	out := make([]GoodsCheck, 0, len(cleaned))
+	now := time.Now().Unix()
 	for _, itemID := range cleaned {
-		out = append(out, GoodsCheck{ItemID: itemID, Number: role.ItemCount(itemID)})
+		// 限时特权道具由服务端记到期时间，不落背包；只按到期时间判断是否生效。
+		number := int64(0)
+		if _, buff := goodsValidity[itemID]; buff && privilegeExpiry(role, itemID) > now {
+			number = 1
+		}
+		out = append(out, GoodsCheck{ItemID: itemID, Number: number})
 	}
 	return out, nil
 }
@@ -185,4 +194,25 @@ func (s *Service) ServerResourceCount(ctx context.Context, accountID string, use
 
 func isCurrencyResource(request ResourceRequest) bool {
 	return request.Type == 5 || request.Type == 10
+}
+
+// privilegeExpiry 读取商城限时特权到期时间 (_shop.privilege.<itemId>_expired_time)。
+func privilegeExpiry(role *roledata.Role, itemID string) int64 {
+	shop, _ := role.Doc["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	switch value := privilege[itemID+"_expired_time"].(type) {
+	case int64:
+		return value
+	case float64:
+		return int64(value)
+	case int:
+		return int64(value)
+	case json.Number:
+		n, _ := value.Int64()
+		return n
+	case string:
+		n, _ := strconv.ParseInt(value, 10, 64)
+		return n
+	}
+	return 0
 }

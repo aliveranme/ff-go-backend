@@ -343,30 +343,6 @@ func TestSeventhRewardUsesOfficialTableAndClaimsOnce(t *testing.T) {
 	}
 }
 
-func TestExtensionRoomChargesAndRejectsRepeats(t *testing.T) {
-	env := newTestEnv(t, nil, 0)
-	body := map[string]any{
-		"mid":    "1",
-		"point":  800,
-		"attr":   []any{map[string]any{"fjId": "r1", "desc": "新房"}},
-		"upload": []any{[]any{"a", "left", "b"}},
-	}
-
-	data := mustData(t, env.call(t, http.MethodPost, "/api/v5/extension_room", body))
-	if got := intAt(data, "remove_point"); got != 800 {
-		t.Fatalf("remove_point = %d, want 800", got)
-	}
-	if got := env.role(t).Currency("yinpiao"); got != 49200 {
-		t.Fatalf("yinpiao = %d, want 49200", got)
-	}
-	if code, message := mustFail(t, env.call(t, http.MethodPost, "/api/v5/extension_room", body)); code != 1 || message != "房间已存在" {
-		t.Fatalf("repeat = %d %q", code, message)
-	}
-	if got := env.role(t).Currency("yinpiao"); got != 49200 {
-		t.Fatalf("yinpiao after rejected repeat = %d, want 49200", got)
-	}
-}
-
 func TestUpdateDailyPointCaps(t *testing.T) {
 	env := newTestEnv(t, nil, 0)
 
@@ -415,7 +391,7 @@ func TestUpdateDailyPointMonthlyCardLimit(t *testing.T) {
 }
 
 func TestOfficialPatterns(t *testing.T) {
-	if got, want := len((&Module{}).OfficialPatterns()), 14; got != want {
+	if got, want := len((&Module{}).OfficialPatterns()), 13; got != want {
 		t.Fatalf("OfficialPatterns() = %d routes, want %d", got, want)
 	}
 }

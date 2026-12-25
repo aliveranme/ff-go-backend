@@ -46,8 +46,9 @@ type Service struct {
 	ledger  *wallet.Ledger
 	counter *dataver.Counter
 	log     *slog.Logger
-	now     func() int64
-	seq     atomic.Uint64
+	now        func() int64
+	seq        atomic.Uint64
+	themeReset func(context.Context, string) error
 }
 
 func newService(roles *roledata.Service, economySvc *economy.Service, ledger *wallet.Ledger, counter *dataver.Counter, log *slog.Logger) *Service {

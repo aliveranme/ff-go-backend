@@ -31,8 +31,11 @@ func TestTeacherBuildPanelIsSeededFromOneLedger(t *testing.T) {
 	if got := dataInt(t, info, "diligent"); got != startDiligent {
 		t.Fatalf("diligent = %d, want %d", got, startDiligent)
 	}
-	if got := dataInt(t, info, "taskNumLimit"); got != 4 {
-		t.Fatalf("taskNumLimit = %d, want 4 (0 级勤务阁)", got)
+	if got := dataInt(t, info, "sectLevel"); got != 10 {
+		t.Fatalf("sectLevel = %d, want 10 (满级师门)", got)
+	}
+	if got := dataInt(t, info, "taskNumLimit"); got != 5 {
+		t.Fatalf("taskNumLimit = %d, want 5 (满级勤务阁)", got)
 	}
 	if _, ok := info["dataVer"]; !ok {
 		t.Fatal("get_teacherBuild_info carries no dataVer")
@@ -64,9 +67,24 @@ func TestTeacherBuildPanelIsSeededFromOneLedger(t *testing.T) {
 	}
 }
 
+func resetTeacherBuild(t *testing.T, env *testEnv, ids ...string) {
+	t.Helper()
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		st := teacherOf(role)
+		for _, id := range ids {
+			st.Builds[id] = &buildState{}
+		}
+		return storeState(role, teacherKey, st)
+	}); err != nil {
+		t.Fatalf("reset teacher build: %v", err)
+	}
+}
+
 func TestTeacherDonateBuildUpgradeAndTasks(t *testing.T) {
 	env := newTestEnv(t, nil)
 	content := env.module.Service().Content()
+	teacherInfo(t, env) // 先完成默认满级迁移与启动资源
+	resetTeacherBuild(t, env, "102", "100")
 
 	// 1. 兴建恩义祠 (102): 目标名位 1 级, 需修筑度 150。
 	build := mustData(t, env.call(t, "POST", "/api/v5/build_teacherBuild",
@@ -180,6 +198,7 @@ func TestTeacherInsufficientResources(t *testing.T) {
 
 	// 建材不足: 先让师门档落一次启动资源 (首次触碰才发), 再把 bmaterials3 扣光。
 	teacherInfo(t, env)
+	resetTeacherBuild(t, env, "102")
 	env.drainWallet(t, "bmaterials3")
 	response := env.call(t, "POST", "/api/v5/donate_teacherBuild",
 		map[string]any{"buildTypeId": "102", "donateId": "30001"})
@@ -190,6 +209,8 @@ func TestTeacherInsufficientResources(t *testing.T) {
 
 	// 资历不足: 捐献到 1 级建筑后, 升级还差资历 (10 < 48)。
 	env2 := newTestEnv(t, nil)
+	teacherInfo(t, env2)
+	resetTeacherBuild(t, env2, "100")
 	mustData(t, env2.call(t, "POST", "/api/v5/donate_teacherBuild",
 		map[string]any{"buildTypeId": "100", "donateId": "10001"}))
 	upgrade := env2.call(t, "POST", "/api/v5/upgrade_teacherBuild",
@@ -214,6 +235,7 @@ func TestTeacherDonateAtMaxLevelCarriesData(t *testing.T) {
 	// 把勤务阁 (100) 的修筑度顶到最高档门槛 (10500): 她客户端读 data.buildTeacherExp。
 	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
 		st := teacherOf(role)
+		st.DefaultMaxApplied = true
 		build := st.Builds["100"]
 		if build == nil {
 			build = &buildState{}

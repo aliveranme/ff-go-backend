@@ -130,6 +130,9 @@ func (s *Service) List(ctx context.Context, accountID string, userID int64) (Lis
 	if _, err := s.store.EnsureState(ctx, accountID, userID, now); err != nil {
 		return ListResult{}, err
 	}
+	if err := s.ensurePrivilegeGift(ctx, accountID, userID, now); err != nil {
+		s.log.Warn("mailbox privilege gift deferred", "account", accountID, "userid", userID, "err", err)
+	}
 	if err := s.retryPendingNotices(ctx, accountID, userID, now); err != nil {
 		s.log.Warn("mailbox notice delivery deferred", "account", accountID, "userid", userID, "err", err)
 	}
@@ -156,6 +159,60 @@ func (s *Service) List(ctx context.Context, accountID string, userID int64) (Lis
 		s.log.Debug("mailbox pruned expired mails", "account", accountID, "userid", userID, "count", expired)
 	}
 	return ListResult{Mails: alive, Max: EmailMaxNum}, nil
+}
+
+// ensurePrivilegeGift 给有效江湖名士一次性投递官方“江湖名士赠礼”：
+// 两枚福源丹通过江湖邮驿附件发放（官方 Common\Yueka::add 的邮件内容）。
+func (s *Service) ensurePrivilegeGift(ctx context.Context, accountID string, userID int64, now int64) error {
+	if s.roles == nil {
+		return nil
+	}
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil
+	}
+	shop, _ := role.Doc["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	expiry := numericValue(privilege["yueka_expired_time"])
+	if expiry <= now {
+		return nil
+	}
+	mail := Mail{
+		Title:    "江湖名士赠礼",
+		Contents: "      感谢你购买尊贵的江湖名士权益，这是权益里包含的两枚福源丹，福源丹使用后可以影响挂机收益和部分江湖探索内容，请尽快领取使用，感谢你的购买。",
+		IsRead:   Unread,
+		IsGet:    UngetAward,
+		ExpireAt: now + 30*daySeconds,
+		Attachments: Attachments{
+			LocItems: []Attachment{{ID: "fuyuandan", Num: 2, State: ItemUnget}},
+		},
+	}
+	_, delivered, err := s.store.DeliverOnce(ctx, accountID, userID, "jhms_once_prize", mail, now)
+	if err != nil {
+		return err
+	}
+	if delivered {
+		s.log.Info("mailbox delivered privilege gift", "account", accountID, "userid", userID)
+	}
+	return nil
+}
+
+func numericValue(value any) int64 {
+	switch v := value.(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case float64:
+		return int64(v)
+	case json.Number:
+		n, _ := v.Int64()
+		return n
+	case string:
+		n, _ := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		return n
+	}
+	return 0
 }
 
 // Read 实现 read_email：校验存在与有效期，落已读，返回规范化邮件。

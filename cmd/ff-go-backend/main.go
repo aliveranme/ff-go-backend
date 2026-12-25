@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -17,6 +19,13 @@ import (
 )
 
 func main() {
+	// The single-player Android build runs under arm64 translation on some
+	// x86 emulators (Houdini), where concurrent mark can hit the runtime
+	// casfrom_Gscanstatus bug. A single local player does not need cyclic GC;
+	// keep the service alive until the process exits.
+	if runtime.GOOS == "android" {
+		debug.SetGCPercent(-1)
+	}
 	if err := run(); err != nil {
 		slog.Error("服务退出", "err", err)
 		os.Exit(1)

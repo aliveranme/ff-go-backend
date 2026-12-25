@@ -270,8 +270,13 @@ func TestEncryptedItemAndCurrencyFailures(t *testing.T) {
 
 	guaji := encryptedCall(t, proto, server, pathAddCurrencyNumber,
 		[]byte(`{"currency":{"prestige":10},"addType":"guajiTask","params":{"record_id":"r1"}}`))
-	if code := numberAt(t, guaji, "errcode"); code != 1 {
+	if code := numberAt(t, guaji, "errcode"); code != 0 {
 		t.Fatalf("guajiTask errcode = %d (%v)", code, guaji)
+	}
+	guajiData := guaji["data"].(map[string]any)
+	prestige := guajiData["currency"].(map[string]any)["prestige"].(map[string]any)
+	if numberAt(t, prestige, "value") != 10 {
+		t.Fatalf("guaji prestige = %v, want value 10", prestige)
 	}
 
 	missingItem := encryptedCall(t, proto, server, pathGetItemCount,

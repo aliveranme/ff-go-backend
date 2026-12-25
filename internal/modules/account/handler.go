@@ -64,15 +64,36 @@ func (m *Module) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 			m.resp.Error(w, r, 2, "用户数据异常")
 			return
 		}
-		newID, err := m.store.CreateRole(r.Context(), accountID, roleName(doc))
+		tx, err := m.store.BeginTx(r.Context())
+		if err != nil {
+			m.log.Error("beginning role creation transaction", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		defer func() { _ = tx.Rollback() }()
+		newID, err := m.store.CreateRoleInTx(r.Context(), tx, accountID, roleName(doc))
 		if err != nil {
 			m.log.Error("creating role from uploaded data", "err", err)
 			m.resp.Error(w, r, 3, "插入数据库错误")
 			return
 		}
-		if err := m.saves.PutRoleSave(r.Context(), saves.RoleSave{AccountID: accountID, UserID: newID, SlotIndex: 1, Document: doc}); err != nil {
+		normalized, err := saves.NormalizeRoleDocumentUserID(doc, newID)
+		if err != nil {
+			m.resp.Error(w, r, 2, "用户数据异常")
+			return
+		}
+		if err := m.saves.PutRoleSaveInTx(r.Context(), tx, saves.RoleSave{AccountID: accountID, UserID: newID, SlotIndex: 1, Document: normalized}); err != nil {
 			m.log.Error("storing uploaded role save", "err", err)
-			_ = m.store.DeleteRole(r.Context(), newID)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if err := m.store.SetActiveRoleInTx(r.Context(), tx, accountID, newID); err != nil {
+			m.log.Error("setting active role", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if err := tx.Commit(); err != nil {
+			m.log.Error("committing role creation", "err", err)
 			m.resp.Error(w, r, 3, "插入数据库错误")
 			return
 		}
@@ -181,9 +202,15 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 	if err := m.store.TouchAccount(r.Context(), accountID); err != nil {
 		m.log.Warn("touching account login", "err", err)
 	}
+	loginData := officialLoginData(account, roleMeta, role, state, time.Now(), m.realNameRequired)
+	if usedTheme, err := m.store.UsedUITheme(r.Context(), accountID); err == nil && usedTheme != "" {
+		loginData["usedUiId"] = usedTheme
+	} else if err != nil {
+		m.log.Warn("reading used ui theme", "err", err)
+	}
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
-		"data":    officialLoginData(account, roleMeta, role, state, time.Now(), m.realNameRequired),
+		"data":    loginData,
 		"rand_t":  officialapi.RandT(),
 	})
 }

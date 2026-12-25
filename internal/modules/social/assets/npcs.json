@@ -1,1 +1,860 @@
-{"npcs":[{"id":"bfnpc1","lv":120,"name":"张老伯","sex":"男"},{"id":"bfnpc10","lv":600,"name":"贺长干","sex":"男"},{"id":"bfnpc11","lv":80,"name":"赵天龙","sex":"男"},{"id":"bfnpc12","lv":120,"name":"穆玉柔","sex":"女"},{"id":"bfnpc13","lv":60,"name":"李笑红","sex":"男"},{"id":"bfnpc14","lv":200,"name":"王二虎","sex":"男"},{"id":"bfnpc15","lv":400,"name":"钱运武","sex":"男"},{"id":"bfnpc16","lv":110,"name":"狄修","sex":"男"},{"id":"bfnpc17","lv":120,"name":"魏思明","sex":"男"},{"id":"bfnpc18","lv":120,"name":"傅贵","sex":"男"},{"id":"bfnpc19","lv":120,"name":"万大平","sex":"男"},{"id":"bfnpc2","lv":120,"name":"女孩","sex":"女"},{"id":"bfnpc20","lv":20,"name":"迎宾楼老板","sex":"男"},{"id":"bfnpc21","lv":120,"name":"花剑岚","sex":"女"},{"id":"bfnpc22","lv":120,"name":"李志平","sex":"男"},{"id":"bfnpc23","lv":120,"name":"赵胜尔","sex":"男"},{"id":"bfnpc24","lv":150,"name":"顾蛮","sex":"男"},{"id":"bfnpc25","lv":120,"name":"云巧儿","sex":"女"},{"id":"bfnpc26","lv":275,"name":"杨香武","sex":"男"},{"id":"bfnpc27","lv":200,"name":"李二狗","sex":"男"},{"id":"bfnpc28","lv":120,"name":"吴勇","sex":"男"},{"id":"bfnpc29","lv":120,"name":"汪肃","sex":"男"},{"id":"bfnpc3","lv":80,"name":"温笑笑","sex":"男"},{"id":"bfnpc30","lv":120,"name":"陆河","sex":"男"},{"id":"bfnpc31","lv":400,"name":"李白","sex":"男"},{"id":"bfnpc32","lv":800,"name":"叶妄生","sex":"男"},{"id":"bfnpc33","lv":120,"name":"张凯","sex":"男"},{"id":"bfnpc34","lv":120,"name":"燕雄","sex":"男"},{"id":"bfnpc35","lv":120,"name":"鹿鸣","sex":"男"},{"id":"bfnpc36","lv":350,"name":"草上飞","sex":"男"},{"id":"bfnpc37","lv":120,"name":"铁算神相","sex":"男"},{"id":"bfnpc38","lv":120,"name":"刘玉衡","sex":"男"},{"id":"bfnpc39","lv":120,"name":"冯铁匠","sex":"男"},{"id":"bfnpc4","lv":120,"name":"白衣男子","sex":"男"},{"id":"bfnpc40","lv":120,"name":"木时","sex":"男"},{"id":"bfnpc41","lv":300,"name":"唐秋水","sex":"女"},{"id":"bfnpc42","lv":441,"name":"司舜锦","sex":"男"},{"id":"bfnpc43","lv":120,"name":"唐胜","sex":"男"},{"id":"bfnpc44","lv":80,"name":"陈有德","sex":"男"},{"id":"bfnpc45","lv":147,"name":"独臂李","sex":"男"},{"id":"bfnpc46","lv":173,"name":"白思泽","sex":"男"},{"id":"bfnpc47","lv":120,"name":"谢雨笙","sex":"女"},{"id":"bfnpc48","lv":120,"name":"严天煞","sex":"男"},{"id":"bfnpc49","lv":120,"name":"周远川","sex":"男"},{"id":"bfnpc5","lv":80,"name":"清泉道人","sex":"男"},{"id":"bfnpc50","lv":120,"name":"丁武前","sex":"男"},{"id":"bfnpc51","lv":120,"name":"小飞","sex":"男"},{"id":"bfnpc52","lv":120,"name":"薛归","sex":"男"},{"id":"bfnpc53","lv":200,"name":"萧玉京","sex":"男"},{"id":"bfnpc54","lv":120,"name":"青含子","sex":"男"},{"id":"bfnpc55","lv":120,"name":"神秘人","sex":"男"},{"id":"bfnpc56","lv":120,"name":"小沙弥","sex":"男"},{"id":"bfnpc57","lv":120,"name":"张连","sex":"男"},{"id":"bfnpc58","lv":120,"name":"村长","sex":"男"},{"id":"bfnpc59","lv":120,"name":"付清流","sex":"男"},{"id":"bfnpc6","lv":120,"name":"莫流年","sex":"男"},{"id":"bfnpc60","lv":250,"name":"贺赤","sex":"男"},{"id":"bfnpc61","lv":120,"name":"冷都恒","sex":"男"},{"id":"bfnpc62","lv":80,"name":"谢小雅","sex":"女"},{"id":"bfnpc63","lv":120,"name":"李清","sex":"男"},{"id":"bfnpc64","lv":120,"name":"温婉","sex":"女"},{"id":"bfnpc65","lv":120,"name":"沙天江","sex":"男"},{"id":"bfnpc66","lv":120,"name":"叶清鸿","sex":"男"},{"id":"bfnpc67","lv":120,"name":"吴古贤","sex":"男"},{"id":"bfnpc68","lv":250,"name":"玄明长老","sex":"男"},{"id":"bfnpc69","lv":120,"name":"梁公子","sex":"男"},{"id":"bfnpc7","lv":80,"name":"杨万萧","sex":"男"},{"id":"bfnpc70","lv":173,"name":"童轩","sex":"男"},{"id":"bfnpc71","lv":120,"name":"许灵仁","sex":"男"},{"id":"bfnpc72","lv":120,"name":"妙手郎中","sex":"男"},{"id":"bfnpc73","lv":120,"name":"陈力齐","sex":"男"},{"id":"bfnpc74","lv":189,"name":"老乞丐","sex":"男"},{"id":"bfnpc75","lv":200,"name":"毒郎中","sex":"男"},{"id":"bfnpc76","lv":120,"name":"崔永英","sex":"男"},{"id":"bfnpc77","lv":120,"name":"樊子发","sex":"男"},{"id":"bfnpc78","lv":120,"name":"莫子悠","sex":"男"},{"id":"bfnpc79","lv":189,"name":"薛天成","sex":"男"},{"id":"bfnpc8","lv":120,"name":"黄员外","sex":"男"},{"id":"bfnpc80","lv":120,"name":"李二","sex":"男"},{"id":"bfnpc81","lv":120,"name":"沐止","sex":"男"},{"id":"bfnpc82","lv":120,"name":"张重","sex":"男"},{"id":"bfnpc83","lv":120,"name":"李航","sex":"男"},{"id":"bfnpc84","lv":120,"name":"长孙冶","sex":"男"},{"id":"bfnpc85","lv":120,"name":"张强","sex":"男"},{"id":"bfnpc86","lv":120,"name":"吕结","sex":"男"},{"id":"bfnpc87","lv":120,"name":"李二","sex":"男"},{"id":"bfnpc88","lv":120,"name":"张大妈","sex":"女"},{"id":"bfnpc89","lv":120,"name":"何境","sex":"男"},{"id":"bfnpc9","lv":600,"name":"颜违","sex":"男"},{"id":"bfnpc90","lv":120,"name":"方寒","sex":"男"},{"id":"bfnpc91","lv":120,"name":"于听春","sex":"男"},{"id":"bfnpc92","lv":120,"name":"连科夫","sex":"男"},{"id":"bfnpc93","lv":80,"name":"奎丽尔","sex":"女"},{"id":"bfnpc94","lv":400,"name":"欧阳川","sex":"男"},{"id":"bfnpc95","lv":500,"name":"荆无悔","sex":"男"},{"id":"bfnpc96","lv":400,"name":"萨瓦","sex":"男"},{"id":"bfnpc97","lv":400,"name":"孟智刚","sex":"男"},{"id":"mflnpc1","lv":120,"name":"高卢女孩","sex":"女"},{"id":"mflnpc2","lv":120,"name":"天竺女孩","sex":"女"},{"id":"mflnpc3","lv":120,"name":"苏州浪子","sex":"男"},{"id":"mflnpc4","lv":500,"name":"无名刀客","sex":"男"},{"id":"mflnpc5","lv":120,"name":"波斯贵族","sex":"男"},{"id":"xflnpc1","lv":120,"name":"罗刹商人","sex":"男"},{"id":"xflnpc2","lv":120,"name":"暹罗商人","sex":"男"},{"id":"xflnpc3","lv":120,"name":"大秦商人","sex":"男"},{"id":"xflnpc4","lv":120,"name":"游方商人","sex":"男"},{"id":"xflnpc5","lv":120,"name":"跛脚道人","sex":"男"}]}
+{
+ "npcs": [
+  {
+   "id": "bfnpc1",
+   "lv": 120,
+   "name": "张老伯",
+   "sex": "男",
+   "looks": 80,
+   "age": 60
+  },
+  {
+   "id": "bfnpc10",
+   "lv": 600,
+   "name": "贺长干",
+   "sex": "男",
+   "looks": 80,
+   "age": 28
+  },
+  {
+   "id": "bfnpc11",
+   "lv": 80,
+   "name": "赵天龙",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc12",
+   "lv": 120,
+   "name": "穆玉柔",
+   "sex": "女",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc13",
+   "lv": 60,
+   "name": "李笑红",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc14",
+   "lv": 200,
+   "name": "王二虎",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc15",
+   "lv": 400,
+   "name": "钱运武",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc16",
+   "lv": 110,
+   "name": "狄修",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc17",
+   "lv": 120,
+   "name": "魏思明",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc18",
+   "lv": 120,
+   "name": "傅贵",
+   "sex": "男",
+   "looks": 80,
+   "age": 12
+  },
+  {
+   "id": "bfnpc19",
+   "lv": 120,
+   "name": "万大平",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc2",
+   "lv": 120,
+   "name": "女孩",
+   "sex": "女",
+   "looks": 80,
+   "age": 13
+  },
+  {
+   "id": "bfnpc20",
+   "lv": 20,
+   "name": "迎宾楼老板",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc21",
+   "lv": 120,
+   "name": "花剑岚",
+   "sex": "女",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc22",
+   "lv": 120,
+   "name": "李志平",
+   "sex": "男",
+   "looks": 80,
+   "age": 22
+  },
+  {
+   "id": "bfnpc23",
+   "lv": 120,
+   "name": "赵胜尔",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc24",
+   "lv": 150,
+   "name": "顾蛮",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc25",
+   "lv": 120,
+   "name": "云巧儿",
+   "sex": "女",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "bfnpc26",
+   "lv": 275,
+   "name": "杨香武",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc27",
+   "lv": 200,
+   "name": "李二狗",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc28",
+   "lv": 120,
+   "name": "吴勇",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc29",
+   "lv": 120,
+   "name": "汪肃",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc3",
+   "lv": 80,
+   "name": "温笑笑",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc30",
+   "lv": 120,
+   "name": "陆河",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc31",
+   "lv": 400,
+   "name": "李白",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc32",
+   "lv": 800,
+   "name": "叶妄生",
+   "sex": "男",
+   "looks": 80,
+   "age": 29
+  },
+  {
+   "id": "bfnpc33",
+   "lv": 120,
+   "name": "张凯",
+   "sex": "男",
+   "looks": 80,
+   "age": 31
+  },
+  {
+   "id": "bfnpc34",
+   "lv": 120,
+   "name": "燕雄",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc35",
+   "lv": 120,
+   "name": "鹿鸣",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc36",
+   "lv": 350,
+   "name": "草上飞",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc37",
+   "lv": 120,
+   "name": "铁算神相",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc38",
+   "lv": 120,
+   "name": "刘玉衡",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc39",
+   "lv": 120,
+   "name": "冯铁匠",
+   "sex": "男",
+   "looks": 80,
+   "age": 53
+  },
+  {
+   "id": "bfnpc4",
+   "lv": 120,
+   "name": "白衣男子",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc40",
+   "lv": 120,
+   "name": "木时",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc41",
+   "lv": 300,
+   "name": "唐秋水",
+   "sex": "女",
+   "looks": 80,
+   "age": 16
+  },
+  {
+   "id": "bfnpc42",
+   "lv": 441,
+   "name": "司舜锦",
+   "sex": "男",
+   "looks": 80,
+   "age": 56
+  },
+  {
+   "id": "bfnpc43",
+   "lv": 120,
+   "name": "唐胜",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc44",
+   "lv": 80,
+   "name": "陈有德",
+   "sex": "男",
+   "looks": 80,
+   "age": 45
+  },
+  {
+   "id": "bfnpc45",
+   "lv": 147,
+   "name": "独臂李",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc46",
+   "lv": 173,
+   "name": "白思泽",
+   "sex": "男",
+   "looks": 80,
+   "age": 39
+  },
+  {
+   "id": "bfnpc47",
+   "lv": 120,
+   "name": "谢雨笙",
+   "sex": "女",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc48",
+   "lv": 120,
+   "name": "严天煞",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc49",
+   "lv": 120,
+   "name": "周远川",
+   "sex": "男",
+   "looks": 80,
+   "age": 42
+  },
+  {
+   "id": "bfnpc5",
+   "lv": 80,
+   "name": "清泉道人",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc50",
+   "lv": 120,
+   "name": "丁武前",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc51",
+   "lv": 120,
+   "name": "小飞",
+   "sex": "男",
+   "looks": 80,
+   "age": 11
+  },
+  {
+   "id": "bfnpc52",
+   "lv": 120,
+   "name": "薛归",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc53",
+   "lv": 200,
+   "name": "萧玉京",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc54",
+   "lv": 120,
+   "name": "青含子",
+   "sex": "男",
+   "looks": 80,
+   "age": 60
+  },
+  {
+   "id": "bfnpc55",
+   "lv": 120,
+   "name": "神秘人",
+   "sex": "男",
+   "looks": 80,
+   "age": 50
+  },
+  {
+   "id": "bfnpc56",
+   "lv": 120,
+   "name": "小沙弥",
+   "sex": "男",
+   "looks": 80,
+   "age": 10
+  },
+  {
+   "id": "bfnpc57",
+   "lv": 120,
+   "name": "张连",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc58",
+   "lv": 120,
+   "name": "村长",
+   "sex": "男",
+   "looks": 80,
+   "age": 45
+  },
+  {
+   "id": "bfnpc59",
+   "lv": 120,
+   "name": "付清流",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc6",
+   "lv": 120,
+   "name": "莫流年",
+   "sex": "男",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "bfnpc60",
+   "lv": 250,
+   "name": "贺赤",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc61",
+   "lv": 120,
+   "name": "冷都恒",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc62",
+   "lv": 80,
+   "name": "谢小雅",
+   "sex": "女",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "bfnpc63",
+   "lv": 120,
+   "name": "李清",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc64",
+   "lv": 120,
+   "name": "温婉",
+   "sex": "女",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc65",
+   "lv": 120,
+   "name": "沙天江",
+   "sex": "男",
+   "looks": 80,
+   "age": 33
+  },
+  {
+   "id": "bfnpc66",
+   "lv": 120,
+   "name": "叶清鸿",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc67",
+   "lv": 120,
+   "name": "吴古贤",
+   "sex": "男",
+   "looks": 80,
+   "age": 55
+  },
+  {
+   "id": "bfnpc68",
+   "lv": 250,
+   "name": "玄明长老",
+   "sex": "男",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "bfnpc69",
+   "lv": 120,
+   "name": "梁公子",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc7",
+   "lv": 80,
+   "name": "杨万萧",
+   "sex": "男",
+   "looks": 80,
+   "age": 48
+  },
+  {
+   "id": "bfnpc70",
+   "lv": 173,
+   "name": "童轩",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc71",
+   "lv": 120,
+   "name": "许灵仁",
+   "sex": "男",
+   "looks": 80,
+   "age": 44
+  },
+  {
+   "id": "bfnpc72",
+   "lv": 120,
+   "name": "妙手郎中",
+   "sex": "男",
+   "looks": 80,
+   "age": 63
+  },
+  {
+   "id": "bfnpc73",
+   "lv": 120,
+   "name": "陈力齐",
+   "sex": "男",
+   "looks": 80,
+   "age": 37
+  },
+  {
+   "id": "bfnpc74",
+   "lv": 189,
+   "name": "老乞丐",
+   "sex": "男",
+   "looks": 80,
+   "age": 55
+  },
+  {
+   "id": "bfnpc75",
+   "lv": 200,
+   "name": "毒郎中",
+   "sex": "男",
+   "looks": 80,
+   "age": 60
+  },
+  {
+   "id": "bfnpc76",
+   "lv": 120,
+   "name": "崔永英",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc77",
+   "lv": 120,
+   "name": "樊子发",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc78",
+   "lv": 120,
+   "name": "莫子悠",
+   "sex": "男",
+   "looks": 80,
+   "age": 15
+  },
+  {
+   "id": "bfnpc79",
+   "lv": 189,
+   "name": "薛天成",
+   "sex": "男",
+   "looks": 80,
+   "age": 50
+  },
+  {
+   "id": "bfnpc8",
+   "lv": 120,
+   "name": "黄员外",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc80",
+   "lv": 120,
+   "name": "李二",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc81",
+   "lv": 120,
+   "name": "沐止",
+   "sex": "男",
+   "looks": 80,
+   "age": 22
+  },
+  {
+   "id": "bfnpc82",
+   "lv": 120,
+   "name": "张重",
+   "sex": "男",
+   "looks": 80,
+   "age": 27
+  },
+  {
+   "id": "bfnpc83",
+   "lv": 120,
+   "name": "李航",
+   "sex": "男",
+   "looks": 80,
+   "age": 33
+  },
+  {
+   "id": "bfnpc84",
+   "lv": 120,
+   "name": "长孙冶",
+   "sex": "男",
+   "looks": 80,
+   "age": 32
+  },
+  {
+   "id": "bfnpc85",
+   "lv": 120,
+   "name": "张强",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc86",
+   "lv": 120,
+   "name": "吕结",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc87",
+   "lv": 120,
+   "name": "李二",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "bfnpc88",
+   "lv": 120,
+   "name": "张大妈",
+   "sex": "女",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc89",
+   "lv": 120,
+   "name": "何境",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc9",
+   "lv": 600,
+   "name": "颜违",
+   "sex": "男",
+   "looks": 80,
+   "age": 20
+  },
+  {
+   "id": "bfnpc90",
+   "lv": 120,
+   "name": "方寒",
+   "sex": "男",
+   "looks": 80,
+   "age": 28
+  },
+  {
+   "id": "bfnpc91",
+   "lv": 120,
+   "name": "于听春",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "bfnpc92",
+   "lv": 120,
+   "name": "连科夫",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "bfnpc93",
+   "lv": 80,
+   "name": "奎丽尔",
+   "sex": "女",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "bfnpc94",
+   "lv": 400,
+   "name": "欧阳川",
+   "sex": "男",
+   "looks": 80,
+   "age": 26
+  },
+  {
+   "id": "bfnpc95",
+   "lv": 500,
+   "name": "荆无悔",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "bfnpc96",
+   "lv": 400,
+   "name": "萨瓦",
+   "sex": "男",
+   "looks": 80,
+   "age": 52
+  },
+  {
+   "id": "bfnpc97",
+   "lv": 400,
+   "name": "孟智刚",
+   "sex": "男",
+   "looks": 80,
+   "age": 30
+  },
+  {
+   "id": "mflnpc1",
+   "lv": 120,
+   "name": "高卢女孩",
+   "sex": "女",
+   "looks": 80,
+   "age": 8
+  },
+  {
+   "id": "mflnpc2",
+   "lv": 120,
+   "name": "天竺女孩",
+   "sex": "女",
+   "looks": 80,
+   "age": 12
+  },
+  {
+   "id": "mflnpc3",
+   "lv": 120,
+   "name": "苏州浪子",
+   "sex": "男",
+   "looks": 80,
+   "age": 25
+  },
+  {
+   "id": "mflnpc4",
+   "lv": 500,
+   "name": "无名刀客",
+   "sex": "男",
+   "looks": 80,
+   "age": 32
+  },
+  {
+   "id": "mflnpc5",
+   "lv": 120,
+   "name": "波斯贵族",
+   "sex": "男",
+   "looks": 80,
+   "age": 18
+  },
+  {
+   "id": "xflnpc1",
+   "lv": 120,
+   "name": "罗刹商人",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "xflnpc2",
+   "lv": 120,
+   "name": "暹罗商人",
+   "sex": "男",
+   "looks": 80,
+   "age": 15
+  },
+  {
+   "id": "xflnpc3",
+   "lv": 120,
+   "name": "大秦商人",
+   "sex": "男",
+   "looks": 80,
+   "age": 40
+  },
+  {
+   "id": "xflnpc4",
+   "lv": 120,
+   "name": "游方商人",
+   "sex": "男",
+   "looks": 80,
+   "age": 35
+  },
+  {
+   "id": "xflnpc5",
+   "lv": 120,
+   "name": "跛脚道人",
+   "sex": "男",
+   "looks": 80,
+   "age": 45
+  }
+ ]
+}

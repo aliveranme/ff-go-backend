@@ -68,6 +68,8 @@ type groupMember struct {
 	Lv       int64  `json:"lv"`
 	Intimacy int64  `json:"intimacy"`
 	NPC      bool   `json:"npc"`
+	Looks    int64  `json:"looks,omitempty"`
+	Age      int64  `json:"age,omitempty"`
 }
 
 // socialState 是角色档里的社交账。
@@ -133,17 +135,18 @@ type teacherTask struct {
 // teacherState 是角色档里的师门建设进度。余额类 (gbpoint/sgbpoint/renown/...)
 // 只住在钱包, 这里不保留副本 (与 Python SECT_MONEY 的口径一致, 避免第二份账)。
 type teacherState struct {
-	Seeded        bool                   `json:"seeded"`
-	Diligent      int64                  `json:"diligent"`
-	DiligentLimit int64                  `json:"diligentLimit"`
-	RenownLimit   int64                  `json:"renownLimit"`
-	Featscount    int64                  `json:"featscount"`
-	TaskNumDay    int64                  `json:"taskNumDay"`
-	Day           string                 `json:"day"`
-	Builds        map[string]*buildState `json:"builds"`
-	Task          *teacherTask           `json:"task,omitempty"`
-	Flags         []string               `json:"flags"`
-	FamilyID      string                 `json:"familyId,omitempty"`
+	Seeded            bool                   `json:"seeded"`
+	DefaultMaxApplied bool                   `json:"defaultMaxApplied,omitempty"`
+	Diligent          int64                  `json:"diligent"`
+	DiligentLimit     int64                  `json:"diligentLimit"`
+	RenownLimit       int64                  `json:"renownLimit"`
+	Featscount        int64                  `json:"featscount"`
+	TaskNumDay        int64                  `json:"taskNumDay"`
+	Day               string                 `json:"day"`
+	Builds            map[string]*buildState `json:"builds"`
+	Task              *teacherTask           `json:"task,omitempty"`
+	Flags             []string               `json:"flags"`
+	FamilyID          string                 `json:"familyId,omitempty"`
 }
 
 func (t *teacherState) normalize() {

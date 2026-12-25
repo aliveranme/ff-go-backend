@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
@@ -404,7 +406,8 @@ const pathUseShopGoodsPrefix = "/api/v5/use_shop_goods/"
 
 func TestCheckGoodsValidEncrypted(t *testing.T) {
 	env := newExtraEnv(t)
-	env.seed(t, extraDoc)
+	seedDoc := strings.Replace(extraDoc, `"storage"`, `"_shop": {"privilege": {"byfenshenfu_expired_time": 4102444800, "yuhuiling_expired_time": 1}}, "storage"`, 1)
+	env.seed(t, seedDoc)
 
 	response := mustOK(t, env.post(t, pathCheckGoodsValid, map[string]any{
 		"itemIds": []any{"byfenshenfu", "yuhuiling"},
@@ -414,8 +417,8 @@ func TestCheckGoodsValidEncrypted(t *testing.T) {
 		t.Fatalf("rows = %d, want 2", len(rows))
 	}
 	first := rowObject(t, rows, 0)
-	if first["itemId"] != "byfenshenfu" || numberAt(t, first, "number") != 2 {
-		t.Fatalf("first row = %v, want byfenshenfu/2", first)
+	if first["itemId"] != "byfenshenfu" || numberAt(t, first, "number") != 1 {
+		t.Fatalf("first row = %v, want byfenshenfu/1 (active buff)", first)
 	}
 	second := rowObject(t, rows, 1)
 	if second["itemId"] != "yuhuiling" || numberAt(t, second, "number") != 0 {
@@ -919,4 +922,30 @@ func TestExchangeYinpiaoEncrypted(t *testing.T) {
 	mustErr(t, env.post(t, pathExchangeYinpiao, map[string]any{"number": 0, "type": "homemoney200"}), 1)
 	// 索引指向未持有的票据同样失败。
 	mustErr(t, env.post(t, pathExchangeYinpiao, map[string]any{"number": 1, "type": ""}), 1)
+}
+
+func TestGuajiRewardShimenBuffAndDailyCap(t *testing.T) {
+	env := newExtraEnv(t)
+	day := time.Now().Add(-5 * time.Hour).Format("20060102")
+	seedDoc := fmt.Sprintf(`{"userid":42,"dataVer":7,"currencyVersion":1,"_shop":{"privilege":{"shimenbuff1_expired_time":4102444800},"devote":{"day":%q,"today":3990}}}`, day)
+	env.seed(t, seedDoc)
+
+	response := mustOK(t, env.post(t, pathAddCurrencyNumber, map[string]any{
+		"currency": map[string]any{"prestige": 10, "gongxiandian": 20},
+		"addType":  "guajiTask",
+	}))
+	data := dataObject(t, response)
+	currency := data["currency"].(map[string]any)
+	prestige := currency["prestige"].(map[string]any)
+	if numberAt(t, prestige, "value") != 11 {
+		t.Fatalf("prestige with shimenbuff1 = %v, want 11 (10 + 10%%)", prestige)
+	}
+	buff := data["buff"].(map[string]any)
+	if numberAt(t, buff, "shimenbuff1") != 1 {
+		t.Fatalf("shimenbuff1 bonus = %v, want 1", buff)
+	}
+	devote := currency["gongxiandian"].(map[string]any)
+	if numberAt(t, devote, "value") != 10 || numberAt(t, data, "today_point") != 4000 {
+		t.Fatalf("gongxiandian cap not applied: entry=%v today=%v", devote, data["today_point"])
+	}
 }

@@ -2,10 +2,12 @@ package shop
 
 import (
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -306,7 +308,13 @@ func TestSellDevoteGoodsCreditsOnce(t *testing.T) {
 		t.Fatalf("devote shelf is empty: %v", list)
 	}
 	itemID, _ := rows[0]["itemId"].(string)
-	salePrice := maxInt64(1, env.content.priceOf(itemID, ShopDevote)/2)
+	salePrice := intAt(rows[0], "salePrice")
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.AddItem(itemID, 1)
+		return nil
+	}); err != nil {
+		t.Fatalf("seed sell item: %v", err)
+	}
 	before := env.roleCurrency(t, "gongxiandian")
 
 	payload := mustData(t, env.call(t, "POST", pathSettleDevote, map[string]any{
@@ -325,6 +333,208 @@ func TestSellDevoteGoodsCreditsOnce(t *testing.T) {
 	}))
 	if got := env.roleCurrency(t, "gongxiandian"); got != before+salePrice {
 		t.Fatalf("gongxiandian after duplicate = %d, want %d", got, before+salePrice)
+	}
+	if got := env.roleItems(t, itemID); got != 0 {
+		t.Fatalf("sold item count = %d, want 0 (atomic consume)", got)
+	}
+}
+
+func TestSellDevoteRequiresOwnedItemAndBlocksDifferentOrderReplay(t *testing.T) {
+	env := newTestEnv(t)
+	list := mustData(t, env.call(t, "POST", pathDevoteList, map[string]any{
+		"type": "1", "menpai": "youxia",
+	}))
+	rows := itemsOf(t, list["list"])
+	itemID, _ := rows[0]["itemId"].(string)
+	salePrice := intAt(rows[0], "salePrice")
+	before := env.roleCurrency(t, "gongxiandian")
+
+	// 背包没有该物品：即使换 order_id 也不能凭空卖出。
+	fail := env.call(t, "POST", pathSettleDevote, map[string]any{
+		"order_id": "sell-no-item", "itemId": itemID, "points": salePrice,
+	})
+	if intAt(fail, "errcode") == 0 {
+		t.Fatalf("sell without owned item succeeded: %v", fail)
+	}
+	if got := env.roleCurrency(t, "gongxiandian"); got != before {
+		t.Fatalf("gongxiandian after failed sell = %d, want %d", got, before)
+	}
+
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.AddItem(itemID, 1)
+		return nil
+	}); err != nil {
+		t.Fatalf("seed sell item: %v", err)
+	}
+	mustData(t, env.call(t, "POST", pathSettleDevote, map[string]any{
+		"order_id": "sell-once", "itemId": itemID, "points": salePrice,
+	}))
+	if got := env.roleItems(t, itemID); got != 0 {
+		t.Fatalf("item count after sell = %d, want 0", got)
+	}
+	// 不同 order_id 再卖同一件：背包已空，必须拒绝且不再加币。
+	second := env.call(t, "POST", pathSettleDevote, map[string]any{
+		"order_id": "sell-twice", "itemId": itemID, "points": salePrice,
+	})
+	if intAt(second, "errcode") == 0 {
+		t.Fatalf("second sell with new order_id succeeded: %v", second)
+	}
+	if got := env.roleCurrency(t, "gongxiandian"); got != before+salePrice {
+		t.Fatalf("gongxiandian after second sell = %d, want %d", got, before+salePrice)
+	}
+}
+
+func TestAddDevotePointGreetingCreditsRoleSave(t *testing.T) {
+	env := newTestEnv(t)
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.SetInt("gongxiandian", 0)
+		delete(role.Doc, "_shop")
+		return nil
+	}); err != nil {
+		t.Fatalf("reset role: %v", err)
+	}
+	before := env.roleCurrency(t, "gongxiandian")
+	resp := mustData(t, env.call(t, "POST", "/api/v5/add_devote_point", map[string]any{"type": 1, "point": 0}))
+	if got := intAt(resp, "get_point"); got != 500 {
+		t.Fatalf("greeting get_point = %d, want 500: %v", got, resp)
+	}
+	if got := env.roleCurrency(t, "gongxiandian"); got != before+500 {
+		t.Fatalf("gongxiandian after greeting = %d, want %d", got, before+500)
+	}
+	again := env.call(t, "POST", "/api/v5/add_devote_point", map[string]any{"type": 1, "point": 0})
+	if intAt(again, "errcode") == 0 {
+		t.Fatalf("second greeting succeeded: %v", again)
+	}
+}
+
+func TestAddDevotePointLegacyGreetingNoDoublePay(t *testing.T) {
+	cases := []struct {
+		name    string
+		balance int64
+		receipts map[string]any
+	}{
+		{name: "credit_survived", balance: 2500},
+		{name: "credit_spent", balance: 0, receipts: map[string]any{
+			"buy_prestige_goods|legacy|buy-1": map[string]any{
+				"endpoint": "buy_prestige_goods",
+				"payload":  map[string]any{"point": 2340, "price": 160},
+			},
+		}},
+		{name: "credit_lost_no_blanket_regrant", balance: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newTestEnv(t)
+			day := env.service.gameDay()
+			if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+				role.SetInt("gongxiandian", tc.balance)
+				shop := map[string]any{
+					"devote": map[string]any{"day": day, "greet_day": day},
+				}
+				if tc.receipts != nil {
+					shop["receipts"] = tc.receipts
+				}
+				role.Doc["_shop"] = shop
+				return nil
+			}); err != nil {
+				t.Fatalf("seed legacy greeting: %v", err)
+			}
+			again := env.call(t, "POST", "/api/v5/add_devote_point", map[string]any{"type": 1, "point": 0})
+			if intAt(again, "errcode") == 0 {
+				t.Fatalf("legacy greeting was regranted: %v", again)
+			}
+			if got := env.roleCurrency(t, "gongxiandian"); got != tc.balance {
+				t.Fatalf("gongxiandian after legacy attempt = %d, want %d", got, tc.balance)
+			}
+		})
+	}
+}
+
+func TestAllSectMerchantsUseOfficialFixedShelvesAndBuy(t *testing.T) {
+	env := newTestEnv(t)
+	families := []string{
+		"baituoshan", "dali", "emei", "gaibang", "guanfu", "gumu", "haijing", "huashan",
+		"jinqianbang", "kongtong", "kunlun", "luoyue", "mingjiao", "mizong", "murong",
+		"quanzhen", "riyueshenjiao", "shaolin", "tangmen", "taohuadao", "tianjingmen",
+		"tianshan", "tiezhang", "wudang", "wudu", "xingxiu", "yongyelou", "youming",
+	}
+	for index, family := range families {
+		if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+			role.Doc["family"] = map[string]any{"name": family, "level": int64(1)}
+			return nil
+		}); err != nil {
+			t.Fatalf("setting family %s: %v", family, err)
+		}
+		list := mustData(t, env.call(t, "POST", pathDevoteList, map[string]any{
+			"type": "1", "menpai": family,
+		}))
+		rows := itemsOf(t, list["list"])
+		if len(rows) == 0 {
+			t.Fatalf("%s devote shelf is empty: %v", family, list)
+		}
+		// Docs 116: 峨眉固定货架 13 件，不再是旧的四抽残页。
+		if family == "emei" && len(rows) != 13 {
+			t.Fatalf("emei devote shelf rows = %d, want 13", len(rows))
+		}
+		for _, row := range rows {
+			itemID, _ := row["itemId"].(string)
+			if itemID == "" || intAt(row, "buyPrice") <= 0 {
+				t.Fatalf("%s merchant row malformed: %v", family, row)
+			}
+			if got := asString(row["priceUnit"]); got != "gongxiandian" {
+				t.Fatalf("%s merchant priceUnit = %q, want gongxiandian", family, got)
+			}
+		}
+		itemID, _ := rows[0]["itemId"].(string)
+		price := intAt(rows[0], "buyPrice")
+		before := env.roleItems(t, itemID)
+		// 复刻 SalesLayer: update_menpai_gongxiangdian 只上行 order_id/itemId/points/orderInfo。
+		mustData(t, env.call(t, "POST", pathSettleDevote, map[string]any{
+			"order_id":  fmt.Sprintf("sect-buy-%d", index),
+			"itemId":    itemID,
+			"points":    -float64(price),
+			"orderInfo": map[string]any{"type": "buy", "itemId": itemID, "price": price, "count": 1},
+		}))
+		if got := env.roleItems(t, itemID); got != before+1 {
+			t.Fatalf("%s bought %s count = %d, want %d", family, itemID, got, before+1)
+		}
+	}
+}
+
+func TestCanghuanglingExtensionStoreItem(t *testing.T) {
+	env := newTestEnv(t)
+	shelf := mustData(t, env.call(t, "GET", "/api/v5/get_store_list_4", nil))
+	found := false
+	for _, rawClass := range shelf["list"].([]any) {
+		class, _ := rawClass.(map[string]any)
+		if class == nil || class["classId"] != "store_goods" {
+			continue
+		}
+		for _, rawItem := range class["items"].([]any) {
+			item, _ := rawItem.(map[string]any)
+			if item != nil && item["itemId"] == "canghuangling" {
+				found = true
+				if intAt(item, "price") != 50 {
+					t.Fatalf("canghuangling price = %v, want 50", item["price"])
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("store does not expose canghuangling extension item")
+	}
+	before := env.yuanbao(t)
+	bought := mustData(t, env.call(t, "POST", "/api/v5/buy_goods_3/canghuangling", map[string]any{
+		"quantity": 1, "client_trans_id": "canghuangling-test",
+	}))
+	if got := intAt(bought, "remove_yuanbao"); got != 50 {
+		t.Fatalf("remove_yuanbao = %d, want 50", got)
+	}
+	if got := env.yuanbao(t); got != before-50 {
+		t.Fatalf("yuanbao = %d, want %d", got, before-50)
+	}
+	if got := env.roleCurrency(t, "canghuangling"); got != 500 {
+		t.Fatalf("canghuangling = %d, want 500", got)
 	}
 }
 
@@ -572,5 +782,242 @@ func TestMaskLegacyBuyAlias(t *testing.T) {
 	}
 	if got := env.roleItems(t, itemID); got != 1 {
 		t.Fatalf("owned %s = %d, want 1", itemID, got)
+	}
+}
+
+func TestMallSpecialPrivilegesAndOnceGifts(t *testing.T) {
+	env := newTestEnv(t)
+	now := time.Now().Unix()
+
+	// 包月分身符 / 八方游侠 / 掌门令：服务端记到期时间，货架与购买响应都下发 expired_time。
+	days := map[string]int64{"byfenshenfu": 30, "yuhuiling": 14, "shimenbuff1": 30}
+	for itemID, wantDays := range days {
+		data := mustData(t, env.call(t, "POST", "/api/v5/buy_goods_3/"+itemID, map[string]any{
+			"quantity":        1,
+			"client_trans_id": "priv-" + itemID,
+		}))
+		expired := intAt(data, "expired_time")
+		if expired < now+wantDays*86400-120 || expired > now+wantDays*86400+120 {
+			t.Fatalf("%s expired_time = %d, want ~%d days", itemID, expired, wantDays)
+		}
+		if got := env.roleItems(t, itemID); got != 0 {
+			t.Fatalf("%s should be virtual privilege, bag count = %d", itemID, got)
+		}
+	}
+
+	shelf := mustData(t, env.call(t, "GET", pathStoreList4, nil))
+	for itemID := range days {
+		row := findShelfItem(t, shelf, itemID)
+		if row == nil {
+			t.Fatalf("shelf missing %s", itemID)
+		}
+		if intAt(row, "expired_time") <= now {
+			t.Fatalf("shelf %s expired_time = %v, want future", itemID, row["expired_time"])
+		}
+	}
+
+	// 新手礼包 / 实名认证礼：限购一次，购买后从货架消失且不能再次购买。
+	for _, itemID := range []string{"xinshoulibao1", "fangchenmigift1"} {
+		if findShelfItem(t, shelf, itemID) == nil {
+			t.Fatalf("shelf missing %s before purchase", itemID)
+		}
+		mustData(t, env.call(t, "POST", "/api/v5/buy_goods_3/"+itemID, map[string]any{
+			"quantity":        1,
+			"client_trans_id": "gift-" + itemID,
+		}))
+		after := mustData(t, env.call(t, "GET", pathStoreList4, nil))
+		if findShelfItem(t, after, itemID) != nil {
+			t.Fatalf("purchased gift %s still on shelf", itemID)
+		}
+		again := env.call(t, "POST", "/api/v5/buy_goods_3/"+itemID, map[string]any{
+			"quantity":        1,
+			"client_trans_id": "gift-again-" + itemID,
+		})
+		if code := intAt(again, "errcode"); code != 1 {
+			t.Fatalf("second %s purchase errcode = %d, want 1 (%v)", itemID, code, again)
+		}
+	}
+
+	// 官方快照里的礼包 end_time 已过期；单机应答必须延长，避免客户端提示已下架。
+	for _, path := range []string{"/api/v5/get_limit_package/libao1441", "/api/v5/get_goods/libao1441"} {
+		payload := mustData(t, env.call(t, "GET", path, nil))
+		if intAt(payload, "end_time") <= now {
+			t.Fatalf("%s end_time = %v, want future", path, payload["end_time"])
+		}
+	}
+}
+
+func findShelfItem(t *testing.T, shelf map[string]any, itemID string) map[string]any {
+	t.Helper()
+	classes, _ := shelf["list"].([]any)
+	for _, rawClass := range classes {
+		class, _ := rawClass.(map[string]any)
+		items, _ := class["items"].([]any)
+		for _, rawItem := range items {
+			item, _ := rawItem.(map[string]any)
+			if item["itemId"] == itemID {
+				return item
+			}
+		}
+	}
+	return nil
+}
+
+func TestBackfillLegacyPurchases(t *testing.T) {
+	env := newTestEnv(t)
+	created := time.Now().Add(-time.Hour)
+	for _, row := range []PurchaseRecord{
+		{AccountID: testAccount, UserID: 42, RequestKey: "legacy-yuhuiling", Endpoint: "buy_goods_3", ItemID: "yuhuiling", Quantity: 1, CreatedAt: created},
+		{AccountID: testAccount, UserID: 42, RequestKey: "legacy-byfenshenfu", Endpoint: "buy_goods_3", ItemID: "byfenshenfu", Quantity: 2, CreatedAt: created},
+		{AccountID: testAccount, UserID: 42, RequestKey: "legacy-xinshou", Endpoint: "buy_goods_3", ItemID: "xinshoulibao1", Quantity: 1, CreatedAt: created},
+	} {
+		if err := env.audit.Record(t.Context(), row); err != nil {
+			t.Fatalf("recording legacy purchase: %v", err)
+		}
+	}
+	if err := env.service.BackfillLegacyPurchases(t.Context(), testAccount, 42); err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+	shelf := mustData(t, env.call(t, "GET", pathStoreList4, nil))
+	yuhui := findShelfItem(t, shelf, "yuhuiling")
+	wantYuhui := created.Unix() + 14*86400
+	if got := intAt(yuhui, "expired_time"); got < wantYuhui-2 || got > wantYuhui+2 {
+		t.Fatalf("backfilled yuhuiling = %d, want %d", got, wantYuhui)
+	}
+	clone := findShelfItem(t, shelf, "byfenshenfu")
+	wantClone := created.Unix() + 2*30*86400
+	if got := intAt(clone, "expired_time"); got < wantClone-2 || got > wantClone+2 {
+		t.Fatalf("backfilled byfenshenfu x2 = %d, want %d", got, wantClone)
+	}
+	if findShelfItem(t, shelf, "xinshoulibao1") != nil {
+		t.Fatalf("legacy purchased newbie gift still on shelf")
+	}
+
+	// 二次回放必须幂等，不重复加天数。
+	if err := env.service.BackfillLegacyPurchases(t.Context(), testAccount, 42); err != nil {
+		t.Fatalf("second backfill: %v", err)
+	}
+	again := mustData(t, env.call(t, "GET", pathStoreList4, nil))
+	if got := intAt(findShelfItem(t, again, "yuhuiling"), "expired_time"); got != intAt(yuhui, "expired_time") {
+		t.Fatalf("backfill not idempotent: %d vs %d", got, intAt(yuhui, "expired_time"))
+	}
+}
+
+func TestBackfillRepairsDoubleCountedPrivileges(t *testing.T) {
+	env := newTestEnv(t)
+	created := time.Now().Add(-time.Hour).Truncate(time.Second)
+	for _, row := range []PurchaseRecord{
+		{AccountID: testAccount, UserID: 42, RequestKey: "old-bf", Endpoint: "buy_goods_3", ItemID: "byfenshenfu", Quantity: 1, CreatedAt: created},
+		{AccountID: testAccount, UserID: 42, RequestKey: "new-bf", Endpoint: "buy_goods_3", ItemID: "byfenshenfu", Quantity: 0, CreatedAt: created.Add(10 * time.Minute)},
+	} {
+		if err := env.audit.Record(t.Context(), row); err != nil {
+			t.Fatalf("recording purchase: %v", err)
+		}
+	}
+	if err := env.roles.Update(t.Context(), testAccount, 42, func(role *roledata.Role) error {
+		privilege := stateOf(role).sub("privilege")
+		privilege["byfenshenfu_expired_time"] = created.Add(90 * 24 * time.Hour).Unix()
+		return nil
+	}); err != nil {
+		t.Fatalf("seed privilege: %v", err)
+	}
+	if err := env.service.BackfillLegacyPurchases(t.Context(), testAccount, 42); err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+	shelf := mustData(t, env.call(t, "GET", pathStoreList4, nil))
+	got := intAt(findShelfItem(t, shelf, "byfenshenfu"), "expired_time")
+	want := created.Add(60 * 24 * time.Hour).Unix()
+	if got < want-2 || got > want+2 {
+		t.Fatalf("repaired byfenshenfu expiry = %d, want %d", got, want)
+	}
+}
+
+func TestOfficialMerchantStoresAndPrestige(t *testing.T) {
+	env := newTestEnv(t)
+	if err := env.roles.Update(t.Context(), testAccount, 42, func(role *roledata.Role) error {
+		role.Doc["bmartial"] = int64(5000)
+		role.Doc["canyechoice"] = int64(5000)
+		role.Doc["gongxiandian"] = int64(5000)
+		role.Doc["prestige"] = int64(1000)
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding merchant currencies: %v", err)
+	}
+
+	// 鸩羽山叶宏: 官方 22zhenyucynpc 货架 10038 的 12 件本门残页，bmartial 结算。
+	shelf := mustData(t, env.call(t, "POST", "/api/v5/get_merchant_store_list", map[string]any{
+		"merchantId": "22zhenyucynpc", "isRefresh": 0, "currencyVersion": 1, "dataVer": 1,
+	}))
+	goodsList, ok := shelf["goodsList"].([]any)
+	if !ok || len(goodsList) != 12 {
+		t.Fatalf("22zhenyucynpc goodsList = %v, want 12 official rows", shelf["goodsList"])
+	}
+	first := goodsList[0].(map[string]any)
+	if first["goodsId"] != "500221" || first["priceUnit"] != "bmartial" || intAt(first, "price") != 280 {
+		t.Fatalf("first official shelf row = %v", first)
+	}
+	bought := mustData(t, env.call(t, "POST", "/api/v5/buy_merchant_goods", map[string]any{
+		"merchantId":      "22zhenyucynpc",
+		"goodsList":       []any{map[string]any{"storeId": "654", "count": 1}},
+		"recordList":      map[string]any{},
+		"currencyVersion": 1, "dataVer": 1,
+	}))
+	items, _ := bought["goodsList"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["id"] != "500221" {
+		t.Fatalf("bought goodsList = %v", bought["goodsList"])
+	}
+	if got := env.roleItems(t, "budongjinchancanye"); got != 1 {
+		t.Fatalf("budongjinchancanye = %d, want 1", got)
+	}
+	if got := env.roleCurrency(t, "bmartial"); got != 5000-280 {
+		t.Fatalf("bmartial = %d, want %d", got, 5000-280)
+	}
+
+	// 秦辰: 25cyshopzhenyushan 官方货架 10006，canyechoice 结算。
+	shelf = mustData(t, env.call(t, "POST", "/api/v5/get_merchant_store_list", map[string]any{
+		"merchantId": "25cyshopzhenyushan", "isRefresh": 0, "currencyVersion": 1, "dataVer": 1,
+	}))
+	rows, _ := shelf["goodsList"].([]any)
+	if len(rows) != 26 {
+		t.Fatalf("25cyshopzhenyushan goodsList = %d, want 26", len(rows))
+	}
+
+	// 鸩羽山声望商人: shengwang15 仅出售官方本门四档残页。
+	prestige := mustData(t, env.call(t, "POST", "/api/v5/get_prestige_goods", map[string]any{
+		"npc_id": "shengwang15", "is_refresh": "N",
+	}))
+	prows, _ := prestige["list"].([]any)
+	if len(prows) != 4 {
+		t.Fatalf("shengwang15 list = %v, want 4 family items", prestige["list"])
+	}
+	firstID := prows[0].(map[string]any)["itemId"]
+	if firstID != "baituoshan1" {
+		t.Fatalf("first prestige item = %v, want baituoshan1", firstID)
+	}
+	mustData(t, env.call(t, "POST", "/api/v5/buy_prestige_goods", map[string]any{
+		"npc_id": "shengwang15", "itemId": firstID, "client_trans_id": "prestige-1",
+	}))
+	if got := env.roleItems(t, "baituoshan1"); got != 1 {
+		t.Fatalf("baituoshan1 = %d, want 1", got)
+	}
+}
+
+func TestAutoBuyDundifuResolvesShoplistNumericID(t *testing.T) {
+	env := newTestEnv(t)
+	goods := mustData(t, env.call(t, "GET", "/api/v5/get_goods/300143", nil))
+	if got := asString(goods["itemId"]); got != "dundifu" {
+		t.Fatalf("get_goods/300143 itemId = %q, want dundifu", got)
+	}
+	if got := intAt(goods, "price"); got != 10 {
+		t.Fatalf("dundifu price = %d, want 10", got)
+	}
+	buy := mustData(t, env.call(t, "POST", "/api/v5/buy_goods_3/300143", map[string]any{
+		"id": "300143", "itemId": "300143", "quantity": 1, "client_trans_id": "dundifu-buy-1",
+	}))
+	if got := asString(buy["itemId"]); got != "dundifu" {
+		t.Fatalf("buy 300143 itemId = %q, want dundifu", got)
+	}
+	if got := env.roleItems(t, "dundifu"); got != 1 {
+		t.Fatalf("dundifu item count = %d, want 1", got)
 	}
 }

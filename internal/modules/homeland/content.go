@@ -164,6 +164,13 @@ type HouseRoom struct {
 }
 
 // HouseLayout is the exact room set the client receives for one fqId.
+func (r HouseRoom) Link(name string) string {
+	if r.Links == nil {
+		return ""
+	}
+	return r.Links[name]
+}
+
 type HouseLayout struct {
 	HxID  string      `json:"hxId"`
 	Rooms []HouseRoom `json:"rooms"`

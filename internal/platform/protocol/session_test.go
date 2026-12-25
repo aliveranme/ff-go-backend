@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"testing"
 )
@@ -145,5 +146,51 @@ func TestBootstrapConfigShape(t *testing.T) {
 	}
 	if !bytes.Contains(plain, []byte(`serverList`)) || !bytes.Contains(plain, []byte(`_common`)) {
 		t.Fatalf("unexpected bootstrap payload: %s", plain)
+	}
+}
+
+func TestBootstrapConfigTrailingSlashOnUpdateHost(t *testing.T) {
+	store, err := New(Config{
+		Key:         bytes.Repeat([]byte{'k'}, 32),
+		IV:          bytes.Repeat([]byte{'i'}, 16),
+		BackendHost: "http://127.0.0.1:7901",
+		UpdateHost:  "http://127.0.0.1:7901",
+		SocketHost:  "127.0.0.1:7901",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := store.BootstrapConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := DecryptContainer(body, "JHHU02", store.cfg.Key, store.cfg.IV)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope struct {
+		Data string `json:"data"`
+	}
+	if err := json.Unmarshal(plain, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	var inner struct {
+		Common struct {
+			ServerList []struct {
+				Host string `json:"host"`
+			} `json:"serverList"`
+			UpdateList []struct {
+				Host string `json:"host"`
+			} `json:"updateList"`
+		} `json:"_common"`
+	}
+	if err := json.Unmarshal([]byte(envelope.Data), &inner); err != nil {
+		t.Fatal(err)
+	}
+	if len(inner.Common.ServerList) == 0 || inner.Common.ServerList[0].Host != "http://127.0.0.1:7901/" {
+		t.Fatalf("serverList = %+v", inner.Common.ServerList)
+	}
+	if len(inner.Common.UpdateList) == 0 || inner.Common.UpdateList[0].Host != "http://127.0.0.1:7901/" {
+		t.Fatalf("updateList = %+v", inner.Common.UpdateList)
 	}
 }

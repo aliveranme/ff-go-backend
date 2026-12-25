@@ -334,9 +334,21 @@ func (s *Service) UserGroup(ctx context.Context, accountID string, userID int64)
 		s.ensureGroup(role, st)
 		rows = make([]any, 0, len(st.Group))
 		for _, member := range st.Group {
+			looks, age := member.Looks, member.Age
+			if looks <= 0 || age <= 0 {
+				if npc, ok := s.content.NPCByName(member.Name); ok {
+					if looks <= 0 {
+						looks = npc.Looks
+					}
+					if age <= 0 {
+						age = npc.Age
+					}
+				}
+			}
 			rows = append(rows, map[string]any{
 				"userid": member.UserID, "name": member.Name,
 				"sex": member.Sex, "lv": member.Lv,
+				"looks": looks, "age": age,
 			})
 		}
 		return nil

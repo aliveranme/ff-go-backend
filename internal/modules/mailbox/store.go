@@ -185,6 +185,39 @@ func insertDeliveredMail(ctx context.Context, tx *sql.Tx, accountID string, user
 	return mail.ID, nil
 }
 
+// DeliverOnce 在同一个事务里记录一次性系统邮件并投递；seed_key 已存在时返回 false。
+func (s *Store) DeliverOnce(ctx context.Context, accountID string, userID int64, seedKey string, mail Mail, now int64) (int64, bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, false, fmt.Errorf("mailbox: beginning one-shot delivery for %q/%d: %w", accountID, userID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx,
+		`INSERT OR IGNORE INTO mailbox_seeded (account_id, user_id, seed_key, created_at_ms)
+		 VALUES (?, ?, ?, ?)`, accountID, userID, seedKey, now*1000)
+	if err != nil {
+		return 0, false, fmt.Errorf("mailbox: recording one-shot mail %q for %q/%d: %w", seedKey, accountID, userID, err)
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return 0, false, fmt.Errorf("mailbox: reading one-shot mail result for %q/%d: %w", accountID, userID, err)
+	}
+	if inserted == 0 {
+		if err := tx.Commit(); err != nil {
+			return 0, false, fmt.Errorf("mailbox: committing one-shot delivery for %q/%d: %w", accountID, userID, err)
+		}
+		return 0, false, nil
+	}
+	id, err := insertDeliveredMail(ctx, tx, accountID, userID, mail, now)
+	if err != nil {
+		return 0, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, false, fmt.Errorf("mailbox: committing one-shot delivery for %q/%d: %w", accountID, userID, err)
+	}
+	return id, true, nil
+}
+
 // SetRead 把一封邮件标成已读。
 func (s *Store) SetRead(ctx context.Context, accountID string, userID int64, mailID int64) error {
 	if _, err := s.db.ExecContext(ctx,

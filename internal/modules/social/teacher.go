@@ -13,11 +13,11 @@ import (
 // 师门建设的启动资源: 本服没有账号存档迁移, 首次触碰某角色时给一笔启动值。
 //
 // 出处 (与 Python teacher_build 的 START_* 一致, 不是凭空造):
-//   - gbpoint 5790 / diligent 10 与官方面板常量一致 (对应 sectLevel 的 sectlevel=4);
+//   - gbpoint 71950 对应官方 sectLevel 最高 10 级师门昌盛度门槛; diligent 10;
 //   - 建材 360/种 = sectBuildInfo 1 级储宝库说明的"建筑材料储存上限到360个"(6 种 × 60);
 //   - sgbpoint 60 让 sectBuildInfo 里门槛最低的几个名位 (恩义祠 12 / 叙功堂 15 …) 现在即可升。
 const (
-	startGBPoint          int64 = 5790
+	startGBPoint          int64 = 71950
 	startSGBPoint         int64 = 60
 	startRenownLimit      int64 = 100
 	startDiligent         int64 = 10
@@ -62,6 +62,37 @@ func (s *Service) prepareTeacher(ctx context.Context, accountID string, userID i
 	for _, id := range s.content.buildingIDs {
 		if _, ok := st.Builds[id]; !ok {
 			st.Builds[id] = &buildState{}
+		}
+	}
+	// 单机师门建设默认满级：首次进入师门时把全部建筑置为最高名位并补满
+	// 对应修筑度，让客户端按官方 sectBuildEffect 计算满级建筑效果。
+	if !st.DefaultMaxApplied {
+		for _, id := range s.content.buildingIDs {
+			build := st.Builds[id]
+			if build == nil {
+				build = &buildState{}
+				st.Builds[id] = build
+			}
+			building, ok := s.content.building(id)
+			if !ok || len(building.Levels) == 0 {
+				continue
+			}
+			top := building.Levels[len(building.Levels)-1]
+			build.Lv = top.Level
+			build.Exp = top.MaxExp
+			build.State = 0
+			build.TargetLv = 0
+			build.NeedExp = 0
+		}
+		st.DefaultMaxApplied = true
+	}
+	// 老存档可能已有 Seeded/DefaultMaxApplied 标记但 gbpoint 仍是旧启动值；
+	// 这里把师门昌盛度补到官方最高师门等级门槛，保证默认满级师门在所有存档生效。
+	if balances, err := s.teacherBalances(ctx, accountID, userID); err != nil {
+		return err
+	} else if balances["gbpoint"] < startGBPoint {
+		if err := s.credit(ctx, idKey("teacherbuild", "sectlevel", familyID), accountID, userID, "gbpoint", startGBPoint-balances["gbpoint"], "teacherbuild default max sect level"); err != nil {
+			return err
 		}
 	}
 	if st.DiligentLimit <= 0 {

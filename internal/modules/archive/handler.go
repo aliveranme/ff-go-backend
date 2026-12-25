@@ -115,7 +115,7 @@ func (m *Module) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// 且 account.guanqaLimit 会与本地 nil 比较导致界面卡死。
 	m.ok(w, r, map[string]any{
 		"role": map[string]any{
-			"yueka":        false,
+			"yueka":        result.YuekaExpire > time.Now().Unix(),
 			"expired_time": result.YuekaExpire,
 		},
 	})

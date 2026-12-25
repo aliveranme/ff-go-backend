@@ -31,7 +31,6 @@ const (
 	pathRemoveConfigPoint = "/api/v5/remove_config_point"
 	pathUpdateDailyPoint  = "/api/v5/update_daily_point/{type_id}"
 	pathUpdatePrestige    = "/api/v5/update_user_prestige"
-	pathExtensionRoom     = "/api/v5/extension_room"
 	pathRefreshFuben      = "/api/v5/refresh_fuben_by_yuanbao"
 )
 
@@ -100,7 +99,6 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathRemoveConfigPoint, m.handleRemoveConfigPoint)
 	mux.HandleFunc("POST "+pathUpdateDailyPoint, m.handleUpdateDailyPoint)
 	mux.HandleFunc("POST "+pathUpdatePrestige, m.handleUpdatePrestige)
-	mux.HandleFunc("POST "+pathExtensionRoom, m.handleExtensionRoom)
 	mux.HandleFunc("POST "+pathRefreshFuben, m.handleRefreshFuben)
 }
 
@@ -120,7 +118,6 @@ func (m *Module) OfficialPatterns() []string {
 		"POST " + pathRemoveConfigPoint,
 		"POST " + pathUpdateDailyPoint,
 		"POST " + pathUpdatePrestige,
-		"POST " + pathExtensionRoom,
 		"POST " + pathRefreshFuben,
 	}
 }

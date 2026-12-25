@@ -27,6 +27,7 @@ const (
 	pathUploadFurniture   = "/api/v5/upload_furniture_extra"
 	pathRevampRoomAttr    = "/api/v5/revamp_room_attr"
 	pathTransformRoom     = "/api/v5/transform_room"
+	pathExtensionRoom     = "/api/v5/extension_room"
 	pathUpdateHomeAttr    = "/api/v5/update_home_attr"
 	pathPushAffair        = "/api/v5/push_affair"
 	pathProcessAffair     = "/api/v5/process_affair"
@@ -186,6 +187,7 @@ func (m *Module) routes() []route {
 		{http.MethodPost, pathUploadFurniture, m.handleUploadFurnitureExtra},
 		{http.MethodPost, pathRevampRoomAttr, m.handleRevampRoomAttr},
 		{http.MethodPost, pathTransformRoom, m.handleTransformRoom},
+		{http.MethodPost, pathExtensionRoom, m.handleExtensionRoom},
 		{http.MethodPost, pathUpdateHomeAttr, m.handleUpdateHomeAttr},
 		{http.MethodPost, pathPushAffair, m.handlePushAffair},
 		{http.MethodPost, pathProcessAffair, m.handleProcessAffair},
@@ -389,6 +391,18 @@ func (m *Module) handleTransformRoom(w http.ResponseWriter, r *http.Request) {
 	account, user := m.account(r)
 	data, err := m.service.TransformRoom(r.Context(), account, user,
 		stringParam(body, "mid"), stringParam(body, "fjId", "roomId"), objectParam(body, "attr"), point)
+	m.respond(w, r, data, err)
+}
+
+func (m *Module) handleExtensionRoom(w http.ResponseWriter, r *http.Request) {
+	body, err := m.decodeBody(r)
+	if err != nil {
+		m.fail(w, r, err)
+		return
+	}
+	account, user := m.account(r)
+	data, err := m.service.ExtensionRoom(r.Context(), account, user,
+		stringParam(body, "mid"), objectListParam(body, "attr"), stringMatrixParam(body, "upload"))
 	m.respond(w, r, data, err)
 }
 

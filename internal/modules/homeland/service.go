@@ -102,6 +102,9 @@ func (s *Service) readRole(ctx context.Context, accountID string, userID int64) 
 	if err != nil {
 		return nil, err
 	}
+	if st, err := loadState(role); err == nil {
+		s.migrateLegacyHome(role, st)
+	}
 	return role, nil
 }
 
@@ -111,6 +114,7 @@ func (s *Service) update(ctx context.Context, accountID string, userID int64, fn
 		if err != nil {
 			return err
 		}
+		s.migrateLegacyHome(role, st)
 		if err := fn(role, st); err != nil {
 			return err
 		}
@@ -297,8 +301,10 @@ func setHomeLand(role *roledata.Role, dpID, location string) {
 	fq["location"] = location
 	if dpID == "" {
 		fq["isbind"] = "N"
+		fq["status"] = int64(0)
 	} else {
 		fq["isbind"] = "Y"
+		fq["status"] = int64(1)
 	}
 	doc["fq"] = fq
 	role.Doc["Homeland"] = doc
@@ -320,8 +326,26 @@ func (s *Service) houseRooms(role *roledata.Role, st *state, mid string) []House
 	seen := map[string]struct{}{}
 	for _, room := range layout.Rooms {
 		effective := room
-		if stateRoom := home.Rooms[room.FjID]; stateRoom != nil && strings.TrimSpace(stateRoom.RoomType) != "" {
-			effective.RoomType = strings.TrimSpace(stateRoom.RoomType)
+		if stateRoom := home.Rooms[room.FjID]; stateRoom != nil {
+			if strings.TrimSpace(stateRoom.RoomType) != "" {
+				effective.RoomType = strings.TrimSpace(stateRoom.RoomType)
+			}
+			if len(stateRoom.Link) > 0 {
+				if effective.Links == nil {
+					effective.Links = map[string]string{}
+				} else {
+					cloned := make(map[string]string, len(effective.Links)+len(stateRoom.Link))
+					for k, v := range effective.Links {
+						cloned[k] = v
+					}
+					effective.Links = cloned
+				}
+				for k, v := range stateRoom.Link {
+					if strings.TrimSpace(v) != "" {
+						effective.Links[k] = v
+					}
+				}
+			}
 		}
 		if home.deleted(room.FjID) {
 			continue
@@ -340,7 +364,32 @@ func (s *Service) houseRooms(role *roledata.Role, st *state, mid string) []House
 		if roomType == "" {
 			continue
 		}
-		out = append(out, HouseRoom{FjID: rid, Name: stateRoom.RoomName, RoomType: roomType, Links: map[string]string{}})
+		links := map[string]string{}
+		for k, v := range stateRoom.Link {
+			if strings.TrimSpace(v) != "" {
+				links[k] = v
+			}
+		}
+		out = append(out, HouseRoom{FjID: rid, Name: stateRoom.RoomName, RoomType: roomType, Links: links})
+	}
+	// Drop links pointing at deleted/nonexistent rooms so the client can never
+	// be sent through a dangling doorway (docs/50, docs/54).
+	valid := make(map[string]struct{}, len(out))
+	for _, room := range out {
+		valid[room.FjID] = struct{}{}
+	}
+	for i := range out {
+		if len(out[i].Links) == 0 {
+			continue
+		}
+		for dir, target := range out[i].Links {
+			if target == "" {
+				continue
+			}
+			if _, ok := valid[target]; !ok {
+				delete(out[i].Links, dir)
+			}
+		}
 	}
 	return out
 }

@@ -1,0 +1,2576 @@
+{
+ "merchants": {
+  "22bairicynpc": {
+   "id": "22bairicynpc",
+   "location": [
+    "fb610",
+    "fb610_12"
+   ],
+   "shelf_groups": [
+    [
+     "10047"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22breakyichusrnpc": {
+   "id": "22breakyichusrnpc",
+   "location": [
+    "fb221",
+    "fb221_41"
+   ],
+   "shelf_groups": [
+    [
+     "10001"
+    ]
+   ],
+   "display_currency": [
+    "money",
+    "dmartial"
+   ],
+   "sell": 1,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22breakyichusrnpc02": {
+   "id": "22breakyichusrnpc02",
+   "location": [
+    "fb221",
+    "fb221_41"
+   ],
+   "shelf_groups": [
+    [
+     "10000"
+    ]
+   ],
+   "display_currency": [
+    "money",
+    "amartial"
+   ],
+   "sell": 1,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22caishencynpc": {
+   "id": "22caishencynpc",
+   "location": [
+    "fb605",
+    "fb605_01"
+   ],
+   "shelf_groups": [
+    [
+     "10042"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22emeicynpc": {
+   "id": "22emeicynpc",
+   "location": [
+    "fb617",
+    "fb617_10"
+   ],
+   "shelf_groups": [
+    [
+     "10053"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22fulongcynpc": {
+   "id": "22fulongcynpc",
+   "location": [
+    "fb611",
+    "fb611_10"
+   ],
+   "shelf_groups": [
+    [
+     "10048"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22gaibangcynpc": {
+   "id": "22gaibangcynpc",
+   "location": [
+    "fb602",
+    "fb602_13"
+   ],
+   "shelf_groups": [
+    [
+     "10039"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22guanfucynpc": {
+   "id": "22guanfucynpc",
+   "location": [
+    "fb603",
+    "fb603_07"
+   ],
+   "shelf_groups": [
+    [
+     "10040"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22haijingcynpc": {
+   "id": "22haijingcynpc",
+   "location": [
+    "fb604",
+    "fb604_10"
+   ],
+   "shelf_groups": [
+    [
+     "10041"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22huashancynpc": {
+   "id": "22huashancynpc",
+   "location": [
+    "fb619",
+    "fb619_19"
+   ],
+   "shelf_groups": [
+    [
+     "10055"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22kongtongcynpc": {
+   "id": "22kongtongcynpc",
+   "location": [
+    "fb606",
+    "fb606_25"
+   ],
+   "shelf_groups": [
+    [
+     "10043"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22kunluncynpc": {
+   "id": "22kunluncynpc",
+   "location": [
+    "fb607",
+    "fb607_29"
+   ],
+   "shelf_groups": [
+    [
+     "10044"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22luoyuecynpc": {
+   "id": "22luoyuecynpc",
+   "location": [
+    "fb608",
+    "fb608_25"
+   ],
+   "shelf_groups": [
+    [
+     "10045"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22mingjiaocynpc": {
+   "id": "22mingjiaocynpc",
+   "location": [
+    "fb609",
+    "fb609_12"
+   ],
+   "shelf_groups": [
+    [
+     "10046"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22penglaicynpc": {
+   "id": "22penglaicynpc",
+   "location": [
+    "fb616",
+    "fb616_18"
+   ],
+   "shelf_groups": [
+    [
+     "10052"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22quanzhencynpc": {
+   "id": "22quanzhencynpc",
+   "location": [
+    "fb622",
+    "fb622_17"
+   ],
+   "shelf_groups": [
+    [
+     "10058"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22sanrencynpc": {
+   "id": "22sanrencynpc",
+   "location": [
+    "fb221",
+    "fb221_36"
+   ],
+   "shelf_groups": [
+    [
+     "10066"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22shaolincynpc": {
+   "id": "22shaolincynpc",
+   "location": [
+    "fb623",
+    "fb623_30"
+   ],
+   "shelf_groups": [
+    [
+     "10059"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22tangmencynpc": {
+   "id": "22tangmencynpc",
+   "location": [
+    "fb624",
+    "fb624_14"
+   ],
+   "shelf_groups": [
+    [
+     "10060"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22tianjingcynpc": {
+   "id": "22tianjingcynpc",
+   "location": [
+    "fb629",
+    "fb629_29"
+   ],
+   "shelf_groups": [
+    [
+     "10065"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22tianlangcynpc": {
+   "id": "22tianlangcynpc",
+   "location": [
+    "fb612",
+    "fb612_19"
+   ],
+   "shelf_groups": [
+    [
+     "10049"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22tianlongcynpc": {
+   "id": "22tianlongcynpc",
+   "location": [
+    "fb625",
+    "fb625_14"
+   ],
+   "shelf_groups": [
+    [
+     "10061"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22wanlingcynpc": {
+   "id": "22wanlingcynpc",
+   "location": [
+    "fb626",
+    "fb626_17"
+   ],
+   "shelf_groups": [
+    [
+     "10062"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22wenqingcynpc": {
+   "id": "22wenqingcynpc",
+   "location": [
+    "fb618",
+    "fb618_10"
+   ],
+   "shelf_groups": [
+    [
+     "10054"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22wudangcynpc": {
+   "id": "22wudangcynpc",
+   "location": [
+    "fb627",
+    "fb627_29"
+   ],
+   "shelf_groups": [
+    [
+     "10063"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22xueshancynpc": {
+   "id": "22xueshancynpc",
+   "location": [
+    "fb613",
+    "fb613_31"
+   ],
+   "shelf_groups": [
+    [
+     "10050"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22xumiaocynpc": {
+   "id": "22xumiaocynpc",
+   "location": [
+    "fb620",
+    "fb620_24"
+   ],
+   "shelf_groups": [
+    [
+     "10056"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22yanshicynpc": {
+   "id": "22yanshicynpc",
+   "location": [
+    "fb621",
+    "fb621_10"
+   ],
+   "shelf_groups": [
+    [
+     "10057"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22yongyecynpc": {
+   "id": "22yongyecynpc",
+   "location": [
+    "fb628",
+    "fb628_21"
+   ],
+   "shelf_groups": [
+    [
+     "10064"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22youmingcynpc": {
+   "id": "22youmingcynpc",
+   "location": [
+    "fb615",
+    "fb615_18"
+   ],
+   "shelf_groups": [
+    [
+     "10051"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "22zhenyucynpc": {
+   "id": "22zhenyucynpc",
+   "location": [
+    "fb601",
+    "fb601_14"
+   ],
+   "shelf_groups": [
+    [
+     "10038"
+    ]
+   ],
+   "display_currency": [
+    "bmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    5,
+    2,
+    2025100100
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "24jhwxupnpc03": {
+   "id": "24jhwxupnpc03",
+   "location": [
+    "fb221",
+    "fb221_08"
+   ],
+   "shelf_groups": [
+    [
+     "10132"
+    ]
+   ],
+   "display_currency": [
+    "prewxplus"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25bmartialnpc": {
+   "id": "25bmartialnpc",
+   "location": [
+    "fb221",
+    "fb221_29"
+   ],
+   "shelf_groups": [
+    [
+     "10002"
+    ]
+   ],
+   "display_currency": [
+    "money",
+    "bmartial"
+   ],
+   "sell": 1,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopbairi": {
+   "id": "25cyshopbairi",
+   "location": [
+    "fb610",
+    "fb610_12"
+   ],
+   "shelf_groups": [
+    [
+     "10007"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopcaishen": {
+   "id": "25cyshopcaishen",
+   "location": [
+    "fb605",
+    "fb605_01"
+   ],
+   "shelf_groups": [
+    [
+     "10033"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopemei": {
+   "id": "25cyshopemei",
+   "location": [
+    "fb617",
+    "fb617_10"
+   ],
+   "shelf_groups": [
+    [
+     "10008"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopfulongshan": {
+   "id": "25cyshopfulongshan",
+   "location": [
+    "fb611",
+    "fb611_10"
+   ],
+   "shelf_groups": [
+    [
+     "10009"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopgaibang": {
+   "id": "25cyshopgaibang",
+   "location": [
+    "fb602",
+    "fb602_13"
+   ],
+   "shelf_groups": [
+    [
+     "10010"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopguanfu": {
+   "id": "25cyshopguanfu",
+   "location": [
+    "fb603",
+    "fb603_07"
+   ],
+   "shelf_groups": [
+    [
+     "10011"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshophaijing": {
+   "id": "25cyshophaijing",
+   "location": [
+    "fb604",
+    "fb604_10"
+   ],
+   "shelf_groups": [
+    [
+     "10012"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshophuangzu": {
+   "id": "25cyshophuangzu",
+   "location": [
+    "fb621",
+    "fb621_10"
+   ],
+   "shelf_groups": [
+    [
+     "10030"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshophuashan": {
+   "id": "25cyshophuashan",
+   "location": [
+    "fb619",
+    "fb619_19"
+   ],
+   "shelf_groups": [
+    [
+     "10013"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopjianghubq": {
+   "id": "25cyshopjianghubq",
+   "location": [
+    "fb221",
+    "fb221_25"
+   ],
+   "shelf_groups": [
+    [
+     "10035"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopjianghung": {
+   "id": "25cyshopjianghung",
+   "location": [
+    "fb221",
+    "fb221_25"
+   ],
+   "shelf_groups": [
+    [
+     "10037"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopjianghuqg": {
+   "id": "25cyshopjianghuqg",
+   "location": [
+    "fb221",
+    "fb221_25"
+   ],
+   "shelf_groups": [
+    [
+     "10034"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopjianghuqj": {
+   "id": "25cyshopjianghuqj",
+   "location": [
+    "fb221",
+    "fb221_25"
+   ],
+   "shelf_groups": [
+    [
+     "10036"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopkongton": {
+   "id": "25cyshopkongton",
+   "location": [
+    "fb606",
+    "fb606_25"
+   ],
+   "shelf_groups": [
+    [
+     "10015"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopkunlun": {
+   "id": "25cyshopkunlun",
+   "location": [
+    "fb607",
+    "fb607_29"
+   ],
+   "shelf_groups": [
+    [
+     "10014"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopluoyue": {
+   "id": "25cyshopluoyue",
+   "location": [
+    "fb608",
+    "fb608_25"
+   ],
+   "shelf_groups": [
+    [
+     "10016"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopmingjiao": {
+   "id": "25cyshopmingjiao",
+   "location": [
+    "fb609",
+    "fb609_12"
+   ],
+   "shelf_groups": [
+    [
+     "10017"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshoppenglai": {
+   "id": "25cyshoppenglai",
+   "location": [
+    "fb616",
+    "fb616_18"
+   ],
+   "shelf_groups": [
+    [
+     "10018"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopquanzhen": {
+   "id": "25cyshopquanzhen",
+   "location": [
+    "fb622",
+    "fb622_17"
+   ],
+   "shelf_groups": [
+    [
+     "10019"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopshaolin": {
+   "id": "25cyshopshaolin",
+   "location": [
+    "fb623",
+    "fb623_30"
+   ],
+   "shelf_groups": [
+    [
+     "10020"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshoptangmen": {
+   "id": "25cyshoptangmen",
+   "location": [
+    "fb624",
+    "fb624_14"
+   ],
+   "shelf_groups": [
+    [
+     "10021"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshoptianjing": {
+   "id": "25cyshoptianjing",
+   "location": [
+    "fb629",
+    "fb629_29"
+   ],
+   "shelf_groups": [
+    [
+     "10022"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshoptianlang": {
+   "id": "25cyshoptianlang",
+   "location": [
+    "fb612",
+    "fb612_19"
+   ],
+   "shelf_groups": [
+    [
+     "10023"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshoptianlongsi": {
+   "id": "25cyshoptianlongsi",
+   "location": [
+    "fb625",
+    "fb625_14"
+   ],
+   "shelf_groups": [
+    [
+     "10024"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopwanlinggu": {
+   "id": "25cyshopwanlinggu",
+   "location": [
+    "fb626",
+    "fb626_17"
+   ],
+   "shelf_groups": [
+    [
+     "10025"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopwenqing": {
+   "id": "25cyshopwenqing",
+   "location": [
+    "fb618",
+    "fb618_10"
+   ],
+   "shelf_groups": [
+    [
+     "10026"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopwudang": {
+   "id": "25cyshopwudang",
+   "location": [
+    "fb627",
+    "fb627_29"
+   ],
+   "shelf_groups": [
+    [
+     "10027"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopxueshansi": {
+   "id": "25cyshopxueshansi",
+   "location": [
+    "fb613",
+    "fb613_31"
+   ],
+   "shelf_groups": [
+    [
+     "10029"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopxumiao": {
+   "id": "25cyshopxumiao",
+   "location": [
+    "fb620",
+    "fb620_24"
+   ],
+   "shelf_groups": [
+    [
+     "10028"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopyongye": {
+   "id": "25cyshopyongye",
+   "location": [
+    "fb628",
+    "fb628_21"
+   ],
+   "shelf_groups": [
+    [
+     "10031"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopyouming": {
+   "id": "25cyshopyouming",
+   "location": [
+    "fb615",
+    "fb615_18"
+   ],
+   "shelf_groups": [
+    [
+     "10032"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25cyshopzhenyushan": {
+   "id": "25cyshopzhenyushan",
+   "location": [
+    "fb601",
+    "fb601_14"
+   ],
+   "shelf_groups": [
+    [
+     "10006"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    8,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25huiyuecyshop": {
+   "id": "25huiyuecyshop",
+   "location": [
+    "fb221",
+    "fb221_16"
+   ],
+   "shelf_groups": [
+    [
+     "10068"
+    ]
+   ],
+   "display_currency": [
+    "canyechoice2"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25wshtamartial": {
+   "id": "25wshtamartial",
+   "location": [
+    "fb221",
+    "fb221_31"
+   ],
+   "shelf_groups": [
+    [
+     "10003"
+    ]
+   ],
+   "display_currency": [
+    "amartial",
+    "bmartial",
+    "dmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25wshtbmartial": {
+   "id": "25wshtbmartial",
+   "location": [
+    "fb221",
+    "fb221_31"
+   ],
+   "shelf_groups": [
+    [
+     "10004"
+    ]
+   ],
+   "display_currency": [
+    "amartial",
+    "bmartial",
+    "dmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "25wshtdmartial": {
+   "id": "25wshtdmartial",
+   "location": [
+    "fb221",
+    "fb221_31"
+   ],
+   "shelf_groups": [
+    [
+     "10005"
+    ]
+   ],
+   "display_currency": [
+    "amartial",
+    "bmartial",
+    "dmartial"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    4,
+    1,
+    0,
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "26jxlshop": {
+   "id": "26jxlshop",
+   "location": [
+    "fb205",
+    "fb205_35"
+   ],
+   "shelf_groups": [
+    [
+     "10133"
+    ]
+   ],
+   "display_currency": [
+    "jiaochangcoin"
+   ],
+   "sell": 0,
+   "bag_type": "zhaoShuXiang",
+   "shownums": -1,
+   "inventory_reset": [
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "breaksr": {
+   "id": "breaksr",
+   "location": [
+    "fb221",
+    "fb221_41"
+   ],
+   "shelf_groups": [
+    [
+     "10067"
+    ]
+   ],
+   "display_currency": [
+    "dmartial"
+   ],
+   "sell": 0,
+   "bag_type": "xuJuanXiang",
+   "shownums": 4,
+   "inventory_reset": [
+    2,
+    0
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    2,
+    8,
+    "yuanbao",
+    50,
+    40,
+    4,
+    1
+   ],
+   "refresh_time": [
+    2,
+    0
+   ],
+   "refresh_recall": 1,
+   "merchant_type": "2"
+  },
+  "zhouhuodongsr": {
+   "id": "zhouhuodongsr",
+   "location": [
+    "fb205",
+    "fb205_15"
+   ],
+   "shelf_groups": [
+    [
+     "10120",
+     "10119"
+    ],
+    [
+     "10121",
+     "10119"
+    ],
+    [
+     "10131",
+     "10119"
+    ],
+    [
+     "10122",
+     "10119"
+    ],
+    [
+     "10123",
+     "10119"
+    ],
+    [
+     "10124",
+     "10119"
+    ],
+    [
+     "10125",
+     "10119"
+    ],
+    [
+     "10126",
+     "10119"
+    ],
+    [
+     "10127",
+     "10119"
+    ],
+    [
+     "10128",
+     "10119"
+    ],
+    [
+     "10129",
+     "10119"
+    ],
+    [
+     "10130",
+     "10119"
+    ]
+   ],
+   "display_currency": [
+    "jiaozi"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    1
+   ],
+   "shelf_rotation": [
+    5,
+    2,
+    2026090100,
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  },
+  "zonghengnpc02": {
+   "id": "zonghengnpc02",
+   "location": [
+    "fb205",
+    "fb205_19"
+   ],
+   "shelf_groups": [
+    [
+     "10069"
+    ]
+   ],
+   "display_currency": [
+    "zongheng"
+   ],
+   "sell": 0,
+   "bag_type": "items",
+   "shownums": -1,
+   "inventory_reset": [
+    1
+   ],
+   "shelf_rotation": [
+    1
+   ],
+   "refresh_type": [
+    0
+   ],
+   "refresh_time": [
+    1
+   ],
+   "refresh_recall": 0,
+   "merchant_type": "2"
+  }
+ }
+}

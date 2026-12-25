@@ -4675,6 +4675,35 @@ func DecodeTableShenbingZhaoTypes(raw []byte) (TableShenbingZhaoTypes, error) {
 	return value, nil
 }
 
+// TableShopDevoteItems is the typed row shape for shop/assets/devote_items.json.
+type TableShopDevoteItems struct {
+		Items map[string]struct {
+		Dsc string `json:"dsc"`
+		Families []string `json:"families"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Sale json.Number `json:"sale"`
+		Strong json.Number `json:"strong"`
+		Unit string `json:"unit"`
+	} `json:"items"`
+		Source string `json:"source"`
+	}
+
+func DecodeTableShopDevoteItems(raw []byte) (TableShopDevoteItems, error) {
+	var value TableShopDevoteItems
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/devote_items.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/devote_items.json: trailing JSON data")
+	}
+	return value, nil
+}
+
 // TableShopLimitPackage is the typed row shape for shop/assets/limit_package.json.
 type TableShopLimitPackage struct {
 		CapturedAtUtc string `json:"_captured_at_utc"`
@@ -4984,6 +5013,92 @@ func DecodeTableShopLimitPackage(raw []byte) (TableShopLimitPackage, error) {
 	return value, nil
 }
 
+// TableShopMerchantConfig is the typed row shape for shop/assets/merchant_config.json.
+type TableShopMerchantConfig struct {
+		Merchants map[string]struct {
+		BagType string `json:"bag_type"`
+		DisplayCurrency []string `json:"display_currency"`
+		Id string `json:"id"`
+		InventoryReset []json.Number `json:"inventory_reset"`
+		Location []string `json:"location"`
+		MerchantType string `json:"merchant_type"`
+		RefreshRecall json.Number `json:"refresh_recall"`
+		RefreshTime []json.Number `json:"refresh_time"`
+		RefreshType any `json:"refresh_type"`
+		Sell json.Number `json:"sell"`
+		ShelfGroups [][]string `json:"shelf_groups"`
+		ShelfRotation []json.Number `json:"shelf_rotation"`
+		Shownums json.Number `json:"shownums"`
+	} `json:"merchants"`
+	}
+
+func DecodeTableShopMerchantConfig(raw []byte) (TableShopMerchantConfig, error) {
+	var value TableShopMerchantConfig
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/merchant_config.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/merchant_config.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableShopMerchantGoods is the typed row shape for shop/assets/merchant_goods.json.
+type TableShopMerchantGoods struct {
+		Goods map[string]struct {
+		Dsc string `json:"dsc"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+	} `json:"goods"`
+	}
+
+func DecodeTableShopMerchantGoods(raw []byte) (TableShopMerchantGoods, error) {
+	var value TableShopMerchantGoods
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/merchant_goods.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/merchant_goods.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableShopMerchantShelves is the typed row shape for shop/assets/merchant_shelves.json.
+type TableShopMerchantShelves struct {
+		Shelves map[string][]struct {
+		Currency string `json:"currency"`
+		GoodsId string `json:"goods_id"`
+		LimitCount json.Number `json:"limit_count"`
+		LimitType json.Number `json:"limit_type"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		Recall json.Number `json:"recall"`
+		Reset json.Number `json:"reset"`
+		Stock json.Number `json:"stock"`
+		StoreId string `json:"store_id"`
+		Weight json.Number `json:"weight"`
+	} `json:"shelves"`
+	}
+
+func DecodeTableShopMerchantShelves(raw []byte) (TableShopMerchantShelves, error) {
+	var value TableShopMerchantShelves
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/merchant_shelves.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/merchant_shelves.json: trailing JSON data")
+	}
+	return value, nil
+}
+
 // TableShopMeritStore is the typed row shape for shop/assets/merit_store.json.
 type TableShopMeritStore struct {
 		Goods map[string]struct {
@@ -5058,6 +5173,501 @@ func DecodeTableShopPrestigeGoods(raw []byte) (TableShopPrestigeGoods, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("shop/assets/prestige_goods.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableShopPrestigeItems is the typed row shape for shop/assets/prestige_items.json.
+type TableShopPrestigeItems struct {
+		Families struct {
+		Baituoshan struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"baituoshan"`
+		Dali struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"dali"`
+		Emei struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"emei"`
+		Gaibang struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"gaibang"`
+		Guanfu struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"guanfu"`
+		Gumu struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"gumu"`
+		Haijing struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"haijing"`
+		Huashan struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"huashan"`
+		Jinqianbang struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"jinqianbang"`
+		Kongtong struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"kongtong"`
+		Kunlun struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"kunlun"`
+		Luoyue struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"luoyue"`
+		Mingjiao struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"mingjiao"`
+		Mizong struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"mizong"`
+		Murong struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"murong"`
+		Quanzhen struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"quanzhen"`
+		Riyueshenjiao struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"riyueshenjiao"`
+		Shaolin struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"shaolin"`
+		Tangmen struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"tangmen"`
+		Taohuadao struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"taohuadao"`
+		Tianjingmen struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"tianjingmen"`
+		Tianshan struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"tianshan"`
+		Tiezhang struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"tiezhang"`
+		Wudang struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"wudang"`
+		Wudu struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"wudu"`
+		Xingxiu struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"xingxiu"`
+		Yongyelou struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"yongyelou"`
+		Youming struct {
+		Items []struct {
+		Dsc string `json:"dsc"`
+		GoodsId string `json:"goods_id"`
+		Icon string `json:"icon"`
+		ItemId string `json:"itemId"`
+		Itype json.Number `json:"itype"`
+		Name string `json:"name"`
+		Price json.Number `json:"price"`
+		Quantity json.Number `json:"quantity"`
+		ShelfId string `json:"shelf_id"`
+		Stock json.Number `json:"stock"`
+		Threshold json.Number `json:"threshold"`
+		ThresholdText string `json:"thresholdText"`
+	} `json:"items"`
+		NpcId string `json:"npc_id"`
+	} `json:"youming"`
+	} `json:"families"`
+	}
+
+func DecodeTableShopPrestigeItems(raw []byte) (TableShopPrestigeItems, error) {
+	var value TableShopPrestigeItems
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/prestige_items.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/prestige_items.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -5149,6 +5759,75 @@ func DecodeTableShopSectExchange(raw []byte) (TableShopSectExchange, error) {
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("shop/assets/sect_exchange.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableShopSectSalesNpcs is the typed row shape for shop/assets/sect_sales_npcs.json.
+type TableShopSectSalesNpcs struct {
+		NpcByFamily struct {
+		Baituoshan string `json:"baituoshan"`
+		Dali string `json:"dali"`
+		Emei string `json:"emei"`
+		Gaibang string `json:"gaibang"`
+		Guanfu string `json:"guanfu"`
+		Gumu string `json:"gumu"`
+		Haijing string `json:"haijing"`
+		Huashan string `json:"huashan"`
+		Jinqianbang string `json:"jinqianbang"`
+		Kongtong string `json:"kongtong"`
+		Kunlun string `json:"kunlun"`
+		Luoyue string `json:"luoyue"`
+		Mingjiao string `json:"mingjiao"`
+		Mizong string `json:"mizong"`
+		Murong string `json:"murong"`
+		Quanzhen string `json:"quanzhen"`
+		Riyueshenjiao string `json:"riyueshenjiao"`
+		Seclusion string `json:"seclusion"`
+		Shaolin string `json:"shaolin"`
+		Tangmen string `json:"tangmen"`
+		Taohuadao string `json:"taohuadao"`
+		Tianjingmen string `json:"tianjingmen"`
+		Tianshan string `json:"tianshan"`
+		Tiezhang string `json:"tiezhang"`
+		Wudang string `json:"wudang"`
+		Wudu string `json:"wudu"`
+		Xingxiu string `json:"xingxiu"`
+		Yongyelou string `json:"yongyelou"`
+		Youming string `json:"youming"`
+		Youxia string `json:"youxia"`
+	} `json:"npc_by_family"`
+		Source string `json:"source"`
+	}
+
+func DecodeTableShopSectSalesNpcs(raw []byte) (TableShopSectSalesNpcs, error) {
+	var value TableShopSectSalesNpcs
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/sect_sales_npcs.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/sect_sales_npcs.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableShopShopItemAliases is the typed row shape for shop/assets/shop_item_aliases.json.
+type TableShopShopItemAliases struct {
+		Aliases map[string]string `json:"aliases"`
+		Source string `json:"source"`
+	}
+
+func DecodeTableShopShopItemAliases(raw []byte) (TableShopShopItemAliases, error) {
+	var value TableShopShopItemAliases
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("shop/assets/shop_item_aliases.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("shop/assets/shop_item_aliases.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -5376,7 +6055,9 @@ func DecodeTableSocialGifts(raw []byte) (TableSocialGifts, error) {
 // TableSocialNpcs is the typed row shape for social/assets/npcs.json.
 type TableSocialNpcs struct {
 		Npcs []struct {
+		Age json.Number `json:"age"`
 		Id string `json:"id"`
+		Looks json.Number `json:"looks"`
 		Lv json.Number `json:"lv"`
 		Name string `json:"name"`
 		Sex string `json:"sex"`
@@ -5421,6 +6102,395 @@ func DecodeTableSocialSectBuildings(raw []byte) (TableSocialSectBuildings, error
 	}
 	if decoder.More() {
 		return value, fmt.Errorf("social/assets/sect_buildings.json: trailing JSON data")
+	}
+	return value, nil
+}
+
+// TableSocialSectDisciples is the typed row shape for social/assets/sect_disciples.json.
+type TableSocialSectDisciples struct {
+		Families struct {
+		Baituoshan struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"baituoshan"`
+		Dali struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"dali"`
+		Emei struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"emei"`
+		Gaibang struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"gaibang"`
+		Guanfu struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"guanfu"`
+		Gumu struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"gumu"`
+		Haijing struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"haijing"`
+		Huashan struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"huashan"`
+		Jinqianbang struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"jinqianbang"`
+		Kongtong struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"kongtong"`
+		Kunlun struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"kunlun"`
+		Luoyue struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"luoyue"`
+		Mingjiao struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"mingjiao"`
+		Mizong struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"mizong"`
+		Murong struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"murong"`
+		Quanzhen struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"quanzhen"`
+		Riyueshenjiao struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"riyueshenjiao"`
+		Shaolin struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"shaolin"`
+		Tangmen struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"tangmen"`
+		Taohuadao struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"taohuadao"`
+		Tianjingmen struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"tianjingmen"`
+		Tianshan struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"tianshan"`
+		Tiezhang struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"tiezhang"`
+		Wudang struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"wudang"`
+		Wudu struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"wudu"`
+		Xingxiu struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"xingxiu"`
+		Yongyelou struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"yongyelou"`
+		Youming struct {
+		Map string `json:"map"`
+		MapName string `json:"map_name"`
+		Members []map[string]any `json:"members"`
+		Rooms []string `json:"rooms"`
+	} `json:"youming"`
+	} `json:"families"`
+		Source string `json:"source"`
+		StaticNpcs struct {
+		Fb601 map[string]map[string]any `json:"fb601"`
+		Fb602 map[string]map[string]any `json:"fb602"`
+		Fb603 map[string]map[string]any `json:"fb603"`
+		Fb604 map[string]map[string]any `json:"fb604"`
+		Fb605 map[string]map[string]any `json:"fb605"`
+		Fb606 map[string]map[string]any `json:"fb606"`
+		Fb607 map[string]map[string]any `json:"fb607"`
+		Fb608 map[string]map[string]any `json:"fb608"`
+		Fb609 map[string]map[string]any `json:"fb609"`
+		Fb610 map[string]map[string]any `json:"fb610"`
+		Fb611 map[string]map[string]any `json:"fb611"`
+		Fb612 map[string]map[string]any `json:"fb612"`
+		Fb613 map[string]map[string]any `json:"fb613"`
+		Fb615 map[string]map[string]any `json:"fb615"`
+		Fb616 map[string]map[string]any `json:"fb616"`
+		Fb617 map[string]map[string]any `json:"fb617"`
+		Fb618 map[string]map[string]any `json:"fb618"`
+		Fb619 map[string]map[string]any `json:"fb619"`
+		Fb620 map[string]map[string]any `json:"fb620"`
+		Fb621 map[string]map[string]any `json:"fb621"`
+		Fb622 map[string]map[string]any `json:"fb622"`
+		Fb623 map[string]map[string]any `json:"fb623"`
+		Fb624 map[string]map[string]any `json:"fb624"`
+		Fb625 map[string]map[string]any `json:"fb625"`
+		Fb626 map[string]map[string]any `json:"fb626"`
+		Fb627 struct {
+		Npc01 map[string]any `json:"npc01"`
+		Npc02 map[string]any `json:"npc02"`
+		Npc03 map[string]any `json:"npc03"`
+		Npc05 map[string]any `json:"npc05"`
+		Npc07a map[string]any `json:"npc07a"`
+		Npc07b map[string]any `json:"npc07b"`
+		Npc07c map[string]any `json:"npc07c"`
+		Npc07d map[string]any `json:"npc07d"`
+		Npc07e map[string]any `json:"npc07e"`
+		Npc07f map[string]any `json:"npc07f"`
+		Npc07g map[string]any `json:"npc07g"`
+		Npc07h map[string]any `json:"npc07h"`
+		Npc07i map[string]any `json:"npc07i"`
+		Npc08 struct {
+		Age json.Number `json:"age"`
+		Belt string `json:"belt"`
+		Cloth string `json:"cloth"`
+		Con json.Number `json:"con"`
+		Dex json.Number `json:"dex"`
+		Dsc string `json:"dsc"`
+		Family struct {
+		Level json.Number `json:"level"`
+		Name string `json:"name"`
+	} `json:"family"`
+		Head string `json:"head"`
+		Int json.Number `json:"int"`
+		Looks json.Number `json:"looks"`
+		Lv json.Number `json:"lv"`
+		Menpai string `json:"menpai"`
+		Necklace string `json:"necklace"`
+		Neigong string `json:"neigong"`
+		Neili json.Number `json:"neili"`
+		Pants string `json:"pants"`
+		Portrait string `json:"portrait"`
+		PowerNeili json.Number `json:"powerNeili"`
+		Qi json.Number `json:"qi"`
+		Qinggong string `json:"qinggong"`
+		Quanjiao1 string `json:"quanjiao1"`
+		Ring string `json:"ring"`
+		Sex string `json:"sex"`
+		Shoes string `json:"shoes"`
+		SkillPrepare []struct {
+		Lv json.Number `json:"lv"`
+		PreSkillType json.Number `json:"preSkillType"`
+		SkillId string `json:"skillId"`
+	} `json:"skillPrepare"`
+		Skillexp json.Number `json:"skillexp"`
+		Str json.Number `json:"str"`
+		Weapon string `json:"weapon"`
+		Zhaojia string `json:"zhaojia"`
+	} `json:"npc08"`
+		Npc09a map[string]any `json:"npc09a"`
+		Npc09b map[string]any `json:"npc09b"`
+		Npc09c map[string]any `json:"npc09c"`
+		Npc09d map[string]any `json:"npc09d"`
+		Npc09e map[string]any `json:"npc09e"`
+		Npc09f map[string]any `json:"npc09f"`
+		Npc09g map[string]any `json:"npc09g"`
+		Npc09h map[string]any `json:"npc09h"`
+		Npc09i map[string]any `json:"npc09i"`
+		Npc10a map[string]any `json:"npc10a"`
+		Npc10b map[string]any `json:"npc10b"`
+		Npc10c map[string]any `json:"npc10c"`
+		Npc10d map[string]any `json:"npc10d"`
+		Npc10e map[string]any `json:"npc10e"`
+		Npc10f map[string]any `json:"npc10f"`
+		Npc10g map[string]any `json:"npc10g"`
+		Npc10h map[string]any `json:"npc10h"`
+		Npc10i map[string]any `json:"npc10i"`
+	} `json:"fb627"`
+		Fb628 map[string]map[string]any `json:"fb628"`
+		Fb629 struct {
+		Npc01 map[string]any `json:"npc01"`
+		Npc02 map[string]any `json:"npc02"`
+		Npc03 map[string]any `json:"npc03"`
+		Npc04 map[string]any `json:"npc04"`
+		Npc05 struct {
+		Age json.Number `json:"age"`
+		Belt string `json:"belt"`
+		Cloth string `json:"cloth"`
+		Con json.Number `json:"con"`
+		Dex json.Number `json:"dex"`
+		Dsc string `json:"dsc"`
+		Family struct {
+		Level json.Number `json:"level"`
+		Name string `json:"name"`
+	} `json:"family"`
+		Head string `json:"head"`
+		Int json.Number `json:"int"`
+		Looks json.Number `json:"looks"`
+		Lv json.Number `json:"lv"`
+		Menpai string `json:"menpai"`
+		Necklace string `json:"necklace"`
+		Neigong string `json:"neigong"`
+		Neili json.Number `json:"neili"`
+		Pants string `json:"pants"`
+		Portrait string `json:"portrait"`
+		PowerNeili json.Number `json:"powerNeili"`
+		Qi json.Number `json:"qi"`
+		Qinggong string `json:"qinggong"`
+		Quanjiao1 string `json:"quanjiao1"`
+		Ring string `json:"ring"`
+		Sex string `json:"sex"`
+		Shoes string `json:"shoes"`
+		SkillPrepare []struct {
+		Lv json.Number `json:"lv"`
+		PreSkillType json.Number `json:"preSkillType"`
+		SkillId string `json:"skillId"`
+	} `json:"skillPrepare"`
+		Skillexp json.Number `json:"skillexp"`
+		Str json.Number `json:"str"`
+		Weapon string `json:"weapon"`
+		Zhaojia string `json:"zhaojia"`
+	} `json:"npc05"`
+		Npc06 struct {
+		Age json.Number `json:"age"`
+		Belt string `json:"belt"`
+		Cloth string `json:"cloth"`
+		Con json.Number `json:"con"`
+		Dex json.Number `json:"dex"`
+		Dsc string `json:"dsc"`
+		Family struct {
+		Level json.Number `json:"level"`
+		Name string `json:"name"`
+	} `json:"family"`
+		Head string `json:"head"`
+		Int json.Number `json:"int"`
+		Looks json.Number `json:"looks"`
+		Lv json.Number `json:"lv"`
+		Menpai string `json:"menpai"`
+		Necklace string `json:"necklace"`
+		Neigong string `json:"neigong"`
+		Neili json.Number `json:"neili"`
+		Pants string `json:"pants"`
+		Portrait string `json:"portrait"`
+		PowerNeili json.Number `json:"powerNeili"`
+		Qi json.Number `json:"qi"`
+		Qinggong string `json:"qinggong"`
+		Quanjiao1 string `json:"quanjiao1"`
+		Ring string `json:"ring"`
+		Sex string `json:"sex"`
+		Shoes string `json:"shoes"`
+		SkillPrepare []struct {
+		Lv json.Number `json:"lv"`
+		PreSkillType json.Number `json:"preSkillType"`
+		SkillId string `json:"skillId"`
+	} `json:"skillPrepare"`
+		Skillexp json.Number `json:"skillexp"`
+		Str json.Number `json:"str"`
+		Weapon string `json:"weapon"`
+		Zhaojia string `json:"zhaojia"`
+	} `json:"npc06"`
+		Npc08a map[string]any `json:"npc08a"`
+		Npc08b map[string]any `json:"npc08b"`
+		Npc08c map[string]any `json:"npc08c"`
+		Npc08d map[string]any `json:"npc08d"`
+		Npc08e map[string]any `json:"npc08e"`
+		Npc08f map[string]any `json:"npc08f"`
+		Npc08g map[string]any `json:"npc08g"`
+		Npc08h map[string]any `json:"npc08h"`
+		Npc08i map[string]any `json:"npc08i"`
+		Npc08j map[string]any `json:"npc08j"`
+		Npc08k map[string]any `json:"npc08k"`
+		Npc08l map[string]any `json:"npc08l"`
+		Npc08m map[string]any `json:"npc08m"`
+		Npc08n map[string]any `json:"npc08n"`
+		Npc08o map[string]any `json:"npc08o"`
+		Npc08p map[string]any `json:"npc08p"`
+		Npc08q map[string]any `json:"npc08q"`
+		Npc08r map[string]any `json:"npc08r"`
+		Npc08s map[string]any `json:"npc08s"`
+		Npc08t map[string]any `json:"npc08t"`
+	} `json:"fb629"`
+	} `json:"static_npcs"`
+	}
+
+func DecodeTableSocialSectDisciples(raw []byte) (TableSocialSectDisciples, error) {
+	var value TableSocialSectDisciples
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return value, fmt.Errorf("social/assets/sect_disciples.json: %w", err)
+	}
+	if decoder.More() {
+		return value, fmt.Errorf("social/assets/sect_disciples.json: trailing JSON data")
 	}
 	return value, nil
 }
@@ -6360,8 +7430,24 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableShenbingZhaoTypes(raw)
 		return err
 	},
+	"shop/assets/devote_items.json": func(raw []byte) error {
+		_, err := DecodeTableShopDevoteItems(raw)
+		return err
+	},
 	"shop/assets/limit_package.json": func(raw []byte) error {
 		_, err := DecodeTableShopLimitPackage(raw)
+		return err
+	},
+	"shop/assets/merchant_config.json": func(raw []byte) error {
+		_, err := DecodeTableShopMerchantConfig(raw)
+		return err
+	},
+	"shop/assets/merchant_goods.json": func(raw []byte) error {
+		_, err := DecodeTableShopMerchantGoods(raw)
+		return err
+	},
+	"shop/assets/merchant_shelves.json": func(raw []byte) error {
+		_, err := DecodeTableShopMerchantShelves(raw)
 		return err
 	},
 	"shop/assets/merit_store.json": func(raw []byte) error {
@@ -6372,12 +7458,24 @@ var typedDecoders = map[string]func([]byte) error{
 		_, err := DecodeTableShopPrestigeGoods(raw)
 		return err
 	},
+	"shop/assets/prestige_items.json": func(raw []byte) error {
+		_, err := DecodeTableShopPrestigeItems(raw)
+		return err
+	},
 	"shop/assets/privilege.json": func(raw []byte) error {
 		_, err := DecodeTableShopPrivilege(raw)
 		return err
 	},
 	"shop/assets/sect_exchange.json": func(raw []byte) error {
 		_, err := DecodeTableShopSectExchange(raw)
+		return err
+	},
+	"shop/assets/sect_sales_npcs.json": func(raw []byte) error {
+		_, err := DecodeTableShopSectSalesNpcs(raw)
+		return err
+	},
+	"shop/assets/shop_item_aliases.json": func(raw []byte) error {
+		_, err := DecodeTableShopShopItemAliases(raw)
 		return err
 	},
 	"shop/assets/storage_boxes.json": func(raw []byte) error {
@@ -6406,6 +7504,10 @@ var typedDecoders = map[string]func([]byte) error{
 	},
 	"social/assets/sect_buildings.json": func(raw []byte) error {
 		_, err := DecodeTableSocialSectBuildings(raw)
+		return err
+	},
+	"social/assets/sect_disciples.json": func(raw []byte) error {
+		_, err := DecodeTableSocialSectDisciples(raw)
 		return err
 	},
 	"social/assets/sect_donations.json": func(raw []byte) error {

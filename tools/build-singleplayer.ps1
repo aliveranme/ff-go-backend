@@ -101,6 +101,10 @@ if ($embeddedUpdate.version -ne $update.version) {
     throw "Bundled app.lst version $($embeddedUpdate.version) does not match update $($update.version)."
 }
 
+Log "Applying single-player client overlay (GM tools + settings entry)"
+go run ./tools/clientoverlay -base $BaseApk -decoded $decoded -config "config/protocol.json"
+if ($LASTEXITCODE -ne 0) { throw "clientoverlay failed" }
+
 Log "Configuring the single-player client"
 $manifestPath = Join-Path $decoded "AndroidManifest.xml"
 $manifest = New-Object System.Xml.XmlDocument

@@ -89,6 +89,8 @@ type purchaseRequest struct {
 	Charges    []charge
 	Grants     []grant
 	Gains      []charge
+	// Consumes 是本次必须从背包扣除的物品（卖出/赎回），与加币同事务。
+	Consumes []grant
 	// CreditYuanbao 是本次要入账的元宝 (名士福利这类纯发放).
 	CreditYuanbao int64
 	// DynamicGains 在 Prepare 之后计算实际入账 (按每日额度截断时用)。
@@ -141,6 +143,17 @@ func (s *Service) purchase(
 		}
 		if req.DynamicGains != nil {
 			req.Gains = req.DynamicGains(st)
+		}
+		for _, c := range req.Consumes {
+			if c.Count <= 0 || c.ItemID == "" {
+				continue
+			}
+			if role.ItemCount(c.ItemID) < c.Count {
+				return fmt.Errorf("shop: consuming %d %s: %w", c.Count, c.ItemID, roledata.ErrInsufficientItem)
+			}
+			if _, err := role.SpendItem(c.ItemID, c.Count); err != nil {
+				return fmt.Errorf("shop: consuming %d %s: %w", c.Count, c.ItemID, err)
+			}
 		}
 		for _, c := range req.Charges {
 			if c.Amount <= 0 || c.Currency == "" || c.Currency == wallet.AccountCurrency {

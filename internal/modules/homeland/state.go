@@ -26,15 +26,17 @@ type furniture struct {
 }
 
 type roomState struct {
-	RoomType       string         `json:"roomType,omitempty"`
-	RoomID         string         `json:"roomid,omitempty"`
-	RoomName       string         `json:"roomname,omitempty"`
-	RoomDSC        string         `json:"roomdsc,omitempty"`
-	Desc           string         `json:"desc,omitempty"`
-	DSC            string         `json:"dsc,omitempty"`
-	FurnitureLimit int64          `json:"furniturelimit,omitempty"`
-	IsDeleted      string         `json:"isdeleted,omitempty"`
-	Attrs          map[string]any `json:"attrs,omitempty"`
+	RoomType       string            `json:"roomType,omitempty"`
+	RoomID         string            `json:"roomid,omitempty"`
+	RoomName       string            `json:"roomname,omitempty"`
+	RoomDSC        string            `json:"roomdsc,omitempty"`
+	Desc           string            `json:"desc,omitempty"`
+	DSC            string            `json:"dsc,omitempty"`
+	FurnitureLimit int64             `json:"furniturelimit,omitempty"`
+	IsDeleted      string            `json:"isdeleted,omitempty"`
+	Attrs          map[string]any    `json:"attrs,omitempty"`
+	Ext            int64             `json:"ext,omitempty"`
+	Link           map[string]string `json:"link,omitempty"`
 }
 
 // affair is one 房屋事务 row.
@@ -155,6 +157,7 @@ func (h *houseStore) normalize() {
 
 // homeState is the per-home bookkeeping.
 type homeState struct {
+	FQID           string                `json:"fq_id,omitempty"`
 	Furniture      []furniture           `json:"furniture"`
 	Rooms          map[string]*roomState `json:"rooms"`
 	Affairs        []*affair             `json:"affairs"`
@@ -171,28 +174,29 @@ type homeState struct {
 
 // state is all homestead state that lives in the role document.
 type state struct {
-	Ver        int64                           `json:"ver"`
-	Homes      map[string]*homeState           `json:"homes"`
-	Bids       map[string]*bid                 `json:"bids"`
-	Events     []map[string]any                `json:"events"`
-	OnLand     *onLand                         `json:"on_land"`
-	Owned      []string                        `json:"owned"`
-	Storage    map[string][]storageItem        `json:"storage"`
-	StorageSeq int64                           `json:"storage_seq"`
-	Tax        map[string]*taxState            `json:"tax"`
-	Lands      map[string]map[string]any       `json:"lands"`
-	Items      map[string]int64                `json:"items"`
-	Lists      map[string]*candidateList       `json:"lists"`
-	Employees  []map[string]any                `json:"employees"`
-	Daily      map[string]map[string]*dailyUse `json:"daily"`
-	Guaike     *guaikeDaily                    `json:"guaikeDaily,omitempty"`
-	Dream      map[string]any                  `json:"dream"`
-	Store      *houseStore                     `json:"store"`
-	HomeNames  []string                        `json:"home_names"`
-	Address    map[string]int64                `json:"address_next"`
-	MidSeq     int64                           `json:"mid_seq"`
-	MapList    map[string][]map[string]any     `json:"map_list"`
-	Log        []string                        `json:"log"`
+	Ver          int64                           `json:"ver"`
+	Homes        map[string]*homeState           `json:"homes"`
+	Bids         map[string]*bid                 `json:"bids"`
+	Events       []map[string]any                `json:"events"`
+	OnLand       *onLand                         `json:"on_land"`
+	Owned        []string                        `json:"owned"`
+	Storage      map[string][]storageItem        `json:"storage"`
+	StorageSeq   int64                           `json:"storage_seq"`
+	Tax          map[string]*taxState            `json:"tax"`
+	Lands        map[string]map[string]any       `json:"lands"`
+	Items        map[string]int64                `json:"items"`
+	Lists        map[string]*candidateList       `json:"lists"`
+	Employees    []map[string]any                `json:"employees"`
+	Daily        map[string]map[string]*dailyUse `json:"daily"`
+	Guaike       *guaikeDaily                    `json:"guaikeDaily,omitempty"`
+	Dream        map[string]any                  `json:"dream"`
+	Store        *houseStore                     `json:"store"`
+	HomeNames    []string                        `json:"home_names"`
+	Address      map[string]int64                `json:"address_next"`
+	MidSeq       int64                           `json:"mid_seq"`
+	ConsumedMids map[string]string               `json:"consumed_mids,omitempty"`
+	MapList      map[string][]map[string]any     `json:"map_list"`
+	Log          []string                        `json:"log"`
 
 	ClosedAuctions map[string]closedAuction `json:"closed_auctions,omitempty"`
 
@@ -201,24 +205,25 @@ type state struct {
 
 func newState() *state {
 	return &state{
-		Ver:       1,
-		Homes:     map[string]*homeState{},
-		Bids:      map[string]*bid{},
-		Events:    []map[string]any{},
-		Owned:     []string{},
-		Storage:   map[string][]storageItem{},
-		Tax:       map[string]*taxState{},
-		Lands:     map[string]map[string]any{},
-		Items:     map[string]int64{},
-		Lists:     map[string]*candidateList{},
-		Employees: []map[string]any{},
-		Daily:     map[string]map[string]*dailyUse{},
-		Dream:     map[string]any{},
-		Store:     newHouseStore(),
-		HomeNames: []string{},
-		Address:   map[string]int64{},
-		MapList:   map[string][]map[string]any{},
-		Log:       []string{},
+		Ver:          1,
+		Homes:        map[string]*homeState{},
+		Bids:         map[string]*bid{},
+		Events:       []map[string]any{},
+		Owned:        []string{},
+		Storage:      map[string][]storageItem{},
+		Tax:          map[string]*taxState{},
+		Lands:        map[string]map[string]any{},
+		Items:        map[string]int64{},
+		Lists:        map[string]*candidateList{},
+		Employees:    []map[string]any{},
+		Daily:        map[string]map[string]*dailyUse{},
+		Dream:        map[string]any{},
+		Store:        newHouseStore(),
+		HomeNames:    []string{},
+		Address:      map[string]int64{},
+		ConsumedMids: map[string]string{},
+		MapList:      map[string][]map[string]any{},
+		Log:          []string{},
 
 		ClosedAuctions: map[string]closedAuction{},
 	}
@@ -309,6 +314,9 @@ func (s *state) normalize() {
 	}
 	if s.Address == nil {
 		s.Address = map[string]int64{}
+	}
+	if s.ConsumedMids == nil {
+		s.ConsumedMids = map[string]string{}
 	}
 	if s.MapList == nil {
 		s.MapList = map[string][]map[string]any{}
@@ -406,9 +414,10 @@ func saveState(role *roledata.Role, st *state) error {
 
 	typedHomes, _ := typed["homes"].(map[string]any)
 	rawHomes, _ := raw["homes"].(map[string]any)
-	if rawHomes == nil || len(typedHomes) == 0 {
-		rawHomes = map[string]any{}
-	}
+	// Rebuild homes from the typed map. Keys deleted by migration/consumption
+	// must not survive in raw["homes"], otherwise the next load decodes the
+	// branch again and resurrects deleted furniture/affairs.
+	nextHomes := make(map[string]any, len(typedHomes))
 	for mid, value := range typedHomes {
 		homeMap, _ := value.(map[string]any)
 		if homeMap == nil {
@@ -419,9 +428,9 @@ func saveState(role *roledata.Role, st *state) error {
 			existing = map[string]any{}
 		}
 		mergeHome(existing, homeMap)
-		rawHomes[mid] = existing
+		nextHomes[mid] = existing
 	}
-	raw["homes"] = rawHomes
+	raw["homes"] = nextHomes
 	role.Doc[stateKey] = raw
 	st.raw = raw
 	return nil

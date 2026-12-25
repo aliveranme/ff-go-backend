@@ -322,6 +322,22 @@ func TestUpdateUsernameFlow(t *testing.T) {
 		t.Fatalf("profile.nameChangedAt missing: %v", state)
 	}
 
+	// 客户端上传存档时本地文档可能没有 isChangeName；账号 profile 仍须判定为已改名。
+	delete(doc, "isChangeName")
+	rawDoc, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.saves.PutRoleSave(t.Context(), saves.RoleSave{
+		AccountID: accountA, UserID: userA, Document: rawDoc,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resp = env.call(http.MethodGet, "/api/v5/is_changed_name", accountA, userA, nil)
+	mustCode(t, resp, 1)
+	resp = env.call(http.MethodPost, "/api/v5/update_username", accountA, userA, map[string]any{"name": "李四"})
+	mustCode(t, resp, 542)
+
 	// 只允许改一次。
 	resp = env.call(http.MethodPost, "/api/v5/update_username", accountA, userA, map[string]any{"name": "李四"})
 	mustCode(t, resp, 542)

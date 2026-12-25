@@ -3,6 +3,7 @@ package account
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -40,6 +41,20 @@ func officialLoginData(acc Account, roleMeta Role, role map[string]any, state *a
 	if state != nil {
 		isChangeName = state.Profile.NameChangedAt > 0
 	}
+	nowUnix := now.Unix()
+	yuekaExpiry := privilegeExpiry(role, "yueka_expired_time")
+	if yuekaExpiry <= nowUnix {
+		yuekaExpiry = 0
+	}
+	yashiExpiry := privilegeExpiry(role, "yashi_expired_time")
+	if yashiExpiry <= nowUnix {
+		yashiExpiry = 0
+	}
+	monthCloneExpiry := privilegeExpiry(role, "byfenshenfu_expired_time")
+	if monthCloneExpiry <= nowUnix {
+		monthCloneExpiry = 0
+	}
+	viewingExpiry, viewingRemaining := viewingLoginState(role, now)
 
 	return map[string]any{
 		"account": map[string]any{
@@ -51,15 +66,15 @@ func officialLoginData(acc Account, roleMeta Role, role map[string]any, state *a
 			"createTime":   acc.CreatedAt.Unix(),
 		},
 		"role": map[string]any{
-			"yueka":                       roleInt(role, "yueka"),
-			"yueka_reward":                int64(0),
-			"yashi":                       roleInt(role, "yashi"),
-			"yashiWelfarePoint":           roleInt(role, "yashiWelfarePoint"),
-			"baoyuefengshenfu":            roleInt(role, "baoyuefengshenfu"),
+			"yueka":                       yuekaExpiry,
+			"yueka_reward":                yuekaRewardFlag(role, now),
+			"yashi":                       yashiExpiry,
+			"yashiWelfarePoint":           yashiWelfarePoint(role),
+			"baoyuefengshenfu":            monthCloneExpiry,
 			"inheritCount":                int64(0),
 			"originalCreateTime":          created.Unix(),
-			"privilege_expired_time":      int64(0),
-			"privilege_remaining_watches": int64(0),
+			"privilege_expired_time":      viewingExpiry,
+			"privilege_remaining_watches": viewingRemaining,
 		},
 		"isChangeName":          isChangeName,
 		"jiayuantch":            homeOpened,
@@ -103,6 +118,11 @@ func anyInt(value any) int64 {
 		return n
 	case int:
 		return int64(n)
+	case json.Number:
+		parsed, err := n.Int64()
+		if err == nil {
+			return parsed
+		}
 	case string:
 		parsed, err := strconv.ParseInt(n, 10, 64)
 		if err == nil {
@@ -145,4 +165,51 @@ func challengeMapCompleted(role map[string]any) []any {
 		return []any{}
 	}
 	return completed
+}
+
+// privilegeExpiry 读角色档 _shop.privilege 里的特权到期时间。
+func privilegeExpiry(role map[string]any, key string) int64 {
+	shop, _ := role["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	return anyInt(privilege[key])
+}
+
+// yashiWelfarePoint 读雅士福利额度 (_miscextra.yashi.point)。
+func yashiWelfarePoint(role map[string]any) int64 {
+	extra, _ := role["_miscextra"].(map[string]any)
+	yashi, _ := extra["yashi"].(map[string]any)
+	if point := anyInt(yashi["point"]); point > 0 {
+		return point
+	}
+	return roleInt(role, "yashiWelfarePoint")
+}
+
+// viewingLoginState 返回观影堂特权到期时间与当日剩余跳过次数。
+func viewingLoginState(role map[string]any, now time.Time) (int64, int64) {
+	misc, _ := role["_misc"].(map[string]any)
+	viewing, _ := misc["viewing"].(map[string]any)
+	expiry := anyInt(viewing["privilegeExpired"])
+	if expiry <= now.Unix() {
+		return 0, 0
+	}
+	used := int64(0)
+	if day, _ := viewing["day"].(string); day == now.Format("2006-01-02") {
+		used = anyInt(viewing["privilegeUsed"])
+	}
+	remaining := int64(8) - used
+	if remaining < 0 {
+		remaining = 0
+	}
+	return expiry, remaining
+}
+
+// yuekaRewardFlag 返回当日名士福利是否已领取 (与 shop claimPrivilegeReward 的日切口径一致)。
+func yuekaRewardFlag(role map[string]any, now time.Time) int64 {
+	shop, _ := role["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	day := now.Add(-5 * time.Hour).Format("20060102")
+	if dayText, _ := privilege["daily_day"].(string); dayText == day && anyInt(privilege["daily_claimed"]) != 0 {
+		return 1
+	}
+	return 0
 }

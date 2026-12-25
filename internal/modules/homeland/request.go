@@ -126,6 +126,38 @@ func objectListParam(body map[string]any, key string) []map[string]any {
 	return nil
 }
 
+func stringMatrixParam(body map[string]any, key string) [][]string {
+	raw, ok := body[key]
+	if !ok || raw == nil {
+		return nil
+	}
+	if text, ok := raw.(string); ok {
+		decoder := json.NewDecoder(strings.NewReader(text))
+		decoder.UseNumber()
+		var decoded []any
+		if err := decoder.Decode(&decoded); err == nil {
+			raw = decoded
+		}
+	}
+	rows, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([][]string, 0, len(rows))
+	for _, row := range rows {
+		cells, ok := row.([]any)
+		if !ok {
+			continue
+		}
+		line := make([]string, 0, len(cells))
+		for _, cell := range cells {
+			line = append(line, strings.TrimSpace(valueString(cell)))
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
 func convertObjectList(rows []any) []map[string]any {
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {

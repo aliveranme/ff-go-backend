@@ -54,6 +54,16 @@ func (s *Service) ThemeList(ctx context.Context, accountID string, userID int64)
 	return out, nil
 }
 
+// ResetUIThemes 清空账号皮肤并恢复默认皮肤，供 GM 清空皮肤使用。
+func (s *Service) ResetUIThemes(ctx context.Context, accountID string) error {
+	if !s.store.ready() {
+		return nil
+	}
+	unlock := s.locks.lock(accountID)
+	defer unlock()
+	return s.store.resetThemes(ctx, accountID, s.content.DefaultTheme(), nowMillis(s.now()))
+}
+
 // BuyUITheme 实现 buy_ui_theme (官方 UiThemes::buyUiTheme)。
 func (s *Service) BuyUITheme(ctx context.Context, accountID string, userID int64, uiID string) (map[string]any, error) {
 	theme, ok := s.content.Theme(uiID)

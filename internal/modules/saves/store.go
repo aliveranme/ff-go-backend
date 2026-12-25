@@ -86,7 +86,29 @@ func (s *Store) RotatePrimeryKey(ctx context.Context, accountID string, userID i
 
 // PutRoleSave 写入角色档并把该槽位设为当前槽。
 func (s *Store) PutRoleSave(ctx context.Context, save RoleSave) error {
-	return s.putRoleSave(ctx, save, nil)
+	if strings.TrimSpace(save.AccountID) == "" {
+		return fmt.Errorf("saves: empty account id")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("saves: beginning role save: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := s.putRoleSaveTx(ctx, tx, save, nil); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("saves: committing role save: %w", err)
+	}
+	return nil
+}
+
+// PutRoleSaveInTx 在调用方事务中写入角色档并切换当前槽位。
+func (s *Store) PutRoleSaveInTx(ctx context.Context, tx *sql.Tx, save RoleSave) error {
+	if strings.TrimSpace(save.AccountID) == "" {
+		return fmt.Errorf("saves: empty account id")
+	}
+	return s.putRoleSaveTx(ctx, tx, save, nil)
 }
 
 func (s *Store) putRoleSave(ctx context.Context, save RoleSave, upload *roleDocument) error {
@@ -98,7 +120,16 @@ func (s *Store) putRoleSave(ctx context.Context, save RoleSave, upload *roleDocu
 		return fmt.Errorf("saves: beginning role save: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := s.putRoleSaveTx(ctx, tx, save, upload); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("saves: committing role save: %w", err)
+	}
+	return nil
+}
 
+func (s *Store) putRoleSaveTx(ctx context.Context, tx *sql.Tx, save RoleSave, upload *roleDocument) error {
 	if upload != nil {
 		previous, err := GetRoleInTx(ctx, tx, save.AccountID, save.UserID)
 		if err != nil && !errors.Is(err, ErrNoSave) {
@@ -180,9 +211,6 @@ func (s *Store) putRoleSave(ctx context.Context, save RoleSave, upload *roleDocu
 		save.AccountID, save.SlotIndex, roleID, save.UserID, now,
 	); err != nil {
 		return fmt.Errorf("saves: writing active slot: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("saves: committing role save: %w", err)
 	}
 	return nil
 }

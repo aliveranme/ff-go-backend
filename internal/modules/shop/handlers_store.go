@@ -39,6 +39,9 @@ func (m *Module) handleStoreList(_ int) http.HandlerFunc {
 
 // storeShelf 把官方货架快照与本角色的到期时间/余额合并。
 func (s *Service) storeShelf(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	if err := s.BackfillLegacyPurchases(ctx, accountID, userID); err != nil {
+		return nil, err
+	}
 	role, err := s.roles.Load(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
@@ -58,13 +61,98 @@ func (s *Service) storeShelf(ctx context.Context, accountID string, userID int64
 	if err != nil {
 		return nil, err
 	}
-	payload := copyObject(s.content.store)
+	payload := cloneObject(s.content.store)
 	payload["status"] = "OPEN"
 	payload["yueka_expired_time"] = yueka
 	payload["yashi_expired_time"] = yashi
-	payload["privilege_expired_time"] = maxInt64(yueka, yashi)
-	payload["yashi_welfare_point"] = intAt(privilege, "yashi_welfare_point")
-	payload["privilege_remaining_watches"] = intAt(privilege, "privilege_remaining_watches")
+	// 限时特权道具 (包月分身符/八方游侠/掌门令) 的到期时间与一次性礼包隐藏。
+	st := stateOf(role)
+	if classes, ok := payload["list"].([]any); ok {
+		payloadList := make([]any, 0, len(classes))
+		for _, rawClass := range classes {
+			class, ok := rawClass.(map[string]any)
+			if !ok {
+				continue
+			}
+			items, _ := class["items"].([]any)
+			filtered := make([]any, 0, len(items))
+			for _, rawItem := range items {
+				item, ok := rawItem.(map[string]any)
+				if !ok {
+					continue
+				}
+				itemID := stringParam(item, "itemId")
+				if giftOnceGoods[itemID] && (st.used("gift|"+itemID) > 0 || role.ItemCount(itemID) > 0) {
+					continue
+				}
+				if _, special := privilegeGoodsDays[itemID]; special {
+					if exp := intAt(st.sub("privilege"), itemID+"_expired_time"); exp > now {
+						item["expired_time"] = exp
+					} else {
+						delete(item, "expired_time")
+					}
+				}
+				filtered = append(filtered, item)
+			}
+			class["items"] = filtered
+			payloadList = append(payloadList, class)
+		}
+		payload["list"] = payloadList
+	}
+	// 本服扩展商品：50 元宝兑换 500 苍黄令（解锁界面皮肤）。
+	if classes, ok := payload["list"].([]any); ok {
+		for _, rawClass := range classes {
+			class, ok := rawClass.(map[string]any)
+			if !ok || stringParam(class, "classId") != "store_goods" {
+				continue
+			}
+			items, _ := class["items"].([]any)
+			found := false
+			for _, rawItem := range items {
+				if item, ok := rawItem.(map[string]any); ok && stringParam(item, "itemId") == "canghuangling" {
+					found = true
+					break
+				}
+			}
+			if !found {
+				items = append(items, map[string]any{
+					"id": 99001, "itemId": "canghuangling", "itype": 12, "inde": 0,
+					"name": "苍黄令（500）", "price": 50, "number": 1,
+					"dsc1": "50元宝兑换500苍黄令，可用于解锁界面皮肤。", "dsc2": "本服扩展商品",
+					"share": "", "icon": "Image/UI/StoreUI/lingpai2.png", "to": 0, "from": 0, "client_exp": []any{},
+				})
+				class["items"] = items
+			}
+		}
+	}
+	viewingExpired, viewingRemaining := int64(0), int64(0)
+	if misc, ok := role.Doc["_misc"].(map[string]any); ok {
+		if viewing, ok := misc["viewing"].(map[string]any); ok {
+			expired := intAt(viewing, "privilegeExpired")
+			if expired > now {
+				used := int64(0)
+				if day, _ := viewing["day"].(string); day == s.now().Format("2006-01-02") {
+					used = intAt(viewing, "privilegeUsed")
+				}
+				viewingExpired = expired
+				viewingRemaining = 8 - used
+				if viewingRemaining < 0 {
+					viewingRemaining = 0
+				}
+			}
+		}
+	}
+	payload["privilege_expired_time"] = viewingExpired
+	yashiPoint := intAt(privilege, "yashi_welfare_point")
+	if extra, ok := role.Doc["_miscextra"].(map[string]any); ok {
+		if yashi, ok := extra["yashi"].(map[string]any); ok {
+			if point := intAt(yashi, "point"); point > 0 {
+				yashiPoint = point
+			}
+		}
+	}
+	payload["yashi_welfare_point"] = yashiPoint
+	payload["privilege_remaining_watches"] = viewingRemaining
 	payload["yuanbao"] = yuanbao
 	return payload, nil
 }
@@ -117,6 +205,7 @@ func (m *Module) handleLimitPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := copyObject(pkg)
 	payload["buy_times"] = bought
+	m.service.extendPackageWindow(payload)
 	m.ok(w, r, payload)
 }
 
@@ -163,11 +252,17 @@ func (m *Module) handleAppStoreList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(m.rechargeCatalog) > 0 {
+		discount := map[string]any{"1": 1, "2": 1, "3": 1, "4": 1}
+		for _, product := range m.rechargeCatalog {
+			if id, ok := product["id"]; ok {
+				discount[fmt.Sprint(id)] = 1
+			}
+		}
 		m.ok(w, r, map[string]any{
 			"store_status": "OPEN",
 			"list":         m.rechargeCatalog,
-			"discount":     map[string]any{"1": 1, "2": 1, "3": 1, "4": 1},
-			"title":        "单机充值",
+			"discount":     discount,
+			"title":        "元宝充值",
 			"time":         "",
 		})
 		return
@@ -192,6 +287,11 @@ func (m *Module) handleJhmsDesc(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		m.fail(w, r, err)
 		return
+	}
+	if len(m.rechargeCatalog) > 0 {
+		// 单机/本地支付短路模式下由名士面板的「申请」按钮直接购买。
+		payload["canBuy"] = true
+		payload["message"] = ""
 	}
 	m.ok(w, r, payload)
 }
@@ -353,8 +453,10 @@ func (s *Service) packagedPurchases(ctx context.Context, accountID string, userI
 // 官方被购买弹窗 (YuanBaoPayLayer) 逐字段读 name/price/dsc1/dsc2/icon/itemId/share/discount,
 // 礼包另读 limit_num/beyond/list, 因此礼包走"目录字段 + 礼包字段"合并, 不做裁剪。
 func (s *Service) goodsPayload(ctx context.Context, accountID string, userID int64, itemID string) (map[string]any, error) {
+	itemID = s.content.ResolveStoreItemID(itemID)
 	if pkg, ok := s.content.Package(itemID); ok {
 		payload := copyObject(pkg)
+		s.extendPackageWindow(payload)
 		payload["id"] = itemID
 		payload["itemId"] = itemID
 		payload["price"] = intAt(pkg, "price")
@@ -395,7 +497,7 @@ func (s *Service) goodsPayload(ctx context.Context, accountID string, userID int
 			id = shelfID
 		}
 	}
-	return map[string]any{
+	payload := map[string]any{
 		"id":       id,
 		"itemId":   item.ItemID,
 		"name":     item.Name,
@@ -409,7 +511,17 @@ func (s *Service) goodsPayload(ctx context.Context, accountID string, userID int
 		"itype":    item.IType,
 		"type":     item.View,
 		"unit":     item.Unit,
-	}, nil
+	}
+	if _, special := privilegeGoodsDays[item.ItemID]; special {
+		role, err := s.roles.Load(ctx, accountID, userID)
+		if err != nil {
+			return nil, err
+		}
+		if exp := intAt(stateOf(role).sub("privilege"), item.ItemID+"_expired_time"); exp > s.now().Unix() {
+			payload["expired_time"] = exp
+		}
+	}
+	return payload, nil
 }
 
 // buyMallGoods 结算一次元宝商城购买。
@@ -428,6 +540,7 @@ func (s *Service) buyMallGoods(
 	if quantity <= 0 {
 		return nil, fmt.Errorf("shop: quantity %d: %w", quantity, ErrInvalidRequest)
 	}
+	itemID = s.content.ResolveStoreItemID(itemID)
 	if pkg, ok := s.content.Package(itemID); ok {
 		price := intAt(pkg, "price")
 		if price <= 0 {
@@ -472,17 +585,89 @@ func (s *Service) buyMallGoods(
 		return result.Payload, nil
 	}
 
+	if itemID == "canghuangling" {
+		const price = int64(50)
+		const amount = int64(500)
+		result, err := s.purchase(ctx, accountID, userID, purchaseRequest{
+			Endpoint:   endpoint,
+			RequestKey: key,
+			ItemID:     itemID,
+			Charges:    []charge{{Currency: wallet.AccountCurrency, Amount: price * quantity}},
+			Gains:      []charge{{Currency: "canghuangling", Amount: amount * quantity}},
+			Response: func(role *roledata.Role, _ *roleState) map[string]any {
+				return map[string]any{
+					"special_reward": map[string]any{},
+					"total_yuanbao":  role.Currency(wallet.AccountCurrency),
+					"remove_yuanbao": price * quantity,
+					"activity":       map[string]any{},
+					"itemId":         itemID,
+					"quantity":       quantity,
+					"canghuangling":  role.Currency("canghuangling"),
+				}
+			},
+		})
+		if err != nil {
+			return nil, err
+		}
+		return result.Payload, nil
+	}
 	item, err := s.mustItem(itemID)
 	if err != nil {
 		return nil, err
 	}
 	price := s.content.mallPrice(item.ItemID)
+	if days, special := privilegeGoodsDays[item.ItemID]; special {
+		result, err := s.purchase(ctx, accountID, userID, purchaseRequest{
+			Endpoint:   endpoint,
+			RequestKey: key,
+			ItemID:     item.ItemID,
+			Charges:    []charge{{Currency: wallet.AccountCurrency, Amount: price * quantity}},
+			Prepare: func(st *roleState) error {
+				node := st.sub("privilege")
+				base := max(intAt(node, item.ItemID+"_expired_time"), s.now().Unix())
+				node[item.ItemID+"_expired_time"] = base + days*quantity*86400
+				if key != "" {
+					st.sub("privilegeSettled")[key] = int64(1)
+				}
+				return nil
+			},
+			Response: func(role *roledata.Role, st *roleState) map[string]any {
+				return map[string]any{
+					"special_reward": map[string]any{},
+					"total_yuanbao":  role.Currency(wallet.AccountCurrency),
+					"remove_yuanbao": price * quantity,
+					"activity":       map[string]any{},
+					"itemId":         item.ItemID,
+					"quantity":       quantity,
+					"expired_time":   intAt(st.sub("privilege"), item.ItemID+"_expired_time"),
+				}
+			},
+		})
+		if err != nil {
+			return nil, err
+		}
+		return result.Payload, nil
+	}
+	once := giftOnceGoods[item.ItemID]
 	result, err := s.purchase(ctx, accountID, userID, purchaseRequest{
 		Endpoint:   endpoint,
 		RequestKey: key,
 		ItemID:     item.ItemID,
 		Charges:    []charge{{Currency: wallet.AccountCurrency, Amount: price * quantity}},
 		Grants:     []grant{{ItemID: item.ItemID, Count: quantity}},
+		Prepare: func(st *roleState) error {
+			if !once {
+				return nil
+			}
+			if quantity != 1 {
+				return fmt.Errorf("shop: gift %q quantity %d: %w", item.ItemID, quantity, ErrPurchaseLimit)
+			}
+			if st.used("gift|"+item.ItemID) > 0 || st.role.ItemCount(item.ItemID) > 0 {
+				return fmt.Errorf("shop: gift %q already bought: %w", item.ItemID, ErrPurchaseLimit)
+			}
+			st.addUsed("gift|"+item.ItemID, 1)
+			return nil
+		},
 		Response: func(role *roledata.Role, _ *roleState) map[string]any {
 			return map[string]any{
 				"special_reward": map[string]any{},
@@ -751,7 +936,166 @@ func (s *roleState) hasTransaction(transID string) bool {
 	return false
 }
 
+// BackfillLegacyPurchases 回放 shop_purchases 里的历史购买：
+// 旧版本没有为包月分身符/八方游侠/掌门令写到期时间，也没记一次性礼包限购。
+// v2 会从完整购买流水重算这三个特权的到期时间，修复早期回放与未标记的新购买叠加问题。
+func (s *Service) BackfillLegacyPurchases(ctx context.Context, accountID string, userID int64) error {
+	if s == nil || s.store == nil || s.store.db == nil {
+		return nil
+	}
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		if errors.Is(err, roledata.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	marker := int64(0)
+	version := int64(0)
+	if root, ok := role.Doc[stateKey].(map[string]any); ok {
+		marker = intAt(root, "audit_seq")
+		version = intAt(root, "audit_backfill_version")
+	}
+	rows, err := s.store.PurchasesAfter(ctx, accountID, userID, marker)
+	if err != nil {
+		return err
+	}
+	if version >= 2 && len(rows) == 0 {
+		return nil
+	}
+	allRows, err := s.store.PurchasesAfter(ctx, accountID, userID, 0)
+	if err != nil {
+		return err
+	}
+	special := map[string]bool{}
+	if version < 2 {
+		for _, row := range allRows {
+			if _, ok := privilegeGoodsDays[row.ItemID]; ok {
+				special[row.ItemID] = true
+			}
+		}
+	}
+	settledMap := map[string]int64{}
+	if root, ok := role.Doc[stateKey].(map[string]any); ok {
+		if raw, ok := root["privilegeSettled"].(map[string]any); ok {
+			for k := range raw {
+				settledMap[k] = 1
+			}
+		}
+	}
+	for _, row := range rows {
+		if _, ok := privilegeGoodsDays[row.ItemID]; ok {
+			if _, done := settledMap[row.RequestKey]; !done {
+				special[row.ItemID] = true
+			}
+		}
+	}
+	return s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		st := stateOf(role)
+		privilege := st.sub("privilege")
+		settled := st.sub("privilegeSettled")
+		for itemID := range special {
+			days := privilegeGoodsDays[itemID]
+			expiry := int64(0)
+			for _, row := range allRows {
+				if row.ItemID != itemID {
+					continue
+				}
+				quantity := row.Quantity
+				if quantity <= 0 {
+					quantity = 1
+				}
+				expiry = max(expiry, row.CreatedAt.Unix()) + days*quantity*86400
+			}
+			if expiry > 0 {
+				privilege[itemID+"_expired_time"] = expiry
+			}
+		}
+		maxSeq := intAt(st.root, "audit_seq")
+		for _, row := range allRows {
+			if _, ok := privilegeGoodsDays[row.ItemID]; ok && row.RequestKey != "" {
+				settled[row.RequestKey] = int64(1)
+			}
+			if giftOnceGoods[row.ItemID] && st.used("gift|"+row.ItemID) == 0 {
+				st.addUsed("gift|"+row.ItemID, 1)
+			}
+			if row.Seq > maxSeq {
+				maxSeq = row.Seq
+			}
+		}
+		st.root["audit_seq"] = maxSeq
+		if version < 2 {
+			st.root["audit_backfill_version"] = int64(2)
+		}
+		return nil
+	})
+}
+
+// BackfillAllLegacyPurchases 在服务启动时回放全部角色的旧商城购买。
+func (s *Service) BackfillAllLegacyPurchases(ctx context.Context) error {
+	if s == nil || s.store == nil || s.store.db == nil {
+		return nil
+	}
+	buyers, err := s.store.Buyers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, buyer := range buyers {
+		if err := s.BackfillLegacyPurchases(ctx, buyer.AccountID, buyer.UserID); err != nil {
+			s.log.WarnContext(ctx, "backfilling legacy shop purchases", "account", buyer.AccountID, "user", buyer.UserID, "err", err)
+		}
+	}
+	return nil
+}
+
 // copyObject 浅拷贝一个 JSON 对象。
+// privilegeGoodsDays 是商城售卖的限时特权道具: itemID → 天数。
+// 客户端 StoreLayer 的 specialItem 表按 expired_time 显示剩余时间，
+// check_goods_valid 也按同一到期时间判断特权是否生效。
+var privilegeGoodsDays = map[string]int64{
+	"byfenshenfu": 30,
+	"yuhuiling":   14,
+	"shimenbuff1": 30,
+}
+
+// giftOnceGoods 是只能购买一次的新手/实名礼包。
+var giftOnceGoods = map[string]bool{
+	"xinshoulibao1":   true,
+	"fangchenmigift1": true,
+}
+
+// extendPackageWindow 让离线单机中的限时礼包不因官方快照里的旧 end_time 被客户端判成已下架。
+func (s *Service) extendPackageWindow(payload map[string]any) {
+	end := intAt(payload, "end_time")
+	now := s.now().Unix()
+	if end > 0 && end <= now {
+		payload["end_time"] = now + 30*86400
+	}
+}
+
+func cloneObject(source map[string]any) map[string]any {
+	out := make(map[string]any, len(source))
+	for key, value := range source {
+		out[key] = cloneValue(value)
+	}
+	return out
+}
+
+func cloneValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return cloneObject(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = cloneValue(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
 func copyObject(source map[string]any) map[string]any {
 	out := make(map[string]any, len(source))
 	for key, value := range source {
