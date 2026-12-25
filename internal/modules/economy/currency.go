@@ -41,34 +41,6 @@ func tokenAlias(currency string) string {
 }
 
 // IsKnownCurrency reports whether currency is registered in the wallet registry.
-//
-// 镜像 wallet 包的币种登记表 (wallet.currencies)。wallet 未导出登记表;
-// 这里保持同一份清单, 新增币种时两处都要登记, 否则该币种在 add/update
-// 时会被当成拼写错误拒绝。
 func IsKnownCurrency(currency string) bool { return knownCurrency(currency) }
 
-func knownCurrency(currency string) bool {
-	switch currency {
-	case "amartial", "bmartial", "cmartial", "dmartial",
-		"jinchanzhu", "canyechoice", "canyechoice2", "liujinye",
-		"skillUpItem01", "skillUpItem02", "skillUpItem03", "skillUpItem04",
-		"skillUpItem05", "skillUpItem06", "skillUpItem07", "skillUpItem08",
-		"zongheng", "ningshendan", "yinpiao", "yuanbao", "bianpao", "miyao",
-		"jiaozi", "prewxplus", "tenyearscoin", "tenyearscoin2",
-		"meditateenergy", "cangwuling", "jiaochangcoin",
-		"money", "mingbi", "gbpoint", "renown", "reputation", "donate",
-		"sgbpoint", "gongxian", "gongxiandian",
-		"bmaterials1", "bmaterials2", "bmaterials3",
-		"bmaterials4", "bmaterials5", "bmaterials6",
-		"meiyu", "prestige",
-		"duobaoling", "jianghuling", "wuxueminglu",
-		"yirenitem1", "baifangmingtie",
-		"xiangnang", "baiduo", "fukuyaoshi", "haoyuntongbao",
-		"dreamCoins", "dreamYiYu",
-		"spcl",
-		"molizhu", "zhounianqin_jf", "zhounianqin_cz", "zjjifen", "zhenpinquan1":
-		return true
-	default:
-		return false
-	}
-}
+func knownCurrency(currency string) bool { return wallet.IsKnownCurrency(currency) }

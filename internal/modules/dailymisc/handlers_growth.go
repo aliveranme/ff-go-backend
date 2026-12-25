@@ -50,11 +50,22 @@ func homelandGrowth(role *roledata.Role) any {
 	out := map[string]any{"hxId": hxID, "servants": []any{}}
 	home, _ := role.Doc["_homeland"].(map[string]any)
 	employees, _ := home["employees"].([]any)
+	mid := stringValue(fq["mid"])
 	counts := map[string]int64{}
 	order := make([]string, 0, len(employees))
 	for _, raw := range employees {
 		employee, _ := raw.(map[string]any)
-		job := stringValue(employee["job"])
+		// _homeland.employees stores the official tbl_room_person.job as
+		// jobType and the home as mid; ignore servants of other homes.
+		if mid != "" {
+			if employeeMid := stringValue(employee["mid"]); employeeMid != "" && employeeMid != mid {
+				continue
+			}
+		}
+		job := stringValue(employee["jobType"])
+		if job == "" {
+			job = stringValue(employee["job"])
+		}
 		if job == "" {
 			job = stringValue(employee["npcId"])
 		}

@@ -3,6 +3,7 @@ package dreamworld
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,11 @@ const (
 	// dreamLogLimit 防止客户端无限上报奖励流水撑大角色档;
 	// 官方 tbl_dream_record 是独立表, 本模块合并进 _dreamworld。
 	dreamLogLimit = 500
+	// dreamPendingLimit/dreamEventBatchLimit 限制待结算天赋事件总量与单次上传量;
+	// dreamTalentLimit 限制本局天赋账键数。
+	dreamPendingLimit    = 200
+	dreamEventBatchLimit = 100
+	dreamTalentLimit     = 200
 
 	// 官方 DreamReward::dream_world_reward 每日次数: 普通 2 次, 月卡 3 次。
 	dreamRewardDailyLimit int64 = 2
@@ -263,6 +269,8 @@ func (st *state) activeDream(now time.Time) bool {
 }
 
 // expireDream 清掉过期梦境 (官方把 status 置 2 后让客户端重开)。
+// 事件表按 tbl_dream_role.id 归属, 梦境结束后官方会取消待结算事件,
+// 所以这里同时清空 Pending 和本局天赋账, 避免旧事件被下一次请求读到。
 func (st *state) expireDream() {
 	st.Dream.Attr = nil
 	st.Dream.FloorTimes = 0
@@ -270,17 +278,31 @@ func (st *state) expireDream() {
 	st.Dream.Records = map[string]int64{}
 	st.Dream.Replay = map[string]string{}
 	st.Dream.UpdatedAt = 0
+	st.Pending = nil
+	st.Talents = map[string]int64{}
 }
 
 // activeFond 表示有进行中的棋局 (status 0 且角色存在)。
-func (st *state) activeFond(now time.Time) bool {
-	if len(st.Fond.Attr) == 0 || st.Fond.Status != 0 {
+// 官方南柯没有 3 天过期: getFondRoleAttr 只要 status==0 就返回角色档,
+// 跨周未结算的棋局由 settle_overdue_fond_dream 按周周期回收。
+func (st *state) activeFond(_ time.Time) bool {
+	return len(st.Fond.Attr) > 0 && st.Fond.Status == 0
+}
+
+// dreamOverdue 表示存在超过官方 3 天未更新的进行中梦境。
+func (st *state) dreamOverdue(now time.Time) bool {
+	if len(st.Dream.Attr) == 0 || st.Dream.UpdatedAt <= 0 {
 		return false
 	}
-	if st.Fond.UpdatedAt <= 0 {
-		return true
+	return now.Sub(time.Unix(st.Dream.UpdatedAt, 0)) > roleExpiry
+}
+
+// fondOverdue 表示进行中的棋局创建于当前周周期开始之前。
+func (st *state) fondOverdue(now time.Time) bool {
+	if len(st.Fond.Attr) == 0 || st.Fond.Status != 0 || st.Fond.CreatedAt <= 0 {
+		return false
 	}
-	return now.Sub(time.Unix(st.Fond.UpdatedAt, 0)) <= roleExpiry
+	return st.Fond.CreatedAt < weekStart(now).Unix()
 }
 
 // remaining 复现官方 DreamShop::getGoodCount: total 是跨期累计,
@@ -356,12 +378,17 @@ func (st *state) settleEvents(role *roledata.Role) ([]eventRow, error) {
 // pendingCost 返回待结算事件总花费。
 func (st *state) pendingCost() int64 { return eventCost(st.Pending) }
 
+// eventCost 返回待结算事件总花费; 溢出时饱和到 MaxInt64, 让余额校验必然失败。
 func eventCost(rows []eventRow) int64 {
 	total := int64(0)
 	for _, row := range rows {
-		if row.Cost > 0 {
-			total += row.Cost
+		if row.Cost <= 0 {
+			continue
 		}
+		if row.Cost > math.MaxInt64-total {
+			return math.MaxInt64
+		}
+		total += row.Cost
 	}
 	return total
 }
@@ -411,6 +438,9 @@ func (st *state) recordTalents(rows []eventRow) {
 			continue
 		}
 		key := strconv.FormatInt(row.ID, 10)
+		if _, exists := st.Talents[key]; !exists && len(st.Talents) >= dreamTalentLimit {
+			continue
+		}
 		st.Talents[key]++
 	}
 }

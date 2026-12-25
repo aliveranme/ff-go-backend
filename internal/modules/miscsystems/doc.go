@@ -76,8 +76,6 @@
 //     mingbi（今日已用）/number（本次实发）/count（钱包余额）。
 //   - get_config_times：逐条复刻 getMeridianTimes 的 switch（500/500×次数
 //     上限 3000/50/10/(次数+1)×10），只报价不扣钱。
-//   - get_fond_dream_role / settle_overdue_fond_dream：没有梦境账时按官方
-//     “无进行中/无过期梦境”回 errcode 2。
 //   - check_failed_history_sign：缺 trans_id 回 errcode 4，合法 trans_id 回 0。
 //   - get_random_userdata：优先从 role_saves 随机一个真实角色，回 id/name/sex；
 //     没有其它角色时退回 npc.lua 名字。

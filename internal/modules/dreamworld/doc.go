@@ -25,12 +25,17 @@
 //	POST /api/v5/get_web_reward
 //	POST /api/v5/dream_world_log
 //	POST /api/v5/dream_world_reward
+//	GET  /api/v5/get_fond_dream_role
+//	POST /api/v5/settle_overdue_dream
+//	POST /api/v5/settle_overdue_fond_dream
 //	POST /api/v5/test_dream_treasurebox   (仅测试块, 生产门禁)
 //
-// 已由其它模块负责、因此本模块不注册: get_fond_dream_role (miscsystems)、
-// settle_overdue_dream (homeland)、settle_overdue_fond_dream (miscsystems)、
-// delete_fond_dream_role / submit_event_record / get_dream_reward_skill /
-// get_other_skills / study_other_skill。
+// get_fond_dream_role / settle_overdue_dream / settle_overdue_fond_dream 读写
+// 本模块的 _dreamworld.dream/fond, 因此由本模块注册 (此前 homeland/miscsystems
+// 的占位实现读不到这份状态, 恒回 errcode 2)。
+// 仍由其它模块负责、本模块不注册: delete_fond_dream_role /
+// submit_event_record / get_dream_reward_skill / get_other_skills /
+// study_other_skill。
 //
 // # 逐端点复核
 //
@@ -95,11 +100,11 @@
 //
 //	POST /api/v5/upload_fond_dream_role
 //	  DreamController::uploadFondDreamRole → DreamRole::insertRoleInfo(...,2)
-//	  校验 roleAttr; 本周期已领最终奖励 (status 4 且 FinalAt 在本周) 回 errcode 3
-//	  "你近日才观摩过一局棋..."; 否则新开/更新南柯棋局。
+//	  校验 roleAttr; 本周期已领最终奖励 (status 4 且 CreatedAt 在本周) 回
+//	  errcode 3 "你近日才观摩过一局棋..."; 否则新开/更新南柯棋局。
 //	  TestFondVariants
-//	  get_fond_dream_role 由 miscsystems 负责, 它读不到本模块的 fondRoleAttr,
-//	  因此"中途退出续局"仍会回 errcode 2 (客户端重开); 见跨模块缺口。
+//	  南柯没有 3 天过期: activeFond 只看 status 0, 跨周棋局由
+//	  settle_overdue_fond_dream 回收。
 //
 //	GET /api/v5/get_event_record
 //	  DreamController::getRecordEvents → DreamRole::getEventRecords
@@ -124,11 +129,15 @@
 //	POST /api/v5/fond_dreamworld_complete
 //	  DreamController::settlementFondDream → DreamRole::SettlementFondDreamRecord
 //	  用独立 fond floortimes/eFloor 校验; 按 nanke/dreamworld/dreamfloorexp.lua
-//	  的 type(chessType) + 层给经验; 最终层回 is_final=1 并把 status 置 4。
-//	  重复请求按签名回放; 绝不更新醒梦 wakingPoint。
+//	  的 type(chessType) + 层给经验; 最终层 (type 1 = 5 层, type 2 = 8 层,
+//	  见官方 settleOverdueFondDream 注释) 把 status 置 4; 官方结算在回包前
+//	  unset is_final, 本模块保持一致。重复请求按 (run, 层, 签名) 回放;
+//	  绝不更新醒梦 wakingPoint。
 //	  TestFondVariants
 //	  官方最终奖励另发七夕礼券 (sendZnqJfPoint), 未实现; 官方后台
-//	  fond_dream_reward_floor 配置不在仓库, 用客户端南柯经验表。
+//	  fond_dream_reward_floor 配置不在仓库, 用客户端南柯经验表 + 官方层数。
+//	  get_fond_dream_reward 的 net_attrTab 走官方 addDreamCoins(type 2),
+//	  不套用梦境币/梦内呓语的每日上限。
 //
 //	POST /api/v5/get_fond_dream_reward
 //	  DreamController::getFondDreamReward → NewDreamReward::getDream* (type 2)
@@ -221,10 +230,18 @@
 //     门派限制按 menpai 判定, `con` 解锁条件未建模。
 //   - 结算礼券 (40)、每日任务积分 (42)、七夕礼券 (qixiliquan4)、醒梦堂积分
 //     需要外部模块, 未实现; loc_attrTab 的经验/属性由客户端按官方方式加到角色。
-//   - 烂柯 get_fond_dream_role 在 miscsystems, 与本模块的 fondRoleAttr 不共享,
-//     中途退出无法续局; 修法需要两模块共享状态, 超出本包边界。
 //   - 官方楼层重试会重复 +floortimes、结算重试会回 errcode 1; 本模块按需求
 //     做幂等回放, 客户端体验一致 (不会重复发奖)。
+//   - dream_world_reward 的 attrs 只接受钱包登记过的角色币种 (与官方
+//     CurrencyFactory 忽略未知键一致); yuanbao 是账号级钱包币种, 不经此端点
+//     写入角色档。skill_rewards 上限 200 键, 单条日志奖励负载上限 4KB;
+//     upload_event_record 单次最多 100 条、待结算事件上限 200、天赋账上限 200 键。
+//   - 南柯结算的作弊分支只在 status=0 时废弃棋局, 不会把已通关的 status=4
+//     降级; 这是官方 CheckFloorRole UPDATE ... AND status=0 的等价约束。
+//   - dreamCoins/dreamYiYu/wakingPoint/maxFloor 在 saves.serverOwnedFields 中
+//     保护, 客户端旧档上传不会回滚服务端发放的梦境货币与醒梦进度。
+//   - get_dream_goods / get_dream_role 的正常路径只读 Load; 商店换期和过期
+//     清理才写回角色档。
 //   - test_dream_treasurebox 的 dream_reward_config/dream_reward_roles 掉率组
 //     不在仓库, 只按 Rewards.lua 回展开结果; 生产门禁按官方测试块条件实现。
 //     组合根可用 dreamworld.WithProduction(cfg.IsProduction()) 打开门禁,

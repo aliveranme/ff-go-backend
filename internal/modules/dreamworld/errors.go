@@ -10,7 +10,7 @@ import (
 //	 0  成功
 //	 1  普通业务失败 (参数/商品/货币/状态)
 //	 2  get_dream_role 没有进行中的梦境; buy_dream_goods 商品期数已过期;
-//	    get_fond_dream_role 让客户端本地生成新局 (该端点由 miscsystems 负责)
+//	    get_fond_dream_role 让客户端本地生成新局
 //	 3  烂柯棋局本周期已经领过最终奖励 (getFondRoleAttr status 4)
 //	-2  结算楼层校验失败 (官方 CheckFloorRole 判定作弊, 客户端直接退出梦境)
 const (

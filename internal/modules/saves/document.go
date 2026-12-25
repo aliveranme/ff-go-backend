@@ -145,6 +145,10 @@ var serverOwnedFields = []string{
 	"bmaterials1", "bmaterials2", "bmaterials3",
 	"bmaterials4", "bmaterials5", "bmaterials6",
 	"reputation", "renown", "donate", "prestige", "canghuangling",
+	// 梦境/陪练服务端结算的货币与醒梦进度：官方存在 userid 绑定库或 WakingDream
+	// 模块, 客户端上传的旧档不能把它们清零或回滚。
+	"dreamCoins", "dreamYiYu", "ningshendan",
+	"wakingPoint", "maxFloor",
 }
 
 func (d *roleDocument) mergeServerFields(stored []byte) error {

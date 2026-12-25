@@ -250,6 +250,35 @@ func (l *Ledger) CreditInTx(ctx context.Context, tx *sql.Tx, entry Entry) (Resul
 	return l.applyInTx(ctx, tx, b, entry, entry.Amount)
 }
 
+// DebitInTx subtracts currency as part of a caller-owned SQLite transaction.
+func (l *Ledger) DebitInTx(ctx context.Context, tx *sql.Tx, entry Entry) (Result, error) {
+	b, err := entryBucket(entry, -entry.Amount)
+	if err != nil {
+		return Result{}, err
+	}
+	return l.applyInTx(ctx, tx, b, entry, -entry.Amount)
+}
+
+// BalanceInTx returns a balance using a caller-owned SQLite transaction.
+func (l *Ledger) BalanceInTx(ctx context.Context, tx *sql.Tx, accountID, roleID, currency string) (int64, error) {
+	b, err := bucketFor(accountID, roleID, currency)
+	if err != nil {
+		return 0, err
+	}
+	var balance int64
+	err = tx.QueryRowContext(ctx,
+		`SELECT balance FROM wallets WHERE account_id = ? AND role_id = ? AND currency = ?`,
+		b.accountID, b.roleID, currency,
+	).Scan(&balance)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("wallet: reading balance: %w", err)
+	}
+	return balance, nil
+}
+
 func (l *Ledger) apply(ctx context.Context, entry Entry, delta int64) (result Result, err error) {
 	b, err := entryBucket(entry, delta)
 	if err != nil {

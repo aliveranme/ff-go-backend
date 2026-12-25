@@ -1,14 +1,18 @@
 package homeland
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 func nowText(now time.Time) string { return now.Format("2006-01-02 15:04:05") }
@@ -100,7 +104,8 @@ func (s *Service) PutinFurniture(ctx context.Context, accountID string, userID i
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		// 版本不一致时保留 result.ver, 由 respond 转成 errcode -1 + data.ver。
+		return result, err
 	}
 	return result, nil
 }
@@ -157,7 +162,7 @@ func (s *Service) RemoveFurniture(ctx context.Context, accountID string, userID 
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -165,9 +170,16 @@ func (s *Service) RemoveFurniture(ctx context.Context, accountID string, userID 
 // UploadFurnitureExtra implements upload_furniture_extra. Only the extra
 // object is writable; jjId/fid/itype can never be overridden from the wire.
 func (s *Service) UploadFurnitureExtra(ctx context.Context, accountID string, userID int64, mid string, attrs []map[string]any) (map[string]any, error) {
+	mid = strings.TrimSpace(mid)
+	if mid == "" {
+		return nil, failf(1, "参数错误")
+	}
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		home := st.home(resolveMid(role, mid))
+		if !s.ownsHome(role, mid) {
+			return failf(1, "少侠，此副本异常")
+		}
+		home := st.home(mid)
 		updated := 0
 		for _, row := range attrs {
 			fid := valueString(row["fid"])
@@ -378,7 +390,7 @@ func (s *Service) UpdateHomeAttr(ctx context.Context, accountID string, userID i
 			update, _ := raw.(map[string]any)
 			fjid := valueString(update["fjId"])
 			home.PrUpdate[rw] = fjid
-			if employee := st.findEmployee(rw); employee != nil && fjid != "" {
+			if employee := st.findEmployeeIn(mid, rw); employee != nil && fjid != "" {
 				employee["fjId"] = fjid
 			}
 		}
@@ -551,12 +563,18 @@ func (s *Service) askOwnerName(dpID string) string {
 
 // ProcessAffair implements process_affair.
 func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID int64, mid string, aid int64, dealType string, processType *int64) (map[string]any, error) {
+	dealType = strings.TrimSpace(dealType)
+	if dealType != "read" && dealType != "process" {
+		return nil, failf(1, "wrong type")
+	}
 	s.landMu.Lock()
 	defer s.landMu.Unlock()
 
 	var result map[string]any
 	var failure error
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+	var refundYinpiao int64
+	var refundCurrency bool
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		resolvedMid := resolveMid(role, mid)
 		home := st.home(resolvedMid)
 		hit := home.findAffair(aid)
@@ -599,7 +617,25 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 			if pt == 0 || pt == 2 {
 				back, unit := entry.Number, entry.Unit
 				if unit == "yuanbao" {
-					if err := s.creditYuanbao(ctx, accountID, userID, back); err != nil {
+					// 角色档删除托管与钱包退款在同一个 SQLite 事务里,
+					// 任何失败都会整体回滚, 重试仍能处理这条求购。
+					if s.ledger == nil {
+						return errors.New("homeland: wallet ledger is unavailable")
+					}
+					credit, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
+						IdempotencyKey: s.idempotencyKey(accountID, userID, "ask-refund"),
+						AccountID:      accountID,
+						RoleID:         roleBucket(userID),
+						Currency:       "yuanbao",
+						Amount:         back,
+						Reference:      "homeland-ask-refund",
+					})
+					if err != nil {
+						return err
+					}
+					// Ledger 会把超过 MaxValue 的入账截断为更小的 Delta;
+					// 少退一分钱也必须回滚, 否则托管被删而退款缩水。
+					if err := checkCreditDelta(credit, back); err != nil {
 						return err
 					}
 				} else if _, err := role.AddCurrency(unit, back, 0); err != nil {
@@ -608,9 +644,10 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 				home.removeAffair(hit)
 				delete(home.Asks, dpID)
 				ver := st.bumpVer()
+				refundCurrency = true
+				refundYinpiao = role.Currency("yinpiao")
 				result = map[string]any{
 					"ver": ver, "id": aid, "number": back, "unit": unit,
-					"currency": s.currencySummary(ctx, role, accountID, userID),
 				}
 				return nil
 			}
@@ -626,8 +663,8 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 			cost := int64At(av, "pay_base", 0) * days
 			if cost > 0 {
 				if unit == "yuanbao" {
-					if err := s.debitYuanbao(ctx, accountID, userID, cost); err != nil {
-						return failf(1, "元宝不足")
+					if err := s.debitYuanbaoInTx(ctx, tx.SQL, accountID, userID, cost); err != nil {
+						return err
 					}
 				} else if err := spendRoleCurrency(role, unit, cost); err != nil {
 					return failf(1, "银票不足")
@@ -646,7 +683,7 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 			return nil
 		}
 		if hit.AffairID == 3 || hit.AffairID == 4 {
-			if _, err := s.paySalaries(ctx, accountID, userID, role, st, home, []int64{aid}); err != nil {
+			if _, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, []int64{aid}); err != nil {
 				return err
 			}
 			ver := st.bumpVer()
@@ -661,6 +698,10 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 	})
 	if err != nil {
 		return nil, err
+	}
+	if refundCurrency && result != nil {
+		yuanbao, _ := s.yuanbaoBalance(ctx, accountID, userID)
+		result["currency"] = map[string]any{"yinpiao": refundYinpiao, "yuanbao": yuanbao}
 	}
 	return result, failure
 }
@@ -740,12 +781,13 @@ func (s *Service) claimAsk(st *state, home *homeState, entry *ask, target *affai
 	}
 }
 
-func (s *Service) currencySummary(ctx context.Context, role *roledata.Role, accountID string, userID int64) map[string]any {
-	yuanbao, _ := s.yuanbaoBalance(ctx, accountID, userID)
-	return map[string]any{
-		"yinpiao": role.Currency("yinpiao"),
-		"yuanbao": yuanbao,
+// checkCreditDelta rejects a credit that was capped or replayed instead of
+// adding exactly the escrowed amount.
+func checkCreditDelta(result wallet.Result, amount int64) error {
+	if result.Replayed || result.Delta != amount {
+		return errors.New("homeland: yuanbao refund was truncated by wallet limit")
 	}
+	return nil
 }
 
 // ProcessPayAffairs implements process_pay_affairs. Official charges both
@@ -755,9 +797,10 @@ func (s *Service) ProcessPayAffairs(ctx context.Context, accountID string, userI
 		return nil, failf(1, "参数异常")
 	}
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		home := st.home(resolveMid(role, mid))
-		costs, err := s.paySalaries(ctx, accountID, userID, role, st, home, aids)
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
+		resolvedMid := resolveMid(role, mid)
+		home := st.home(resolvedMid)
+		costs, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, aids)
 		if err != nil {
 			return err
 		}
@@ -771,8 +814,8 @@ func (s *Service) ProcessPayAffairs(ctx context.Context, accountID string, userI
 	return result, nil
 }
 
-// paySalaries settles the given affair ids inside the current role update.
-func (s *Service) paySalaries(ctx context.Context, accountID string, userID int64, role *roledata.Role, st *state, home *homeState, aids []int64) (map[string]int64, error) {
+// paySalaries settles the given affair ids inside the current role transaction.
+func (s *Service) paySalaries(ctx context.Context, tx *roledata.Transaction, accountID string, userID int64, mid string, role *roledata.Role, st *state, home *homeState, aids []int64) (map[string]int64, error) {
 	wanted := make(map[int64]struct{}, len(aids))
 	for _, aid := range aids {
 		wanted[aid] = struct{}{}
@@ -795,18 +838,17 @@ func (s *Service) paySalaries(ctx context.Context, accountID string, userID int6
 		}
 		av := row.AffairVal
 		rw := stringParam(av, "rwId")
-		employee := st.findEmployee(rw)
+		employee := st.findEmployeeIn(mid, rw)
 		if employee == nil {
 			return nil, failf(1, "仆人不存在")
 		}
+		// 官方 processPayAffairs 用人物当前 pay_base, 不用事务里的旧快照。
 		unit := empString(employee, "price_unit")
 		if unit != "yinpiao" && unit != "yuanbao" {
 			unit = firstNonEmpty(stringParam(av, "pay_unit"), "yinpiao")
 		}
-		wage := int64At(av, "pay_base", 0)
-		if wage <= 0 {
-			wage, unit = s.dailyWage(employee)
-		}
+		wage, baseUnit := s.dailyWage(employee)
+		unit = baseUnit
 		payTime, _ := toInt64(employee["pay_time"])
 		if payTime <= 0 {
 			payTime = int64At(av, "pay_time", 0)
@@ -819,7 +861,10 @@ func (s *Service) paySalaries(ctx context.Context, accountID string, userID int6
 		pending = append(pending, settlement{employee: employee, row: row, wage: wage, unit: unit})
 	}
 	if costs["yuanbao"] > 0 {
-		balance, err := s.yuanbaoBalance(ctx, accountID, userID)
+		if s.ledger == nil {
+			return nil, failf(1, "元宝不足，发薪失败")
+		}
+		balance, err := s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), "yuanbao")
 		if err != nil {
 			return nil, err
 		}
@@ -833,13 +878,16 @@ func (s *Service) paySalaries(ctx context.Context, accountID string, userID int6
 	if costs["yinpiao"] > 0 && role.Currency("yinpiao") < costs["yinpiao"] {
 		return nil, failf(1, "银票不足，发薪失败")
 	}
-	if costs["yuanbao"] > 0 {
-		if err := s.debitYuanbao(ctx, accountID, userID, costs["yuanbao"]); err != nil {
-			return nil, failf(1, "元宝不足，发薪失败")
-		}
-	}
 	if costs["yinpiao"] > 0 {
 		if err := spendRoleCurrency(role, "yinpiao", costs["yinpiao"]); err != nil {
+			return nil, err
+		}
+	}
+	if costs["yuanbao"] > 0 {
+		if err := s.walletDebitInTx(ctx, tx.SQL, accountID, userID, costs["yuanbao"]); err != nil {
+			if errors.Is(err, wallet.ErrInsufficientFunds) {
+				return nil, failf(1, "元宝不足，发薪失败")
+			}
 			return nil, err
 		}
 	}
@@ -884,25 +932,9 @@ func (s *Service) AffairList(ctx context.Context, accountID string, userID int64
 		if limit <= 0 {
 			limit = 20
 		}
-		if bizType < 0 {
-			bizType = 1
-		}
-		filtered := make([]*affair, 0, len(home.Affairs))
-		for _, row := range home.Affairs {
-			if row == nil {
-				continue
-			}
-			if bizType >= 0 && row.BizType != bizType {
-				continue
-			}
-			filtered = append(filtered, row)
-		}
-		sortAffairs(filtered)
-		if int64(len(filtered)) > limit {
-			filtered = filtered[:limit]
-		}
-		rows = make([]any, 0, len(filtered))
-		for index, row := range filtered {
+		selected := selectAffairs(home.Affairs, bizType, limit, userID)
+		rows = make([]any, 0, len(selected))
+		for index, row := range selected {
 			rows = append(rows, s.affairRow(row, index))
 		}
 		return nil
@@ -911,6 +943,71 @@ func (s *Service) AffairList(ctx context.Context, accountID string, userID int64
 		return nil, err
 	}
 	return rows, nil
+}
+
+// selectAffairs 复刻官方 HomelandController::getAffairList →
+// Affair::getAffairList: biz_type=3 只回信箱 (20 条, 时间倒序); 其它请求先取
+// 功能类 (biz_type=1, 按 affair_id/create_time 升序), 余下名额依次补我发起的
+// 求购 (affair_id=5, state 0/1/2, 时间倒序) 与显示类 (biz_type=2, 时间倒序)。
+func selectAffairs(all []*affair, bizType, limit, userID int64) []*affair {
+	if bizType == 3 {
+		mailbox := make([]*affair, 0)
+		for _, row := range all {
+			if row != nil && row.BizType == 3 {
+				mailbox = append(mailbox, row)
+			}
+		}
+		sortByCreateTimeDesc(mailbox)
+		if len(mailbox) > 20 {
+			mailbox = mailbox[:20]
+		}
+		return mailbox
+	}
+	functional := make([]*affair, 0, len(all))
+	for _, row := range all {
+		if row != nil && row.BizType == 1 {
+			functional = append(functional, row)
+		}
+	}
+	sortAffairs(functional)
+	if int64(len(functional)) > limit {
+		return functional[:limit]
+	}
+	selected := functional
+	showLimit := limit - int64(len(functional))
+	me := strconv.FormatInt(userID, 10)
+	myBuy := make([]*affair, 0)
+	for _, row := range all {
+		if row != nil && row.AffairID == 5 && row.FromID == me &&
+			(row.State == 0 || row.State == 1 || row.State == 2) {
+			myBuy = append(myBuy, row)
+		}
+	}
+	sortByCreateTimeDesc(myBuy)
+	if int64(len(myBuy)) > showLimit {
+		myBuy = myBuy[:showLimit]
+	}
+	selected = append(selected, myBuy...)
+	if showLimit-int64(len(myBuy)) > 0 {
+		display := make([]*affair, 0)
+		for _, row := range all {
+			if row != nil && row.BizType == 2 {
+				display = append(display, row)
+			}
+		}
+		sortByCreateTimeDesc(display)
+		if int64(len(display)) > showLimit {
+			display = display[:showLimit]
+		}
+		selected = append(selected, display...)
+	}
+	return selected
+}
+
+func sortByCreateTimeDesc(rows []*affair) {
+	slices.SortStableFunc(rows, func(a, b *affair) int {
+		return cmp.Compare(b.CreateTime, a.CreateTime)
+	})
 }
 
 func sortAffairs(rows []*affair) {
@@ -1110,21 +1207,20 @@ func (s *Service) syncSalaryAffairs(st *state, home *homeState, mid string) {
 	}
 }
 
+// dailyWage 读门客当前 pay_base (官方 ShenshiReward::halfPayCost 只改这里,
+// getHomelandCost / processPayAffairs 都从 pay_base 取值)。
 func (s *Service) dailyWage(employee map[string]any) (int64, string) {
 	if empString(employee, "jobType") == "guanjia001" {
 		return 0, "yinpiao"
 	}
-	price := empInt(employee, "price")
-	unit := empString(employee, "price_unit")
+	base := payBaseOf(employee)
+	unit := valueString(base["unit"])
 	if unit != "yinpiao" && unit != "yuanbao" {
 		unit = "yinpiao"
 	}
-	if price <= 0 {
-		return 0, unit
-	}
-	wage := price / 14
+	wage, _ := toInt64(base["val"])
 	if wage <= 0 {
-		wage = 1
+		return 0, unit
 	}
 	return wage, unit
 }
@@ -1147,14 +1243,36 @@ func (s *Service) RestoreUserMap(ctx context.Context, accountID string, userID i
 			return err
 		}
 		home := st.home(mid)
-		home.Furniture = []furniture{}
+		// 官方 restoreMap → disposeMap: 重建房间与初始家具, 非初始家具保留
+		// 并挪到大门, 人物按职业重新分配; 不触碰事务列表、求购托管和地皮。
+		layout, ok := s.content.House(roleFQID(role))
+		if !ok {
+			layout, ok = s.content.House(defaultFqID)
+		}
+		door := layoutDoor(layout)
+		if door == "" && len(layout.Rooms) > 0 {
+			door = layout.Rooms[0].FjID
+		}
+		kept := make([]furniture, 0, len(home.Furniture))
+		for _, record := range home.Furniture {
+			if record.Builtin || home.FurnBuiltin[record.FID] {
+				continue
+			}
+			if door != "" {
+				record.FjID = door
+			}
+			kept = append(kept, record)
+		}
+		home.Furniture = kept
 		home.Rooms = map[string]*roomState{}
 		home.Special = []string{}
-		home.FurnPaid = map[string]bool{}
 		home.FurnBuiltin = map[string]bool{}
+		home.BuiltinRemoved = map[string]int64{}
 		home.MapExtra = map[string]any{}
-		home.Affairs = []*affair{}
-		home.Asks = map[string]*ask{}
+		if ok {
+			s.assignEmployees(st, layout, door)
+			s.seedBuiltinFurniture(home, layout)
+		}
 		st.bumpVer()
 		result = map[string]any{"remove_point": restorePoint}
 		return nil

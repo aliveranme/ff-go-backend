@@ -27,7 +27,6 @@ type state struct {
 	Mingbi     mingbiState      `json:"mingbi"`
 	Martial    martialState     `json:"martial"`
 	Coupons    map[string]int64 `json:"coupons"`
-	FondDream  map[string]any   `json:"fondDream"`
 }
 
 type maskState struct {

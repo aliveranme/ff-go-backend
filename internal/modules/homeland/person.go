@@ -941,12 +941,11 @@ func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int6
 		return nil, err
 	}
 	var preview map[string]any
-	if len(push) > 0 {
+	if hid == "0" {
+		// 官方只在 hid=0 时使用客户端 push_data; 列表雇佣必须走服务端候选。
 		preview = s.fixPerson(push, "")
-	} else if hid != "" {
-		if _, _, candidate := findCandidate(previewState, hid); candidate != nil {
-			preview = s.fixPerson(candidate, "")
-		}
+	} else if _, _, candidate := findCandidate(previewState, hid, npcID, s.today()); candidate != nil {
+		preview = s.fixPerson(candidate, "")
 	}
 	chargeUnit := "yinpiao"
 	charge := int64(0)
@@ -964,10 +963,10 @@ func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int6
 		var candKey string
 		var candRec *candidateList
 		var candidate map[string]any
-		if len(push) > 0 {
+		if hid == "0" {
 			source = s.fixPerson(push, "")
-		} else if hid != "" {
-			candKey, candRec, candidate = findCandidate(st, hid)
+		} else {
+			candKey, candRec, candidate = findCandidate(st, hid, npcID, s.today())
 			if candidate == nil {
 				return failf(1, "雇佣信息不存在，请重新进入雇佣页面")
 			}
@@ -1118,15 +1117,24 @@ func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int6
 	return result, nil
 }
 
-func findCandidate(st *state, hid string) (string, *candidateList, map[string]any) {
+// findCandidate 复刻官方 EmployeeList::getEmployeeListRecord:
+// 只认当天的、未失效 (state=0)、属于请求 npcId 的候选记录。
+func findCandidate(st *state, hid, npcID, today string) (string, *candidateList, map[string]any) {
 	for key, rec := range st.Lists {
 		if rec == nil {
 			continue
 		}
+		if rec.Day != "" && today != "" && rec.Day != today {
+			continue
+		}
 		for _, candidate := range rec.Cands {
-			if empString(candidate, "hid") == hid {
-				return key, rec, candidate
+			if empString(candidate, "hid") != hid || empInt(candidate, "state") != 0 {
+				continue
 			}
+			if npcID != "" && empString(candidate, "npcId") != "" && empString(candidate, "npcId") != npcID {
+				continue
+			}
+			return key, rec, candidate
 		}
 	}
 	return "", nil, nil
@@ -1187,7 +1195,7 @@ func (s *Service) serveRate(st *state) int64 {
 func (s *Service) DeleteEmployee(ctx context.Context, accountID string, userID int64, mid, objID string) (map[string]any, error) {
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		employee := st.findEmployee(objID)
+		employee := st.findEmployeeIn(mid, objID)
 		if employee == nil {
 			return failf(1, "府上没有这个人。")
 		}
@@ -1231,14 +1239,7 @@ func (s *Service) EmployeeData(ctx context.Context, accountID string, userID int
 	if err != nil {
 		return nil, err
 	}
-	employee := st.findEmployee(objID)
-	if employee == nil && objID == "" {
-		resolvedMid := s.curMid(role, mid)
-		employees := st.employeesForMid(resolvedMid)
-		if len(employees) > 0 {
-			employee = employees[0]
-		}
-	}
+	employee := st.findEmployeeIn(mid, objID)
 	if employee == nil {
 		return nil, failf(1, "没有这个人的信息。")
 	}
@@ -1271,15 +1272,28 @@ func (s *Service) AllPersons(ctx context.Context, accountID string, userID int64
 	return out, nil
 }
 
-// UpdateEmployeeExtra implements update_employee_extra (dispatch timers and
-// shenshi task status).
+// UpdateEmployeeExtra implements update_employee_extra
+// (HomelandController::updateEmployeeExtraData → Person::updatePersonPosition).
+// Only fjId, stay_room_time and the extra merge are writable; loyalty and
+// jobType stay under update_employee_data / server rules.
 func (s *Service) UpdateEmployeeExtra(ctx context.Context, accountID string, userID int64, mid string, up []map[string]any) (map[string]any, error) {
+	mid = strings.TrimSpace(mid)
+	if mid == "" {
+		return nil, failf(1, "invalid param")
+	}
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
+	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+		if !s.ownsHome(role, mid) {
+			return failf(1, "副本异常")
+		}
+		resolvedMid := s.curMid(role, mid)
+		if up == nil {
+			return failf(1, "invalid param")
+		}
 		touched := make([]string, 0)
 		for _, item := range up {
 			rw := empString(item, "rwId")
-			employee := st.findEmployee(rw)
+			employee := st.findEmployeeIn(resolvedMid, rw)
 			if employee == nil {
 				continue
 			}
@@ -1294,10 +1308,11 @@ func (s *Service) UpdateEmployeeExtra(ctx context.Context, accountID string, use
 				}
 				touched = append(touched, rw)
 			}
-			for _, key := range []string{"fjId", "jobType", "defaultZhongCheng"} {
-				if value, ok := item[key]; ok && value != nil && valueString(value) != "" {
-					employee[key] = value
-				}
+			if value, ok := item["fjId"]; ok && value != nil {
+				employee["fjId"] = valueString(value)
+			}
+			if value, ok := toInt64(item["stay_room_time"]); ok {
+				employee["stay_room_time"] = value
 			}
 		}
 		st.bumpVer()
@@ -1313,9 +1328,16 @@ func (s *Service) UpdateEmployeeExtra(ctx context.Context, accountID string, use
 // UpdateEmployeeData implements update_employee_data (chat, rewards and any
 // other loyalty change).
 func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, userID int64, mid, objID, zcType string, zcVal float64, currency int64) (map[string]any, error) {
+	kind := strings.TrimSpace(zcType)
+	if kind != "chat" && kind != "give" && kind != "spent" && kind != "free" {
+		return nil, failf(1, "invalid param")
+	}
+	if currency < 0 {
+		return nil, failf(1, "invalid param")
+	}
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		employee := st.findEmployee(objID)
+		employee := st.findEmployeeIn(mid, objID)
 		if employee == nil {
 			return failf(1, "没有这个人的信息。")
 		}
@@ -1338,8 +1360,16 @@ func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, user
 			use = &dailyUse{}
 			day[rw] = use
 		}
-		kind := defaultString(strings.TrimSpace(zcType), "free")
 		dayLimit := int64(0)
+		// 官方 updatePersonLoyal 对所有 zc_type 都按 currency 扣银票。
+		if currency > 0 {
+			if role.Currency("yinpiao") < currency {
+				return failf(1, "银票不足，当前只有%d银票。", role.Currency("yinpiao"))
+			}
+			if err := spendRoleCurrency(role, "yinpiao", currency); err != nil {
+				return err
+			}
+		}
 		if kind == "chat" {
 			limit := product(career.GossipLimit, character.GossipLimit)
 			if limit > 0 && use.Chat >= limit {
@@ -1348,24 +1378,24 @@ func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, user
 			if zcVal < 0 {
 				zcVal = 0
 			}
+			// 官方 Personal::updatePerson 把闲聊加成裁剪到今日上限内。
+			if limit > 0 {
+				if left := limit - use.Chat; zcVal >= left {
+					zcVal = left
+					dayLimit = 1
+				}
+			}
 			use.Chat += zcVal
-			if limit > 0 && use.Chat >= limit {
-				dayLimit = 1
-			}
 		} else if kind == "give" || kind == "spent" {
-			limit := product(career.RewardTimes, character.RewardTimes)
-			if limit > 0 && float64(use.Give) >= limit {
-				return failf(2, "你今日已经赏赐够多了，还是明日再说吧。")
-			}
-			if currency > 0 {
-				if role.Currency("yinpiao") < currency {
-					return failf(1, "银票不足，当前只有%d银票。", role.Currency("yinpiao"))
+			// 官方只对 chat/give 检查每日上限; spent 是付费加忠诚度,
+			// 不占用赏赐次数。
+			if kind == "give" {
+				limit := product(career.RewardTimes, character.RewardTimes)
+				if limit > 0 && float64(use.Give) >= limit {
+					return failf(2, "你今日已经赏赐够多了，还是明日再说吧。")
 				}
-				if err := spendRoleCurrency(role, "yinpiao", currency); err != nil {
-					return err
-				}
+				use.Give++
 			}
-			use.Give++
 			if zcVal <= 0 {
 				zcVal = 1
 			}
@@ -1423,15 +1453,10 @@ func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64,
 		if !s.ownsHome(role, mid) {
 			return failf(1, "副本异常")
 		}
-		employee := st.findEmployee(prID)
+		employee := st.findEmployeeIn(mid, prID)
 		if employee == nil {
 			return failf(1, "玩家没有此类型仆人")
 		}
-		zcOld := float64(empInt(employee, "defaultZhongCheng"))
-		if zcOld >= zhongChengMax {
-			return failf(2, "该门客忠诚度已达到上限")
-		}
-		home := st.home(mid)
 		rw := empString(employee, "rwId")
 		day := st.Daily[s.today()]
 		if day == nil {
@@ -1443,8 +1468,13 @@ func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64,
 			use = &dailyUse{}
 			day[rw] = use
 		}
+		// 官方 useHomebw: 先查每日一次 (errcode 3), 再查忠诚上限 (2)。
 		if use.Bw >= 1 {
 			return failf(3, "每个仆人每日仅可赏赐一次银票")
+		}
+		zcOld := float64(empInt(employee, "defaultZhongCheng"))
+		if zcOld >= zhongChengMax {
+			return failf(2, "该门客忠诚度已达到上限")
 		}
 		owned := role.ItemCount(bwID)
 		if owned < 1 {
@@ -1473,7 +1503,6 @@ func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64,
 			}
 		}
 		use.Bw++
-		_ = home
 		st.bumpVer()
 		result = map[string]any{
 			"bwnum":             owned - 1,
@@ -1514,7 +1543,7 @@ func (s *Service) GuaikeReward(ctx context.Context, accountID string, userID int
 			if menkeID == "" || mid == "" {
 				return failf(1, "invalid param")
 			}
-			employee := st.findEmployee(menkeID)
+			employee := st.findEmployeeIn(mid, menkeID)
 			if employee == nil {
 				return failf(1, "玩家没有此类型仆人")
 			}
@@ -1616,7 +1645,7 @@ func (s *Service) GMSetPersonTrait(ctx context.Context, accountID string, userID
 	}
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
-		employee := st.findEmployee(objID)
+		employee := st.findEmployeeIn(mid, objID)
 		if employee == nil {
 			return failf(1, "未找到该仆人（objId=%s mid=%s）", objID, mid)
 		}

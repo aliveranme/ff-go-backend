@@ -431,8 +431,12 @@ func TestEmployeesAndRewards(t *testing.T) {
 	updated := mustData(t, env.call(t, http.MethodPost, "/api/v5/update_employee_data", map[string]any{
 		"mid": testMid, "objId": rw, "zc_type": "chat", "zc_val": 25,
 	}))
-	if got := dataInt(t, updated, "defaultZhongCheng"); got != 125 {
-		t.Fatalf("loyalty = %d, want 125", got)
+	// 官方 updatePerson 把闲聊加成裁剪到当日上限 (此角色/职业上限 16)。
+	if got := dataInt(t, updated, "defaultZhongCheng"); got != 116 {
+		t.Fatalf("loyalty = %d, want 116 (daily chat cap)", got)
+	}
+	if got := dataInt(t, updated, "day_limit"); got != 1 {
+		t.Fatalf("day_limit = %d, want 1", got)
 	}
 	if levelUp, ok := updated["level_up"].(bool); !ok || levelUp {
 		t.Fatalf("level_up = %v, want false", updated["level_up"])
@@ -542,9 +546,6 @@ func TestClientDataMapExtraAndLocations(t *testing.T) {
 		t.Fatalf("get_location_map = %v, want the official empty address list", locations["list"])
 	}
 
-	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/settle_overdue_dream", nil)); code != 2 {
-		t.Fatalf("settle_overdue_dream errcode = %d, want 2", code)
-	}
 	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/transform_room", map[string]any{
 		"mid": testMid, "fjId": "fb319_04", "attr": map[string]any{"roomid": "no-such-room"},
 	})); code != 1 {
@@ -566,11 +567,18 @@ func TestClientDataMapExtraAndLocations(t *testing.T) {
 		"point": 5000,
 	}))
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/restore_user_map", map[string]any{"mid": testMid}))
-	if len(env.state(t).home(testMid).Furniture) != 0 {
-		t.Fatalf("restore_user_map left furniture behind")
+	// 官方 disposeMap 删除初始家具后按户型重新生成, 因此结果是内置家具而非空表。
+	restored := env.state(t).home(testMid)
+	if len(restored.Furniture) == 0 {
+		t.Fatalf("restore_user_map did not reseed builtin furniture")
 	}
-	if len(env.state(t).home(testMid).Rooms) != 0 {
-		t.Fatalf("restore_user_map left rooms behind")
+	for _, record := range restored.Furniture {
+		if !record.Builtin && !restored.FurnBuiltin[record.FID] {
+			t.Fatalf("restore_user_map kept unexpected furniture %v", record)
+		}
+	}
+	if len(restored.Rooms) != 0 {
+		t.Fatalf("restore_user_map left custom rooms behind")
 	}
 }
 
@@ -628,8 +636,8 @@ func TestInsufficientFundsAndNotFound(t *testing.T) {
 func TestOfficialPatternsAreRegistered(t *testing.T) {
 	env := newTestEnv(t, nil)
 	patterns := env.module.OfficialPatterns()
-	if len(patterns) != 55 {
-		t.Fatalf("OfficialPatterns() = %d, want 55", len(patterns))
+	if len(patterns) != 54 {
+		t.Fatalf("OfficialPatterns() = %d, want 54", len(patterns))
 	}
 	seen := map[string]struct{}{}
 	for _, pattern := range patterns {

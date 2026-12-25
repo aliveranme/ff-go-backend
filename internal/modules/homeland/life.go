@@ -2,6 +2,7 @@ package homeland
 
 import (
 	"context"
+	"strconv"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -128,14 +129,4 @@ func (s *Service) TestHomeland(ctx context.Context, accountID string, userID int
 	return result, nil
 }
 
-func itoa(value int) string {
-	if value == 0 {
-		return "0"
-	}
-	digits := make([]byte, 0, 4)
-	for value > 0 {
-		digits = append([]byte{byte('0' + value%10)}, digits...)
-		value /= 10
-	}
-	return string(digits)
-}
+func itoa(value int) string { return strconv.Itoa(value) }

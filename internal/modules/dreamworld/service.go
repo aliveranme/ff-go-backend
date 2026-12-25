@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
 	"time"
 
@@ -91,54 +92,68 @@ func secondsToWeekEnd(now time.Time) int64 {
 
 // DreamGoods 实现 GET /api/v5/get_dream_goods
 // (DreamController::getDreamGoods → DreamShop::getDreamGoodsInfo)。
+//
+// 只有商店期数变化需要落盘重置本期次数; 其余 GET 走只读 Load, 避免每次
+// 打开摘梦阁都编码并重写整份角色档。
 func (s *Service) DreamGoods(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, wrapf(fmt.Sprintf("dreamworld: listing goods for %q/%d", accountID, userID), err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	period := currentPeriod(now)
+	if st.Period == period {
+		return s.goodsPayload(role, st, now, period), nil
+	}
 	var data map[string]any
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st, err := loadState(role)
 		if err != nil {
 			return err
 		}
-		now := s.now()
-		period := currentPeriod(now)
 		st.resetStage(period)
-		menpai := playerMenpai(role)
-
-		rows := s.content.Goods()
-		items := make([]any, 0, len(rows))
-		for index := range rows {
-			row := rows[index]
-			left := st.remaining(row, period)
-			status := 0
-			if left <= 0 {
-				status = 1
-			} else if row.Menpai != "" && menpai != "" && row.Menpai != menpai {
-				// 客户端文案: "你无需兑换你的师门武学"。
-				status = 2
-			}
-			items = append(items, map[string]any{
-				"onlyId": row.OnlyID,
-				"id":     row.ID,
-				"price":  row.Price,
-				"number": row.Number,
-				"count":  left,
-				"state":  status,
-			})
-		}
-		data = map[string]any{
-			"period":       period,
-			"expired_time": secondsToWeekEnd(now),
-			"dreamYiYu":    role.Currency("dreamYiYu"),
-			"list":         items,
-		}
-		if err := saveState(role, st); err != nil {
-			return err
-		}
-		return nil
+		data = s.goodsPayload(role, st, now, period)
+		return saveState(role, st)
 	})
 	if err != nil {
 		return nil, wrapf(fmt.Sprintf("dreamworld: listing goods for %q/%d", accountID, userID), err)
 	}
 	return data, nil
+}
+
+func (s *Service) goodsPayload(role *roledata.Role, st *state, now time.Time, period int64) map[string]any {
+	menpai := playerMenpai(role)
+	rows := s.content.Goods()
+	items := make([]any, 0, len(rows))
+	for index := range rows {
+		row := rows[index]
+		left := st.remaining(row, period)
+		status := 0
+		if left <= 0 {
+			status = 1
+		} else if row.Menpai != "" && menpai != "" && row.Menpai != menpai {
+			// 客户端文案: "你无需兑换你的师门武学"。
+			status = 2
+		}
+		items = append(items, map[string]any{
+			"onlyId": row.OnlyID,
+			"id":     row.ID,
+			"price":  row.Price,
+			"number": row.Number,
+			"count":  left,
+			"state":  status,
+		})
+	}
+	return map[string]any{
+		"period":       period,
+		"expired_time": secondsToWeekEnd(now),
+		"dreamYiYu":    role.Currency("dreamYiYu"),
+		"list":         items,
+	}
 }
 
 // BuyDreamGoods 实现 POST /api/v5/buy_dream_goods
@@ -231,34 +246,36 @@ func (s *Service) BuyDreamGoods(ctx context.Context, accountID string, userID in
 // DreamRole 实现 GET /api/v5/get_dream_role (DreamController::getDreamRole)。
 // data 本身就是梦境人物整表; 没有/超过 3 天时按官方回 errcode 2。
 func (s *Service) DreamRole(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
-	var data map[string]any
-	expired := false
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-		st, err := loadState(role)
-		if err != nil {
-			return err
-		}
-		now := s.now()
-		if !st.activeDream(now) {
-			// 过期清理必须随 Update 落盘, 所以先提交再在 Update 之外回 errcode 2。
-			if len(st.Dream.Attr) > 0 {
-				st.expireDream()
-				expired = true
-				return saveState(role, st)
-			}
-			expired = true
-			return nil
-		}
-		data = copyObject(st.Dream.Attr)
-		return nil
-	})
+	role, err := s.roles.Load(ctx, accountID, userID)
 	if err != nil {
 		return nil, wrapf(fmt.Sprintf("dreamworld: reading dream role for %q/%d", accountID, userID), err)
 	}
-	if expired {
-		return nil, fail(codeNoDream, "")
+	st, err := loadState(role)
+	if err != nil {
+		return nil, err
 	}
-	return data, nil
+	now := s.now()
+	if st.activeDream(now) {
+		return copyObject(st.Dream.Attr), nil
+	}
+	// 只有确实有到期存档时才需要写回清理结果。
+	if len(st.Dream.Attr) > 0 {
+		err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+			st, err := loadState(role)
+			if err != nil {
+				return err
+			}
+			if len(st.Dream.Attr) > 0 && !st.activeDream(now) {
+				st.expireDream()
+				return saveState(role, st)
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, wrapf(fmt.Sprintf("dreamworld: expiring dream role for %q/%d", accountID, userID), err)
+		}
+	}
+	return nil, fail(codeNoDream, "")
 }
 
 // UploadDreamRole 实现 POST /api/v5/upload_dream_role
@@ -317,7 +334,8 @@ func (s *Service) UploadFondDreamRole(ctx context.Context, accountID string, use
 			return err
 		}
 		now := s.now()
-		if st.Fond.Status == 4 && st.Fond.FinalAt >= weekStart(now).Unix() {
+		// 官方 getFondRoleAttr 用本周期开始时间与 status=4 记录的 create_time 比较。
+		if st.Fond.Status == 4 && st.Fond.CreatedAt >= weekStart(now).Unix() {
 			return fail(codeFondDone, "你近日才观摩过一局棋，先回去消化一下吧。")
 		}
 		if !st.activeFond(now) {
@@ -350,6 +368,14 @@ func (s *Service) Events(ctx context.Context, accountID string, userID int64) (m
 	if err != nil {
 		return nil, err
 	}
+	// 官方 getEventInfo 只查当前 status=0 梦境角色名下的事件; 没有进行中
+	// 梦境时返回空列表和完整余额。
+	if len(st.Dream.Attr) == 0 {
+		return map[string]any{
+			"params": eventParams(nil),
+			"point":  role.Currency("dreamCoins"),
+		}, nil
+	}
 	return map[string]any{
 		"params": eventParams(st.Pending),
 		"point":  role.Currency("dreamCoins") - st.pendingCost(),
@@ -361,6 +387,9 @@ func (s *Service) Events(ctx context.Context, accountID string, userID int64) (m
 // 真正扣币发生在 submitEventRecords (楼层/梦境结算时调用)。
 func (s *Service) UploadEvents(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	rows := parseEvents(params["params"])
+	if len(rows) > dreamEventBatchLimit {
+		return nil, fail(codeBusiness, "参数错误")
+	}
 	var data map[string]any
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st, err := loadState(role)
@@ -372,8 +401,12 @@ func (s *Service) UploadEvents(ctx context.Context, accountID string, userID int
 			return saveState(role, st)
 		}
 		point := role.Currency("dreamCoins") - st.pendingCost()
-		if eventCost(rows) > point {
+		cost := eventCost(rows)
+		if cost == math.MaxInt64 || cost > point {
 			return fail(codeBusiness, "梦境币不足")
+		}
+		if len(st.Pending)+len(rows) > dreamPendingLimit {
+			return fail(codeBusiness, "参数错误")
 		}
 		now := s.now()
 		for index := range rows {
@@ -464,7 +497,7 @@ func (s *Service) FondFloorComplete(ctx context.Context, accountID string, userI
 		if !st.activeFond(now) {
 			return fail(codeBusiness, "上传梦境角色信息失败！")
 		}
-		floor := floorOf(roleAttr, s.content.MaxFloor(true))
+		floor := floorOf(roleAttr, s.content.MaxFloor(true, number(roleAttr["chessType"])))
 		key := fmt.Sprintf("%d:%d", st.Fond.Run, floor)
 		if st.Fond.Records[key] > 0 {
 			if cached := decodeStored(st.Fond.Replay[key]); cached != nil {
@@ -507,7 +540,7 @@ func (s *Service) Settlement(ctx context.Context, accountID string, userID int64
 	if floor <= 0 || floor > dreamMaxFloor {
 		return nil, fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
 	}
-	claimKey := fmt.Sprintf("dream:%d:%s", floor, signature(roleAttr, rewardParams))
+	sig := signature(roleAttr, rewardParams)
 
 	var data map[string]any
 	cheat := false
@@ -516,6 +549,10 @@ func (s *Service) Settlement(ctx context.Context, accountID string, userID int64
 		if err != nil {
 			return err
 		}
+		// 回放键带上 run: 官方每个新梦境是一条新的 tbl_dream_role 记录,
+		// 上一局同层同签名的结算结果不能回放到本局, 否则本局既不校验楼层
+		// 也不会被清掉。
+		claimKey := fmt.Sprintf("dream:%d:%d:%s", st.Dream.Run, floor, sig)
 		if cached, ok := claimPayload(st.Settlements, claimKey); ok {
 			data = cached
 			return nil
@@ -538,7 +575,7 @@ func (s *Service) Settlement(ctx context.Context, accountID string, userID int64
 		// 官方 addDreamCoins: 结算时把天赋 "天随人愿" 文案里的额外梦内呓语
 		// 记进 net_attrTab[10] 并真正入账 (每日上限 300)。
 		bonus := s.content.TalentYiyuBonus(st.unlockedTalentIDs())
-		if granted := s.grantCurrency(role, st, "dreamYiYu", bonus, now); granted > 0 {
+		if granted := s.grantCurrency(role, st, "dreamYiYu", bonus, now, true); granted > 0 {
 			payload.NetAttr["10"] = granted
 		}
 		data = map[string]any{
@@ -578,16 +615,13 @@ func (s *Service) FondSettlement(ctx context.Context, accountID string, userID i
 	if !ok {
 		return nil, fail(codeBusiness, "参数错误")
 	}
-	maxFloor := s.content.MaxFloor(true)
+	chessType := normalizeChessType(number(roleAttr["chessType"]))
+	maxFloor := s.content.MaxFloor(true, chessType)
 	floor := settlementFloor(roleAttr)
 	if floor <= 0 || floor > maxFloor {
 		return nil, fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
 	}
-	chessType := number(roleAttr["chessType"])
-	if chessType <= 0 {
-		chessType = 1
-	}
-	claimKey := fmt.Sprintf("fond:%d:%s", floor, signature(roleAttr, rewardParams))
+	sig := signature(roleAttr, rewardParams)
 
 	var data map[string]any
 	cheat := false
@@ -596,30 +630,35 @@ func (s *Service) FondSettlement(ctx context.Context, accountID string, userID i
 		if err != nil {
 			return err
 		}
+		claimKey := fmt.Sprintf("fond:%d:%d:%s", st.Fond.Run, floor, sig)
 		if cached, ok := claimPayload(st.Settlements, claimKey); ok {
 			data = cached
 			return nil
 		}
 		if st.Fond.FloorTimes < floor || st.Fond.MaxFloor < floor {
-			// 官方 CheckFloorRole(type 2): 标记作弊并废弃棋局; 状态先落盘再回 -2。
-			st.Fond.Attr = nil
-			st.Fond.FloorTimes = 0
-			st.Fond.MaxFloor = 0
-			st.Fond.Records = map[string]int64{}
-			st.Fond.Status = 3
+			// 官方 CheckFloorRole(type 2) 的 UPDATE 带 status=0 条件: 已通关的
+			// status=4 记录必须原样保留, 否则本周最终奖励锁会被降级绕过。
 			cheat = true
-			return saveState(role, st)
+			if st.Fond.Status == 0 && len(st.Fond.Attr) > 0 {
+				st.Fond.Attr = nil
+				st.Fond.FloorTimes = 0
+				st.Fond.MaxFloor = 0
+				st.Fond.Records = map[string]int64{}
+				st.Fond.Replay = map[string]string{}
+				st.Fond.Status = 3
+				return saveState(role, st)
+			}
+			return nil
 		}
 		now := s.now()
 		payload := newRewardPayload()
 		if exp := s.content.FloorExp(true, floor, chessType); exp > 0 {
 			payload.LocAttr["1"] = exp
 		}
+		// 官方 SettlementFondDreamRecord 在把 is_final==1 转成 status=4 后
+		// unset 掉该字段, 回应里只保留奖励桶。
 		reward := payload.toMap()
 		final := floor >= s.content.FinalFloor(chessType)
-		if final {
-			reward["is_final"] = 1
-		}
 		data = map[string]any{"reward": reward}
 		st.Fond.Attr = nil
 		st.Fond.FloorTimes = 0
@@ -719,7 +758,7 @@ func (s *Service) reward(ctx context.Context, accountID string, userID int64, pa
 			if floor <= 0 {
 				return fail(codeBusiness, "参数错误")
 			}
-			chessType := number(roleAttr["chessType"])
+			chessType := normalizeChessType(number(roleAttr["chessType"]))
 			if exp := s.content.FloorExp(fond, floor, chessType); exp > 0 {
 				payload.LocAttr["1"] = exp
 			}
@@ -730,7 +769,7 @@ func (s *Service) reward(ctx context.Context, accountID string, userID int64, pa
 			}
 			payload = expanded
 		}
-		payload.NetAttr = s.grantNetCurrencies(role, st, payload.NetAttr, now)
+		payload.NetAttr = s.grantNetCurrencies(role, st, payload.NetAttr, now, fond)
 		data = payload.toMap()
 		if claimKey != "" {
 			putClaim(st.Claims, claimKey, data, now)
@@ -745,7 +784,7 @@ func (s *Service) reward(ctx context.Context, accountID string, userID int64, pa
 
 // grantNetCurrencies 发放 net_attrTab 里的服务端货币 (7 dreamCoins / 10 dreamYiYu),
 // 其余属性不动。返回值是实际发放后的表 (官方 addDreamCoins 同样用实际值替换)。
-func (s *Service) grantNetCurrencies(role *roledata.Role, st *state, net map[string]int64, now time.Time) map[string]int64 {
+func (s *Service) grantNetCurrencies(role *roledata.Role, st *state, net map[string]int64, now time.Time, fond bool) map[string]int64 {
 	grants := map[string]int64{}
 	for _, entry := range []struct {
 		key      string
@@ -757,7 +796,7 @@ func (s *Service) grantNetCurrencies(role *roledata.Role, st *state, net map[str
 			continue
 		}
 		delete(net, entry.key)
-		if granted := s.grantCurrency(role, st, entry.currency, amount, now); granted > 0 {
+		if granted := s.grantCurrency(role, st, entry.currency, amount, now, !fond); granted > 0 {
 			grants[entry.key] = granted
 		}
 	}
@@ -767,9 +806,13 @@ func (s *Service) grantNetCurrencies(role *roledata.Role, st *state, net map[str
 	return net
 }
 
-// grantCurrency 按官方每日上限入账, 返回实际发放量。
-func (s *Service) grantCurrency(role *roledata.Role, st *state, currency string, amount int64, now time.Time) int64 {
-	allowed := st.dailyAllow(currency, amount, now)
+// grantCurrency 入账并返回实际发放量。enforceDaily=true 复现官方 addDreamCoins
+// dtype=1 的每日上限; 南柯奖励走 dtype=2, 官方不套用该上限。
+func (s *Service) grantCurrency(role *roledata.Role, st *state, currency string, amount int64, now time.Time, enforceDaily bool) int64 {
+	allowed := amount
+	if enforceDaily {
+		allowed = st.dailyAllow(currency, amount, now)
+	}
 	if allowed <= 0 {
 		return 0
 	}

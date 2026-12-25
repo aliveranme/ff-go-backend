@@ -71,12 +71,29 @@ type floorExp struct {
 
 // Content 是配表的只读快照。
 type Content struct {
-	goods    []goods
-	byOnlyID map[int64]*goods
-	rewards  map[string]rewardRow
-	talents  map[string]talentRow
-	dreamExp []floorExp
-	fondExp  []floorExp
+	goods       []goods
+	byOnlyID    map[int64]*goods
+	rewards     map[string]rewardRow
+	talents     map[string]talentRow
+	dreamExp    []floorExp
+	fondExp     []floorExp
+	dreamExpMap map[int64]int64
+	fondExpMap  map[[2]int64]int64
+	dreamMax    int64
+	fondFinal   map[int64]int64
+	talentYiyu  map[int64]int64
+}
+
+// fondFinalFloors 来自官方 DreamController::settleOverdueFondDream 的注释:
+// "chessType为1代表5层 2代表8层". 客户端楼层表每类都列到 10 层(尾部 exp=0),
+// 不能把表尾当最终层, 否则南柯永远不会进入 is_final 状态。
+var fondFinalFloors = map[int64]int64{1: 5, 2: 8}
+
+func normalizeChessType(chessType int64) int64 {
+	if chessType <= 0 {
+		return 1
+	}
+	return chessType
 }
 
 // loadContent 解析内嵌配表; 数据损坏属于构建缺陷, 不在请求期静默降级。
@@ -122,7 +139,66 @@ func loadContent() (*Content, error) {
 		row := &content.goods[index]
 		content.byOnlyID[row.OnlyID] = row
 	}
+	content.prepare()
 	return content, nil
+}
+
+// prepare 预计算楼层与天赋查表, 避免每次结算线性扫描配表。
+func (c *Content) prepare() {
+	c.dreamExpMap = make(map[int64]int64, len(c.dreamExp))
+	for _, row := range c.dreamExp {
+		c.dreamExpMap[row.Floor] = row.Exp
+		if row.Floor > c.dreamMax {
+			c.dreamMax = row.Floor
+		}
+	}
+	if c.dreamMax <= 0 {
+		c.dreamMax = 40
+	}
+	c.fondExpMap = make(map[[2]int64]int64, len(c.fondExp))
+	tableMax := map[int64]int64{}
+	for _, row := range c.fondExp {
+		ct := normalizeChessType(row.ChessType)
+		key := [2]int64{ct, row.Floor}
+		if _, exists := c.fondExpMap[key]; !exists {
+			c.fondExpMap[key] = row.Exp
+		}
+		if row.Floor > tableMax[ct] {
+			tableMax[ct] = row.Floor
+		}
+	}
+	c.fondFinal = make(map[int64]int64, len(tableMax))
+	for ct, top := range tableMax {
+		final := fondFinalFloors[ct]
+		if final <= 0 || final > top {
+			final = top
+		}
+		c.fondFinal[ct] = final
+	}
+	var overview int64
+	for _, top := range tableMax {
+		if top > overview {
+			overview = top
+		}
+	}
+	if overview <= 0 {
+		overview = 20
+	}
+	c.fondFinal[0] = overview
+	c.talentYiyu = make(map[int64]int64, len(c.talents))
+	for key, row := range c.talents {
+		id, err := strconv.ParseInt(key, 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		match := yiyuText.FindStringSubmatch(row.Text)
+		if len(match) != 2 {
+			continue
+		}
+		if value, err := strconv.ParseInt(match[1], 10, 64); err == nil && value > 0 {
+			c.talentYiyu[id] = value
+		}
+	}
 }
 
 // Goods 返回按 onlyId 升序的商品表。
@@ -136,58 +212,30 @@ func (c *Content) Good(onlyID int64) (*goods, bool) {
 
 // FloorExp 返回某层经验; fond 时按 chessType 过滤。
 func (c *Content) FloorExp(fond bool, floor, chessType int64) int64 {
-	table := c.dreamExp
 	if fond {
-		table = c.fondExp
+		return c.fondExpMap[[2]int64{normalizeChessType(chessType), floor}]
 	}
-	for _, row := range table {
-		if row.Floor != floor {
-			continue
-		}
-		if fond && row.ChessType != 0 && chessType != 0 && row.ChessType != chessType {
-			continue
-		}
-		return row.Exp
-	}
-	return 0
+	return c.dreamExpMap[floor]
 }
 
-// MaxFloor 返回该玩法的配表最高层 (梦境 40 / 南柯 20)。
-func (c *Content) MaxFloor(fond bool) int64 {
-	table := c.dreamExp
-	if fond {
-		table = c.fondExp
+// MaxFloor 返回该玩法的最高有效层: 梦境 40 层, 南柯按 chessType 为 5/8 层。
+func (c *Content) MaxFloor(fond bool, chessType int64) int64 {
+	if !fond {
+		return c.dreamMax
 	}
-	var top int64
-	for _, row := range table {
-		if row.Floor > top {
-			top = row.Floor
-		}
-	}
-	if top <= 0 {
-		if fond {
-			return 20
-		}
-		return 40
-	}
-	return top
+	return c.FinalFloor(chessType)
 }
 
-// FinalFloor 返回南柯某棋局类型的最终层; 找不到时回退配表最高层。
+// FinalFloor 返回南柯某棋局类型的最终层 (官方: type 1 = 5 层, type 2 = 8 层);
+// 未知类型回退到配表最高层。
 func (c *Content) FinalFloor(chessType int64) int64 {
-	var top int64
-	for _, row := range c.fondExp {
-		if chessType != 0 && row.ChessType != 0 && row.ChessType != chessType {
-			continue
-		}
-		if row.Floor > top {
-			top = row.Floor
-		}
+	if final := c.fondFinal[normalizeChessType(chessType)]; final > 0 {
+		return final
 	}
-	if top <= 0 {
-		return c.MaxFloor(true)
+	if final := c.fondFinal[0]; final > 0 {
+		return final
 	}
-	return top
+	return 20
 }
 
 var yiyuText = regexp.MustCompile(`额外获得\s*(\d+)\s*梦内呓语`)
@@ -197,23 +245,13 @@ var yiyuText = regexp.MustCompile(`额外获得\s*(\d+)\s*梦内呓语`)
 // 不引入任何自造数值。
 func (c *Content) TalentYiyuBonus(unlocked []int64) int64 {
 	total := int64(0)
-	seen := map[int64]struct{}{}
+	seen := make(map[int64]struct{}, len(unlocked))
 	for _, id := range unlocked {
 		if _, dup := seen[id]; dup {
 			continue
 		}
 		seen[id] = struct{}{}
-		row, ok := c.talents[strconv.FormatInt(id, 10)]
-		if !ok {
-			continue
-		}
-		match := yiyuText.FindStringSubmatch(row.Text)
-		if len(match) != 2 {
-			continue
-		}
-		if value, err := strconv.ParseInt(match[1], 10, 64); err == nil && value > 0 {
-			total += value
-		}
+		total += c.talentYiyu[id]
 	}
 	return total
 }

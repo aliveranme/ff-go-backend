@@ -398,35 +398,6 @@ func configTimesCost(action string, used int64) int64 {
 	}
 }
 
-// FondDreamRole 实现 get_fond_dream_role：本服没有梦境续档账时回 errcode 2，
-// 客户端据此开新棋局（官方对没有进行中梦境的新号同样回 2）。
-func (s *Service) FondDreamRole(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
-	_, st, err := s.loadRoleState(ctx, accountID, userID)
-	if err != nil {
-		return nil, err
-	}
-	if attr, ok := st.FondDream["roleAttr"].(map[string]any); ok {
-		if floor := fondDreamFloor(attr); floor > 0 {
-			return attr, nil
-		}
-	}
-	return nil, failMessage(2, "没有进行中的梦境数据")
-}
-
-func fondDreamFloor(attr map[string]any) int64 {
-	world, ok := attr["dreamWorld"].(map[string]any)
-	if !ok {
-		return 0
-	}
-	floor, _ := numberToInt64(world["cFloor"])
-	return floor
-}
-
-// SettleOverdueFondDream 实现 settle_overdue_fond_dream：没有过期梦境回 2。
-func (s *Service) SettleOverdueFondDream(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
-	return nil, failMessage(2, "没有需要结算的过期梦境")
-}
-
 // CheckFailedHistorySign 实现 check_failed_history_sign。
 // 官方按 tbl_sign_extra_prize 校验 trans_id；本服没有签到额外奖励账，
 // 对合法 trans_id 放行（客户端只判 HTTP 200 并清理本地事务）。

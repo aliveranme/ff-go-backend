@@ -335,6 +335,10 @@ func TestEventUploadInsufficient(t *testing.T) {
 	}
 
 	env.seedCurrency("dreamCoins", 100)
+	// 官方 get_event_record 只读当前 status=0 梦境角色名下的事件, 先开一局。
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", map[string]any{
 		"params": []any{
 			map[string]any{"type": "unlockTalent", "id": 120, "count": 1, "currency": "dreamCoins", "cost": 10},
@@ -391,16 +395,17 @@ func TestFondVariants(t *testing.T) {
 		t.Fatalf("replayed fond reward exp = %d", got)
 	}
 
-	// 完整一局: 1..10 层后才能结算最终层并进入"本周期已观摩"状态。
+	// 完整一局: 官方 chessType=1 共 5 层 (DreamController 注释 1=5层, 2=8层)。
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_fond_dream_role", map[string]any{"roleAttr": attr(1)}))
-	for floor := int64(1); floor <= 10; floor++ {
+	for floor := int64(1); floor <= 5; floor++ {
 		dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(floor)}))
 	}
-	finalBody := map[string]any{"roleAttr": attr(10), "rewardParams": rewardParams(10)}
+	finalBody := map[string]any{"roleAttr": attr(5), "rewardParams": rewardParams(5)}
 	final := dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", finalBody))
 	finalReward := objectAt(t, final, "reward")
-	if got := intAt(t, finalReward, "is_final"); got != 1 {
-		t.Fatalf("is_final = %d, want 1", got)
+	// 官方 SettlementFondDreamRecord unset 掉 is_final 后才回包。
+	if _, exists := finalReward["is_final"]; exists {
+		t.Fatalf("is_final leaked into response: %v", finalReward)
 	}
 	if got := env.state().Fond.Status; got != 4 {
 		t.Fatalf("fond final status = %d, want 4", got)

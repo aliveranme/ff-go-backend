@@ -1,5 +1,5 @@
-// Package homeland implements the 55 client-facing homeland endpoints: 42
-// ported from fz_api/homeland_furniture.py (15), homeland_land.py (14),
+// Package homeland implements the 54 client-facing homeland endpoints: 42
+// ported from fz_api/homeland_furniture.py (15), homeland_land.py (13),
 // homeland_life.py (1) and homeland_person.py (12), the three 房契商店
 // endpoints of the PHP HomeStoreController (get_house_store_list,
 // buy_homeland, rename_home), and nine HomelandController routes (zhao
@@ -26,7 +26,7 @@
 //	POST /api/v5/get_ckitems_list_by_uid
 //	POST /api/v5/upload_client_data
 //
-// Land / bidding / locations / dreams (14):
+// Land / bidding / locations / dreams (13):
 //
 //	POST /api/v5/get_land_store_list
 //	POST /api/v5/bidding_land
@@ -39,7 +39,6 @@
 //	GET  /api/v5/get_location_max/{itype}
 //	POST /api/v5/get_location_map
 //	POST /api/v5/get_shenshi_reward
-//	POST /api/v5/settle_overdue_dream
 //	POST /api/v5/get_land_info_by_dp          (extension, see below)
 //	GET  /api/v5/get_homeland_cost/{mid}
 //
@@ -228,7 +227,8 @@
 // HomelandBase}. Points calibrated to official behaviour:
 //
 //   - putin_furniture/remove_furniture require mid/fjId|fid/ver, check
-//     hasMapTheUser and the integer version (errcode -1 + data.ver on drift),
+//     hasMapTheUser and the integer version (errcode -1 + data.ver on drift;
+//     respond() forwards data on business errors so the client can resync),
 //     return furn_info/ver or ver, and never touch the item bag (official
 //     leaves furniture accounting to the client).
 //   - transform_room requires attr/fjId/mid/point (point > 0), charges point
@@ -285,15 +285,39 @@
 //     returns location/mid/remove_point/mark. rename_home is free on the first
 //     call (isChangeName N) and charges the client's point in yuanbao
 //     afterwards (isChangeName Y), returning remove_point.
+//   - restore_user_map mirrors Map::restoreMap → disposeMap: rebuilds rooms and
+//     built-in furniture, keeps non-initial furniture at the door and shifts
+//     servants, without touching affairs, 求购 escrow or land.
+//   - update_employee_data clamps chat loyalty to the daily limit (official
+//     updatePerson); spent does not consume the give counter. update_employee_extra
+//     accepts only fjId/stay_room_time/extra for a servant of the requested mid.
+//   - Employee wages read the live pay_base (so get_shenshi_reward's halved
+//     pay_base affects get_homeland_cost and salary charges), matching official
+//     processPayAffairs / getHomelandCost.
+//   - add_employee uses client push_data only for hid=0; list hires require the
+//     server candidate of today's npc list (state=0, matching npcId). Employee
+//     mutations (update/use_homebw/shenshi/guaike/delete) scope lookups by the
+//     requested mid via findEmployeeIn.
+//   - get_affair_list mirrors Affair::getAffairList: biz_type=3 returns the
+//     mailbox (20 rows, newest first); otherwise functional rows (biz_type=1),
+//     then my buy requests (affair_id=5), then display rows (biz_type=2).
+//   - get_land_store_list.hasLand is "Y" for any bound or stashed (Owned) deed;
+//     upload_furniture_extra requires mid ownership; process_affair accepts only
+//     deal_type read/process; get_shenshi_reward requires a numeric type.
+//   - readRole applies legacy migrations to the returned in-memory state so
+//     read-only endpoints see synthesized on_land/merged homes immediately.
+//   - Yuanbao debits and 求购 refunds share the role's SQLite transaction
+//     (roledata.InTransaction + wallet.DebitInTx/CreditInTx), so a wallet
+//     failure rolls the role document back and a save failure rolls the
+//     wallet row back.
 //
 // # Remaining differences / gaps
 //
 //   - The server still stores homestead state in the role document instead of
 //     the official tbl_map_user/tbl_map_room/tbl_room_furniture/tbl_room_person/
-//     tbl_affair_list tables. All writes are atomic per role through
-//     roledata.Update; yuanbao wallet debits are the one cross-store step,
-//     because the wallet ledger cannot share the role transaction (the economy
-//     module has the same constraint).
+//     tbl_affair_list tables. Writes that also move yuanbao use one shared
+//     SQLite transaction (roledata.InTransaction + wallet.*InTx); the remaining
+//     pure role writes use roledata.Update.
 //   - There is no get_user_map generator in this repository. Room ids come
 //     from houses.json keyed by Homeland.fq.fqId; upload/extra room links from
 //     transform_room are not persisted, and extension_room (out of scope) has
@@ -337,9 +361,8 @@
 //   - use_homebw reads the treasure count from the role item bag instead of the
 //     official `hometreasure:<bwid>` Redis hash; get_guaike_reward's limited
 //     activityItems are empty because the event config is absent.
-//   - settle_overdue_dream has no dream-layer store: an empty body returns
-//     errcode 1, and without a stored dream it returns errcode 2 with the
-//     official "没有未结算的过期梦境" message.
+//   - settle_overdue_dream 由 dreamworld 实现 (读写同一份 _dreamworld 状态),
+//     本模块不再注册该路由。
 //   - Employee room-type capacity (HomelandBase jobLimit) is approximated by
 //     the house layout and one-occupant-per-room assignment rather than the
 //     official per-room-type limit table.

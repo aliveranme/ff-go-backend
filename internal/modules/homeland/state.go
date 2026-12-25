@@ -189,7 +189,6 @@ type state struct {
 	Employees    []map[string]any                `json:"employees"`
 	Daily        map[string]map[string]*dailyUse `json:"daily"`
 	Guaike       *guaikeDaily                    `json:"guaikeDaily,omitempty"`
-	Dream        map[string]any                  `json:"dream"`
 	Store        *houseStore                     `json:"store"`
 	HomeNames    []string                        `json:"home_names"`
 	Address      map[string]int64                `json:"address_next"`
@@ -217,7 +216,6 @@ func newState() *state {
 		Lists:        map[string]*candidateList{},
 		Employees:    []map[string]any{},
 		Daily:        map[string]map[string]*dailyUse{},
-		Dream:        map[string]any{},
 		Store:        newHouseStore(),
 		HomeNames:    []string{},
 		Address:      map[string]int64{},
@@ -301,9 +299,6 @@ func (s *state) normalize() {
 	}
 	if s.Daily == nil {
 		s.Daily = map[string]map[string]*dailyUse{}
-	}
-	if s.Dream == nil {
-		s.Dream = map[string]any{}
 	}
 	if s.Store == nil {
 		s.Store = newHouseStore()
@@ -565,30 +560,42 @@ func (h *homeState) deleted(roomID string) bool {
 	return room != nil && strings.EqualFold(room.IsDeleted, "Y")
 }
 
+// findEmployeeIn mirrors Person::getPersonByObjId(rwId, mid): when mid is
+// given, only an employee of that home may match. Legacy records without a
+// stored mid remain reachable.
+func (s *state) findEmployeeIn(mid, rw string) map[string]any {
+	mid = strings.TrimSpace(mid)
+	rw = strings.TrimSpace(rw)
+	if rw == "" {
+		return nil
+	}
+	for _, employee := range s.Employees {
+		if mid != "" {
+			if employeeMid := empString(employee, "mid"); employeeMid != "" && employeeMid != mid {
+				continue
+			}
+		}
+		if empString(employee, "rwId") == rw || empString(employee, "objId") == rw {
+			return employee
+		}
+	}
+	return nil
+}
+
+// findEmployee matches only the official identity columns rwId/objId.
 func (s *state) findEmployee(rw string) map[string]any {
 	rw = strings.TrimSpace(rw)
 	if rw == "" {
 		return nil
 	}
 	for _, emp := range s.Employees {
-		if empString(emp, "rwId", "objId") == rw {
+		if empString(emp, "rwId") == rw {
 			return emp
 		}
 	}
 	for _, emp := range s.Employees {
-		if empString(emp, "objId") == rw || empString(emp, "rwId") == rw {
+		if empString(emp, "objId") == rw {
 			return emp
-		}
-	}
-	for _, emp := range s.Employees {
-		extra, _ := emp["extra"].(map[string]any)
-		for _, key := range []string{"npcId", "hid", "mid", "fjId"} {
-			if empString(emp, key) == rw {
-				return emp
-			}
-			if extra != nil && valueString(extra[key]) == rw {
-				return emp
-			}
 		}
 	}
 	return nil

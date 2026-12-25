@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -168,7 +169,7 @@ func parseEvents(value any) []eventRow {
 			ID:       number(entry["id"]),
 			Count:    number(entry["count"]),
 			Currency: strings.TrimSpace(text(entry["currency"])),
-			Cost:     number(entry["cost"]),
+			Cost:     eventCostValue(entry["cost"]),
 		}
 		if row.Type == "" || row.ID <= 0 {
 			continue
@@ -176,12 +177,70 @@ func parseEvents(value any) []eventRow {
 		if row.Count <= 0 {
 			row.Count = 1
 		}
-		if row.Cost < 0 {
-			row.Cost = 0
-		}
 		out = append(out, row)
 	}
 	return out
+}
+
+// eventCostValue 解析客户端上报的事件花费。负数按 0 处理 (与旧行为一致);
+// 超出 int64 的数值返回 MaxInt64, 让上传时的余额校验拒绝而不是静默免费。
+func eventCostValue(value any) int64 {
+	switch typed := value.(type) {
+	case nil:
+		return 0
+	case float64:
+		if math.IsNaN(typed) || typed >= float64(math.MaxInt64) {
+			return math.MaxInt64
+		}
+		if typed <= 0 {
+			return 0
+		}
+		return int64(typed)
+	case json.Number:
+		if parsed, err := typed.Int64(); err == nil {
+			if parsed < 0 {
+				return 0
+			}
+			return parsed
+		}
+		if parsed, err := typed.Float64(); err == nil {
+			if math.IsNaN(parsed) || parsed >= float64(math.MaxInt64) {
+				return math.MaxInt64
+			}
+			if parsed <= 0 {
+				return 0
+			}
+			return int64(parsed)
+		}
+		return math.MaxInt64
+	case string:
+		trimmed := strings.TrimSpace(typed)
+		if trimmed == "" {
+			return 0
+		}
+		if parsed, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
+			if parsed < 0 {
+				return 0
+			}
+			return parsed
+		}
+		if parsed, err := strconv.ParseFloat(trimmed, 64); err == nil {
+			if math.IsNaN(parsed) || parsed >= float64(math.MaxInt64) {
+				return math.MaxInt64
+			}
+			if parsed <= 0 {
+				return 0
+			}
+			return int64(parsed)
+		}
+		return math.MaxInt64
+	default:
+		n := number(value)
+		if n < 0 {
+			return 0
+		}
+		return n
+	}
 }
 
 // skillFromAttr 从梦境人物/主角色里挑一门武学 id。

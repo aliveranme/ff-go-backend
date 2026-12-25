@@ -54,7 +54,6 @@ const (
 	pathLocationMax        = "/api/v5/get_location_max/{itype}"
 	pathLocationMap        = "/api/v5/get_location_map"
 	pathShenshiReward      = "/api/v5/get_shenshi_reward"
-	pathSettleOverdueDream = "/api/v5/settle_overdue_dream"
 	pathLandInfoByDP       = "/api/v5/get_land_info_by_dp" // extension
 	pathHomelandCost       = "/api/v5/get_homeland_cost/{mid}"
 
@@ -213,7 +212,6 @@ func (m *Module) routes() []route {
 		{http.MethodGet, pathLocationMax, m.handleLocationMax},
 		{http.MethodPost, pathLocationMap, m.handleLocationMap},
 		{http.MethodPost, pathShenshiReward, m.handleShenshiReward},
-		{http.MethodPost, pathSettleOverdueDream, m.handleSettleOverdueDream},
 		{http.MethodPost, pathLandInfoByDP, m.handleLandInfoByDP},
 		{http.MethodGet, pathHomelandCost, m.handleHomelandCost},
 
@@ -312,6 +310,12 @@ func (m *Module) failWith(w http.ResponseWriter, r *http.Request, code int, mess
 
 func (m *Module) respond(w http.ResponseWriter, r *http.Request, data any, err error) {
 	if err != nil {
+		if code, message, ok := failMessage(err); ok {
+			if payload, isMap := data.(map[string]any); isMap && len(payload) > 0 {
+				m.failWith(w, r, code, message, payload)
+				return
+			}
+		}
 		m.fail(w, r, err)
 		return
 	}
@@ -707,16 +711,14 @@ func (m *Module) handleShenshiReward(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, err)
 		return
 	}
-	rtype, _, _ := intParam(body, "type")
+	rtype, present, err := intParam(body, "type")
+	if err != nil || !present {
+		m.fail(w, r, failf(1, "invalid param"))
+		return
+	}
 	account, user := m.account(r)
-	data, err := m.service.ShenshiReward(r.Context(), account, user, rtype,
+	data, err := m.service.ShenshiReward(r.Context(), account, user, stringParam(body, "mid"), rtype,
 		stringParam(body, "objId"), body["up_data"])
-	m.respond(w, r, data, err)
-}
-
-func (m *Module) handleSettleOverdueDream(w http.ResponseWriter, r *http.Request) {
-	account, user := m.account(r)
-	data, err := m.service.SettleOverdueDream(r.Context(), account, user)
 	m.respond(w, r, data, err)
 }
 

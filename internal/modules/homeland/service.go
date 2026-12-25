@@ -104,6 +104,11 @@ func (s *Service) readRole(ctx context.Context, accountID string, userID int64) 
 	}
 	if st, err := loadState(role); err == nil {
 		s.migrateLegacyHome(role, st)
+		// 把迁移后的 typed state 写回 role.Doc, 否则调用方随后 loadState(role)
+		// 读到的仍是未迁移的 _homeland (on_land/旧户型合并丢失)。
+		if err := saveState(role, st); err != nil {
+			return nil, err
+		}
 	}
 	return role, nil
 }
@@ -122,9 +127,34 @@ func (s *Service) update(ctx context.Context, accountID string, userID int64, fn
 	})
 }
 
-// updateWithCost debits yuanbao from the wallet before applying the role
-// update and refunds it if the update fails. Role-document currencies are
-// spent inside fn, where they share the same serialised update.
+// updateTx runs fn on a role loaded and saved inside one SQLite transaction.
+// Callbacks that touch the wallet use tx.SQL with ledger.DebitInTx/CreditInTx
+// so wallet rows and the role document commit or roll back together.
+func (s *Service) updateTx(ctx context.Context, accountID string, userID int64, fn func(tx *roledata.Transaction, role *roledata.Role, st *state) error) error {
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	return s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
+		if err != nil {
+			return err
+		}
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		s.migrateLegacyHome(role, st)
+		if err := fn(tx, role, st); err != nil {
+			return err
+		}
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		return tx.Save(ctx, role)
+	})
+}
+
+// updateWithCost charges yuanbao and applies the role update in one SQLite
+// transaction, so a failed save can never strand a wallet debit. Role-document
+// currencies are spent inside fn, which shares the same transaction.
 func (s *Service) updateWithCost(ctx context.Context, accountID string, userID int64, currency string, amount int64, fn func(*roledata.Role, *state) error) error {
 	currency = strings.TrimSpace(currency)
 	if currency == "" {
@@ -136,34 +166,22 @@ func (s *Service) updateWithCost(ctx context.Context, accountID string, userID i
 	if s.ledger == nil {
 		return failf(1, "元宝不足")
 	}
-	key := s.idempotencyKey(accountID, userID, "debit")
-	if _, err := s.ledger.Debit(ctx, wallet.Entry{
-		IdempotencyKey: key,
-		AccountID:      accountID,
-		RoleID:         roleBucket(userID),
-		Currency:       currency,
-		Amount:         amount,
-		Reference:      "homeland",
-	}); err != nil {
-		if errors.Is(err, wallet.ErrInsufficientFunds) {
-			return failf(1, "元宝不足，需要%d元宝。", amount)
-		}
-		return err
-	}
-	if err := s.update(ctx, accountID, userID, fn); err != nil {
-		if _, refundErr := s.ledger.Credit(ctx, wallet.Entry{
-			IdempotencyKey: s.idempotencyKey(accountID, userID, "refund"),
+	return s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
+		if _, err := s.ledger.DebitInTx(ctx, tx.SQL, wallet.Entry{
+			IdempotencyKey: s.idempotencyKey(accountID, userID, "debit"),
 			AccountID:      accountID,
 			RoleID:         roleBucket(userID),
 			Currency:       currency,
 			Amount:         amount,
-			Reference:      "homeland-refund",
-		}); refundErr != nil {
-			s.log.Error("homeland: refunding yuanbao", "err", refundErr)
+			Reference:      "homeland",
+		}); err != nil {
+			if errors.Is(err, wallet.ErrInsufficientFunds) {
+				return failf(1, "元宝不足，需要%d元宝。", amount)
+			}
+			return err
 		}
-		return err
-	}
-	return nil
+		return fn(role, st)
+	})
 }
 
 func (s *Service) idempotencyKey(accountID string, userID int64, action string) string {
@@ -177,15 +195,16 @@ func (s *Service) yuanbaoBalance(ctx context.Context, accountID string, userID i
 	return s.ledger.Balance(ctx, accountID, roleBucket(userID), "yuanbao")
 }
 
-// debitYuanbao charges the account wallet from inside a role update.
-func (s *Service) debitYuanbao(ctx context.Context, accountID string, userID int64, amount int64) error {
+// walletDebitInTx performs a raw in-transaction yuanbao debit so callers can
+// map insufficient funds to their own official message.
+func (s *Service) walletDebitInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64, amount int64) error {
 	if amount <= 0 {
 		return nil
 	}
 	if s.ledger == nil {
-		return failf(1, "元宝不足")
+		return wallet.ErrInsufficientFunds
 	}
-	_, err := s.ledger.Debit(ctx, wallet.Entry{
+	_, err := s.ledger.DebitInTx(ctx, tx, wallet.Entry{
 		IdempotencyKey: s.idempotencyKey(accountID, userID, "debit"),
 		AccountID:      accountID,
 		RoleID:         roleBucket(userID),
@@ -193,27 +212,16 @@ func (s *Service) debitYuanbao(ctx context.Context, accountID string, userID int
 		Amount:         amount,
 		Reference:      "homeland",
 	})
-	if errors.Is(err, wallet.ErrInsufficientFunds) {
-		return failf(1, "元宝不足")
-	}
 	return err
 }
 
-func (s *Service) creditYuanbao(ctx context.Context, accountID string, userID int64, amount int64) error {
-	if amount <= 0 {
-		return nil
+// debitYuanbaoInTx charges the account wallet inside a caller-owned SQLite
+// transaction; any returned error rolls the role update back as well.
+func (s *Service) debitYuanbaoInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64, amount int64) error {
+	err := s.walletDebitInTx(ctx, tx, accountID, userID, amount)
+	if errors.Is(err, wallet.ErrInsufficientFunds) {
+		return failf(1, "元宝不足")
 	}
-	if s.ledger == nil {
-		return errors.New("homeland: wallet ledger is unavailable")
-	}
-	_, err := s.ledger.Credit(ctx, wallet.Entry{
-		IdempotencyKey: s.idempotencyKey(accountID, userID, "credit"),
-		AccountID:      accountID,
-		RoleID:         roleBucket(userID),
-		Currency:       "yuanbao",
-		Amount:         amount,
-		Reference:      "homeland-reward",
-	})
 	return err
 }
 
@@ -325,25 +333,20 @@ func (s *Service) houseRooms(role *roledata.Role, st *state, mid string) []House
 	out := make([]HouseRoom, 0, len(layout.Rooms))
 	seen := map[string]struct{}{}
 	for _, room := range layout.Rooms {
+		// layout 来自只读的嵌入配表, Links 是共享 map; 必须先复制再合并/
+		// 裁剪悬空门, 否则会永久改写所有角色的户型连接。
 		effective := room
+		effective.Links = cloneStringMap(room.Links)
 		if stateRoom := home.Rooms[room.FjID]; stateRoom != nil {
 			if strings.TrimSpace(stateRoom.RoomType) != "" {
 				effective.RoomType = strings.TrimSpace(stateRoom.RoomType)
 			}
-			if len(stateRoom.Link) > 0 {
-				if effective.Links == nil {
-					effective.Links = map[string]string{}
-				} else {
-					cloned := make(map[string]string, len(effective.Links)+len(stateRoom.Link))
-					for k, v := range effective.Links {
-						cloned[k] = v
-					}
-					effective.Links = cloned
-				}
-				for k, v := range stateRoom.Link {
-					if strings.TrimSpace(v) != "" {
-						effective.Links[k] = v
-					}
+			if len(stateRoom.Link) > 0 && effective.Links == nil {
+				effective.Links = map[string]string{}
+			}
+			for k, v := range stateRoom.Link {
+				if strings.TrimSpace(v) != "" {
+					effective.Links[k] = v
 				}
 			}
 		}
@@ -395,15 +398,27 @@ func (s *Service) houseRooms(role *roledata.Role, st *state, mid string) []House
 }
 
 func (s *Service) entryRoom(role *roledata.Role, st *state, mid string) string {
-	for _, room := range s.houseRooms(role, st, mid) {
+	rooms := s.houseRooms(role, st, mid)
+	for _, room := range rooms {
 		if room.RoomType == "tsfangjian002" {
 			return room.FjID
 		}
 	}
-	for _, room := range s.houseRooms(role, st, mid) {
-		return room.FjID
+	if len(rooms) > 0 {
+		return rooms[0].FjID
 	}
 	return ""
+}
+
+func cloneStringMap(source map[string]string) map[string]string {
+	if len(source) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(source))
+	for key, value := range source {
+		out[key] = value
+	}
+	return out
 }
 
 func (s *Service) effectiveRoomType(role *roledata.Role, st *state, mid, roomID string) string {

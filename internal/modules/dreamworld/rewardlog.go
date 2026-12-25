@@ -2,10 +2,21 @@ package dreamworld
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
+)
+
+const (
+	// dreamLogPayloadLimit 限制单条日志 attrRewards/itemRewards 的序列化大小,
+	// 防止客户端把任意大对象塞进角色档 _dreamworld.logs。
+	dreamLogPayloadLimit = 4096
+	// dreamSkillRewardLimit 限制 _dreamworld.skill_rewards 的键数量。
+	dreamSkillRewardLimit = 200
 )
 
 // DreamLog 实现 POST /api/v5/dream_world_log
@@ -23,11 +34,18 @@ func (s *Service) DreamLog(ctx context.Context, accountID string, userID int64, 
 	if !ok || len(rows) == 0 {
 		return nil, fail(codeBusiness, "参数错误")
 	}
+	// 只保留本次请求的最后 dreamLogLimit 条, 与落盘上限一致。
+	if len(rows) > dreamLogLimit {
+		rows = rows[len(rows)-dreamLogLimit:]
+	}
 	logs := make([]dreamLog, 0, len(rows))
 	now := s.now().Unix()
 	for _, rawRow := range rows {
 		entry, ok := object(rawRow)
 		if !ok {
+			continue
+		}
+		if !boundedJSON(entry["attrRewards"]) || !boundedJSON(entry["itemRewards"]) {
 			continue
 		}
 		row := dreamLog{
@@ -95,12 +113,23 @@ func (s *Service) DreamReward(ctx context.Context, accountID string, userID int6
 			return fail(codeBusiness, "今日奖励次数已达到上限")
 		}
 		for key := range skills {
-			if trimmed := strings.TrimSpace(key); trimmed != "" {
-				st.SkillRewards[trimmed]++
+			trimmed := strings.TrimSpace(key)
+			if trimmed == "" {
+				continue
 			}
+			if _, exists := st.SkillRewards[trimmed]; !exists && len(st.SkillRewards) >= dreamSkillRewardLimit {
+				continue
+			}
+			st.SkillRewards[trimmed]++
 		}
 		granted := make(map[string]any, len(attrs))
 		for currency, raw := range attrs {
+			currency = strings.TrimSpace(currency)
+			// 官方 Reward::dealCurrencyReward 对 CurrencyFactory 不认识的键
+			// 直接 continue; yuanbao 是账号级钱包币种, 不能写进角色档字段。
+			if currency == "" || currency == wallet.AccountCurrency || !economy.IsKnownCurrency(currency) {
+				continue
+			}
 			amount := number(raw)
 			if amount < 0 {
 				amount = -amount
@@ -124,6 +153,15 @@ func (s *Service) DreamReward(ctx context.Context, accountID string, userID int6
 		return nil, wrapf(fmt.Sprintf("dreamworld: granting dream reward for %q/%d", accountID, userID), err)
 	}
 	return data, nil
+}
+
+// boundedJSON 报告值是否可序列化且不超过单条日志大小上限; nil 视为空对象。
+func boundedJSON(value any) bool {
+	if value == nil {
+		return true
+	}
+	raw, err := json.Marshal(value)
+	return err == nil && len(raw) <= dreamLogPayloadLimit
 }
 
 // TestTreasureBox 实现 POST /api/v5/test_dream_treasurebox

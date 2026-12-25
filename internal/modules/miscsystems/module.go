@@ -55,8 +55,6 @@ const (
 	pathYouxiaDelete      = "/api/v5/delete_youxia_upgradeCondition"
 	pathConfigTimes       = "/api/v5/get_config_times"
 
-	pathFondDreamRole  = "/api/v5/get_fond_dream_role"
-	pathSettleOverdue  = "/api/v5/settle_overdue_fond_dream"
 	pathFailedHistory  = "/api/v5/check_failed_history_sign"
 	pathRandomUserData = "/api/v5/get_random_userdata"
 	pathDiscountCoupon = "/api/v5/get_discount_coupon"
@@ -152,8 +150,6 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathYouxiaDelete, m.handleYouxiaDelete)
 	mux.HandleFunc("POST "+pathConfigTimes, m.handleConfigTimes)
 
-	mux.HandleFunc("GET "+pathFondDreamRole, m.handleFondDreamRole)
-	mux.HandleFunc("POST "+pathSettleOverdue, m.handleSettleOverdue)
 	mux.HandleFunc("POST "+pathFailedHistory, m.handleFailedHistory)
 	mux.HandleFunc("GET "+pathRandomUserData, m.handleRandomUserData)
 	mux.HandleFunc("POST "+pathDiscountCoupon, m.handleDiscountCoupon)
@@ -200,8 +196,6 @@ func (m *Module) OfficialPatterns() []string {
 		"POST " + pathYouxiaDelete,
 		"POST " + pathConfigTimes,
 
-		"GET " + pathFondDreamRole,
-		"POST " + pathSettleOverdue,
 		"POST " + pathFailedHistory,
 		"GET " + pathRandomUserData,
 		"POST " + pathDiscountCoupon,
@@ -479,18 +473,6 @@ func (m *Module) handleConfigTimes(w http.ResponseWriter, r *http.Request) {
 	}
 	account, user := m.account(r)
 	data, err := m.service.ConfigTimes(r.Context(), account, user, body)
-	m.respond(w, r, data, err)
-}
-
-func (m *Module) handleFondDreamRole(w http.ResponseWriter, r *http.Request) {
-	account, user := m.account(r)
-	data, err := m.service.FondDreamRole(r.Context(), account, user)
-	m.respond(w, r, data, err)
-}
-
-func (m *Module) handleSettleOverdue(w http.ResponseWriter, r *http.Request) {
-	account, user := m.account(r)
-	data, err := m.service.SettleOverdueFondDream(r.Context(), account, user)
 	m.respond(w, r, data, err)
 }
 

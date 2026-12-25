@@ -2,6 +2,7 @@ package homeland
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 // House store calibration. Official HomeHouseStoreBase:
@@ -323,7 +325,7 @@ func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID i
 		return nil, failf(1, "参数错误")
 	}
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		s.rollHouseStore(st)
 		if refresh == "N" {
 			s.ensureHouseList(role, st, npcID)
@@ -334,15 +336,11 @@ func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID i
 			return failf(1, "此地屋舍已尽数购空，侠士可至其他城镇进行购买")
 		}
 		cost := st.storeNextCost()
-		balance, err := s.yuanbaoBalance(ctx, accountID, userID)
-		if err != nil {
+		if err := s.walletDebitInTx(ctx, tx.SQL, accountID, userID, cost); err != nil {
+			if errors.Is(err, wallet.ErrInsufficientFunds) {
+				return failf(1, "少侠，你的元宝不够，无法刷新")
+			}
 			return err
-		}
-		if balance < cost {
-			return failf(1, "少侠，你的元宝不够，无法刷新")
-		}
-		if err := s.debitYuanbao(ctx, accountID, userID, cost); err != nil {
-			return failf(1, "刷新失败")
 		}
 		st.Store.Gen++
 		st.Store.Cost = cost
@@ -670,7 +668,7 @@ func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64
 		return nil, failf(1, "名字不合法，请重新取名")
 	}
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "房屋异常，修改失败")
 		}
@@ -689,15 +687,11 @@ func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64
 			cost = point
 		}
 		if cost > 0 {
-			balance, err := s.yuanbaoBalance(ctx, accountID, userID)
-			if err != nil {
+			if err := s.walletDebitInTx(ctx, tx.SQL, accountID, userID, cost); err != nil {
+				if errors.Is(err, wallet.ErrInsufficientFunds) {
+					return failf(1, "少侠，请攒足元宝再来吧！")
+				}
 				return err
-			}
-			if balance < cost {
-				return failf(1, "少侠，请攒足元宝再来吧！")
-			}
-			if err := s.debitYuanbao(ctx, accountID, userID, cost); err != nil {
-				return failf(1, "少侠，请攒足元宝再来吧！")
 			}
 		}
 		previous := roleHomelandString(role, "fq", "name")

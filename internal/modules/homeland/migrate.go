@@ -172,6 +172,11 @@ func (s *Service) migrateLegacyHome(role *roledata.Role, st *state) {
 			}
 			fq["isbind"] = "Y"
 			fq["status"] = int64(1)
+			// 已入住的地皮属于当前住所, 不应留在可回收的暂存列表里
+			// (MoveHomeLand 对当前地块同样执行 removeString(st.Owned, dpID))。
+			if st.OnLand != nil && st.OnLand.DPID != "" {
+				st.Owned = removeString(st.Owned, st.OnLand.DPID)
+			}
 		}
 	} else {
 		// Unbound village homes are still valid homes; keep the "回家"

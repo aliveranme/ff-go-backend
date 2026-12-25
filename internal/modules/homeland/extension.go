@@ -33,6 +33,7 @@ func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID in
 		if len(attr) != len(upload) {
 			return failf(1, "扩建房间数据不完整。")
 		}
+		home := st.home(resolvedMid)
 		existing := map[string]HouseRoom{}
 		for _, room := range s.houseRooms(role, st, resolvedMid) {
 			existing[room.FjID] = room
@@ -42,6 +43,11 @@ func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID in
 			fjID := strings.TrimSpace(valueString(row["fjId"]))
 			_, exists := existing[fjID]
 			if fjID == "" || exists || newRooms[fjID] != nil {
+				return failf(1, "扩建房间编号无效或重复。")
+			}
+			// 已删除的房间行仍留在 home.Rooms 里; 复用其编号不会清掉
+			// IsDeleted, 客户端看不到花银票扩建出来的房间。
+			if _, reused := home.Rooms[fjID]; reused {
 				return failf(1, "扩建房间编号无效或重复。")
 			}
 			roomType := firstNonEmpty(valueString(row["roomid"]), valueString(row["roomType"]))
@@ -111,7 +117,6 @@ func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID in
 		if err := spendRoleCurrency(role, "yinpiao", cost); err != nil {
 			return err
 		}
-		home := st.home(resolvedMid)
 		for _, row := range attr {
 			fjID := strings.TrimSpace(valueString(row["fjId"]))
 			roomType := firstNonEmpty(valueString(row["roomid"]), valueString(row["roomType"]))

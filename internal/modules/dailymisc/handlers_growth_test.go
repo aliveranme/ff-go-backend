@@ -13,9 +13,10 @@ func TestGrowthInfo(t *testing.T) {
 	}
 	doc["_homeland"] = map[string]any{
 		"employees": []any{
-			map[string]any{"job": "jianke", "name": "甲"},
-			map[string]any{"job": "jianke", "name": "乙"},
-			map[string]any{"job": "chugong", "name": "丙"},
+			map[string]any{"jobType": "jianke", "mid": "11", "name": "甲"},
+			map[string]any{"jobType": "jianke", "mid": "11", "name": "乙"},
+			map[string]any{"jobType": "chugong", "mid": "11", "name": "丙"},
+			map[string]any{"jobType": "chugong", "mid": "99", "name": "别家"},
 		},
 	}
 	doc["_biwu"] = `{"last_week_sort":7}`

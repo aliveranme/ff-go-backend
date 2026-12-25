@@ -73,6 +73,24 @@ func (s *Service) withLand(ctx context.Context, accountID string, userID int64,
 	})
 }
 
+// withLandTx is withLand inside one SQLite transaction so callbacks can move
+// wallet ledger rows atomically with the role save (e.g. land tax).
+func (s *Service) withLandTx(ctx context.Context, accountID string, userID int64,
+	fn func(*roledata.Transaction, *roledata.Role, *state, *landMarket, landRole) error,
+) error {
+	s.landMu.Lock()
+	defer s.landMu.Unlock()
+
+	who := landRole{accountID: accountID, userID: userID}
+	return s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
+		market, err := s.readLandMarket(ctx, who, role, st)
+		if err != nil {
+			return err
+		}
+		return fn(tx, role, st, market, who)
+	})
+}
+
 func (s *Service) viewLand(ctx context.Context, accountID string, userID int64,
 	fn func(*roledata.Role, *state, *landMarket, landRole),
 ) error {

@@ -201,14 +201,8 @@ func TestAnniversaryAndMartialAwardIdempotency(t *testing.T) {
 	}
 }
 
-func TestFondDreamAndFailedSignFallbacks(t *testing.T) {
+func TestFailedSignFallback(t *testing.T) {
 	env := newTestEnv(t, nil)
-	if code, _ := mustFail(t, env.call(t, "GET", "/api/v5/get_fond_dream_role", nil)); code != 2 {
-		t.Fatalf("fond dream errcode = %d, want 2", code)
-	}
-	if code, _ := mustFail(t, env.call(t, "POST", "/api/v5/settle_overdue_fond_dream", nil)); code != 2 {
-		t.Fatalf("settle overdue errcode = %d, want 2", code)
-	}
 	if code, _ := mustFail(t, env.call(t, "POST", "/api/v5/check_failed_history_sign", nil)); code != 4 {
 		t.Fatalf("failed sign errcode = %d, want 4", code)
 	}

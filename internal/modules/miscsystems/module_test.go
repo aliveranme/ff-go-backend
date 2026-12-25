@@ -8,8 +8,8 @@ import (
 
 func TestOfficialPatternsExistInOfficialInventory(t *testing.T) {
 	patterns := new(Module).OfficialPatterns()
-	if len(patterns) != 34 {
-		t.Fatalf("OfficialPatterns() = %d, want 34", len(patterns))
+	if len(patterns) != 32 {
+		t.Fatalf("OfficialPatterns() = %d, want 32", len(patterns))
 	}
 	known := make(map[string]struct{}, len(officialapi.Routes)*2)
 	for _, route := range officialapi.Routes {

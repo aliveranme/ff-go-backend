@@ -22,7 +22,7 @@ func (m *Module) decodeBody(r *http.Request) (map[string]any, error) {
 	decoder.UseNumber()
 	var body map[string]any
 	if err := decoder.Decode(&body); err != nil {
-		// 官方 settle_overdue_fond_dream 允许数组体；数组体按空参数处理即可。
+		// 部分官方接口允许顶层数组体; 非对象请求体按空参数处理。
 		var probe any
 		if json.Unmarshal(plain, &probe) == nil {
 			return map[string]any{}, nil

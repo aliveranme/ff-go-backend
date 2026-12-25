@@ -18,9 +18,12 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/protocol"
 )
 
-// 官方路由 (routes.php:1345-1398)。get_fond_dream_role 由 miscsystems 负责,
-// 本模块不重复注册。
+// 官方路由 (routes.php:1345-1398)。get_fond_dream_role / settle_overdue_dream /
+// settle_overdue_fond_dream 都读写本模块的 _dreamworld 状态, 因此统一在这里注册。
 const (
+	pathFondRole       = "GET /api/v5/get_fond_dream_role"
+	pathSettleOverdue  = "POST /api/v5/settle_overdue_dream"
+	pathSettleFondOver = "POST /api/v5/settle_overdue_fond_dream"
 	pathDreamGoods     = "GET /api/v5/get_dream_goods"
 	pathBuyGoods       = "POST /api/v5/buy_dream_goods"
 	pathDreamFloor     = "POST /api/v5/dream_floor_complete"
@@ -102,6 +105,15 @@ func (m *Module) Register(mux *http.ServeMux) {
 	if m == nil || m.service == nil || m.resp.Proto == nil || mux == nil {
 		return
 	}
+	mux.HandleFunc(pathFondRole, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+		return m.service.FondDreamRole(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
+	}))
+	mux.HandleFunc(pathSettleOverdue, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.SettleOverdueDream(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
+	}))
+	mux.HandleFunc(pathSettleFondOver, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
+		return m.service.SettleOverdueFondDream(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
+	}))
 	mux.HandleFunc(pathDreamGoods, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
 		return m.service.DreamGoods(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}))
@@ -193,6 +205,9 @@ func (m *Module) testGuard(next http.HandlerFunc) http.HandlerFunc {
 // OfficialPatterns 告知 fallback 这些官方端点已实现。
 func (m *Module) OfficialPatterns() []string {
 	return []string{
+		pathFondRole,
+		pathSettleOverdue,
+		pathSettleFondOver,
 		pathDreamGoods,
 		pathBuyGoods,
 		pathDreamFloor,

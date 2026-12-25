@@ -117,6 +117,25 @@ func (s *Service) UpdateMapList(ctx context.Context, accountID string, userID in
 		typ = 1
 	}
 	fbID = normalizeFBID(fbID)
+	// 类型 2/3 只读缓存, 不走 Update, 避免客户端轮询触发整份角色档重写。
+	if typ == 2 || typ == 3 {
+		role, err := s.readRole(ctx, accountID, userID)
+		if err != nil {
+			return nil, err
+		}
+		st, err := loadState(role)
+		if err != nil {
+			return nil, err
+		}
+		if typ == 2 {
+			return mapListRows(st, fbID), nil
+		}
+		ttl := int64(-2)
+		if _, ok := st.MapList[fbID]; ok {
+			ttl = -1
+		}
+		return []any{ttl}, nil
+	}
 	var result any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		row, homeFB, hasHome := s.mapListRow(role, st)

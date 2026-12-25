@@ -4,6 +4,12 @@ package wallet
 // 依据 fz_api/wallet.py: ACCOUNT_CURRENCIES = ('yuanbao',)。
 const AccountCurrency = "yuanbao"
 
+// IsKnownCurrency reports whether currency is registered in the wallet registry.
+func IsKnownCurrency(currency string) bool {
+	_, ok := currencies[currency]
+	return ok
+}
+
 // currencies 与 fz_api/store.py 的 CURRENCIES 一致：官方 29 种 + 私服在用币种。
 // 新增币种必须先登记，避免拼写错误静默建出永远为 0 的新账。
 var currencies = map[string]struct{}{

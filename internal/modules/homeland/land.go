@@ -3,11 +3,9 @@ package homeland
 import (
 	"cmp"
 	"context"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -84,7 +82,9 @@ func (s *Service) LandStoreList(ctx context.Context, accountID string, userID in
 			out = append(out, market.storeRow(land))
 		}
 		hasLand := "N"
-		if owner, ok := market.owners[roleLandID(role, st)]; ok && owner.role == who {
+		// 官方 Map::hasUserLand 只要有 state 0/1 的地皮记录即视为拥有,
+		// 包括已领到暂存区 (Owned) 但尚未搬入的地契。
+		if roleLandID(role, st) != "" || len(st.Owned) > 0 {
 			hasLand = "Y"
 		}
 		result = map[string]any{
@@ -341,8 +341,7 @@ func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int
 		return nil, failf(1, "没有这块地皮的信息：%s", defaultString(dpID, "?"))
 	}
 	var result map[string]any
-	var taxPaid int64
-	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+	err := s.withLandTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state, market *landMarket, who landRole) error {
 		resolvedMid := resolveMid(role, mid)
 		if !s.ownsHome(role, resolvedMid) {
 			return failf(1, "少侠，此副本异常")
@@ -388,21 +387,14 @@ func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int
 		s.assignRooms(role, st, resolvedMid)
 		st.bumpVer()
 		if removeYuanbao > 0 {
-			if err := s.debitYuanbao(ctx, accountID, userID, removeYuanbao); err != nil {
+			if err := s.debitYuanbaoInTx(ctx, tx.SQL, accountID, userID, removeYuanbao); err != nil {
 				return err
 			}
-			taxPaid = removeYuanbao
 		}
 		result = map[string]any{"add_yinpiao": addYinpiao, "remove_yuanbao": removeYuanbao}
 		return nil
 	})
 	if err != nil {
-		if taxPaid > 0 {
-			refundCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer cancel()
-			refundErr := s.creditYuanbao(refundCtx, accountID, userID, taxPaid)
-			return nil, errors.Join(err, refundErr)
-		}
 		return nil, err
 	}
 	return result, nil
@@ -426,9 +418,9 @@ func (s *Service) RecycleLand(ctx context.Context, accountID string, userID int6
 			delete(st.Bids, key)
 		}
 		if roleLandID(role, st) == dpID {
+			// 官方 recycleLand 只把地皮行置为回收状态, 不删除房屋事务。
 			st.OnLand = nil
 			setHomeLand(role, "", "")
-			st.home(resolveMid(role, "")).Affairs = []*affair{}
 		}
 		st.bumpVer()
 		result = map[string]any{"dpId": dpID}
@@ -539,13 +531,13 @@ func (s *Service) LocationMap(_ context.Context, _ string, _ int64, _ []int64) (
 
 // ShenshiReward implements get_shenshi_reward with the official
 // ShenshiReward::processShenshiReward shapes.
-func (s *Service) ShenshiReward(ctx context.Context, accountID string, userID int64, rewardType int64, objID string, upData any) (map[string]any, error) {
+func (s *Service) ShenshiReward(ctx context.Context, accountID string, userID int64, mid string, rewardType int64, objID string, upData any) (map[string]any, error) {
 	if upData == nil {
 		return nil, failf(1, "invalid param")
 	}
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		employee := st.findEmployee(objID)
+		employee := st.findEmployeeIn(mid, objID)
 		if employee == nil {
 			return failf(1, "仆人信息不存在")
 		}
@@ -576,7 +568,7 @@ func (s *Service) ShenshiReward(ctx context.Context, accountID string, userID in
 			employee["pay_time"] = payTime
 			extra["shenshi_status"] = int64(3)
 			extra["naoshi"] = int64(0)
-			home := st.home(resolveMid(role, ""))
+			home := st.home(s.curMid(role, mid))
 			kept := make([]*affair, 0, len(home.Affairs))
 			rw := empString(employee, "rwId")
 			for _, row := range home.Affairs {
@@ -608,25 +600,6 @@ func (s *Service) ShenshiReward(ctx context.Context, accountID string, userID in
 			return failf(1, "领取身世任务失败")
 		}
 		st.bumpVer()
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// SettleOverdueDream implements settle_overdue_dream. No overdue dream state
-// means errcode 2, which lets the client start a new dream.
-func (s *Service) SettleOverdueDream(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
-	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
-		if len(st.Dream) == 0 {
-			return failf(2, "没有需要结算的过期梦境")
-		}
-		st.Dream = map[string]any{}
-		st.bumpVer()
-		result = map[string]any{"eventsInfo": []any{}, "reward": []any{}}
 		return nil
 	})
 	if err != nil {

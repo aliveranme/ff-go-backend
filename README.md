@@ -45,12 +45,12 @@ flowchart LR
 | `activity` | 夺宝/藏经阁/宝库/丹青/日常/商店/消耗计划 40 条 | 状态 `_activity` |
 | `festival` | 登录/抽奖/返利/周年/七夕/龙舟/年兽/月卡 72 条 | 状态 `_festivalState` + 内嵌快照 |
 | `social` | 礼物/亲密度/声望/分组/心愿/七夕 + 师门建设 29 条 | 状态 `_social`/`_teacherBuild` |
-| `homeland` | 家具/房间/事务/地皮/赵页/房契商店/位置/门客/雇佣 54 条 | 状态 `_homeland`，已按官方 PHP 校正 |
+| `homeland` | 家具/房间/事务/地皮/赵页/房契商店/位置/门客/雇佣 53 条 | 状态 `_homeland`，已按官方 PHP 校正 |
 | `miscextra` | 榜单/雅士/门派支援/收益日志/累充/挑战任务/商人事件 15 条 | 官方控制器语义，状态 `_miscextra` |
 | `dailymisc` | 日常/引导/考试/签到奖励/龙舟/香囊 41 条 | 状态 `_dailyMiscState`，按官方校准 |
 | `gm` | 货币/续卷/招式/天赋页/充值/任务/自创武学 51 条 | 官方测试路由守卫，生产默认拒绝 |
 | `mapshop` | 土地礼物/龙舟/科举/梦境/威望/扩建/副本刷新 14 条 | 官方 PHP 语义，钱包幂等 |
-| `miscsystems` | 面具/绑定/观影/官职/周年/冥币 34 条 | 官方 PHP 校准，独立表 + 角色档 |
+| `miscsystems` | 面具/绑定/观影/官职/周年/冥币 32 条 | 官方 PHP 校准，独立表 + 角色档 |
 | `contentfill` | 师门商店/指派/节日/振兴 19 条 | 官方规则，共享表限次 |
 | `inheritskin` | 传承/皮肤/洗髓/自创武学/任务22 23 条 | 账号级表 + 角色档 |
 | `zhenpinge` | 珍品阁奖池/抽奖/兑换 3 条 | 官方保底/库存/幂等 |
@@ -66,7 +66,7 @@ flowchart LR
 | `worldmap` | 用户地图/房间/副本/房产/地皮/家园开关 9 条 | 官方 MapController，状态 `_map` |
 | `intelligence` | 情报读取/上传/购买/技法/阅读 7 条 | 官方 IntelligenceSystemController，状态 `_intelligence` |
 | `common` | 幸运盒/副本配置/奖励/消费信息 7 条 | 官方 CommonController，内部路由门禁 |
-| `dreamworld` | 梦境/南柯 13 条 | 官方 DreamController，角色档 |
+| `dreamworld` | 梦境/南柯 16 条（含续局/过期结算） | 官方 DreamController，角色档 |
 | `savetransfer` | 存档导出/导入/列表/删除 4 条 | 本地扩展，SQLite 快照 zip |
 | `notice` | 历史公告/帮助入口 2 条 | 无状态 |
 | `recycle` | 画影楼面具回收 2 条 | 状态在角色档 |
