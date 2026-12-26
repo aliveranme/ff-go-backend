@@ -345,6 +345,8 @@ public final class BootstrapApplication extends TaptapApp {
         builder.redirectErrorStream(true);
         builder.environment().put("FF_ENV", "prod");
         builder.environment().put("FF_SINGLE_PLAYER", "1");
+        // 单机本地回环服务：显式放行 GM/调试面板，对任意 uuid 生效（用户要求）。
+        builder.environment().put("FF_GM_MODE", "all");
         builder.environment().put("FF_HTTP_ADDR", "127.0.0.1:" + SERVER_PORT);
         builder.environment().put("FF_BACKEND_HOST", LOCAL_URL);
         builder.environment().put("FF_SOCKET_HOST", "127.0.0.1:" + GATE_PORT);
