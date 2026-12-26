@@ -53,12 +53,6 @@
     "origin": "官方还原：coolDown、viewRules、viewRewards 取自官方抓包 tools/contentgen/captures/viewing.json（viewing.json 源 ../main-reverse/.../data/content/viewing.json 的 /api/v5/get_viewing_hall）；viewRewards 丢弃 startTime/endTime/getTimes。项目扩展：tools/contentgen/extensions/miscsystems/miscsystems.json 提供 maskRandomGroups/paySeries/maskGifts/guanzhiTitles/youxiaLevels/breakThroughItems/npcs/goods/shopGoods/privilege 及 viewingNeedSecurities=1。静态重建缺口：ViewingHall.php 读取 Options viewinghall_config，template/src 无静态默认或 SQL seed；ViewingPrivileges 常量 14/8 与快照 10/42 不同。",
     "status": "project_extension"
   },
-  "shop/extensions/catalog.json": {
-    "reason": "254 条商品目录由商店/礼包/货架多次运营数据聚合，含手工 tags 与旧价格，仓库无对应静态源文件。",
-    "missing": "商品目录聚合源数据",
-    "origin": "官方还原：条目值可在官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/{store,limit_package,privilege}.json 与官方 activity/store shoplist 中部分比对（例如 libao1441 来自 /api/v5/get_store_list_4）。项目扩展：tools/contentgen/extensions/shop/catalog.json 提供 254 条项目聚合目录（含手工 tags、旧价格与选取排序，基于现有 Go shop 模块/内容设计）。静态重建缺口：template/src 无对应聚合源或标签/选取脚本，libao1441 等键在 template/src 0 命中。",
-    "status": "project_extension"
-  },
   "shop/assets/limit_package.json": {
     "reason": "官方 16 档限时礼包来自协议探测抓包（_source=fz_official_capture protocol-probe），不在 base APK/hotupdate 静态配置中。",
     "missing": "官方接口响应抓包",
@@ -76,6 +70,18 @@
     "missing": "官方接口响应抓包",
     "origin": "官方还原：tools/contentgen/captures/store.json（源 ../main-reverse/analysis/m1/jhserver/data/content/store.json 的 2026-10-20 /api/v5/get_store_list_4 抓包）原样生成 shop/assets/store.json。历史静态重建缺口：template/src/game-server-109/fzjh.android.app.production/src/controller/StoreController.class.php::getStoreList4 由商品上架集合、限时礼包与用户状态拼装，无静态整响应。",
     "status": "official_restore"
+  },
+  "shop/extensions/catalog.json": {
+    "reason": "254 条商品目录由商店/礼包/货架多次运营数据聚合，含手工 tags 与旧价格，仓库无对应静态源文件。",
+    "missing": "商品目录聚合源数据",
+    "origin": "官方还原：条目值可在官方抓包 ../main-reverse/analysis/m1/jhserver/data/content/{store,limit_package,privilege}.json 与官方 activity/store shoplist 中部分比对（例如 libao1441 来自 /api/v5/get_store_list_4）。项目扩展：tools/contentgen/extensions/shop/catalog.json 提供 254 条项目聚合目录（含手工 tags、旧价格与选取排序，基于现有 Go shop 模块/内容设计）。静态重建缺口：template/src 无对应聚合源或标签/选取脚本，libao1441 等键在 template/src 0 命中。",
+    "status": "project_extension"
+  },
+  "social/assets/sect_disciples.json": {
+    "reason": "同门快照的官方部分来自门派地图/NPC/技能/外观表，但 ffsect_* 112 名同门成员的姓名、属性、技能与装备搭配在官方 APK/热更新/PHP 中没有对应静态名册，属项目合成数据。",
+    "missing": "官方同门成员生成表（ffsect_* 名册）",
+    "origin": "官方还原：families 的 map/rooms 取 newmap/map/maps/fb601..fb629.lua 与 mapInfo.lua，static_npcs 取 map/npc/skill/mask/maskUpgrade/equipment.lua。项目扩展：families.members 为 28 派 ×4 名合成同门（供 clientoverlay 写入同门与地图 NPC）。静态重建缺口：template/src、base APK、hotupdate 中均无 ffsect_* 成员名册。",
+    "status": "static_gap"
   },
   "tasksystem/extensions/config.json": {
     "reason": "tasks/tiers/gifts 可由 limitedTimeExperience/limitedTimeGfit/limitedTimeGfitPZ 生成，但 activities 的 name/detailTime/detailDesc/start/end 来自 tbl_activity/活动选项，静态文件 limitedTimeActivity 只有 id/refreshMoney/taskTimes/levelId。",

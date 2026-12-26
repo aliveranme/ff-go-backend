@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	modules "aliveranme.io/ff-go-backend/internal/modules"
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 // DevoteItem 是师门界面商人（SalesLayer，官方 Devote.class.php）的一件残本。
@@ -36,6 +37,9 @@ func (c *Content) loadDevoteAssets() error {
 	raw, err := modules.ModuleFS("shop").ReadFile("assets/devote_items.json")
 	if err != nil {
 		return fmt.Errorf("shop: read devote_items.json: %w", err)
+	}
+	if _, err := contentmeta.DecodeTableShopDevoteItems(raw); err != nil {
+		return err
 	}
 	var asset devoteAsset
 	if err := json.Unmarshal(raw, &asset); err != nil {

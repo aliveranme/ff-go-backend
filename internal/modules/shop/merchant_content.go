@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 // MerchantConfig 是官方 store/storeConfig.lua 的一个新式商人配置。
@@ -74,6 +76,9 @@ func (c *Content) loadMerchantAssets() error {
 	if err != nil {
 		return err
 	}
+	if _, err := contentmeta.DecodeTableShopMerchantConfig(raw); err != nil {
+		return err
+	}
 	var configs struct {
 		Merchants map[string]MerchantConfig `json:"merchants"`
 	}
@@ -87,6 +92,9 @@ func (c *Content) loadMerchantAssets() error {
 
 	raw, err = readShopAsset("merchant_shelves.json")
 	if err != nil {
+		return err
+	}
+	if _, err := contentmeta.DecodeTableShopMerchantShelves(raw); err != nil {
 		return err
 	}
 	var shelves struct {
@@ -104,6 +112,9 @@ func (c *Content) loadMerchantAssets() error {
 	if err != nil {
 		return err
 	}
+	if _, err := contentmeta.DecodeTableShopMerchantGoods(raw); err != nil {
+		return err
+	}
 	var goods struct {
 		Goods map[string]MerchantGoods `json:"goods"`
 	}
@@ -117,6 +128,9 @@ func (c *Content) loadMerchantAssets() error {
 
 	raw, err = readShopAsset("prestige_items.json")
 	if err != nil {
+		return err
+	}
+	if _, err := contentmeta.DecodeTableShopPrestigeItems(raw); err != nil {
 		return err
 	}
 	var prestige struct {

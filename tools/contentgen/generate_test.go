@@ -75,19 +75,21 @@ func TestCoverageCompleteAndProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(blocked) != 0 || len(unmapped) != 0 {
-		t.Fatalf("blocked=%v unmapped=%v, want all snapshots generated", blocked, unmapped)
+	if len(unmapped) != 0 {
+		t.Fatalf("unmapped=%v, want every snapshot generated or declared in gaps.json", unmapped)
 	}
-	if len(mapped) != 104 {
-		t.Fatalf("mapped = %d, want 104", len(mapped))
+	if len(mapped) != 111 || len(blocked) != 1 {
+		t.Fatalf("mapped=%d blocked=%v, want 111 generated + 1 declared static_gap (sect_disciples)", len(mapped), blocked)
 	}
 	gaps, err := parseGaps()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for path, gap := range gaps {
-		if gap.Status != "official_restore" && gap.Status != "project_extension" {
-			t.Fatalf("gap %s status = %q, want official_restore or project_extension", path, gap.Status)
+		switch gap.Status {
+		case "official_restore", "project_extension", "static_gap":
+		default:
+			t.Fatalf("gap %s status = %q, want official_restore, project_extension or static_gap", path, gap.Status)
 		}
 	}
 }
@@ -100,8 +102,8 @@ func TestDeclaredGapsCoverEveryUnmappedSnapshot(t *testing.T) {
 	if len(unmapped) != 0 {
 		t.Fatalf("unmapped snapshots = %v, want all covered by generators or gaps.json", unmapped)
 	}
-	if len(mapped)+len(blocked) != 104 {
-		t.Fatalf("mapped+gaps = %d+%d, want 104", len(mapped), len(blocked))
+	if len(mapped)+len(blocked) != 112 {
+		t.Fatalf("mapped+gaps = %d+%d, want 112", len(mapped), len(blocked))
 	}
 	gaps, err := parseGaps()
 	if err != nil {

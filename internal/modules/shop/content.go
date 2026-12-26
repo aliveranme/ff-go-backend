@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	modules "aliveranme.io/ff-go-backend/internal/modules"
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 // 内容层: 只读的商品/货架/礼包/特权快照。
@@ -330,6 +331,9 @@ func (c *Content) loadSectSalesNPCs() error {
 	if err != nil {
 		return fmt.Errorf("shop: read sect_sales_npcs.json: %w", err)
 	}
+	if _, err := contentmeta.DecodeTableShopSectSalesNpcs(raw); err != nil {
+		return err
+	}
 	var asset struct {
 		NPCByFamily map[string]string `json:"npc_by_family"`
 	}
@@ -365,6 +369,9 @@ func (c *Content) loadItemAliases() error {
 	raw, err := modules.ModuleFS("shop").ReadFile("assets/shop_item_aliases.json")
 	if err != nil {
 		return fmt.Errorf("shop: read shop_item_aliases.json: %w", err)
+	}
+	if _, err := contentmeta.DecodeTableShopShopItemAliases(raw); err != nil {
+		return err
 	}
 	var asset struct {
 		Aliases map[string]string `json:"aliases"`

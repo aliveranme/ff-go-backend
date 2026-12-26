@@ -104,6 +104,8 @@ func genSocialNPCs(_ map[string][]byte, loader *luaLoader) (any, error) {
 		}
 		npcs = append(npcs, map[string]any{
 			"id": strOf(row["id"]), "lv": level, "name": strOf(row["name"]), "sex": strOf(row["sex"]),
+			// 官方 bfrw.lua 只给 age；looks 在客户端生成同门时按 80 容貌基线展示。
+			"looks": int64(80), "age": intOf(row["age"]),
 		})
 	}
 	return map[string]any{"npcs": npcs}, nil

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	modules "aliveranme.io/ff-go-backend/internal/modules"
+	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
 )
 
 // assets 内嵌社交模块使用的内容配置。
@@ -228,7 +229,23 @@ func loadContent() (*Content, error) {
 		return nil, fmt.Errorf("social: content snapshot is empty (buildings=%d tasks=%d donations=%d)",
 			len(c.buildings), len(c.tasks), len(c.donations))
 	}
+	if err := validateSectDisciples(); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// validateSectDisciples 校验门派生灭/同门快照的结构（与 manifest schema 一致）。
+// 该快照由 clientoverlay 在构建期读取，运行时至少完成强类型 schema 校验。
+func validateSectDisciples() error {
+	raw, err := assets.ReadFile("assets/sect_disciples.json")
+	if err != nil {
+		return fmt.Errorf("social: sect_disciples.json is not embedded: %w", err)
+	}
+	if _, err := contentmeta.DecodeTableSocialSectDisciples(raw); err != nil {
+		return err
+	}
+	return nil
 }
 
 func mustReadAsset(name string) []byte {

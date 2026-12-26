@@ -3758,6 +3758,18 @@
       "tags": [
         "merit"
       ]
+    },
+    {
+      "id": "canghuangling",
+      "name": "苍黄令",
+      "dsc": "江湖皮肤兑换道具，购买50元宝获得500苍黄令（本服扩展商品）。",
+      "icon": "Image/UI/StoreUI/lingpai2.png",
+      "itype": 12,
+      "view": 0,
+      "price": 50,
+      "unit": "",
+      "priceUnit": "yuanbao",
+      "tags": []
     }
   ]
 }

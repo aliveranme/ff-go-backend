@@ -13,8 +13,8 @@ func TestEmbeddedManifestIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if len(manifest.Files) != 94 {
-		t.Fatalf("embedded official content files = %d, want 94", len(manifest.Files))
+	if len(manifest.Files) != 102 {
+		t.Fatalf("embedded official content files = %d, want 102", len(manifest.Files))
 	}
 	if manifest.Version == "" || len(manifest.Digest) != 64 {
 		t.Fatalf("embedded manifest version/digest invalid: %q/%q", manifest.Version, manifest.Digest)
@@ -42,8 +42,8 @@ func TestEmbeddedManifestMatchesSnapshots(t *testing.T) {
 	if schema.Version != manifest.Version {
 		t.Fatalf("schema version %q != manifest version %q", schema.Version, manifest.Version)
 	}
-	if len(schema.Tables) != 104 {
-		t.Fatalf("schema tables = %d, want 104 (94 official assets + 10 full extension snapshots)", len(schema.Tables))
+	if len(schema.Tables) != 112 {
+		t.Fatalf("schema tables = %d, want 112 (102 official assets + 10 full extension snapshots)", len(schema.Tables))
 	}
 	for path := range schema.Tables {
 		if !strings.Contains(path, "/extensions/") && !strings.Contains(path, "/assets/") {
