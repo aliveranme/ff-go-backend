@@ -948,25 +948,17 @@ function ffInstallGMOption(setup)
 	end
 	table.insert(rows, gm)
 	table.insert(rows, setup.Button_Property_Back)
-	local panelSize = setup.Steup_panel_Property:getContentSize()
-	local panelWidth = panelSize.width
-	if not panelWidth or panelWidth <= 0 then
-		panelWidth = 614
-	end
-	local panelHeight = panelSize.height
-	if not panelHeight or panelHeight <= 0 then
-		panelHeight = 1042
-	end
+	-- 与主设置页六行按钮保持同一网格：上行 931、下行 231，行距随按钮数均分，
+	-- 底部为隐私政策/用户协议预留空间，避免“返回”压住协议链接。
 	local count = #rows
-	local buttonHeight = 118
-	local topMargin = 64
-	local bottomMargin = 64
-	local usableHeight = math.max(buttonHeight * count, panelHeight - topMargin - bottomMargin)
-	local step = buttonHeight
-	if count > 1 then
-		step = (usableHeight - buttonHeight) / (count - 1)
+	local topY, bottomY = 931, 231
+	if count >= 7 then
+		topY, bottomY = 945, 205
 	end
-	local topY = panelHeight - topMargin - buttonHeight / 2
+	local step = 0
+	if count > 1 then
+		step = (topY - bottomY) / (count - 1)
+	end
 	local x = setup.Button_Property_Back:getPositionX()
 	for i, button in ipairs(rows) do
 		button:setPosition(x, topY - (i - 1) * step)
