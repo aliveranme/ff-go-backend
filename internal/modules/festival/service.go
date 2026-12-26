@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -78,8 +79,19 @@ func ItemRow(g goods, num int64) map[string]any {
 }
 
 // AttributeGranter 让组合根把武门试炼的属性奖励接到拳脚模块。
-// 未注入时属性条目只记录在应答里、不落账 (见 doc 的差异清单)。
+// 未注入时属性条目写入角色档 _fist (固身元气/特性见解, 与 activity 模块同口径)。
 type AttributeGranter func(ctx context.Context, accountID string, userID int64, id string, num int64) error
+
+// VoucherReward 是兑换券码表的一项 (官方 tbl_voucher_list 的离线等价物)。
+// 未登记券码一律按官方 errcode 9 "兑换券不存在" 拒绝, 不再允许任意新码兑元宝。
+type VoucherReward struct {
+	Yuanbao int64
+	ItemID  string
+	Day     int64
+}
+
+// cstZone 是统一的 UTC+8 活动时区 (官方服务器使用 Asia/Shanghai)。
+var cstZone = time.FixedZone("CST", 8*3600)
 
 // Service 是活动域的领域入口。
 type Service struct {
@@ -92,9 +104,11 @@ type Service struct {
 
 	attributeGranter AttributeGranter
 	rechargeTotal    func(ctx context.Context, accountID string, userID int64) (int64, error)
+	rechargeDaily    func(ctx context.Context, accountID string, userID int64) (map[string]int64, error)
 	wumenProgress    func(ctx context.Context, accountID string, userID int64) wumenProgress
 
-	locks keyedLocks
+	locks    keyedLocks
+	vouchers map[string]VoucherReward
 }
 
 // NewService 构造活动服务; roles/economy/content/counter 必须非空。
@@ -109,12 +123,13 @@ func NewService(
 		return nil, errors.New("festival: roles, economy, content and dataver counter are required")
 	}
 	return &Service{
-		roles:   roles,
-		economy: economySvc,
-		ledger:  ledger,
-		content: content,
-		counter: counter,
-		now:     time.Now,
+		roles:    roles,
+		economy:  economySvc,
+		ledger:   ledger,
+		content:  content,
+		counter:  counter,
+		now:      func() time.Time { return time.Now().In(cstZone) },
+		vouchers: map[string]VoucherReward{},
 	}, nil
 }
 
@@ -127,8 +142,26 @@ func (s *Service) SetRechargeTotal(total func(ctx context.Context, accountID str
 	s.rechargeTotal = total
 }
 
+// SetRechargeDaily 注入按自然日累计的充值额，供叠金活动计算达标天数。
+func (s *Service) SetRechargeDaily(daily func(ctx context.Context, accountID string, userID int64) (map[string]int64, error)) {
+	s.rechargeDaily = daily
+}
+
 // Content 暴露内嵌内容供测试断言。
 func (s *Service) Content() *Content { return s.content }
+
+// SetVoucherCatalog 注入官方券码目录 (离线没有 admin 表, 由组合根/测试提供)。
+func (s *Service) SetVoucherCatalog(entries map[string]VoucherReward) {
+	next := make(map[string]VoucherReward, len(entries))
+	for code, reward := range entries {
+		code = strings.TrimSpace(code)
+		if code == "" {
+			continue
+		}
+		next[code] = reward
+	}
+	s.vouchers = next
+}
 
 // dataVer 返回下一个 dataVer。
 func (s *Service) dataVer() int64 { return s.counter.Next() }
@@ -219,41 +252,95 @@ func (s *Service) addCurrency(ctx context.Context, accountID string, userID int6
 	return nil
 }
 
-// grant 落账一批已验证的奖励。
+// grant 落账一批已验证的奖励; 中途失败时尽量回滚已落账条目。
 func (s *Service) grant(ctx context.Context, accountID string, userID int64, rows []grantRow) error {
+	applied := make([]grantRow, 0, len(rows))
 	for _, row := range rows {
+		var err error
 		switch row.Kind {
 		case grantCurrency:
-			if err := s.addCurrency(ctx, accountID, userID, row.ItemID, row.Num); err != nil {
-				return err
-			}
+			err = s.addCurrency(ctx, accountID, userID, row.ItemID, row.Num)
 		case grantAttribute:
-			if s.attributeGranter == nil {
-				continue
-			}
-			if err := s.attributeGranter(ctx, accountID, userID, row.ItemID, row.Num); err != nil {
-				return fmt.Errorf("festival: granting attribute %q: %w", row.ItemID, err)
-			}
+			err = s.grantAttribute(ctx, accountID, userID, row.ItemID, row.Num)
 		default:
-			if _, err := s.economy.AddItem(ctx, accountID, userID, row.ItemID, row.Num); err != nil {
-				return fmt.Errorf("festival: granting item %q: %w", row.ItemID, err)
+			if _, err = s.economy.AddItem(ctx, accountID, userID, row.ItemID, row.Num); err != nil {
+				err = fmt.Errorf("festival: granting item %q: %w", row.ItemID, err)
 			}
 		}
+		if err != nil {
+			s.rollbackGrant(ctx, accountID, userID, applied)
+			return err
+		}
+		applied = append(applied, row)
 	}
 	return nil
 }
 
+// grantAttribute 落账属性类奖励 (固身元气/特性见解): 必须由组合根注入拳脚
+// 所属域接口 (SetAttributeGranter); 未注入时不直接写 _fist (避免越域改状态),
+// 由 doc/修复记录列为待接入差异。
+func (s *Service) grantAttribute(ctx context.Context, accountID string, userID int64, id string, num int64) error {
+	if s.attributeGranter == nil {
+		return nil
+	}
+	if err := s.attributeGranter(ctx, accountID, userID, strings.TrimSpace(id), num); err != nil {
+		return fmt.Errorf("festival: granting attribute %q: %w", id, err)
+	}
+	return nil
+}
+
+// rollbackGrant 逆序撤销已落账条目 (后件失败时不留下半套奖励)。
+func (s *Service) rollbackGrant(ctx context.Context, accountID string, userID int64, rows []grantRow) {
+	for i := len(rows) - 1; i >= 0; i-- {
+		row := rows[i]
+		if row.Num <= 0 {
+			continue
+		}
+		var err error
+		switch row.Kind {
+		case grantCurrency:
+			_, err = s.economy.UpdateCurrencies(ctx, accountID, userID, "remove",
+				[]economy.CurrencyDelta{{Currency: row.ItemID, Amount: row.Num}}, "")
+		case grantAttribute:
+			err = s.grantAttribute(ctx, accountID, userID, row.ItemID, -row.Num)
+		default:
+			_, err = s.economy.SpendItem(ctx, accountID, userID, row.ItemID, row.Num)
+		}
+		_ = err // 回滚失败时不覆盖原始发奖错误; 账本/角色档真实余额仍可对账
+	}
+}
+
 // resolveKeys 把官方奖励对 (商品键) 解析成落账行; 未知商品直接报错。
+//
+// 特殊映射与 activity/rewards.go 同口径: 400017/江湖令入 jianghuling 货币账,
+// 400003/固身元气、400008/特性见解写拳脚账; 其余货币/物品按 store 表解析。
 func (s *Service) resolveKeys(pairs []itemPair) ([]grantRow, error) {
 	rows := make([]grantRow, 0, len(pairs))
 	for _, pair := range pairs {
-		entry, ok := s.content.storeGoods(pair.ID)
-		if !ok || entry.ItemID == "" {
-			return nil, fail("奖励商品不存在（%s）", pair.ID)
-		}
 		num := pair.Num
 		if num <= 0 {
 			num = 1
+		}
+		id := strings.TrimSpace(pair.ID)
+		switch id {
+		case "400017", "yxjianghuling1":
+			rows = append(rows, grantRow{Kind: grantCurrency, ItemID: "jianghuling", Num: num})
+			continue
+		case "400003", "accpoint":
+			rows = append(rows, grantRow{Kind: grantAttribute, ItemID: "accpoint", Num: num})
+			continue
+		case "400008", "characterPoint":
+			rows = append(rows, grantRow{Kind: grantAttribute, ItemID: "characterPoint", Num: num})
+			continue
+		}
+		entry, ok := s.content.storeGoods(id)
+		if !ok || entry.ItemID == "" {
+			// 兼容直接传真 itemId 的配置。
+			if byItem, found := s.content.catalogByItemID(id); found {
+				entry, ok = byItem, true
+			} else {
+				return nil, fail("奖励商品不存在（%s）", pair.ID)
+			}
 		}
 		kind := grantItem
 		if isCurrency(entry.ItemID) {

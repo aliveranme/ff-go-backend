@@ -309,3 +309,48 @@ func taskList(t *testing.T, data map[string]any) []map[string]any {
 	}
 	return out
 }
+
+// callAs 以指定账号/角色身份发送加密请求 (用于验证镜像/跨角色账)。
+func (e *testEnv) callAs(t *testing.T, accountID string, userID int64, method, path string, body map[string]any) map[string]any {
+	t.Helper()
+	plain := []byte("{}")
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("encoding request body: %v", err)
+		}
+		plain = encoded
+	}
+	encrypted, err := e.proto.BusinessBytes(plain)
+	if err != nil {
+		t.Fatalf("encrypting request: %v", err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, e.server.URL+path, bytes.NewReader(encrypted))
+	if err != nil {
+		t.Fatalf("creating request: %v", err)
+	}
+	req.Header.Set("uuid", accountID)
+	req.Header.Set("userid", strconv.FormatInt(userID, 10))
+	resp, err := e.server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("closing response: %v", err)
+		}
+	}()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading response: %v", err)
+	}
+	decrypted, err := e.proto.DecryptBusiness(raw)
+	if err != nil {
+		t.Fatalf("decrypting response (%s): %v", raw, err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(decrypted, &out); err != nil {
+		t.Fatalf("decoding response (%s): %v", decrypted, err)
+	}
+	return out
+}

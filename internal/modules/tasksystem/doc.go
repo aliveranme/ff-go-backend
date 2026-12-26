@@ -19,11 +19,14 @@
 //
 //	端点                                        | 官方 Controller/method                 | 实现的规则                                                                 | 测试                                | 已知缺口
 //	POST /api/v5/get_task_list                  | TaskSystemController:getTasksList      | 官方声明 GET, 客户端走 POST; 返回 task22 (DigongYiji) 周记录, 首次建 state=3, 已提交记录跨周重置 | TestTaskListEncrypted               | 只注册 POST; accept/finish/submit 不在本切片
+//	POST /api/v5/get_training_task_list         | TaskSystemController:getTrainingTaskList | 与加分/领奖共用 _tasksystem 账; 返回 task_list/point/reward_list/reward_pool_list | TestTrainingPanelSharesLedgerWithPoint | 任务期过期时回退最近一期官方任务行
 //	POST /api/v5/add_training_task_point        | TaskSystemController:addTrainingTaskPoint | tid 必须命中当天已选任务; 按 cnumber 计次, 达标加 needpoints/完成数; 完成上限 taskTimes | TestTrainingPointAndReward          | 特殊任务 meirijifen 不自动完成 (无每日任务积分来源)
 //	POST /api/v5/get_training_task_reward       | TaskSystemController:getTrainingTaskReward | 校验活动开启/档位积分/giftId 归属; 标记领取后落账, 重放报已领取; isEmail=1 时物品走邮件 | TestTrainingPointAndReward          | giftId/isEmail/currencyVersion 可缺省 (官方必填); 发奖后状态写失败不补偿
 //	POST /api/v5/refresh_training_task_list     | TaskSystemController:refreshTrainingTaskList | 全档位已领/今日完成数达上限拒绝; 扣 refreshMoney 元宝; 按权重重抽未完成任务 | TestTrainingRefreshEncrypted        | 同上的特殊任务差异; 扣费后退款用非幂等键
 //	POST /api/v5/get_same_menpai_user_list      | TaskController:getSameMenpaiUserList   | type 0 列表/1 刷新; 同门不足 5 人拒绝刷新; 第 N 次刷新 = min((N-3)*10,100) 元宝; 品级 1-4 的碎银/元宝与耗时公式 | TestSameMenpaiListEncrypted         | 目录来自 role_saves (官方是门派排行榜 Redis), 最多 3 人
-//	POST /api/v5/get_zhipai_task_reward         | TaskController:getTaskReward           | 每日 2 次上限; 按 reward_id 找本人当日记录; 未领取才落账并置 is_get | TestZhipaiRewardOnce                | 记录由 add_zhipai_task_record (不在本切片) 写入 _tasksystem.zhipai.records
+//	POST /api/v5/add_zhipai_task_record         | TaskController:addTaskRecord           | 校验当日候选/等级次数, 按候选 reward 扣碎银/元宝, 写入唯一 _tasksystem.zhipai.records 并镜像被指派人 | TestZhipaiSingleLedgerAssignAndClaim | 门客每日招募上限缺官方配置
+//	GET  /api/v5/get_zhipai_task_record         | TaskController:getTaskRecord           | 今日 (05:00 起) 收/发记录 <=15 条倒序; 发出记录 reward=[]/is_get=nil | TestZhipaiSingleLedgerAssignAndClaim | 与 add/reward 共用单一账本
+//	POST /api/v5/get_zhipai_task_reward         | TaskController:getTaskReward           | 每日 2 次上限; 按 reward_id 找本人当日记录; 未领取才落账并置 is_get | TestZhipaiRewardOnce                | 与 add/get 共用 _tasksystem.zhipai.records
 //
 // # 与官方/Python 的已知差异
 //

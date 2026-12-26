@@ -171,9 +171,12 @@
 //   - 旧版夺宝兑换 (get_lottery_treasure_exchange_shop / lottery_treasure_exchange_goods)
 //     官方没有货架配表, Python 也停用; 本包注册但回显式错误。
 //   - get_zhao_upgrade_matters 的 skill/breakThroughItems.lua 名称/描述未内嵌,
-//     只回四个材料 id 与真实背包数量; num 是服务端真值。
-//   - add_prop 在 Python 写 inherit_skin 的创作/改良道具账; Go 侧没有该账本,
-//     只写本模块角色状态 (镜像)。
+//     只回 24 个续卷 id 中余额大于 0 的条目 (客户端按 id 从自己的表取名称);
+//     续卷是 monetarymanagement.lua 里的服务器货币, num 读角色档顶层货币字段,
+//     不读背包。
+//   - add_prop 写唯一真账 `_misc.prop`（与 inheritskin 的 get_propList /
+//     use_create_prop / use_improve_prop 共用）并由 propMap 校验 propId；
+//     旧 `_dailyMiscState.prop` 只保留镜像，不再作为真源。
 //   - reset_anniversary_reward_list 不越界清 anniversary 模块的领取状态, 只清
 //     本模块镜像计数。
 //   - check_failed_normal_sign 仍按 Python 口径只校验 trans_id (缺失 errcode 3)

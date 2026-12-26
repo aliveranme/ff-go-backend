@@ -30,6 +30,14 @@
 //   - an "equips" array, or an "equips" object whose values are arrays
 //   - a "ckitems" array
 //   - a "storage" object whose values are arrays (entries may use count or total)
+//   - the client's special boxes: "medicinalBox" (毒药/制药材料),
+//     "smeltBox" (淬炼/锻造材料), "shuxiang" (书页/武学秘宝),
+//     "zhaoShuXiang" (秘籍残页), "literaryBox" (书籍), "decorative" (面具等),
+//     "cwItems" (家园储物箱), and "equipsBox" (装备箱)
+//
+// AddItem 新建堆叠时按客户端 changeItemCount 的规则分流：duyaoyc*/poison<数字>
+// 进 medicinalBox，cuilian|duanzaocailiao* 与 cuilianruyi 进 smeltBox，其余进
+// items；已有堆叠优先原位累加。
 //
 // Entries in other shapes are ignored, and containers of an unsupported type
 // (for example an object where a list is expected) never panic: read helpers
@@ -84,6 +92,12 @@ type Service struct {
 // New returns a service backed by store.
 func New(store *saves.Store) *Service {
 	return &Service{store: store}
+}
+
+// Lock 获取某个角色（accountID+userID）的写锁，返回解锁函数。与 Update /
+// InTransaction 共用同一把 keyed lock，供存档上传等外部写路径与业务写串行化。
+func (s *Service) Lock(accountID string, userID int64) func() {
+	return s.locks.lock(lockKey{accountID: accountID, userID: userID})
 }
 
 // Load reads the role document for accountID/userID.

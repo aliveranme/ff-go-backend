@@ -58,6 +58,7 @@ func (m *Module) ok(w http.ResponseWriter, r *http.Request, data map[string]any)
 	if _, exists := data["dataVer"]; !exists {
 		data["dataVer"] = m.service.nextDataVer()
 	}
+	m.audit(r, 0, "")
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
 		"data":    data,
@@ -70,7 +71,26 @@ func (m *Module) fail(w http.ResponseWriter, r *http.Request, code int, message 
 	if code == 0 {
 		code = 1
 	}
+	m.audit(r, code, message)
 	m.resp.Error(w, r, code, message)
+}
+
+// audit 为每条 GM 写操作留结构化审计日志 (账号/角色/路径/errcode/文案)。
+func (m *Module) audit(r *http.Request, code int, message string) {
+	if m == nil || m.log == nil || r == nil {
+		return
+	}
+	attrs := []any{
+		"method", r.Method,
+		"path", r.URL.Path,
+		"account", officialAccount(r),
+		"user", officialUser(r),
+		"errcode", code,
+	}
+	if message != "" {
+		attrs = append(attrs, "errmsg", message)
+	}
+	m.log.Info("gm audit", attrs...)
 }
 
 // failErr 把领域错误映射成官方 errcode; 未预期错误记日志并回 3。
@@ -219,3 +239,12 @@ func (s *Service) today() string {
 func (s *Service) nowTime() time.Time {
 	return time.Unix(s.now(), 0).In(time.Local)
 }
+
+// gameClock 返回 05:00 游戏日切换后的本地时间 (与 shop/social 口径一致)。
+func (s *Service) gameClock() time.Time { return s.nowTime().Add(-5 * time.Hour) }
+
+// gameDay 返回 YYYYMMDD 游戏日。
+func (s *Service) gameDay() string { return s.gameClock().Format("20060102") }
+
+// gameDayDash 返回 YYYY-MM-DD 游戏日 (social 师门日常 day 字段口径)。
+func (s *Service) gameDayDash() string { return s.gameClock().Format("2006-01-02") }

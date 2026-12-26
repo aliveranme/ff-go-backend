@@ -23,6 +23,9 @@ type Service struct {
 	content  *Content
 	log      *slog.Logger
 	now      func() time.Time
+
+	// rechargeTotal 由组合根注入 miscextra 的累计充值账本（totalPay1 面板）。
+	rechargeTotal func(ctx context.Context, accountID string, userID int64) (int64, error)
 }
 
 // NewService 构造领域服务; 依赖必须非空。
@@ -48,12 +51,17 @@ func NewService(roles *roledata.Service, versions *dataver.Counter, ledger *wall
 		ledger:   ledger,
 		content:  content,
 		log:      log,
-		now:      time.Now,
+		now:      func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
 
 // Content 暴露只读配表。
 func (s *Service) Content() *Content { return s.content }
+
+// SetRechargeTotal 注入累计充值读取函数 (get_spend_info totalPay1)。
+func (s *Service) SetRechargeTotal(total func(ctx context.Context, accountID string, userID int64) (int64, error)) {
+	s.rechargeTotal = total
+}
 
 // mutate 在 roledata.Update 内读写 _common。
 func (s *Service) mutate(ctx context.Context, accountID string, userID int64, fn func(*roledata.Role, *state) error) error {
@@ -285,3 +293,6 @@ func (r *rng) shuffle(n int, swap func(i, j int)) {
 		swap(i, j)
 	}
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

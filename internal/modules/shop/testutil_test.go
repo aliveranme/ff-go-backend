@@ -33,6 +33,7 @@ const seededRoleDoc = `{
 	"currencyVersion": 2,
 	"items": [],
 	"ckitems": [{"itemId": "sword1", "count": 2}],
+	"_economy": "{\"version\":1,\"warehouse\":{\"shenbing\":{\"ver\":2,\"items\":{\"sword1\":2}}}}",
 	"money": 100000,
 	"mingbi": 50000,
 	"gongxiandian": 50000,

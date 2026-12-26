@@ -40,6 +40,7 @@ type dailyItem struct {
 type daily struct {
 	Uploaded     bool  `json:"uploaded,omitempty"`
 	Bought       bool  `json:"bought,omitempty"`
+	TemplateID   int64 `json:"template_id,omitempty"`
 	CurrencyType int64 `json:"currency_type,omitempty"`
 	Price        int64 `json:"price,omitempty"`
 	// Intelligence 是按上传顺序保存的情报 id (官方以 id 为数组键)。

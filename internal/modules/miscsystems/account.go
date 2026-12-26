@@ -99,8 +99,11 @@ func (s *Service) SendEmail(ctx context.Context, accountID string, userID int64,
 		return nil, err
 	}
 	// 官方走 lib/Email 真发信；本服没有邮件网关，验证码持久化到 misc_verify_codes，
-	// bind_device* 用它校验（doc.go 已列为差异）。
-	return map[string]any{"expired_time": now.Add(verifyCodeTTL).Unix()}, nil
+	// 并在应答 data.code 回显，供单机玩家完成绑定（G7-410）。
+	return map[string]any{
+		"expired_time": now.Add(verifyCodeTTL).Unix(),
+		"code":         code,
+	}, nil
 }
 
 // SendVerifyCode 实现 send_verify_code（官方 LoginController::send）。
@@ -137,7 +140,10 @@ func (s *Service) SendVerifyCode(ctx context.Context, accountID string, userID i
 	if err := s.store.IssueCode(ctx, purpose, key, code, now.Add(verifyCodeTTL)); err != nil {
 		return nil, err
 	}
-	return map[string]any{"expired_time": now.Add(verifyCodeTTL).Unix()}, nil
+	return map[string]any{
+		"expired_time": now.Add(verifyCodeTTL).Unix(),
+		"code":         code,
+	}, nil
 }
 
 // BindDevice 实现 bind_device（second=false，UserController::bind）与
@@ -194,7 +200,7 @@ func (s *Service) BindDevice(ctx context.Context, accountID string, userID int64
 	if !found {
 		return nil, failMessage(2, "验证码失效，请重新获取再试。")
 	}
-	if stored != verifyCode {
+	if !verifyCodeMatch(stored, verifyCode) {
 		return nil, failMessage(1, "验证码输入错误，请重试。")
 	}
 	firstPhone := false
@@ -236,4 +242,20 @@ func randomCode() (string, error) {
 		return "", fmt.Errorf("miscsystems: generating verification code: %w", err)
 	}
 	return fmt.Sprintf("%06d", number.Int64()), nil
+}
+
+// verifyCodeMatch 兼容客户端先把验证码 tonumber 再上送（会丢前导零）：
+// 字符串相等或数值相等都算通过。
+func verifyCodeMatch(stored, input string) bool {
+	stored = strings.TrimSpace(stored)
+	input = strings.TrimSpace(input)
+	if stored == "" || input == "" {
+		return false
+	}
+	if stored == input {
+		return true
+	}
+	left, errLeft := strconv.ParseInt(stored, 10, 64)
+	right, errRight := strconv.ParseInt(input, 10, 64)
+	return errLeft == nil && errRight == nil && left == right
 }

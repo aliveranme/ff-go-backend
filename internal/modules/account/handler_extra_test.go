@@ -607,6 +607,26 @@ func TestCheckPaySignUnsupported(t *testing.T) {
 	}
 }
 
+func TestDeleteLoginYuanbaoCacheProductionGate(t *testing.T) {
+	env := newExtraEnv(t)
+	env.mod.production = true
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
+		env.server.URL+"/api/v5/delete_login_yuanbao_cache", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("uuid", "acc-prod")
+	req.Header.Set("userid", "1")
+	resp, err := env.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("production delete_login_yuanbao_cache status = %d, want 404", resp.StatusCode)
+	}
+}
+
 func TestDeleteLoginYuanbaoCache(t *testing.T) {
 	env := newExtraEnv(t)
 	const accountID = "acc-login-cache"

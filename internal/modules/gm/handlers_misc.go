@@ -4,9 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
+
+// maxGMItemGrant 是 GM 单次物品增减的合理上限, 防止误输入/溢出把存档撑爆。
+const maxGMItemGrant int64 = 1_000_000
 
 // handleExchangeGoods 实现 ShopController::testExchangeGoods:
 // {itemId, num} → 背包物品 +num。forge_all/refine_all/sectbuild_max 是
@@ -27,14 +31,23 @@ func (m *Module) handleExchangeGoods(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, 1, "参数错误")
 		return
 	}
-	if num < 1 {
-		num = 1
+	if num == 0 {
+		m.fail(w, r, 1, "数量不能为 0")
+		return
+	}
+	if num > maxGMItemGrant || num < -maxGMItemGrant {
+		m.fail(w, r, 1, fmt.Sprintf("数量超出合理范围（±%d）", maxGMItemGrant))
+		return
 	}
 	account := officialAccount(r)
 	userID := officialUser(r)
 
 	switch itemID {
 	case "forge_all", "refine_all":
+		if num < 1 {
+			m.fail(w, r, 1, "一键材料只支持正数数量")
+			return
+		}
 		ids := forgeMaterialIDs
 		if itemID == "refine_all" {
 			ids = refineMaterialIDs
@@ -52,35 +65,16 @@ func (m *Module) handleExchangeGoods(w http.ResponseWriter, r *http.Request) {
 		m.ok(w, r, map[string]any{"granted": len(ids), "num": int64(99)})
 		return
 	case "sectbuild_max":
-		var buildings int
-		err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-			teacher, err := teacherDocument(role)
-			if err != nil {
-				return err
-			}
-			builds, ok := teacher["builds"].(map[string]any)
-			if !ok || builds == nil {
-				builds = map[string]any{}
-				teacher["builds"] = builds
-			}
-			for _, raw := range builds {
-				build, ok := raw.(map[string]any)
-				if !ok {
-					continue
-				}
-				build["exp"] = fistPointMax
-				build["lv"] = int64(10)
-				buildings++
-			}
-			teacher["diligent"] = fistPointMax
-			teacher["featscount"] = fistPointMax
-			return saveTeacherDocument(role, teacher)
-		})
+		if num < 1 {
+			m.fail(w, r, 1, "一键师门建设只支持正数数量")
+			return
+		}
+		buildings, maxSgb, err := m.service.sectBuildMax(r.Context(), account, userID)
 		if err != nil {
 			m.failErr(w, r, err)
 			return
 		}
-		m.ok(w, r, map[string]any{"buildings": buildings})
+		m.ok(w, r, map[string]any{"buildings": buildings, "maxSgbpoint": maxSgb})
 		return
 	}
 
@@ -95,6 +89,14 @@ func (m *Module) handleExchangeGoods(w http.ResponseWriter, r *http.Request) {
 	}
 	var count int64
 	err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
+		if num < 0 {
+			left, err := role.SpendItem(itemID, -num)
+			if err != nil {
+				return err
+			}
+			count = left
+			return nil
+		}
 		role.AddItem(itemID, num)
 		count = role.ItemCount(itemID)
 		return nil
@@ -107,7 +109,10 @@ func (m *Module) handleExchangeGoods(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleOtherSkill 实现 DreamController::testAddDreamSkill:
-// 只改梦境人物的技能池, 不动主角色技能。
+// 官方写 tbl_dream_reward(userid, skill, itype=5)。本服对应真账:
+//   - _dreamworld.owned_skills (dreamworld 模块的 tbl_dream_reward 等价账);
+//   - _mapshop.dream.skills (get_dream_reward_skill 读取的"丢失武学"清单)。
+// 只写梦境域账本, 不动主角色武学。
 func (m *Module) handleOtherSkill(w http.ResponseWriter, r *http.Request) {
 	body, err := m.decodeBody(r)
 	if err != nil {
@@ -122,17 +127,35 @@ func (m *Module) handleOtherSkill(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
 	err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		dream, ok := role.Doc[dreamWorldKey].(map[string]any)
-		if !ok || dream == nil {
-			dream = map[string]any{}
-			role.Doc[dreamWorldKey] = dream
+		state, err := stateDocument(role, dreamWorldKey)
+		if err != nil {
+			return err
 		}
-		attr := mapField(dream, "roleAttr")
-		skills := mapField(attr, "skills")
-		if _, exists := skills[skill]; !exists {
-			skills[skill] = int64(1)
+		if _, exists := state["version"]; !exists {
+			state["version"] = int64(1)
 		}
-		return nil
+		mapField(state, "owned_skills")[skill] = int64(1)
+		if err := storeStateDocument(role, dreamWorldKey, state); err != nil {
+			return err
+		}
+		mapshop, err := stateDocument(role, mapshopKey)
+		if err != nil {
+			return err
+		}
+		dream := mapField(mapshop, "dream")
+		skills, _ := dream["skills"].([]any)
+		found := false
+		for _, entry := range skills {
+			if existing, ok := entry.(string); ok && existing == skill {
+				found = true
+				break
+			}
+		}
+		if !found {
+			skills = append(skills, skill)
+		}
+		dream["skills"] = skills
+		return storeStateDocument(role, mapshopKey, mapshop)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
@@ -141,43 +164,18 @@ func (m *Module) handleOtherSkill(w http.ResponseWriter, r *http.Request) {
 	m.ok(w, r, map[string]any{"skill": skill})
 }
 
-// handleReceiveAnniversary 实现 AnniversaryController::testReceiveReward/{date}:
-// 记录指定日期为"已充值"测试日 (官方写周年充值日期账)。
+// handleReceiveAnniversary 实现 AnniversaryController::testReceiveReward/{date}。
+//
+// 官方这个测试口只把"充值特惠"活动的指定日期从 0 置 1 (Redis 哈希);
+// 本服的十载共此约按登录累计天数/等级解锁, 没有充值日期账本。为避免写
+// 调试影子键或伪造成功, 这里明确返回未支持。
 func (m *Module) handleReceiveAnniversary(w http.ResponseWriter, r *http.Request) {
 	date := pathValue(r, "date")
 	if date == "" {
 		m.fail(w, r, 1, "缺少日期")
 		return
 	}
-	account := officialAccount(r)
-	userID := officialUser(r)
-	var dates []any
-	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		ann, ok := role.Doc[gmAnniversaryKey].(map[string]any)
-		if !ok || ann == nil {
-			ann = map[string]any{}
-			role.Doc[gmAnniversaryKey] = ann
-		}
-		list, _ := ann["pay_dates"].([]any)
-		found := false
-		for _, entry := range list {
-			if text, _ := stringValue(entry); text == date {
-				found = true
-				break
-			}
-		}
-		if !found {
-			list = append(list, date)
-		}
-		ann["pay_dates"] = list
-		dates = list
-		return nil
-	})
-	if err != nil {
-		m.failErr(w, r, err)
-		return
-	}
-	m.ok(w, r, map[string]any{"date": date, "dates": dates})
+	m.fail(w, r, 1, "本服周年活动按登录天数发放，没有充值日期账本")
 }
 
 // handleResetMyReward 实现 DuanwuController::testResetReward:
@@ -319,38 +317,93 @@ func (m *Module) handleSpendPlan(w http.ResponseWriter, r *http.Request) {
 	m.ok(w, r, map[string]any{"action": action, "type": planType, "spent": spent})
 }
 
-// handleWish 实现 WishController::testWish/{type}. 本仓库没有官方祈福 Redis
-// 账本 (social 的七夕祈福是另一套), 1..5 只记调试清理标记; 6/7 重置累充计划。
+// yuanbaoPlanTiers 是官方 YuanbaoPlan::testForYuanbapPlan 直接替换消耗额的档位。
+var yuanbaoPlanTiers = map[int64]struct{}{
+	100: {}, 500: {}, 900: {}, 1500: {}, 2400: {}, 3200: {}, 6000: {}, 10000: {},
+}
+
+// handleWish 实现 WishController::testWish/{type}。
+//
+// 官方 1..5 清祈福/祝福/应缘记录, 其他 type 走元宝计划测试。Go 的祈福账本
+// 在 _social.wishes, 应缘记录在 _dailyMiscState.roommate, 元宝计划在
+// _festivalState.plan / ybconsume; 1/2 对应的每日次数限制本服没有, 等价于
+// 无需清理。不再写 _gmWish 调试键。
 func (m *Module) handleWish(w http.ResponseWriter, r *http.Request) {
 	wishType, err := pathInt(r, "type")
-	if err != nil {
+	if err != nil || wishType <= 0 {
 		m.fail(w, r, 1, "参数异常")
 		return
 	}
 	account := officialAccount(r)
 	userID := officialUser(r)
-	if wishType >= 1 && wishType <= 5 {
-		var cleared []any
+	if wishType == 1 || wishType == 2 {
+		// 官方清 Redis 每日祈福/祝福次数; 本服 social 没有每日次数上限。
+		m.ok(w, r, map[string]any{"type": wishType, "cleared": int64(0), "no_daily_limit": true})
+		return
+	}
+	if wishType >= 3 && wishType <= 5 {
+		var cleared int64
 		err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-			wish, ok := role.Doc[gmWishKey].(map[string]any)
-			if !ok || wish == nil {
-				wish = map[string]any{}
-				role.Doc[gmWishKey] = wish
-			}
-			list, _ := wish["cleared_types"].([]any)
-			found := false
-			for _, entry := range list {
-				if number, _ := toInt64(entry); number == wishType {
-					found = true
-					break
+			switch wishType {
+			case 3:
+				social, err := objectDocument(role, socialKey)
+				if err != nil {
+					return err
 				}
+				wishes, _ := social["wishes"].([]any)
+				for _, raw := range wishes {
+					wish, ok := raw.(map[string]any)
+					if !ok {
+						continue
+					}
+					if users, ok := wish["wished_users"].([]any); ok && len(users) > 0 {
+						cleared++
+					}
+					wish["wished_users"] = []any{}
+				}
+				return storeObjectDocument(role, socialKey, social)
+			case 4:
+				daily, err := stateDocument(role, dailyMiscKey)
+				if err != nil {
+					return err
+				}
+				if list, ok := daily["roommate"].([]any); ok {
+					cleared = int64(len(list))
+				}
+				daily["roommate"] = []any{}
+				return storeStateDocument(role, dailyMiscKey, daily)
+			default: // 5: 清该角色所有祈福数据
+				social, err := objectDocument(role, socialKey)
+				if err != nil {
+					return err
+				}
+				if wishes, ok := social["wishes"].([]any); ok {
+					cleared = int64(len(wishes))
+				}
+				social["wishes"] = []any{}
+				if err := storeObjectDocument(role, socialKey, social); err != nil {
+					return err
+				}
+				daily, err := stateDocument(role, dailyMiscKey)
+				if err != nil {
+					return err
+				}
+				daily["roommate"] = []any{}
+				if err := storeStateDocument(role, dailyMiscKey, daily); err != nil {
+					return err
+				}
+				mapshop, err := stateDocument(role, mapshopKey)
+				if err != nil {
+					return err
+				}
+				if seventh, ok := mapshop["seventh"].(map[string]any); ok {
+					delete(seventh, "open_mark")
+					if err := storeStateDocument(role, mapshopKey, mapshop); err != nil {
+						return err
+					}
+				}
+				return nil
 			}
-			if !found {
-				list = append(list, wishType)
-			}
-			wish["cleared_types"] = list
-			cleared = list
-			return nil
 		})
 		if err != nil {
 			m.failErr(w, r, err)
@@ -359,33 +412,29 @@ func (m *Module) handleWish(w http.ResponseWriter, r *http.Request) {
 		m.ok(w, r, map[string]any{"type": wishType, "cleared": cleared})
 		return
 	}
-	if wishType == 6 || wishType == 7 {
-		err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-			state, err := stateDocument(role, festivalKey)
-			if err != nil {
-				return err
-			}
-			state["total_spend"] = map[string]any{}
-			if wishType == 6 {
-				state["ybconsume"] = map[string]any{"spent": int64(0)}
-			}
-			return storeStateDocument(role, festivalKey, state)
-		})
-		if err != nil {
-			m.failErr(w, r, err)
-			return
-		}
-		m.ok(w, r, map[string]any{"type": wishType})
-		return
-	}
 	err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		wish, ok := role.Doc[gmWishKey].(map[string]any)
-		if !ok || wish == nil {
-			wish = map[string]any{}
-			role.Doc[gmWishKey] = wish
+		state, err := stateDocument(role, festivalKey)
+		if err != nil {
+			return err
 		}
-		wish["last_type"] = wishType
-		return nil
+		_, isTier := yuanbaoPlanTiers[wishType]
+		switch {
+		case wishType == 6:
+			// 重置全部档次与消耗额。
+			state["plan"] = map[string]any{}
+			state["ybconsume"] = map[string]any{"got": map[string]any{}, "spent": int64(0)}
+		case wishType == 7:
+			// 只清领取状态, 已消耗元宝保留。
+			state["plan"] = map[string]any{}
+			mapField(state, "ybconsume")["got"] = map[string]any{}
+		case isTier:
+			mapField(state, "ybconsume")["spent"] = wishType
+		default:
+			ybconsume := mapField(state, "ybconsume")
+			current, _ := toInt64(ybconsume["spent"])
+			ybconsume["spent"] = current + wishType
+		}
+		return storeStateDocument(role, festivalKey, state)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
@@ -463,31 +512,43 @@ func (m *Module) handleDeleteAllUIThemes(w http.ResponseWriter, r *http.Request)
 	m.ok(w, r, nil)
 }
 
-// handleDeleteFondDreamRole 实现 DreamController::deleteFondDreamRole。
+// handleDeleteFondDreamRole 实现 DreamController::deleteFondDreamRole:
+// 官方只删「昨天 00:00 之后创建、type=2、status=4」的南柯对局。本服对应
+// _dreamworld.fond; 只有 status=4 且 created_at 在昨天 00:00 之后才清空。
 func (m *Module) handleDeleteFondDreamRole(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
+	deleted := false
 	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		dream, ok := role.Doc[dreamWorldKey].(map[string]any)
-		if !ok || dream == nil {
-			dream = map[string]any{}
-			role.Doc[dreamWorldKey] = dream
+		state, err := stateDocument(role, dreamWorldKey)
+		if err != nil {
+			return err
 		}
-		dream["fondRoleAttr"] = map[string]any{}
-		dream["floor"] = int64(0)
-		dream["pijuan"] = int64(0)
-		delete(dream, "fondRunning")
-		return nil
+		fond, ok := state["fond"].(map[string]any)
+		if !ok || len(fond) == 0 {
+			return nil
+		}
+		status, _ := toInt64(fond["status"])
+		created, _ := toInt64(fond["created_at"])
+		now := m.service.nowTime()
+		dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		threshold := dayStart.AddDate(0, 0, -1).Unix()
+		if status != 4 || created < threshold {
+			return nil
+		}
+		delete(state, "fond")
+		deleted = true
+		return storeStateDocument(role, dreamWorldKey, state)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
 		return
 	}
-	m.ok(w, r, nil)
+	m.ok(w, r, map[string]any{"deleted": deleted})
 }
 
 // handleResetDailyRecord 实现 CommonController::resetDailyRecord/{type};
-// 官方只有 type=1 (每日孝敬师傅次数)。
+// 官方只有 type=1 (每日孝敬师傅次数), 真实账在 _dailyMiscState.respect。
 func (m *Module) handleResetDailyRecord(w http.ResponseWriter, r *http.Request) {
 	recordType, err := pathInt(r, "type")
 	if err != nil {
@@ -501,13 +562,13 @@ func (m *Module) handleResetDailyRecord(w http.ResponseWriter, r *http.Request) 
 	account := officialAccount(r)
 	userID := officialUser(r)
 	err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		daily, ok := role.Doc[gmDailyKey].(map[string]any)
-		if !ok || daily == nil {
-			daily = map[string]any{}
-			role.Doc[gmDailyKey] = daily
+		daily, err := stateDocument(role, dailyMiscKey)
+		if err != nil {
+			return err
 		}
 		daily["respect"] = map[string]any{"times": int64(0), "point": int64(0)}
-		return nil
+		delete(role.Doc, legacyGMDailyKey)
+		return storeStateDocument(role, dailyMiscKey, daily)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
@@ -516,15 +577,25 @@ func (m *Module) handleResetDailyRecord(w http.ResponseWriter, r *http.Request) 
 	m.ok(w, r, nil)
 }
 
-// handleCrontabCountZhengji: 本仓库政绩即时累计, 没有周结算队列。
+// handleCrontabCountZhengji: 本仓库政绩即时累计, 没有周结算队列;
+// 返回真实政绩 (officialAchievement / _misc.official.zhengji)。
 func (m *Module) handleCrontabCountZhengji(w http.ResponseWriter, r *http.Request) {
 	role, err := m.service.load(r.Context(), officialAccount(r), officialUser(r))
 	if err != nil {
 		m.failErr(w, r, err)
 		return
 	}
-	official, _ := role.Doc[gmOfficialKey].(map[string]any)
-	zhengji, _ := toInt64(official["zhengji"])
+	zhengji := role.Int("officialAchievement")
+	if zhengji <= 0 {
+		misc, err := objectDocument(role, miscKey)
+		if err != nil {
+			m.failErr(w, r, err)
+			return
+		}
+		if official, ok := misc["official"].(map[string]any); ok {
+			zhengji, _ = toInt64(official["zhengji"])
+		}
+	}
 	m.ok(w, r, map[string]any{"zhengji": zhengji})
 }
 
@@ -535,13 +606,57 @@ func (m *Module) handleCrontabGenExamReward(w http.ResponseWriter, r *http.Reque
 
 // ---- 科举 / 官职清理 ----
 
-func clearExamRole(role *roledata.Role, all bool) {
-	if value, _ := toInt64(role.Doc["officialType"]); value != 0 {
-		role.Doc["officialType"] = int64(0)
+// clearMiscOfficial 清空 _misc.official 的官职/政绩镜像 (miscsystems 在
+// 角色档 official* 为 0 时会回退读这份账, 必须同步清)。
+func clearMiscOfficial(role *roledata.Role, clearCiguan bool) error {
+	if role == nil {
+		return nil
 	}
-	if achievement, ok := role.Doc["officialAchievement"].(map[string]any); ok && len(achievement) > 0 {
-		role.Doc["officialAchievement"] = map[string]any{}
+	if _, exists := role.Doc[miscKey]; !exists {
+		return nil
 	}
+	misc, err := objectDocument(role, miscKey)
+	if err != nil {
+		return err
+	}
+	official, ok := misc["official"].(map[string]any)
+	if !ok || official == nil {
+		return nil
+	}
+	for _, key := range []string{"guanzhi", "zhengji", "fenluDay", "isNormal"} {
+		delete(official, key)
+	}
+	if clearCiguan {
+		delete(official, "ciguanTill")
+	}
+	return storeObjectDocument(role, miscKey, misc)
+}
+
+// clearExamRecords 清空 mapshop 的科举成绩 (官方 tbl_exam_record)。
+func clearExamRecords(role *roledata.Role) error {
+	if role == nil {
+		return nil
+	}
+	if _, exists := role.Doc[mapshopKey]; !exists {
+		return nil
+	}
+	state, err := stateDocument(role, mapshopKey)
+	if err != nil {
+		return err
+	}
+	exam, ok := state["exam"].(map[string]any)
+	if !ok || exam == nil {
+		return nil
+	}
+	exam["records"] = map[string]any{}
+	return storeStateDocument(role, mapshopKey, state)
+}
+
+// clearExamRole 清真实科举/官职账: 角色档 officialType/officialAchievement、
+// _timeLimitFlags 的乡试/省试/殿试标记、_misc.official; 同时删除历史影子键。
+func clearExamRole(role *roledata.Role, all bool) error {
+	role.SetInt("officialType", 0)
+	role.SetInt("officialAchievement", 0)
 	if flags, ok := role.Doc["_timeLimitFlags"].(map[string]any); ok {
 		for key := range flags {
 			if containsAny(key, "乡试", "省试", "殿试", "科举") {
@@ -549,33 +664,30 @@ func clearExamRole(role *roledata.Role, all bool) {
 			}
 		}
 	}
-	exam, ok := role.Doc[gmExamKey].(map[string]any)
-	if !ok || exam == nil {
-		exam = map[string]any{}
-		role.Doc[gmExamKey] = exam
+	if err := clearMiscOfficial(role, all); err != nil {
+		return err
 	}
-	if all {
-		for key := range exam {
-			delete(exam, key)
-		}
-	} else {
-		delete(exam, "score")
-		delete(exam, "rank")
-	}
+	delete(role.Doc, legacyGMExamKey)
+	delete(role.Doc, legacyGMOfficialKey)
+	return nil
 }
 
 func (m *Module) handleDeleteAllData(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
 	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		clearExamRole(role, true)
-		daily, ok := role.Doc[gmDailyKey].(map[string]any)
-		if !ok || daily == nil {
-			daily = map[string]any{}
-			role.Doc[gmDailyKey] = daily
+		if err := clearExamRole(role, true); err != nil {
+			return err
+		}
+		if err := clearExamRecords(role); err != nil {
+			return err
+		}
+		daily, err := stateDocument(role, dailyMiscKey)
+		if err != nil {
+			return err
 		}
 		daily["exam"] = map[string]any{}
-		return nil
+		return storeStateDocument(role, dailyMiscKey, daily)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
@@ -588,8 +700,10 @@ func (m *Module) handleDeleteUserPoint(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
 	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		clearExamRole(role, false)
-		return nil
+		if err := clearExamRole(role, false); err != nil {
+			return err
+		}
+		return clearExamRecords(role)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
@@ -601,35 +715,58 @@ func (m *Module) handleDeleteUserPoint(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleDeleteUserPointRank(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
+	cleared := 0
 	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		exam, ok := role.Doc[gmExamKey].(map[string]any)
-		if !ok || exam == nil {
-			exam = map[string]any{}
-			role.Doc[gmExamKey] = exam
+		state, err := stateDocument(role, mapshopKey)
+		if err != nil {
+			return err
 		}
-		delete(exam, "rank")
-		return nil
+		exam, ok := state["exam"].(map[string]any)
+		if !ok || exam == nil {
+			return nil
+		}
+		records, ok := exam["records"].(map[string]any)
+		if !ok || records == nil {
+			return nil
+		}
+		for _, raw := range records {
+			record, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if _, exists := record["rank"]; exists {
+				delete(record, "rank")
+				cleared++
+			}
+		}
+		delete(role.Doc, legacyGMExamKey)
+		return storeStateDocument(role, mapshopKey, state)
 	})
 	if err != nil {
 		m.failErr(w, r, err)
 		return
 	}
-	m.ok(w, r, nil)
+	m.ok(w, r, map[string]any{"cleared": cleared})
 }
 
 func (m *Module) handleDeleteCiguanRedis(w http.ResponseWriter, r *http.Request) {
 	account := officialAccount(r)
 	userID := officialUser(r)
 	err := m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
-		exam, ok := role.Doc[gmExamKey].(map[string]any)
-		if !ok || exam == nil {
-			exam = map[string]any{}
-			role.Doc[gmExamKey] = exam
+		if _, exists := role.Doc[miscKey]; exists {
+			misc, err := objectDocument(role, miscKey)
+			if err != nil {
+				return err
+			}
+			if official, ok := misc["official"].(map[string]any); ok {
+				delete(official, "ciguanTill")
+				if err := storeObjectDocument(role, miscKey, misc); err != nil {
+					return err
+				}
+			}
 		}
-		delete(exam, "ciguanUntil")
-		if official, ok := role.Doc[gmOfficialKey].(map[string]any); ok {
-			delete(official, "ciguanUntil")
-		}
+		delete(role.Doc, legacyGMExamKey)
+		delete(role.Doc, legacyGMOfficialKey)
 		return nil
 	})
 	if err != nil {

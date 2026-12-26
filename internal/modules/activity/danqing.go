@@ -485,7 +485,7 @@ func (s *Service) DanqingClaim(ctx context.Context, accountID string, userID int
 		delete(act.Pending, key)
 		return map[string]any{
 			"rewards": pending.Reward, "msg": "领取成功",
-			"yashi_expired_time": s.now().Unix() + 365*86400, "currencyVersion": 0,
+			"yashi_expired_time": s.yashiExpired(role), "currencyVersion": 0,
 		}, nil
 	})
 }

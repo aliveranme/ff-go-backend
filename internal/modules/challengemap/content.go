@@ -222,6 +222,73 @@ func parseWindowsTime(value string) (time.Time, bool) {
 	}
 }
 
+// NotebookTicketID 返回该副本 ExpendItem 里配置的「奇闻札记」类票券 id
+// (以 challengelv 开头)。官方票务是 ExpendItem 的“任一满足”组，札记入场
+// 不消耗轶闻值。
+func (d *mapDef) NotebookTicketID() string {
+	if d == nil || len(d.Expend) == 0 {
+		return ""
+	}
+	var value any
+	if err := json.Unmarshal(d.Expend, &value); err != nil {
+		return ""
+	}
+	var found string
+	var walk func(any) bool
+	walk = func(node any) bool {
+		switch typed := node.(type) {
+		case string:
+			text := strings.TrimSpace(typed)
+			if strings.HasPrefix(text, "challengelv") {
+				found = text
+				return true
+			}
+		case []any:
+			for _, child := range typed {
+				if walk(child) {
+					return true
+				}
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(typed))
+			for key := range typed {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				if walk(typed[key]) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	walk(value)
+	return found
+}
+
+// NotebookConfigured 表示该副本的 ExpendItem 允许奇闻札记入场。
+func (d *mapDef) NotebookConfigured() bool { return d.NotebookTicketID() != "" }
+
+// NotebookBypass 判断本次入场是否用奇闻札记免扣轶闻。
+// consume 为 nil 时用于 enter 预检（只看配置），否则要求本次实际扣掉的
+// consume_map 中包含配置的 challengelv* 票券。
+func (d *mapDef) NotebookBypass(consume []consumeItem) bool {
+	ticket := d.NotebookTicketID()
+	if ticket == "" {
+		return false
+	}
+	if consume == nil {
+		return true
+	}
+	for _, item := range consume {
+		if strings.TrimSpace(item.ID) == ticket {
+			return true
+		}
+	}
+	return false
+}
+
 // nonSweepWindow 解析 notcleaningtime: [开始, 结束] 14 位时间。
 func (d *mapDef) nonSweepWindow() (time.Time, time.Time, bool) {
 	if len(d.NotCleaningRaw) == 0 {

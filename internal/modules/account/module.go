@@ -49,6 +49,10 @@ type Module struct {
 
 	localRecharge  LocalRechargeGranter
 	paymentRecords PaymentRecorder
+
+	// production 为真时关闭官方测试路由（如 delete_login_yuanbao_cache），
+	// 只允许联调测试账号 uuid 含 fzjhtest。
+	production bool
 }
 
 // LocalRechargeGranter is the business grant behind the payment short-circuit.
@@ -114,6 +118,11 @@ func WithPaymentRecorder(recorder PaymentRecorder) Option {
 			m.paymentRecords = recorder
 		}
 	}
+}
+
+// WithProduction enables production-only gates on official test routes.
+func WithProduction(production bool) Option {
+	return func(m *Module) { m.production = production }
 }
 
 // WithLocalFeatures disables channel features that need external services.

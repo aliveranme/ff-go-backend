@@ -61,29 +61,6 @@ func (c *call) buyTeacherRequest() buyTeacherRequest {
 	return buyTeacherRequest{Rid: c.num("rid", "id")}
 }
 
-// zhipaiRequest 是 add_zhipai_task_record 的入参。
-type zhipaiRequest struct {
-	RecordID   string
-	HireUserID string
-	Username   string
-	TaskName   string
-	TaskID     string
-	SpendTime  int64
-	MyLv       int64
-}
-
-func (c *call) zhipaiRequest() zhipaiRequest {
-	return zhipaiRequest{
-		RecordID:   c.str("record_id"),
-		HireUserID: c.str("hire_userid", "userid"),
-		Username:   c.str("username"),
-		TaskName:   c.str("task_name"),
-		TaskID:     c.str("task_id"),
-		SpendTime:  c.num("spend_time"),
-		MyLv:       c.num("my_lv", "lv"),
-	}
-}
-
 // activityListRequest 是 get_activity_list 的入参。
 type activityListRequest struct {
 	Type     int64
@@ -205,11 +182,15 @@ func (c *call) freshTaskRequest() freshTaskRequest {
 	return freshTaskRequest{Yuanbao: c.num("yuanbao")}
 }
 
-// speedUpRequest 是 speed_up_teacher_task 的入参。
+// speedUpRequest 是 speed_up_teacher_task 的入参 (扩展端点)。
 type speedUpRequest struct {
 	Hours int64
+	Key   string
 }
 
 func (c *call) speedUpRequest() speedUpRequest {
-	return speedUpRequest{Hours: c.num("hours")}
+	return speedUpRequest{
+		Hours: c.num("hours"),
+		Key:   c.str("request_id", "order_id", "record_id", "nonce", "trans_id"),
+	}
 }

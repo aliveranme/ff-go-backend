@@ -25,10 +25,11 @@ const (
 
 // state 是任务系统全部面板状态。
 type state struct {
-	Weekly   map[string]*weeklyState   `json:"weekly"`
-	Training map[string]*trainingState `json:"training"`
-	Menpai   menpaiState               `json:"menpai"`
-	Zhipai   zhipaiState               `json:"zhipai"`
+	Weekly          map[string]*weeklyState   `json:"weekly"`
+	Training        map[string]*trainingState `json:"training"`
+	TrainingCurrent string                    `json:"trainingCurrent,omitempty"`
+	Menpai          menpaiState               `json:"menpai"`
+	Zhipai          zhipaiState               `json:"zhipai"`
 }
 
 // weeklyState 是 tbl_weekly_task_record 一行的等价物 (按 role 隔离)。
@@ -61,6 +62,7 @@ type trainingState struct {
 // menpaiUser 是缓存下来的一条可指派同门。
 type menpaiUser struct {
 	UserID     int64   `json:"userid"`
+	AccountID  string  `json:"accountId,omitempty"`
 	Username   string  `json:"username"`
 	DSC        int64   `json:"dsc"`
 	Level      int64   `json:"lv"`
@@ -96,11 +98,13 @@ type zhipaiRecord struct {
 	CreateTime   int64            `json:"createTime"`
 }
 
-// zhipaiState 是师门指派的领取账 (records 由接单/指派流程写入)。
+// zhipaiState 是师门指派的唯一指派账 (add/get/reward 共用)。
 type zhipaiState struct {
-	Records    map[string]*zhipaiRecord `json:"records"`
-	ClaimCount int64                    `json:"claimCount"`
-	Day        string                   `json:"day"`
+	Records      map[string]*zhipaiRecord `json:"records"`
+	ClaimCount   int64                    `json:"claimCount"`
+	PublishCount int64                    `json:"publishCount"`
+	Seq          int64                    `json:"seq,omitempty"`
+	Day          string                   `json:"day"`
 }
 
 // loadState 从角色档解析状态; 缺字段时补空容器。

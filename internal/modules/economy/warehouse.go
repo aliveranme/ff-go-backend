@@ -3,6 +3,7 @@ package economy
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,6 +30,14 @@ type WarehousePutResult struct {
 	Total      int64
 	Duplicate  bool
 	DataVer    int64
+}
+
+// WarehouseImportResult 是 upload_client_data 写仓库账的回包。
+type WarehouseImportResult struct {
+	ID        string
+	Ver       int64
+	Duplicate bool
+	DataVer   int64
 }
 
 // WarehouseTakeResult 是出库回包。
@@ -155,6 +164,64 @@ func (s *Service) PutWarehouseItem(ctx context.Context, accountID string, userID
 	return result, nil
 }
 
+// ImportWarehouseItem 承接客户端 legacy `upload_client_data`（神兵现实中把
+// 已有神兵/收藏登记进玄兵洞/藏衣阁），把物品直接写入唯一的 `_economy.warehouse`
+// 账。与 beput_ckitems 的差别是它不校验/扣减背包：客户端在该路径里本来就会
+// 本地扣除物品（旧协议迁移），这里只负责登记。同一 itemID 重复登记按幂等处理，
+// 返回原 web id / 当前版本，不会叠加数量。
+func (s *Service) ImportWarehouseItem(ctx context.Context, accountID string, userID int64, cknameRaw, itemID, info string) (WarehouseImportResult, error) {
+	ckname, err := warehouseName(cknameRaw)
+	if err != nil {
+		return WarehouseImportResult{}, err
+	}
+	itemID = strings.TrimSpace(itemID)
+	if itemID == "" {
+		return WarehouseImportResult{}, fmt.Errorf("%w: empty item id", ErrInvalidRequest)
+	}
+	var result WarehouseImportResult
+	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		box := st.box(ckname)
+		if stored := box.Items[itemID]; stored > 0 {
+			result = WarehouseImportResult{
+				ID:        itemID,
+				Ver:       box.Ver,
+				Duplicate: true,
+				DataVer:   roleDataVer(role),
+			}
+			return nil
+		}
+		if box.Items == nil {
+			box.Items = map[string]int64{}
+		}
+		box.Items[itemID] = 1
+		if info != "" {
+			if box.ItemInfo == nil {
+				box.ItemInfo = map[string]string{}
+			}
+			box.ItemInfo[itemID] = info
+		}
+		box.Ver++
+		box.UpdateTime = time.Now().Unix()
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		result = WarehouseImportResult{
+			ID:      itemID,
+			Ver:     box.Ver,
+			DataVer: bumpDataVer(role),
+		}
+		return nil
+	})
+	if err != nil {
+		return WarehouseImportResult{}, err
+	}
+	return result, nil
+}
+
 // TakeWarehouseItem 实现 outgoing_ckitems: 从仓库搬回角色物品账。
 // ver 必须匹配当前仓库版本, 因此重放旧请求不会重复出库。
 func (s *Service) TakeWarehouseItem(ctx context.Context, accountID string, userID int64, cknameRaw, itemID string, count, ver int64, verPresent bool) (WarehouseTakeResult, error) {
@@ -252,6 +319,45 @@ func (s *Service) ClearWarehouse(ctx context.Context, accountID string, userID i
 		return WarehouseClearResult{}, err
 	}
 	return result, nil
+}
+
+// WarehouseItem 是仓库列表的一行 (get_ckitems_list 的投影)。
+type WarehouseItem struct {
+	ItemID     string
+	Total      int64
+	UpdateTime int64
+}
+
+// WarehouseView 返回某仓库的当前内容与版本号。
+//
+// 真源是 economy 的 `_economy.warehouse` (beput_ckitems / outgoing_ckitems /
+// del_ckitems 维护的同一份账), 不再读角色档里客户端上传的 ckitems 容器。
+func (s *Service) WarehouseView(ctx context.Context, accountID string, userID int64, cknameRaw string) ([]WarehouseItem, int64, error) {
+	ckname, err := warehouseName(cknameRaw)
+	if err != nil {
+		return nil, 0, err
+	}
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return nil, 0, err
+	}
+	box := st.box(ckname)
+	ids := make([]string, 0, len(box.Items))
+	for itemID, count := range box.Items {
+		if count > 0 {
+			ids = append(ids, itemID)
+		}
+	}
+	sort.Strings(ids)
+	rows := make([]WarehouseItem, 0, len(ids))
+	for _, itemID := range ids {
+		rows = append(rows, WarehouseItem{ItemID: itemID, Total: box.Items[itemID], UpdateTime: box.UpdateTime})
+	}
+	return rows, box.Ver, nil
 }
 
 // warehouseName 校验仓库标识; 空值取客户端默认 shenbing, 其余必须是

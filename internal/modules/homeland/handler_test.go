@@ -1,7 +1,9 @@
 package homeland
 
 import (
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -375,17 +377,33 @@ func TestBiddingReturnLandInfoAndGM(t *testing.T) {
 		t.Fatalf("test_homeland/2 count = %d, want 2", got)
 	}
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/test_homeland/3", nil))
+	// type=7: 按 mid 解析地皮 (fq.dpId) 并把缴费基准设到 5 天前边界 (datime 为秒偏移)。
+	if err := env.service.update(t.Context(), testAccount, testUserID, func(role *roledata.Role, _ *state) error {
+		setHomeLand(role, "yangzhou057", "扬州东大街长平六巷1号")
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding bound land: %v", err)
+	}
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/test_homeland/7", map[string]any{
-		"dpId": "yangzhou057", "datime": 100,
+		"mid": testMid, "datime": 100,
+	}))
+	st7 := env.state(t)
+	if st7.OnLand == nil || st7.OnLand.DPID != "yangzhou057" {
+		t.Fatalf("test_homeland/7 on_land = %+v", st7.OnLand)
+	}
+	if want := env.now.Unix() - 5*86400 + 100 - 1; st7.OnLand.MovedAt != want {
+		t.Fatalf("test_homeland/7 moved_at = %d, want %d", st7.OnLand.MovedAt, want)
+	}
+	// type=8 需要已有房屋事务; 先推一条普通事务再推进回收边界。
+	mustData(t, env.call(t, http.MethodPost, "/api/v5/push_affair", map[string]any{
+		"mid": testMid, "affair_id": 1, "biz_type": 1, "affair_val": map[string]any{},
 	}))
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/test_homeland/8", map[string]any{
-		"dpId": "yangzhou057", "datime": 200,
+		"mid": testMid, "datime": 200,
 	}))
-	if got := env.state(t).Tax["yangzhou057"].LastPay; got != 100 {
-		t.Fatalf("tax last_pay = %d, want 100", got)
-	}
-	if got := env.state(t).Lands["yangzhou057"]["deadline"]; got == nil {
-		t.Fatalf("land deadline was not recorded")
+	st8 := env.state(t)
+	if want := env.now.Unix() - 15*86400 + 200 - 1; st8.OnLand == nil || st8.OnLand.MovedAt != want {
+		t.Fatalf("test_homeland/8 moved_at = %+v, want %d", st8.OnLand, want)
 	}
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/test_homeland/4", nil))
 	if len(env.state(t).Homes) != 0 {
@@ -394,7 +412,16 @@ func TestBiddingReturnLandInfoAndGM(t *testing.T) {
 }
 
 func TestEmployeesAndRewards(t *testing.T) {
-	env := newTestEnv(t, nil)
+	doc := defaultRoleDoc()
+	st, _ := doc[stateKey].(map[string]any)
+	st["homes"] = map[string]any{
+		testMid: map[string]any{
+			"rooms": map[string]any{
+				"fb319_99": map[string]any{"roomType": "tsfangjian012", "roomid": "tsfangjian012"},
+			},
+		},
+	}
+	env := newTestEnv(t, doc)
 
 	list := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_employee_list/fb301zm1/"+testMid, nil))
 	candidates, ok := list["list"].([]any)
@@ -499,11 +526,22 @@ func TestEmployeesAndRewards(t *testing.T) {
 func TestClientDataMapExtraAndLocations(t *testing.T) {
 	env := newTestEnv(t, nil)
 
-	stored := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_client_data", map[string]any{
-		"type": "xuanbingdong", "data": map[string]any{"itemId": "sword-1"},
-	}))
-	if got, _ := stored["id"].(string); got != "1" {
-		t.Fatalf("upload_client_data id = %q, want 1", got)
+	// 仓库唯一真源是 economy `_economy.warehouse`: beput 入库后 get_client_data
+	// 与 get_ckitems_list_by_uid 都应看到同一件物品。
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.AddItem("sword-1", 1)
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding sword-1: %v", err)
+	}
+	_, currentVer, err := env.service.economy.WarehouseView(t.Context(), testAccount, testUserID, "xuanbingdong")
+	if err != nil {
+		t.Fatalf("WarehouseView: %v", err)
+	}
+	if _, err := env.service.economy.PutWarehouseItem(t.Context(), testAccount, testUserID, economy.WarehousePut{
+		CkName: "xuanbingdong", ItemID: "sword-1", Total: 1, Ver: currentVer, VerPresent: true,
+	}); err != nil {
+		t.Fatalf("PutWarehouseItem: %v", err)
 	}
 	view := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_client_data", map[string]any{
 		"type": "xuanbingdong",
@@ -513,10 +551,47 @@ func TestClientDataMapExtraAndLocations(t *testing.T) {
 		t.Fatalf("get_client_data item = %v, want key 1", view["item"])
 	}
 	ck := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_ckitems_list_by_uid", map[string]any{
-		"uid": "u1", "ckname": "xuanbingdong",
+		"uid": strconv.FormatInt(testUserID, 10), "ckname": "xuanbingdong",
 	}))
 	if rows, ok := ck["list"].([]any); !ok || len(rows) != 1 {
 		t.Fatalf("get_ckitems_list_by_uid = %v, want 1 row", ck["list"])
+	}
+	// 指向不存在的同账号角色按官方回空列表, 不再忽略 uid 越权读本人仓库。
+	other := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_ckitems_list_by_uid", map[string]any{
+		"uid": "999999", "ckname": "xuanbingdong",
+	}))
+	if rows, ok := other["list"].([]any); !ok || len(rows) != 0 {
+		t.Fatalf("foreign uid list = %v, want empty", other["list"])
+	}
+	// upload_client_data 也写同一份 economy 仓库账：随后 get_client_data /
+	// get_ckitems_list_by_uid 都能看到，且不再落 legacy _homeland.storage。
+	stored := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_client_data", map[string]any{
+		"type": "xuanbingdong", "data": map[string]any{"itemId": "legacy-1", "info": map[string]any{"name": "旧神兵"}},
+	}))
+	if got, _ := stored["id"].(string); got == "" {
+		t.Fatalf("upload_client_data id = %q, want non-empty", got)
+	}
+	// 同一登记重复提交幂等，不叠数量。
+	mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_client_data", map[string]any{
+		"type": "xuanbingdong", "data": map[string]any{"itemId": "legacy-1"},
+	}))
+	after := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_client_data", map[string]any{
+		"type": "xuanbingdong",
+	}))
+	if items, ok := after["item"].(map[string]any); !ok || len(items) != 2 {
+		t.Fatalf("get_client_data after upload = %v, want 2 items", after["item"])
+	}
+	ckAfter := mustData(t, env.call(t, http.MethodPost, "/api/v5/get_ckitems_list_by_uid", map[string]any{
+		"uid": strconv.FormatInt(testUserID, 10), "ckname": "xuanbingdong",
+	}))
+	if rows, ok := ckAfter["list"].([]any); !ok || len(rows) != 2 {
+		t.Fatalf("get_ckitems_list_by_uid after upload = %v, want 2 rows", ckAfter["list"])
+	}
+	role := env.role(t)
+	if homeland, ok := role.Doc["_homeland"].(map[string]any); ok {
+		if storage, ok := homeland["storage"].(map[string]any); ok && len(storage) > 0 {
+			t.Fatalf("upload_client_data wrote legacy _homeland.storage: %v", storage)
+		}
 	}
 
 	before := env.yinpiao(t)
@@ -529,10 +604,23 @@ func TestClientDataMapExtraAndLocations(t *testing.T) {
 	if got := env.yinpiao(t); got != before-300 {
 		t.Fatalf("yinpiao = %d, want %d", got, before-300)
 	}
-	// Official trusts the client's attr object and only charges point.
-	mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_map_extra", map[string]any{
+	// 私服加固: 未知大门 id / 低于表价的 point 必须拒绝, 不再采信上行 point。
+	if code, _ := mustFail(t, env.call(t, http.MethodPost, "/api/v5/upload_map_extra", map[string]any{
 		"mid": testMid, "attr": map[string]any{"doorId": "no-such-door"}, "point": 100,
+	})); code != 1 {
+		t.Fatalf("unknown door errcode = %d, want 1", code)
+	}
+	// point=0 伪造不生效: 按 home.json doorcost=300 扣款。
+	beforeFake := env.yinpiao(t)
+	fake := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_map_extra", map[string]any{
+		"mid": testMid, "attr": map[string]any{"doorId": "damen002"}, "point": 0,
 	}))
+	if got := dataInt(t, fake, "remove_point"); got != 500 {
+		t.Fatalf("server door price = %d, want 500", got)
+	}
+	if got := env.yinpiao(t); got != beforeFake-500 {
+		t.Fatalf("yinpiao = %d, want %d", got, beforeFake-500)
+	}
 
 	maxData := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_location_max/1", nil))
 	limits, ok := maxData["max"].([]any)

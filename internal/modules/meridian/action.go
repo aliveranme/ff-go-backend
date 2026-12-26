@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"aliveranme.io/ff-go-backend/internal/modules/fist"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
@@ -84,6 +85,42 @@ func (s *Service) StartPractice(ctx context.Context, accountID string, userID in
 	}
 	label := practiceLabel(kind)
 
+	// 官方已在修炼/练功中时拒绝再次开始，避免重复扣心神/笃志。
+	_, pending, err := s.readHidden(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if slot := pending.slotOf(kind); slot.Active {
+		return nil, fail("已经在" + label + "中")
+	}
+	xinShenCost := intAt(action, "xinShenCost")
+	if xinShenCost < 0 {
+		return nil, fail("参数异常")
+	}
+	selectTiLi := intAt(action, "selectTiLi")
+	if selectTiLi < 0 {
+		return nil, fail("参数异常")
+	}
+	chargedXinShen := false
+	chargedTiLi := false
+	if s.practice != nil {
+		if selectTiLi > 0 {
+			if err := s.practice.UsePracticeTili(ctx, accountID, userID, selectTiLi); err != nil {
+				return nil, practiceFail(err)
+			}
+			chargedTiLi = true
+		}
+		if xinShenCost > 0 {
+			if err := s.practice.UsePracticeXinShen(ctx, accountID, userID, xinShenCost); err != nil {
+				if chargedTiLi {
+					s.refundPracticeTili(ctx, accountID, userID, selectTiLi)
+				}
+				return nil, practiceFail(err)
+			}
+			chargedXinShen = true
+		}
+	}
+
 	var response map[string]any
 	err = s.updateHidden(ctx, accountID, userID, func(_ *roledata.Role, state *hiddenState) error {
 		now := s.nowUnix()
@@ -126,9 +163,32 @@ func (s *Service) StartPractice(ctx context.Context, accountID string, userID in
 		return nil
 	})
 	if err != nil {
+		if chargedXinShen {
+			_, _, _ = s.practice.AddPracticeXinShen(ctx, accountID, userID, xinShenCost)
+		}
+		if chargedTiLi {
+			s.refundPracticeTili(ctx, accountID, userID, selectTiLi)
+		}
 		return nil, err
 	}
 	return response, nil
+}
+
+// practiceFail 把 fist 模块的业务错误映射为经脉域业务失败。
+func practiceFail(err error) error {
+	if message, ok := fist.BusinessMessage(err); ok {
+		return fail(message)
+	}
+	return err
+}
+
+func (s *Service) refundPracticeTili(ctx context.Context, accountID string, userID, amount int64) {
+	if amount <= 0 || s.practice == nil {
+		return
+	}
+	if _, _, err := s.practice.AddPracticeTili(ctx, accountID, userID, amount); err != nil {
+		s.log.Error("meridian: refunding practice tili", "account", accountID, "user", userID, "amount", amount, "err", err)
+	}
 }
 
 // FinishPractice implements xiuLianFinish / lianGongFinish. Experience comes
@@ -140,8 +200,51 @@ func (s *Service) FinishPractice(ctx context.Context, accountID string, userID i
 	requestID := stringParam(body, "requestId")
 	dataVer := s.nextDataVer()
 
+	// 先读一次状态：计算本次可返还的心神/笃志并避开 requestId 重放重复返还。
+	_, pre, err := s.readHidden(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	replayHit := false
+	if requestID != "" {
+		_, replayHit = pre.Finished[requestID]
+	}
+	preSlot := pre.slotOf(kind)
+	xinReturn := intAt(action, "xinShenReturn")
+	if xinReturn < 0 {
+		xinReturn = 0
+	}
+	if maxReturn := preSlot.XinShenCost; xinReturn > maxReturn {
+		xinReturn = maxReturn
+	}
+	tiliReturn := intAt(action, "tiLiReture")
+	if tiliReturn < 0 {
+		tiliReturn = 0
+	}
+	if maxReturn := preSlot.SelectTiLi; tiliReturn > maxReturn {
+		tiliReturn = maxReturn
+	}
+	addedXin, addedTili := int64(0), int64(0)
+	if !replayHit && s.practice != nil && preSlot.Active {
+		if xinReturn > 0 {
+			if _, _, addErr := s.practice.AddPracticeXinShen(ctx, accountID, userID, xinReturn); addErr != nil {
+				return nil, practiceFail(addErr)
+			}
+			addedXin = xinReturn
+		}
+		if tiliReturn > 0 {
+			if _, _, addErr := s.practice.AddPracticeTili(ctx, accountID, userID, tiliReturn); addErr != nil {
+				if addedXin > 0 {
+					_ = s.practice.UsePracticeXinShen(ctx, accountID, userID, addedXin)
+				}
+				return nil, practiceFail(addErr)
+			}
+			addedTili = tiliReturn
+		}
+	}
+
 	var response map[string]any
-	err := s.updateHidden(ctx, accountID, userID, func(_ *roledata.Role, state *hiddenState) error {
+	err = s.updateHidden(ctx, accountID, userID, func(_ *roledata.Role, state *hiddenState) error {
 		if requestID != "" {
 			if replay, ok := state.Finished[requestID]; ok {
 				response = copyResponse(replay)
@@ -234,6 +337,12 @@ func (s *Service) FinishPractice(ctx context.Context, accountID string, userID i
 		return nil
 	})
 	if err != nil {
+		if addedXin > 0 && s.practice != nil {
+			_ = s.practice.UsePracticeXinShen(ctx, accountID, userID, addedXin)
+		}
+		if addedTili > 0 {
+			_ = s.practice.UsePracticeTili(ctx, accountID, userID, addedTili)
+		}
 		return nil, err
 	}
 	return response, nil

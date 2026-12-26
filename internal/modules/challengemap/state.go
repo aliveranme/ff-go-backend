@@ -205,12 +205,18 @@ func gameDay(now time.Time) string {
 }
 
 // loadAnecdote 读取轶闻值。缺字段/跨日时补满; 上限只升不降。
+// 旧账 max_number<90（历史上限 5）迁移到 90 时，余额也按新上限补满一次，
+// 否则玩家仍被旧上限压着进不了 15/30/... 的副本。
 func loadAnecdote(role *roledata.Role, now time.Time) anecdote {
 	value := anecdote{Max: AnecdoteMax, Day: gameDay(now)}
+	migratedCap := false
 	if fields, ok := role.Doc[anecdoteKey].(map[string]any); ok && fields != nil {
 		value.Number = docInt(fields["number"])
-		if max := docInt(fields["max_number"]); max > value.Max {
-			value.Max = max
+		storedMax := docInt(fields["max_number"])
+		if storedMax > value.Max {
+			value.Max = storedMax
+		} else if storedMax > 0 && storedMax < AnecdoteMax {
+			migratedCap = true
 		}
 		if day, ok := fields["day"].(string); ok {
 			value.Day = day
@@ -220,6 +226,9 @@ func loadAnecdote(role *roledata.Role, now time.Time) anecdote {
 		value.Number = 0
 	}
 	if value.Number > value.Max {
+		value.Number = value.Max
+	}
+	if migratedCap {
 		value.Number = value.Max
 	}
 	if value.Day != gameDay(now) {

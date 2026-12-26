@@ -73,6 +73,31 @@ func TestInsightStartAndComplete(t *testing.T) {
 	}
 }
 
+func TestInsightStartReplayDoesNotDoubleCharge(t *testing.T) {
+	env := newTestEnv(t, nil)
+	body := map[string]any{
+		"insightData": map[string]any{
+			"zhaoId": testZhao, "canyeId": testZhaoCanye(), "canyeCost": 1, "meditateenergyCost": 10,
+		},
+	}
+	first := mustData(t, env.call(t, http.MethodPost, pathInsightStart, body))
+	replay := mustData(t, env.call(t, http.MethodPost, pathInsightStart, body))
+	if dataInt(t, replay, "currencyVersion") != dataInt(t, first, "currencyVersion") {
+		t.Fatalf("start replay = %v, want %v", replay, first)
+	}
+	if got, want := env.currency(t, "meditateenergy"), int64(90); got != want {
+		t.Fatalf("meditateenergy = %d, want %d (no double charge)", got, want)
+	}
+	if active := env.insight(t).Active; len(active) != 1 {
+		t.Fatalf("activeInsights = %v, want one record", active)
+	}
+
+	// Different cost signature while active must still be rejected.
+	mustFail(t, env.call(t, http.MethodPost, pathInsightStart, map[string]any{
+		"insightData": map[string]any{"zhaoId": testZhao, "canyeCost": 2},
+	}))
+}
+
 func TestInsightCancel(t *testing.T) {
 	env := newTestEnv(t, nil)
 	mustData(t, env.call(t, http.MethodPost, pathInsightStart, map[string]any{
@@ -87,6 +112,12 @@ func TestInsightCancel(t *testing.T) {
 	if len(env.insight(t).Active) != 0 {
 		t.Fatal("insight still active after cancel")
 	}
+	// G7-494: 音讯重试/重复取消在短 TTL 内回放成功，不再报“没有招式正在领悟中”。
+	replay := mustData(t, env.call(t, http.MethodPost, pathInsightCancel, map[string]any{"zhaoId": testZhao}))
+	if got := dataInt(t, replay, "currencyVersion"); got <= 0 {
+		t.Fatalf("replayed cancel currencyVersion = %d, want positive", got)
+	}
+	env.now = env.now.Add(61 * time.Second)
 	mustFail(t, env.call(t, http.MethodPost, pathInsightCancel, map[string]any{"zhaoId": testZhao}))
 
 	// A finished insight cannot be cancelled (official rejects it).
@@ -221,6 +252,25 @@ func TestAdvanceInsightRealm(t *testing.T) {
 	}
 	if got := env.insight(t).RealmLevel; got != 2 {
 		t.Fatalf("persisted realm = %d, want 2", got)
+	}
+}
+
+func TestAdvanceInsightRealmMultiCurrencyIsAtomic(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["skills"] = advanceReadySkills()
+	// level 1 needs dmartial 160 + meditateenergy 50; 第一项够、第二项不足。
+	doc["dmartial"] = 1000
+	doc["meditateenergy"] = 10
+	env := newTestEnv(t, doc)
+	mustFail(t, env.call(t, http.MethodPost, pathInsightAdv, nil))
+	if got, want := env.currency(t, "dmartial"), int64(1000); got != want {
+		t.Fatalf("dmartial = %d, want %d (no partial deduction)", got, want)
+	}
+	if got, want := env.currency(t, "meditateenergy"), int64(10); got != want {
+		t.Fatalf("meditateenergy = %d, want %d", got, want)
+	}
+	if got := env.insight(t).RealmLevel; got != defaultRealmLevel {
+		t.Fatalf("realm = %d, want %d", got, defaultRealmLevel)
 	}
 }
 

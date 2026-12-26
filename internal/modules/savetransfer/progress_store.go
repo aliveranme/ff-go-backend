@@ -55,7 +55,17 @@ func readProgress(ctx context.Context, tx *sql.Tx, snapshot *accountSnapshot, ta
 		}
 		progress.Wallets = append(progress.Wallets, balances...)
 	}
+	for _, slot := range snapshot.EmptySlots {
+		if slot > progress.SlotsBought {
+			progress.SlotsBought = slot
+		}
+	}
 	for _, role := range snapshot.Roles {
+		if role.SlotIndex > progress.SlotsBought {
+			// 旧库可能出现已占用槽位高于 slots_bought 的情况（archive.Slots 同口径会抬升），
+			// 导出时归一化，避免导入后被列表隐藏。
+			progress.SlotsBought = role.SlotIndex
+		}
 		if tables.accounts {
 			profile := roleProfile{UserID: role.UserID}
 			err := tx.QueryRowContext(ctx,

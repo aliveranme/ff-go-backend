@@ -241,14 +241,33 @@ func (s *Service) spendBuy(ctx context.Context, c *call) (any, error) {
 const totalSpendStandard = 6
 const totalSpendTiers = 7
 
-func (s *Service) totalSpendRows(ctx context.Context, c *call, st *state) map[string]map[string]any {
+// totalSpendRows 按真实累充日账 (misc_extra.recharge.daily) 计算达标天数与
+// 当日充值；每档状态 = 已领(2) / 达标可领(1) / 未达标(0)（G2-44）。
+func (s *Service) totalSpendRows(ctx context.Context, c *call, st *state) (map[string]map[string]any, int64, int64) {
+	daily := map[string]int64{}
+	if s.rechargeDaily != nil {
+		values, err := s.rechargeDaily(ctx, c.account, c.userID)
+		if err == nil {
+			daily = values
+		}
+	}
+	var days int64
+	for _, value := range daily {
+		if value >= totalSpendStandard {
+			days++
+		}
+	}
+	today := daily[s.now().Format("20060102")]
 	rows := make(map[string]map[string]any, totalSpendTiers)
 	for i := 1; i <= totalSpendTiers; i++ {
 		entry := s.content.catalogGoods(84 + i)
 		key := strconv.Itoa(i)
 		status := int64(0)
-		if st.TotalSpend.has(key) {
+		switch {
+		case st.TotalSpend.has(key):
 			status = 2
+		case days >= int64(i):
+			status = 1
 		}
 		rows[key] = map[string]any{
 			"award_type": 1, "total_day": i,
@@ -260,7 +279,7 @@ func (s *Service) totalSpendRows(ctx context.Context, c *call, st *state) map[st
 			"needDay":      i,
 		}
 	}
-	return rows
+	return rows, days, today
 }
 
 func (s *Service) totalSpendDetail(ctx context.Context, c *call) (any, error) {
@@ -271,14 +290,14 @@ func (s *Service) totalSpendDetail(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := s.totalSpendRows(ctx, c, &st)
+	rows, days, today := s.totalSpendRows(ctx, c, &st)
 	return map[string]any{
 		"name": "叠金充值",
 		"detail_desc": []string{
 			"每日充值达到 " + strconv.Itoa(totalSpendStandard) + " 元记 1 天，累计天数可领取对应奖励。",
 			"每档限领一次。",
 		},
-		"day": 0, "spend_number": 0,
+		"day": days, "spend_number": today,
 		"standard_number": totalSpendStandard,
 		"award_list":      rows, "list": rows,
 	}, nil
@@ -300,7 +319,7 @@ func (s *Service) totalSpendClaim(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows := s.totalSpendRows(ctx, c, &st)
+	rows, _, _ := s.totalSpendRows(ctx, c, &st)
 	row, ok := rows[strconv.Itoa(rid)]
 	if !ok {
 		return nil, fail("奖励档位不存在")

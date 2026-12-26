@@ -4,8 +4,6 @@
 //
 //	POST /api/v5/get_teacher_shop                        TaskController::getTeacherShop
 //	POST /api/v5/buy_teacher_good                        TaskController::buyTeacherGood
-//	POST /api/v5/add_zhipai_task_record                  TaskController::addTaskRecord
-//	GET  /api/v5/get_zhipai_task_record                  TaskController::getTaskRecord
 //	POST /api/v5/get_activity_list                       ActivityController::getActivityList
 //	POST /api/v5/get_festivalmap_info                    ChallengeDungeonController::getFestivalMapInfo
 //	GET  /api/v5/get_first_festival_gift                 SpringFestivalController::getFirstPrize
@@ -39,7 +37,6 @@
 // 角色档 _contentFill (JSON, 经 roledata.Update 原子写入):
 //
 //	teacherShop {day,refresh,items,sold}     个人师门货架 (官方按 userid 存 Redis)
-//	zhipai      {day,count,records}          当日指派记录 (官方 tbl_task_record)
 //	activity    {signed,seen}                活动红点 (已查看名单)
 //	festival    {firstClaimed,firstOrder,multiClaimed,testRecharge,testProduct}
 //	feat        {claimed}                    已领取名绩
@@ -104,5 +101,8 @@
 //     get_teacherFeat_reward 的 dataVer 只回显不校验 (Python 也不校验), 官方要求 >0。
 //   - get_activity_list 的 currencyVersion 只解析不校验 (Python 同), 官方要求非空。
 //   - speed_up_teacher_task 官方没有路由, 属私服扩展 (客户端 GuaJiTaskProgressLayer);
-//     固定 5 小时/次, 10 元宝/小时。
+//     固定 5 小时/次, 10 元宝/小时; 幂等键优先客户端 request_id/order_id/
+//     record_id/nonce, 否则按秒分桶去重连点。
+//   - get_teacher_shop 刷新按官方 TeacherShop::refreshTeacherShop 重新随机抽货
+//     (与审查建议的"固定货架"不同, 保持官方基线)。
 package contentfill

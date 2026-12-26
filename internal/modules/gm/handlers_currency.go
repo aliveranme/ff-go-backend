@@ -2,12 +2,12 @@ package gm
 
 import (
 	"context"
-	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
-	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 // handleTestCurrency 实现 TestController::testCurrency:
@@ -37,18 +37,22 @@ func (m *Module) handleTestCurrency(w http.ResponseWriter, r *http.Request) {
 	action := stringParam(body, "action")
 	account := officialAccount(r)
 	userID := officialUser(r)
-	balance, err := m.service.changeCurrency(r.Context(), account, userID, currency, action, num)
-	if action != "set" && errors.Is(err, wallet.ErrInsufficientFunds) {
+	balance, version, err := m.service.economyCurrencyChange(r.Context(), account, userID, currency, action, num)
+	if strings.ToLower(strings.TrimSpace(action)) != "set" && isInsufficientCurrency(err) {
 		// Official Currency::test ignores remove's false return and responds with
 		// errcode=0 plus the unchanged getMine() balance. Keep that wire behavior;
 		// the Python-only set extension retains explicit errors.
-		balance, err = m.service.balance(r.Context(), account, userID, currency)
+		if current, currentVersion, lookErr := m.service.economyCurrencyBalance(r.Context(), account, userID, currency); lookErr == nil {
+			balance, version, err = current, currentVersion, nil
+		}
 	}
 	if err != nil {
 		m.failErr(w, r, err)
 		return
 	}
-	version := m.service.nextDataVer()
+	if version <= 0 {
+		version = m.service.nextDataVer()
+	}
 	m.ok(w, r, map[string]any{
 		"num":             balance, // Official Currency::test response field.
 		"currencyId":      currency,
@@ -78,15 +82,34 @@ func (m *Module) handleAddMartialCurrency(w http.ResponseWriter, r *http.Request
 	account := officialAccount(r)
 	userID := officialUser(r)
 	balances := make(map[string]any, len(martialCurrencies))
-	for _, currency := range martialCurrencies {
-		balance, err := m.service.credit(r.Context(), account, userID, currency, 1000, "gm-martial")
+	var version int64
+	if m.service.economy != nil {
+		deltas := make([]economy.CurrencyDelta, 0, len(martialCurrencies))
+		for _, currency := range martialCurrencies {
+			deltas = append(deltas, economy.CurrencyDelta{Currency: currency, Amount: 1000})
+		}
+		update, err := m.service.economy.UpdateCurrencies(r.Context(), account, userID, "add", deltas, "")
 		if err != nil {
 			m.failErr(w, r, err)
 			return
 		}
-		balances[currency] = balance
+		for _, currency := range martialCurrencies {
+			balances[currency] = update.Balances[currency]
+		}
+		version = update.CurrencyVersion
+	} else {
+		for _, currency := range martialCurrencies {
+			balance, err := m.service.credit(r.Context(), account, userID, currency, 1000, "gm-martial")
+			if err != nil {
+				m.failErr(w, r, err)
+				return
+			}
+			balances[currency] = balance
+		}
 	}
-	version := m.service.nextDataVer()
+	if version <= 0 {
+		version = m.service.nextDataVer()
+	}
 	m.ok(w, r, map[string]any{
 		"currency":        balances,
 		"currencyVersion": version,
@@ -166,10 +189,21 @@ func (m *Module) handleChongzhi(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, 1, "未知充值档位")
 		return
 	}
-	balance, err := m.service.credit(r.Context(), account, userID, "yuanbao", amount, "gm-chongzhi")
-	if err != nil {
-		m.failErr(w, r, err)
-		return
+	var balance int64
+	if m.service.economy != nil {
+		update, err := m.service.economy.UpdateCurrencies(r.Context(), account, userID, "add",
+			[]economy.CurrencyDelta{{Currency: "yuanbao", Amount: amount}}, "")
+		if err != nil {
+			m.failErr(w, r, err)
+			return
+		}
+		balance = update.Balances["yuanbao"]
+	} else {
+		balance, err = m.service.credit(r.Context(), account, userID, "yuanbao", amount, "gm-chongzhi")
+		if err != nil {
+			m.failErr(w, r, err)
+			return
+		}
 	}
 	m.ok(w, r, map[string]any{
 		"rechargeType": rawType,

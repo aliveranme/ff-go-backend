@@ -1,10 +1,14 @@
 package fist
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 // 这些测试跑真实加密 HTTP: 请求用 FZJH03 加密, 应答解密后按官方 data 结构断言。
@@ -192,18 +196,11 @@ func TestFlagUnlocksTaskAndItemAward(t *testing.T) {
 	mustData(t, env.call(t, "POST", routePath(pathStartTask), map[string]any{"taskId": "50307020003"}))
 	env.clock.Advance(8 * time.Hour)
 
-	full := env.call(t, "POST", routePath(pathFinishTask), map[string]any{
-		"taskId": "50307020003", "bagEnough": 0,
-	})
-	if message := mustErr(t, full, 1); !strings.Contains(message, "背包空间不足") {
-		t.Fatalf("bag full message = %q", message)
-	}
-	if got := env.roleItems(t, "22qjjq1Baritem03"); got != 0 {
-		t.Fatalf("item granted with bagEnough=0: %d", got)
-	}
-
+	// 背包满 (bagEnough=0) 时官方仍允许完成，type=3 道具改走系统邮件。
+	mailer := &testMailer{}
+	env.module.service.mailer = mailer
 	finished := mustData(t, env.call(t, "POST", routePath(pathFinishTask), map[string]any{
-		"taskId": "50307020003", "bagEnough": 1,
+		"taskId": "50307020003", "bagEnough": 0,
 	}))
 	reward := arrayAt(t, finished, "reward")
 	if len(reward) != 1 {
@@ -213,8 +210,14 @@ func TestFlagUnlocksTaskAndItemAward(t *testing.T) {
 	if entry[1] != "22qjjq1Baritem03" {
 		t.Fatalf("reward item = %v", entry[1])
 	}
-	if got := env.roleItems(t, "22qjjq1Baritem03"); got != 30 {
-		t.Fatalf("granted item count = %d, want 30", got)
+	if len(mailer.items) != 1 || mailer.items[0].ID != "22qjjq1Baritem03" || mailer.items[0].Num != 30 {
+		t.Fatalf("mailed items = %#v, want 22qjjq1Baritem03 x30", mailer.items)
+	}
+	if mailer.title != "修行任务" {
+		t.Fatalf("mail title = %q, want 修行任务", mailer.title)
+	}
+	if got := env.roleItems(t, "22qjjq1Baritem03"); got != 0 {
+		t.Fatalf("bagEnough=0 must mail rather than grant directly, got %d", got)
 	}
 
 	mustData(t, env.call(t, "POST", routePath(pathUpdateFlag), map[string]any{
@@ -563,4 +566,100 @@ func TestConcurrentPanelReads(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// 固定周刷新 (cdType=3) 的任务写入冷却并阻止重复领奖（G7-327）。
+func TestFixedCDTaskCooldown(t *testing.T) {
+	env := newTestEnv(t)
+	svc := env.module.service
+	task, ok := svc.content.task("108010101")
+	if !ok || task.CDType != 3 {
+		t.Fatalf("fixture task 108010101 cdType = %d, want 3", task.CDType)
+	}
+	wednesday := time.Date(2026, 12, 23, 1, 0, 0, 0, time.Local) // 周三 01:00
+	st := defaultState()
+	st.Unlocked = true
+	st.BranchExp["10010"] = 100 // 满足 conLevel=2
+	now := wednesday.Unix()
+	if got := svc.taskState(&st, task, now); got != 1 {
+		t.Fatalf("initial state = %d, want 1", got)
+	}
+	st.Tasks[task.ID] = &taskRecord{Finish: now, Count: 1, Finishes: []int64{now}}
+	if got := svc.taskState(&st, task, now+60); got != 2 {
+		t.Fatalf("state after finish = %d, want 2 (weekly cooldown)", got)
+	}
+	// 下一周周三 00:00 后刷新。
+	nextWeek := wednesday.AddDate(0, 0, 7)
+	if got := svc.taskState(&st, task, nextWeek.Unix()); got != 1 {
+		t.Fatalf("state after weekly reset = %d, want 1", got)
+	}
+	// 多周期间只会返回当前周的 cdTime。
+	list := svc.taskList(&st, now+60)
+	entry := findTask(t, list, task.ID)
+	if state := intAt(entry, "state"); state != 2 {
+		t.Fatalf("list state = %d, want 2", state)
+	}
+	if left := intAt(entry, "cdTime"); left <= 0 || left > 7*86400 {
+		t.Fatalf("fixed cdTime = %d, want (0, 7d]", left)
+	}
+}
+
+// 旧档只有 charUnused 的特性在首次读档迁移到 charInUse，且只迁移一次。
+func TestLegacyUnusedFeatureMigration(t *testing.T) {
+	env := newTestEnv(t)
+	svc := env.module.service
+	var techID, charID, branch string
+	for id, tech := range svc.content.techniques {
+		if tech.Pool != "" && tech.Pool != "0" && len(tech.Costs) > 0 {
+			techID, branch = id, tech.Type
+			if candidates := svc.content.pool(tech.Pool); len(candidates) > 0 {
+				charID = candidates[0].ID
+			}
+			break
+		}
+	}
+	if techID == "" || charID == "" {
+		t.Fatal("no technique with feature pool in content")
+	}
+	oldState := map[string]any{
+		"version":    1,
+		"unlocked":   true,
+		"branchExp":  map[string]any{branch: 10},
+		"techLv":     map[string]any{techID: 1},
+		"charInUse":  map[string]any{},
+		"charUnused": map[string]any{techID: []any{charID}},
+	}
+	raw, _ := json.Marshal(oldState)
+	doc := `{"userid":42,"items":[],"_fist":` + strconv.Quote(string(raw)) + `}`
+	env2 := newTestEnvWith(t, doc, 0)
+	info := mustData(t, env2.call(t, "POST", routePath(pathCreateFistInfo), nil))
+	branchInfo := objectAt(t, info, "branchInfo")
+	branchData := objectAt(t, branchInfo, branch)
+	inUse := arrayAt(t, branchData, "characterInUse")
+	if len(inUse) != 1 {
+		t.Fatalf("characterInUse = %v, want migrated feature", inUse)
+	}
+	feature, ok := inUse[0].(map[string]any)
+	if !ok || feature["characterId"] != charID || feature["techniqueId"] != techID {
+		t.Fatalf("migrated feature = %#v, want %s/%s", inUse[0], techID, charID)
+	}
+	// 迁移后再由 GM 写入未装备槽，不会被下一次读档搬走。
+	if err := env2.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		if !st.SlotMigrated {
+			t.Fatal("slot migration flag was not persisted")
+		}
+		st.CharUnused[techID] = []string{charID}
+		return saveState(role, st)
+	}); err != nil {
+		t.Fatalf("updating state: %v", err)
+	}
+	info = mustData(t, env2.call(t, "POST", routePath(pathFistInfo), nil))
+	branchData = objectAt(t, objectAt(t, info, "branchInfo"), branch)
+	if got := arrayAt(t, branchData, "characterUnused"); len(got) != 1 {
+		t.Fatalf("characterUnused after GM write = %v, want preserved", got)
+	}
 }

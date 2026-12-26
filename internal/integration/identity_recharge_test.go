@@ -68,7 +68,9 @@ func TestSinglePlayerIdentityRechargeCatalogAndViewingPrivilege(t *testing.T) {
 
 	// 包月分身符: 元宝商城购买后货架显示剩余时间，登录响应同步到期时间。
 	for i := 0; i < 2; i++ {
-		dataMap(t, h.call(http.MethodPost, "/api/v5/check_pay_sign", map[string]any{"key": "com.mkjump.fzjha.product4"}))
+		dataMap(t, h.call(http.MethodPost, "/api/v5/check_pay_sign", map[string]any{
+			"key": "com.mkjump.fzjha.product4", "order_id": "int-product4-" + strconv.Itoa(i),
+		}))
 	}
 	bought := dataMap(t, h.call(http.MethodPost, "/api/v5/buy_goods_3/byfenshenfu", map[string]any{
 		"quantity":        1,

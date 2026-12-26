@@ -3,6 +3,7 @@ package homeland
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
@@ -154,7 +156,12 @@ func (s *Service) RemoveFurniture(ctx context.Context, accountID string, userID 
 			if home.BuiltinRemoved == nil {
 				home.BuiltinRemoved = map[string]int64{}
 			}
-			home.BuiltinRemoved[fid] = s.nowUnix()
+			if home.BuiltinRemovedItems == nil {
+				home.BuiltinRemovedItems = map[string]int64{}
+			}
+			now := s.nowUnix()
+			home.BuiltinRemoved[fid] = now
+			home.BuiltinRemovedItems[record.FjID+"|"+record.JJID] = now
 		}
 		home.removeFurniture(fid)
 		stateVer := st.bumpVer()
@@ -169,15 +176,25 @@ func (s *Service) RemoveFurniture(ctx context.Context, accountID string, userID 
 
 // UploadFurnitureExtra implements upload_furniture_extra. Only the extra
 // object is writable; jjId/fid/itype can never be overridden from the wire.
-func (s *Service) UploadFurnitureExtra(ctx context.Context, accountID string, userID int64, mid string, attrs []map[string]any) (map[string]any, error) {
+func (s *Service) UploadFurnitureExtra(ctx context.Context, accountID string, userID int64, mid string, attrs []map[string]any, ver string) (map[string]any, error) {
 	mid = strings.TrimSpace(mid)
 	if mid == "" {
 		return nil, failf(1, "参数错误")
 	}
+	now := s.nowUnix()
+	replay := requestReplayKey("upload_furniture_extra", mid, attrs, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "少侠，此副本异常")
+		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		home := st.home(mid)
 		updated := 0
@@ -197,19 +214,21 @@ func (s *Service) UploadFurnitureExtra(ctx context.Context, accountID string, us
 				updated++
 			}
 		}
-		ver := st.bumpVer()
-		result = map[string]any{"ver": ver, "count": updated}
+		stateVer := st.bumpVer()
+		result = map[string]any{"ver": stateVer, "count": updated}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
 
 // RevampRoomAttr implements revamp_room_attr. Official verifies ownership,
 // the room and accepts only the desc field, then returns an empty success.
-func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID int64, mid, roomID string, attr map[string]any) (map[string]any, error) {
+// 可选 ver 乐观锁 + 30 秒同请求回放与其它家园写接口一致。
+func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID int64, mid, roomID string, attr map[string]any, ver string) (map[string]any, error) {
 	if mid == "" || roomID == "" || len(attr) == 0 {
 		return nil, failf(1, "参数错误")
 	}
@@ -217,10 +236,20 @@ func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID i
 	if desc == "" {
 		return nil, failf(1, "属性异常")
 	}
+	now := s.nowUnix()
+	replay := requestReplayKey("revamp_room_attr", mid, roomID, attr, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "副本异常")
+		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		if s.effectiveRoomType(role, st, mid, roomID) == "" {
 			return failf(1, "当前副本不存在此房间")
@@ -230,12 +259,13 @@ func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID i
 		room.DSC = desc
 		room.Attrs["desc"] = desc
 		room.Attrs["dsc"] = desc
-		st.bumpVer()
-		result = map[string]any{}
+		stateVer := st.bumpVer()
+		result = map[string]any{"ver": stateVer}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -243,7 +273,7 @@ func (s *Service) RevampRoomAttr(ctx context.Context, accountID string, userID i
 // TransformRoom implements transform_room. Official charges the client's
 // point (required, > 0), keeps player furniture, replaces only the room's
 // initial furniture and returns remove_point + specialFurn.
-func (s *Service) TransformRoom(ctx context.Context, accountID string, userID int64, mid, roomID string, attr map[string]any, point int64) (map[string]any, error) {
+func (s *Service) TransformRoom(ctx context.Context, accountID string, userID int64, mid, roomID string, attr map[string]any, point int64, ver string) (map[string]any, error) {
 	if mid == "" || roomID == "" || len(attr) == 0 || point <= 0 {
 		return nil, failf(1, "参数错误")
 	}
@@ -252,13 +282,23 @@ func (s *Service) TransformRoom(ctx context.Context, accountID string, userID in
 	if !ok {
 		return nil, failf(1, "属性异常")
 	}
+	now := s.nowUnix()
+	replay := requestReplayKey("transform_room", mid, roomID, attr, point, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "副本异常")
 		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
 		if s.effectiveRoomType(role, st, mid, roomID) == "" {
 			return failf(1, "当前副本不存在此房间")
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		if role.Currency("yinpiao") < point {
 			return failf(1, "少侠，请攒足银票再来吧！")
@@ -303,6 +343,10 @@ func (s *Service) TransformRoom(ctx context.Context, accountID string, userID in
 			if !ok {
 				continue
 			}
+			// 玩家收起过的内置件不再随房间改造重新铺回。
+			if _, removed := home.BuiltinRemovedItems[roomID+"|"+jjid]; removed {
+				continue
+			}
 			fid := home.nextFID()
 			record := furniture{FID: fid, JJID: jjid, FjID: roomID, IType: item.IType, Extra: map[string]any{}, Builtin: true}
 			home.Furniture = append(home.Furniture, record)
@@ -311,10 +355,11 @@ func (s *Service) TransformRoom(ctx context.Context, accountID string, userID in
 		}
 		stateVer := st.bumpVer()
 		result = map[string]any{"remove_point": point, "specialFurn": special, "ver": stateVer}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -330,31 +375,48 @@ func removeFurnitureIn(rows []furniture, roomID string) []furniture {
 }
 
 // UpdateHomeAttr implements update_home_attr. Official checks ownership, that
-// every fj_update room exists, and charges cost.value in yinpiao.
-func (s *Service) UpdateHomeAttr(ctx context.Context, accountID string, userID int64, mid string, fjUpdate, prUpdate, jjUpdate, cost map[string]any) (map[string]any, error) {
+// every fj_update room exists, and charges cost.value in yinpiao. 私服加固:
+// 接受可选 ver 乐观锁; cost 按请求币种真扣 (元宝走钱包同事务); pr_update 的
+// defaultZhongCheng 一并落库。
+func (s *Service) UpdateHomeAttr(ctx context.Context, accountID string, userID int64, mid string, fjUpdate, prUpdate, jjUpdate, cost map[string]any, ver string) (map[string]any, error) {
 	if mid == "" {
 		return nil, failf(1, "参数错误")
 	}
+	now := s.nowUnix()
+	replay := requestReplayKey("update_home_attr", mid, fjUpdate, prUpdate, jjUpdate, cost, strings.TrimSpace(ver))
 	var result map[string]any
-	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "副本异常")
+		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		for rid := range fjUpdate {
 			if s.effectiveRoomType(role, st, mid, rid) == "" {
 				return failf(1, "房间不存在")
 			}
 		}
-		if value := int64At(cost, "value", 0); value < 0 {
+		value := int64At(cost, "value", 0)
+		if value < 0 {
 			return failf(1, "参数有误")
 		}
 		unit := firstNonEmpty(stringParam(cost, "unit"), "yinpiao")
-		value := int64At(cost, "value", 0)
-		if unit == "yinpiao" && value > 0 {
-			if role.Currency("yinpiao") < value {
-				return failf(1, "少侠，请攒足银票再来吧！")
-			}
-			if err := spendRoleCurrency(role, "yinpiao", value); err != nil {
+		if value > 0 {
+			if unit == "yuanbao" {
+				if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, value,
+					requestReplayKey("homeland-yuanbao", accountID, userID, mid, replay)); err != nil {
+					if errors.Is(err, wallet.ErrInsufficientFunds) {
+						return failf(1, "少侠，请攒足元宝再来吧！")
+					}
+					return err
+				}
+			} else if err := spendRoleCurrency(role, unit, value); err != nil {
 				return err
 			}
 		}
@@ -389,17 +451,36 @@ func (s *Service) UpdateHomeAttr(ctx context.Context, accountID string, userID i
 		for rw, raw := range prUpdate {
 			update, _ := raw.(map[string]any)
 			fjid := valueString(update["fjId"])
-			home.PrUpdate[rw] = fjid
-			if employee := st.findEmployeeIn(mid, rw); employee != nil && fjid != "" {
+			if fjid != "" {
+				home.PrUpdate[rw] = fjid
+			}
+			employee := st.findEmployeeIn(mid, rw)
+			if employee == nil {
+				continue
+			}
+			if fjid != "" {
 				employee["fjId"] = fjid
+			}
+			if rawZC, ok := update["defaultZhongCheng"]; ok {
+				if zc, valid := toInt64(rawZC); valid {
+					limit := st.loyaltyLimitFor(employee)
+					if zc < 0 {
+						zc = 0
+					}
+					if zc > limit {
+						zc = limit
+					}
+					employee["defaultZhongCheng"] = zc
+				}
 			}
 		}
 		st.bumpVer()
 		result = map[string]any{}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -430,8 +511,11 @@ func (s *Service) PushAffair(ctx context.Context, accountID string, userID int64
 		if !ok {
 			return nil, failf(1, "没有这块地皮的信息。")
 		}
-		if number < land.StartPrice*askMinMultiple {
-			return nil, failf(1, "求购价至少要出到起价的 %d 倍（%d 银票）。", askMinMultiple, land.StartPrice*askMinMultiple)
+		if number < land.StartPrice {
+			return nil, failf(1, "出价不能低于地皮初始价%d银票", land.StartPrice)
+		}
+		if number > land.StartPrice*askMaxMultiple {
+			return nil, failf(1, "出价不能高于底价的%d倍！", askMaxMultiple)
 		}
 		var result map[string]any
 		s.landMu.Lock()
@@ -615,6 +699,9 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 				return nil
 			}
 			if pt == 0 || pt == 2 {
+				if hit.State == 1 || entry.State == 1 {
+					return failf(1, "对方已经接受求购请求，无法终止交易！")
+				}
 				back, unit := entry.Number, entry.Unit
 				if unit == "yuanbao" {
 					// 角色档删除托管与钱包退款在同一个 SQLite 事务里,
@@ -658,7 +745,7 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 		}
 		if hit.AffairID == 2 {
 			av := hit.AffairVal
-			unit := firstNonEmpty(stringParam(av, "pay_unit"), "yuanbao")
+			unit := "yinpiao" // 单机无元宝来源: 地税统一按银票 (官方 PHP 为 yuanbao, 单机适配扩展)
 			days := dateDaysBetween(int64At(av, "pay_time", 0), s.nowUnix())
 			cost := int64At(av, "pay_base", 0) * days
 			if cost > 0 {
@@ -683,7 +770,7 @@ func (s *Service) ProcessAffair(ctx context.Context, accountID string, userID in
 			return nil
 		}
 		if hit.AffairID == 3 || hit.AffairID == 4 {
-			if _, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, []int64{aid}); err != nil {
+			if _, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, []int64{aid}, false); err != nil {
 				return err
 			}
 			ver := st.bumpVer()
@@ -733,7 +820,7 @@ func (s *Service) settleAsks(st *state, home *homeState, market *landMarket) {
 			continue
 		}
 		land, exists := s.content.LandByID(dpID)
-		accept := exists && entry.Number >= land.StartPrice*askMinMultiple && market.available(dpID)
+		accept := exists && entry.Number >= land.StartPrice && entry.Number <= land.StartPrice*askMaxMultiple && market.available(dpID)
 		if entry.Settled && (entry.State == 2 || accept) {
 			continue
 		}
@@ -800,7 +887,7 @@ func (s *Service) ProcessPayAffairs(ctx context.Context, accountID string, userI
 	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		resolvedMid := resolveMid(role, mid)
 		home := st.home(resolvedMid)
-		costs, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, aids)
+		costs, err := s.paySalaries(ctx, tx, accountID, userID, resolvedMid, role, st, home, aids, true)
 		if err != nil {
 			return err
 		}
@@ -815,7 +902,9 @@ func (s *Service) ProcessPayAffairs(ctx context.Context, accountID string, userI
 }
 
 // paySalaries settles the given affair ids inside the current role transaction.
-func (s *Service) paySalaries(ctx context.Context, tx *roledata.Transaction, accountID string, userID int64, mid string, role *roledata.Role, st *state, home *homeState, aids []int64) (map[string]int64, error) {
+// capDays 对应官方两条路径的差异: processPayAffairs 把欠薪天数截到 30 天,
+// 单条 process_affair 的 payCost 不截断。
+func (s *Service) paySalaries(ctx context.Context, tx *roledata.Transaction, accountID string, userID int64, mid string, role *roledata.Role, st *state, home *homeState, aids []int64, capDays bool) (map[string]int64, error) {
 	wanted := make(map[int64]struct{}, len(aids))
 	for _, aid := range aids {
 		wanted[aid] = struct{}{}
@@ -854,7 +943,7 @@ func (s *Service) paySalaries(ctx context.Context, tx *roledata.Transaction, acc
 			payTime = int64At(av, "pay_time", 0)
 		}
 		days := dateDaysBetween(payTime, now)
-		if days > 30 {
+		if capDays && days > 30 {
 			days = 30
 		}
 		costs[unit] += days * wage
@@ -893,7 +982,7 @@ func (s *Service) paySalaries(ctx context.Context, tx *roledata.Transaction, acc
 	}
 	for _, item := range pending {
 		add := int64(fidelityLevel(float64(empInt(item.employee, "defaultZhongCheng")))+1)*10 + randomInt64(5, 15)
-		target := math.Min(zhongChengMax, float64(empInt(item.employee, "defaultZhongCheng")+add))
+		target := math.Min(float64(st.loyaltyLimitFor(item.employee)), float64(empInt(item.employee, "defaultZhongCheng")+add))
 		item.employee["defaultZhongCheng"] = int64(target)
 		item.employee["pay_time"] = now
 		extra, _ := item.employee["extra"].(map[string]any)
@@ -963,18 +1052,37 @@ func selectAffairs(all []*affair, bizType, limit, userID int64) []*affair {
 		}
 		return mailbox
 	}
-	functional := make([]*affair, 0, len(all))
+	if limit <= 0 {
+		limit = 20
+	}
+	// 私服修复: 功能类事务中未读/待办的全量返回, 只有已读的旧事务参与 limit
+	// 裁剪, 避免发薪事务把求购、拜访、闯门、拜年等挤出列表。
+	active := make([]*affair, 0, len(all))
+	stale := make([]*affair, 0, len(all))
 	for _, row := range all {
-		if row != nil && row.BizType == 1 {
-			functional = append(functional, row)
+		if row == nil || row.BizType != 1 {
+			continue
+		}
+		if row.IsRead == 0 || row.IsHandle == 0 {
+			active = append(active, row)
+		} else {
+			stale = append(stale, row)
 		}
 	}
-	sortAffairs(functional)
-	if int64(len(functional)) > limit {
-		return functional[:limit]
+	sortAffairs(active)
+	sortAffairs(stale)
+	selected := make([]*affair, 0, len(all))
+	selected = append(selected, active...)
+	remaining := limit - int64(len(selected))
+	if remaining > 0 && len(stale) > 0 {
+		if int64(len(stale)) > remaining {
+			stale = stale[:remaining]
+		}
+		selected = append(selected, stale...)
+		remaining -= int64(len(stale))
+	} else if remaining < 0 {
+		remaining = 0
 	}
-	selected := functional
-	showLimit := limit - int64(len(functional))
 	me := strconv.FormatInt(userID, 10)
 	myBuy := make([]*affair, 0)
 	for _, row := range all {
@@ -984,11 +1092,14 @@ func selectAffairs(all []*affair, bizType, limit, userID int64) []*affair {
 		}
 	}
 	sortByCreateTimeDesc(myBuy)
-	if int64(len(myBuy)) > showLimit {
-		myBuy = myBuy[:showLimit]
+	if remaining > 0 {
+		if int64(len(myBuy)) > remaining {
+			myBuy = myBuy[:remaining]
+		}
+		selected = append(selected, myBuy...)
+		remaining -= int64(len(myBuy))
 	}
-	selected = append(selected, myBuy...)
-	if showLimit-int64(len(myBuy)) > 0 {
+	if remaining > 0 {
 		display := make([]*affair, 0)
 		for _, row := range all {
 			if row != nil && row.BizType == 2 {
@@ -996,8 +1107,8 @@ func selectAffairs(all []*affair, bizType, limit, userID int64) []*affair {
 			}
 		}
 		sortByCreateTimeDesc(display)
-		if int64(len(display)) > showLimit {
-			display = display[:showLimit]
+		if int64(len(display)) > remaining {
+			display = display[:remaining]
 		}
 		selected = append(selected, display...)
 	}
@@ -1124,7 +1235,7 @@ func (s *Service) pushDefaultAffairs(st *state, home *homeState, mid string) {
 		if currentCost > 0 {
 			av["pay_base"] = currentCost
 		}
-		av["pay_unit"] = "yuanbao"
+		av["pay_unit"] = "yinpiao"
 		av["pay_time"] = payTime
 	}
 	// Official pushes the land-tax affair after five unpaid days.
@@ -1134,7 +1245,7 @@ func (s *Service) pushDefaultAffairs(st *state, home *homeState, mid string) {
 			AffairID: 2,
 			BizType:  1,
 			AffairVal: map[string]any{
-				"pay_base": currentCost, "pay_unit": "yuanbao",
+				"pay_base": currentCost, "pay_unit": "yinpiao",
 				"pay_time": payTime, "expired_day": int64(15),
 			},
 			ObjID: mid,
@@ -1226,15 +1337,25 @@ func (s *Service) dailyWage(employee map[string]any) (int64, string) {
 }
 
 // RestoreUserMap implements restore_user_map (Map::getRestoreHomePoint = 10000).
-func (s *Service) RestoreUserMap(ctx context.Context, accountID string, userID int64, mid string) (map[string]any, error) {
+func (s *Service) RestoreUserMap(ctx context.Context, accountID string, userID int64, mid, ver string) (map[string]any, error) {
 	if mid == "" {
 		return nil, failf(1, "参数错误")
 	}
 	const restorePoint = 10000
+	now := s.nowUnix()
+	replay := requestReplayKey("restore_user_map", mid, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "少侠，此副本异常")
+		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		if role.Currency("yinpiao") < restorePoint {
 			return failf(1, "少侠，请攒足银票再来吧！")
@@ -1268,56 +1389,112 @@ func (s *Service) RestoreUserMap(ctx context.Context, accountID string, userID i
 		home.Special = []string{}
 		home.FurnBuiltin = map[string]bool{}
 		home.BuiltinRemoved = map[string]int64{}
+		home.BuiltinRemovedItems = map[string]int64{}
 		home.MapExtra = map[string]any{}
 		if ok {
 			s.assignEmployees(st, layout, door)
 			s.seedBuiltinFurniture(home, layout)
 		}
-		st.bumpVer()
-		result = map[string]any{"remove_point": restorePoint}
+		stateVer := st.bumpVer()
+		result = map[string]any{"remove_point": restorePoint, "ver": stateVer}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
 
-// UploadMapExtra implements upload_map_extra. Official charges the client's
-// point and merges attr into the map extra object.
-func (s *Service) UploadMapExtra(ctx context.Context, accountID string, userID int64, mid string, attr map[string]any, point int64) (map[string]any, error) {
+// UploadMapExtra implements upload_map_extra. 私服加固: 按 home.json 的大门
+// doorcost / 对联 cost 服务端算价并校验 id, 不再采信客户端上行 point; 接受
+// 可选 ver 乐观锁与 30 秒重试幂等。
+func (s *Service) UploadMapExtra(ctx context.Context, accountID string, userID int64, mid string, attr map[string]any, point int64, ver string) (map[string]any, error) {
 	if mid == "" || len(attr) == 0 || point < 0 {
 		return nil, failf(1, "参数错误")
 	}
+	// 先按表价结算并拒绝未知项。
+	var cost int64
+	hasPriced := false
+	for key, value := range attr {
+		switch key {
+		case "doorId":
+			hasPriced = true
+			doorID := strings.TrimSpace(valueString(value))
+			door, ok := s.content.DoorByID(doorID)
+			if !ok || doorID == "" || door.Cost <= 0 {
+				return nil, failf(1, "属性异常")
+			}
+			cost += door.Cost
+		case "couplet":
+			hasPriced = true
+			coupletID := strings.TrimSpace(valueString(value))
+			couplet, ok := s.content.CoupletByID(coupletID)
+			if !ok || coupletID == "" || couplet.Cost <= 0 {
+				return nil, failf(1, "属性异常")
+			}
+			cost += couplet.Cost
+		case "collectScore":
+			// 藏衣阁/悬兵洞收藏评分, 免费。
+		default:
+			return nil, failf(1, "属性异常")
+		}
+	}
+	if hasPriced && cost <= 0 {
+		return nil, failf(1, "属性异常")
+	}
+	now := s.nowUnix()
+	replay := requestReplayKey("upload_map_extra", mid, attr, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		if !s.ownsHome(role, mid) {
 			return failf(1, "少侠，此副本异常")
 		}
-		if point > 0 {
-			if role.Currency("yinpiao") < point {
-				return failf(1, "少侠，请攒足银票再来吧！")
-			}
-			if err := spendRoleCurrency(role, "yinpiao", point); err != nil {
-				return err
-			}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
+		}
+		if role.Currency("yinpiao") < cost {
+			return failf(1, "少侠，请攒足银票再来吧！")
+		}
+		if err := spendRoleCurrency(role, "yinpiao", cost); err != nil {
+			return err
 		}
 		home := st.home(mid)
 		for key, value := range attr {
 			home.MapExtra[key] = value
 		}
-		st.bumpVer()
-		result = map[string]any{"remove_point": point}
+		stateVer := st.bumpVer()
+		result = map[string]any{"remove_point": cost, "ver": stateVer}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
 
 // ClientData implements get_client_data (悬兵洞 / 藏衣阁).
+//
+// 官方新版客户端把 xuanbingdong/cangyige 映射到仓库账; 本仓库的仓库唯一真源是
+// economy 的 `_economy.warehouse` (beput_ckitems/outgoing_ckitems/del_ckitems
+// 与 shop get_ckitems_list 同账)。其它客户端数据类型仍投影 _homeland.storage。
 func (s *Service) ClientData(ctx context.Context, accountID string, userID int64, storageType string, offset int64) (map[string]any, error) {
+	storageType = strings.TrimSpace(storageType)
+	if storageType == "xuanbingdong" || storageType == "cangyige" {
+		if s.economy != nil {
+			items, ver, err := s.economy.WarehouseView(ctx, accountID, userID, storageType)
+			if err != nil {
+				return nil, err
+			}
+			return warehouseClientData(storageType, items, ver, offset), nil
+		}
+	}
 	role, err := s.readRole(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
@@ -1346,6 +1523,25 @@ func (s *Service) ClientData(ctx context.Context, accountID string, userID int64
 	}, nil
 }
 
+func warehouseClientData(storageType string, items []economy.WarehouseItem, ver, offset int64) map[string]any {
+	rows := make([]any, 0, len(items))
+	byKey := map[string]any{}
+	for index, item := range items {
+		updated := item.UpdateTime
+		row := map[string]any{
+			"itemId": item.ItemID, "total": item.Total, "update_time": updated,
+		}
+		rows = append(rows, row)
+		byKey[strconv.Itoa(index+1)] = map[string]any{
+			"itemId": item.ItemID, "info": nil,
+		}
+	}
+	return map[string]any{
+		"flag": 1, "item": byKey, "list": rows, "ver": ver,
+		"type": storageType, "count": len(rows), "offset": offset,
+	}
+}
+
 func nullableObject(value map[string]any) any {
 	if len(value) == 0 {
 		return nil
@@ -1355,6 +1551,9 @@ func nullableObject(value map[string]any) any {
 
 // UploadClientData implements upload_client_data: register a stored weapon or
 // collection item and return its web_id (the client reads data.id).
+//
+// 与 get_client_data / get_ckitems_list_by_uid / shop get_ckitems_list 共用
+// economy 唯一仓库账 `_economy.warehouse`（不再写 legacy _homeland.storage）。
 func (s *Service) UploadClientData(ctx context.Context, accountID string, userID int64, storageType string, data map[string]any) (map[string]any, error) {
 	storageType = strings.TrimSpace(storageType)
 	if storageType != "xuanbingdong" && storageType != "cangyige" {
@@ -1365,6 +1564,22 @@ func (s *Service) UploadClientData(ctx context.Context, accountID string, userID
 		return nil, failf(1, "没有要存入的物品。")
 	}
 	info := objectParam(data, "info")
+	infoJSON := ""
+	if len(info) > 0 {
+		if raw, err := json.Marshal(info); err == nil {
+			infoJSON = string(raw)
+		}
+	}
+	if s.economy != nil {
+		imported, err := s.economy.ImportWarehouseItem(ctx, accountID, userID, storageType, itemID, infoJSON)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{
+			"id": imported.ID, "itemId": itemID, "ver": imported.Ver, "dataVer": imported.DataVer,
+		}, nil
+	}
+	// economy 未注入时（独立单元测试）仍保留旧 storage 写入口，保证契约可用。
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		st.StorageSeq++
@@ -1383,10 +1598,48 @@ func (s *Service) UploadClientData(ctx context.Context, accountID string, userID
 }
 
 // CKItemsList implements get_ckitems_list_by_uid.
+//
+// 与 shop get_ckitems_list 共用 economy `_economy.warehouse` 单账; uid 为空或
+// 等于自己时读本人仓库, 指向同账号其它角色时读取该角色角色档, 不存在则按官方
+// 回空列表。
 func (s *Service) CKItemsList(ctx context.Context, accountID string, userID int64, uid, ckname string) (map[string]any, error) {
-	role, err := s.readRole(ctx, accountID, userID)
+	ckname = strings.TrimSpace(ckname)
+	if ckname == "" {
+		ckname = "shenbing"
+	}
+	targetAccount := accountID
+	targetUID := userID
+	if uid = strings.TrimSpace(uid); uid != "" {
+		parsed, err := strconv.ParseInt(uid, 10, 64)
+		if err == nil && parsed > 0 {
+			targetUID = parsed
+			if parsed != userID {
+				if _, loadErr := s.roles.Load(ctx, accountID, parsed); loadErr != nil {
+					return map[string]any{"list": []any{}, "uid": uid, "ckname": ckname}, nil
+				}
+			}
+		}
+	}
+	if s.economy != nil {
+		items, _, err := s.economy.WarehouseView(ctx, targetAccount, targetUID, ckname)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]any, 0, len(items))
+		for _, item := range items {
+			updated := item.UpdateTime
+			if updated <= 0 {
+				updated = s.nowUnix()
+			}
+			out = append(out, map[string]any{
+				"itemId": item.ItemID, "total": item.Total, "update_time": updated, "uid": uid,
+			})
+		}
+		return map[string]any{"list": out, "uid": uid, "ckname": ckname}, nil
+	}
+	role, err := s.roles.Load(ctx, targetAccount, targetUID)
 	if err != nil {
-		return nil, err
+		return map[string]any{"list": []any{}, "uid": uid, "ckname": ckname}, nil
 	}
 	st, err := loadState(role)
 	if err != nil {

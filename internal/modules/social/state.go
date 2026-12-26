@@ -75,6 +75,8 @@ type groupMember struct {
 // socialState 是角色档里的社交账。
 type socialState struct {
 	Intimacy    map[string]int64         `json:"intimacy"`
+	IntimacyDay string                   `json:"intimacyDay,omitempty"`
+	IntimacyGot map[string]int64         `json:"intimacyGot,omitempty"`
 	SentGiftDay map[string]string        `json:"sentGiftDay"`
 	GiftsIn     map[string][]giftItem    `json:"giftsIn"`
 	PrestigeDay string                   `json:"prestigeDay"`
@@ -91,6 +93,9 @@ type socialState struct {
 func (s *socialState) normalize() {
 	if s.Intimacy == nil {
 		s.Intimacy = map[string]int64{}
+	}
+	if s.IntimacyGot == nil {
+		s.IntimacyGot = map[string]int64{}
 	}
 	if s.SentGiftDay == nil {
 		s.SentGiftDay = map[string]string{}
@@ -142,6 +147,7 @@ type teacherState struct {
 	RenownLimit       int64                  `json:"renownLimit"`
 	Featscount        int64                  `json:"featscount"`
 	TaskNumDay        int64                  `json:"taskNumDay"`
+	DonateNumDay      int64                  `json:"donateNumDay,omitempty"`
 	Day               string                 `json:"day"`
 	Builds            map[string]*buildState `json:"builds"`
 	Task              *teacherTask           `json:"task,omitempty"`

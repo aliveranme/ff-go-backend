@@ -16,20 +16,6 @@ func (m *Module) handleBuyTeacherGood(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleAddZhipaiRecord 实现 POST /api/v5/add_zhipai_task_record。
-func (m *Module) handleAddZhipaiRecord(w http.ResponseWriter, r *http.Request) {
-	m.invoke(w, r, func(c *call) (any, error) {
-		return m.service.AddZhipaiRecord(r.Context(), c.account, c.userID, c.zhipaiRequest())
-	})
-}
-
-// handleZhipaiRecords 实现 GET /api/v5/get_zhipai_task_record。
-func (m *Module) handleZhipaiRecords(w http.ResponseWriter, r *http.Request) {
-	m.invoke(w, r, func(c *call) (any, error) {
-		return m.service.ZhipaiRecords(r.Context(), c.account, c.userID)
-	})
-}
-
 // handleActivityList 实现 POST /api/v5/get_activity_list。
 func (m *Module) handleActivityList(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {

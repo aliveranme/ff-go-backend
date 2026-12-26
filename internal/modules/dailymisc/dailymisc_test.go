@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"sync"
 	"testing"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func TestChallengeLeaveClearsActiveState(t *testing.T) {
@@ -67,6 +69,29 @@ func TestDailyPointEndpoint(t *testing.T) {
 	}
 	if got := dataInt(t, data, "userid"); got != testUserID {
 		t.Fatalf("userid = %d, want %d", got, testUserID)
+	}
+}
+
+func TestDailyPointReadsMapShopLedger(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["daily_point"] = 0
+	doc["_mapshop"] = `{"daily":{"day":"2026-12-22","fz_max":5,"question_point":10}}`
+	env := newTestEnv(t, doc)
+	data := mustData(t, env.call(t, "GET", "/api/v5/get_daily_point", nil))
+	if got := dataInt(t, data, "total_point"); got != 15 {
+		t.Fatalf("total_point = %d, want 15 (mapshop daily fz_max+question_point)", got)
+	}
+}
+
+func TestDailyPointReadsActivityLedgerAndIgnoresStaleDay(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["daily_point"] = 0
+	doc["_activity"] = `{"daily":{"day":"20261222","point":40}}`
+	doc["_mapshop"] = `{"daily":{"day":"2026-12-21","fz_max":99,"question_point":0}}`
+	env := newTestEnv(t, doc)
+	data := mustData(t, env.call(t, "GET", "/api/v5/get_daily_point", nil))
+	if got := dataInt(t, data, "total_point"); got != 40 {
+		t.Fatalf("total_point = %d, want 40 (activity daily; stale mapshop ignored)", got)
 	}
 }
 
@@ -350,4 +375,97 @@ func TestDailyClaimConcurrentGrantsOnce(t *testing.T) {
 	if got := env.role(t).ItemCount("qiannengdan"); got != 1 {
 		t.Fatalf("qiannengdan = %d, want 1", got)
 	}
+}
+
+func TestZhaoUpgradeMattersReadsCurrencies(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["skillUpItem01"] = 3
+	doc["skillUpItem05"] = 1
+	doc["items"] = []any{map[string]any{"itemId": "skillUpItem02", "count": 4}}
+	env := newTestEnv(t, doc)
+
+	data := mustData(t, env.call(t, "POST", "/api/v5/get_zhao_upgrade_matters", map[string]any{"currencyVersion": 2}))
+	rows, ok := data["matters_list"].([]any)
+	if !ok {
+		t.Fatalf("matters_list = %#v", data["matters_list"])
+	}
+	got := map[string]int64{}
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		id, _ := row["id"].(string)
+		num, _ := row["num"].(float64)
+		got[id] = int64(num)
+	}
+	if len(got) != 2 || got["skillUpItem01"] != 3 || got["skillUpItem05"] != 1 {
+		t.Fatalf("matters = %v, want skillUpItem01=3 skillUpItem05=1", got)
+	}
+	if _, exists := got["skillUpItem02"]; exists {
+		t.Fatalf("bag stack for skillUpItem02 leaked into matters: %v", got)
+	}
+}
+
+func TestAddPropWritesSharedMiscPropLedger(t *testing.T) {
+	env := newTestEnv(t, nil)
+	env.module.propValidator = func(id string) bool { return id == "chuangzuodaoju001" }
+	data := mustData(t, env.call(t, "POST", "/api/v5/add_prop", map[string]any{
+		"prop": "chuangzuodaoju001", "count": 2,
+	}))
+	if got := dataInt(t, data, "count"); got != 2 {
+		t.Fatalf("count = %d, want 2", got)
+	}
+	role := env.role(t)
+	misc, ok := role.Doc["_misc"].(map[string]any)
+	if !ok {
+		t.Fatalf("_misc = %T", role.Doc["_misc"])
+	}
+	props, ok := misc["prop"].(map[string]any)
+	if !ok {
+		t.Fatalf("_misc.prop = %T", misc["prop"])
+	}
+	if got, ok := toInt64(props["chuangzuodaoju001"]); !ok || got != 2 {
+		t.Fatalf("_misc.prop count = %v (ok=%v), want 2", props["chuangzuodaoju001"], ok)
+	}
+	// 负数扣减钳制到 0，不写负余额。
+	data = mustData(t, env.call(t, "POST", "/api/v5/add_prop", map[string]any{
+		"prop": "chuangzuodaoju001", "count": -5,
+	}))
+	if got := dataInt(t, data, "count"); got != 0 {
+		t.Fatalf("clamped count = %d, want 0", got)
+	}
+	props = propsOfRole(t, env.role(t))
+	if _, exists := props["chuangzuodaoju001"]; exists {
+		t.Fatalf("clamped prop should be removed from _misc.prop, got %v", props)
+	}
+	// 未知 propId 必须被 propMap 校验拒绝，不写影子账。
+	if code := errcode(env.call(t, "POST", "/api/v5/add_prop", map[string]any{
+		"prop": "not-a-prop", "count": 1,
+	})); code != 1 {
+		t.Fatalf("unknown prop errcode = %d, want 1", code)
+	}
+	if _, exists := propsOfRole(t, env.role(t))["not-a-prop"]; exists {
+		t.Fatalf("unknown prop was written to _misc.prop: %v", propsOfRole(t, env.role(t)))
+	}
+}
+
+func TestAddPropReadsTrueMiscLedger(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc["_misc"] = map[string]any{"prop": map[string]any{"chuangzuodaoju001": int64(5)}}
+	env := newTestEnv(t, doc)
+	env.module.propValidator = func(id string) bool { return id == "chuangzuodaoju001" }
+	data := mustData(t, env.call(t, "POST", "/api/v5/add_prop", map[string]any{
+		"prop": "chuangzuodaoju001", "count": -2,
+	}))
+	if got := dataInt(t, data, "count"); got != 3 {
+		t.Fatalf("count = %d, want 3 (true _misc.prop value 5 - 2)", got)
+	}
+}
+
+func propsOfRole(t *testing.T, role *roledata.Role) map[string]any {
+	t.Helper()
+	misc, _ := role.Doc["_misc"].(map[string]any)
+	props, _ := misc["prop"].(map[string]any)
+	if props == nil {
+		return map[string]any{}
+	}
+	return props
 }

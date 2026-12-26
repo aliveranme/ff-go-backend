@@ -62,6 +62,7 @@ type sectState struct {
 // rechargeState 记录累充额度、领取档位和已计入额度的单机订单。
 type rechargeState struct {
 	TotalRecharge          int64            `json:"totalRecharge,omitzero"`
+	Daily                  map[string]int64 `json:"daily,omitempty"`
 	Claims                 map[string]int64 `json:"claims,omitempty"`
 	LocalOrders            map[string]int64 `json:"localOrders,omitempty"`
 	ViewingCompensated     map[string]int64 `json:"viewingCompensated,omitempty"`
@@ -158,6 +159,9 @@ func (st *state) normalize() {
 	}
 	if st.Recharge.Claims == nil {
 		st.Recharge.Claims = map[string]int64{}
+	}
+	if st.Recharge.Daily == nil {
+		st.Recharge.Daily = map[string]int64{}
 	}
 	if st.Recharge.LocalOrders == nil {
 		st.Recharge.LocalOrders = map[string]int64{}

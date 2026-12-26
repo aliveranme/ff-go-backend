@@ -40,4 +40,13 @@
 //   - 雅士只有一条到期时间 (shop 权益), 不重建 tbl_month_product 购买流水。
 //   - 点击记录不按 clickLimit 拦截 (客户端只关心 errcode), 仅做当日计数。
 //   - 异常上传的注册时间闸门 (2024-10-12 之前) 不适用, 因为本服账号档没有 inserttm。
+//
+// # 审计修复补充 (G2-157 / G2-162)
+//
+//   - stop_hang_up_task 找不到进行中任务（已用完/丢档/GM 重置/回滚）时返回
+//     errcode 0 的幻影零奖励结算（phantom=true, reward={}），不写钱包、不动
+//     仍在进行的其它记录，避免客户端每帧重试风暴。
+//   - start_hang_up_task 新建任务前校验 extra 的 kongfu/luck/inheritAddition/
+//     shiSiZhenValue 均为有限数字；缺失/非法立即拒绝且不落记录（同任务重放
+//     仍回放旧记录，不重复校验）。
 package hanguptask

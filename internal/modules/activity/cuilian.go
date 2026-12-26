@@ -267,7 +267,7 @@ func (s *Service) CuilianClaim(ctx context.Context, accountID string, userID int
 		return map[string]any{
 			"rewards": pending.Reward, "msg": "领取成功",
 			"dataVer":            intParam(params, 0, "dataVer"),
-			"yashi_expired_time": s.now().Unix() + 365*86400,
+			"yashi_expired_time": s.yashiExpired(role),
 			"currencyVersion":    intParam(params, 0, "currencyVersion"),
 		}, nil
 	})

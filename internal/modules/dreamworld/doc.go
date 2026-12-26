@@ -64,9 +64,13 @@
 //	POST /api/v5/dream_floor_complete
 //	  DreamController::UpdateRewardFs → DreamRole::submitEventRecords + AddFloorTimes
 //	  先按 CFloor 结算待处理天赋事件 (扣 dreamCoins), 再上传存档、floortimes+1,
-//	  回 {roleAttr:[], eventsInfo, addPijuan}。同一 run 同一楼层重复提交原样回放,
-//	  不重复扣币/加次数; 每个新梦境由 upload_dream_role 开新 run。
-//	  TestFloorCompleteReplay, TestSettlementOnceAndReplay
+//	  回 {roleAttr:[], eventsInfo, addPijuan}。新 run 的 floortimes/maxFloor
+//	  从 1 起算 (官方 tbl_dream_role 初始即授权第 1 层); 真实客户端进入第 2 层
+//	  才首次上报 (cFloor=2, eFloor=1), 因此 floortimes 需从 1 起算才能通过
+//	  settlement 的 CheckFloorRole(eFloor)。同一 run 同一楼层重复提交回放旧应答
+//	  但不重复扣币/加次数，并仍保存本次上传的最新 roleAttr。每个新梦境由
+//	  upload_dream_role 开新 run。
+//	  TestFloorCompleteReplay, TestRealClientFloorProgression, TestFloorReplayPersistsLatestAttr
 //	  官方每调一次都 floortimes+1 (重试会灌水); 本模块按需求做幂等。官方
 //	  addPijuan 读后台 dream_pijuan_config, 该表不在仓库; 按官方常量 200/40=5
 //	  推导"每层 5*(1+floor/20)" (与 fz_api/dream_world.py 一致)。
@@ -74,10 +78,12 @@
 //	POST /api/v5/dreamworld_complete
 //	  DreamController::settlementDream → DreamRole::SettlementDreamRecord
 //	  要求 roleAttr+rewardParams; 只认 dreamWorld.eFloor, 校验 floortimes/
-//	  授权最高层, 否则 errcode -2 并废弃本次梦境。成功后按楼层配表经验 + 已解锁
+//	  授权最高层, 否则 errcode -2 并废弃本次梦境 (eFloor 超过 40 同样在
+//	  Update 内清档后回 -2)。成功后按楼层配表经验 + 已解锁
 //	  "天随人愿"文案里的额外梦内呓语发奖 (每日上限 300), 回 {eventsInfo,reward},
 //	  清空梦境并把 wakingPoint/maxFloor 同步到角色档。
-//	  同一 roleAttr+rewardParams 的重复请求按持久签名回放, 不重复发奖。
+//	  同一 roleAttr+rewardParams 的重复请求回 errcode=1「梦境角色信息重复上传」
+//	  （客户端幂等分支，不回放 reward，避免重复弹结算/加经验）。G7-452。
 //	  TestSettlementOnceAndReplay
 //	  官方奖励组来自后台 dream_reward_floor/dream_reward_roles, 不在仓库;
 //	  本模块用客户端 dreamfloorexp.lua + dreamtfskill.lua 的真实内容。
@@ -131,7 +137,7 @@
 //	  用独立 fond floortimes/eFloor 校验; 按 nanke/dreamworld/dreamfloorexp.lua
 //	  的 type(chessType) + 层给经验; 最终层 (type 1 = 5 层, type 2 = 8 层,
 //	  见官方 settleOverdueFondDream 注释) 把 status 置 4; 官方结算在回包前
-//	  unset is_final, 本模块保持一致。重复请求按 (run, 层, 签名) 回放;
+//	  unset is_final, 本模块保持一致。重复请求回 errcode=1（同梦境，G7-452）;
 //	  绝不更新醒梦 wakingPoint。
 //	  TestFondVariants
 //	  官方最终奖励另发七夕礼券 (sendZnqJfPoint), 未实现; 官方后台
@@ -150,13 +156,15 @@
 //	POST /api/v5/get_web_reward
 //	  DreamController::getDreamReward → NewDreamReward::getDreamReward/Appoint/
 //	  Oneint/Wxment
-//	  同上; 属性 7/10 进 net_attrTab 并真正入账 (每日上限 5500/300),
+//	  同上; rewardType 必须存在且为 1..4 (否则 errcode 1 参数错误);
+//	  属性 7/10 进 net_attrTab 并真正入账 (每日上限 5500/300),
 //	  其余属性进 loc_attrTab 由客户端加到角色上。可选 trans_id 重放同一应答。
-//	  TestWebRewardIdempotent
+//	  TestWebRewardIdempotent, TestRewardTypeValidationAndFloorClamp
 //	  rewardType 2 (指定楼层) 官方读 dream_reward_floor 并 updateRoleStatus;
-//	  本模块用该层配表经验作为内容, 不改梦境状态。rewardType 4 的官方
-//	  dream_reward_wxrule 门派-楼层权重表不在仓库, 改为把梦境人物已学武学
-//	  +1 品级 (客户端 skillType 30, 与 fz_api 的修正口径一致)。
+//	  本模块用该层配表经验作为内容 (超出最高层时按官方 getDreamAppoint 取最后
+//	  一层配置), 不改梦境状态。rewardType 4 的官方 dream_reward_wxrule
+//	  门派-楼层权重表不在仓库, 改为把 roleAttr.skills 中已学武学 +1 品级
+//	  (客户端 skillType 30), 缺失时回退到角色档技能 (文档缺口)。
 //
 //	POST /api/v5/dream_world_log
 //	  DreamController::dreamWorldLog → DreamReward::addRewardData
@@ -172,7 +180,10 @@
 //	  attrs 是 {币种:数量} (Reward::dealCurrencyReward 入账), skills 是武学
 //	  奖励键。官方按 Redis dream:reward:count<uid> 限制每日 2 次, 月卡 3 次;
 //	  超限回 errcode 1 "今日奖励次数已达到上限"; 成功回 reward_data=实际入账。
-//	  TestDreamRewardDailyLimitAndCurrency, TestDreamRewardYuekaAllowsThree
+//	  TestDreamRewardDailyLimitAndCurrency, TestDreamRewardYuekaAllowsThree,
+//	  TestDreamRewardYuekaPrivilegeAllowsThree
+//	  月卡判定读商城特权账 _shop.privilege.yueka_expired_time (与 login/
+//	  festival 同源), 并兼容旧档 YES/到期时间戳; 过期月卡不享 3 次。
 //	  官方 Redis 计数在 23:59:59 过期; 本模块用 _dreamworld.reward_times
 //	  按本地日重置。attrs 为空或币种写入失败回 errcode 1 "奖励领取失败"。
 //
@@ -212,14 +223,21 @@
 // # 幂等与账务
 //
 //   - 楼层结算按 (run,floor) 回放; 新梦境由 upload_dream_role 开 run。
-//   - 梦境/南柯结算按 (floor, roleAttr, rewardParams) 的 sha256 签名持久回放。
+//   - 梦境/南柯结算按 (run, floor, roleAttr, rewardParams) 去重：重复签名回
+//     errcode=1「梦境角色信息重复上传」（不返回 reward）；P7 另记：官方后台
+//     dream_reward_roles/dream_reward_floor 不提供基础梦内呓语/梦境币产出，
+//     G7-322/G7-451 保持缺口待产品决策，未自造数值。
 //   - get_web_reward / get_fond_dream_reward / buy_dream_goods 接受可选 trans_id,
 //     同 trans_id 回放原应答; 官方客户端不发 trans_id, 正常请求按一次事件处理。
 //   - 奖励里的 net_attrTab 7/10 通过角色档货币真正入账, 受官方每日上限约束;
 //     item1/item2 只回给客户端 (官方也不写服务端背包, 客户端/地图负责发物品)。
 //   - dream_world_log 按上报数组追加; dream_world_reward 按本地日限次,
 //     不做 trans_id 去重 (官方客户端不发), 超限/空 attrs 均不落账。
-//   - 每个成功应答都带进程级单调 dataVer (dataver.Counter)。
+//   - 每个成功应答都带进程级单调 dataVer (dataver.Counter); 例外是
+//     get_dream_role / get_fond_dream_role: data 本身就是梦境人物整表,
+//     客户端会原样保存并回传, 注入 dataVer 会污染 roleAttr 并使结算签名漂移。
+//   - upload_event_record 在没有进行中梦境时按官方 getEventInfo(rid 为空)
+//     语义不落待结算事件、不占余额; 每日发放额度只在 AddCurrency 成功后记账。
 //
 // # 与官方/Python 的已知差异
 //
@@ -232,6 +250,11 @@
 //     需要外部模块, 未实现; loc_attrTab 的经验/属性由客户端按官方方式加到角色。
 //   - 官方楼层重试会重复 +floortimes、结算重试会回 errcode 1; 本模块按需求
 //     做幂等回放, 客户端体验一致 (不会重复发奖)。
+//   - 楼层/结算返回 errcode 1 时客户端分别按“网络重试”和“重复上传”处理 (与
+//     官方失败路径一致, 属于客户端行为); 服务端保持官方 errcode 语义。
+//   - get_web_reward / get_fond_dream_reward 的 rewardType 1/3 仍按
+//     Rewards.lua 全表展开 (官方 dream_reward_roles 白名单不在仓库);
+//     rewardType 4 在 roleAttr 无 skills 时回退角色档技能。
 //   - dream_world_reward 的 attrs 只接受钱包登记过的角色币种 (与官方
 //     CurrencyFactory 忽略未知键一致); yuanbao 是账号级钱包币种, 不经此端点
 //     写入角色档。skill_rewards 上限 200 键, 单条日志奖励负载上限 4KB;

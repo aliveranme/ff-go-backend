@@ -7,6 +7,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -21,6 +22,70 @@ var firstTypeWXClass = map[int][]string{
 	4: {"qinggong"},
 	5: {"zhaojia"},
 	6: {"zhishi"},
+}
+
+// secondTypeWXClass maps updateNeedSkillList secondType(conditionType=2) to
+// client wxclassify tokens (SkillConst.SkillSecondType / skillClassify.lua).
+var secondTypeWXClass = map[int][]string{
+	101: {"quan", "zhang", "zhua", "zhi", "tui"},
+	201: {"dao", "fu"},
+	202: {"jian"},
+	203: {"gun", "qiang"},
+	204: {"bian"},
+	205: {"shuangchi"},
+	206: {"anqi"},
+	207: {"qin"},
+	301: {"neigong"},
+	401: {"qinggong"},
+	501: {"zhaojia"},
+}
+
+// officialBaseSkills are SKILL_TYPE_BASE (skill.lua type=1): excluded from
+// both the total count and the per-type group count.
+var officialBaseSkills = map[string]struct{}{
+	"jibenanqi": {}, "jibenbianfa": {}, "jibendaofa": {}, "jibengunfa": {},
+	"jibenjianfa": {}, "jibenneigong": {}, "jibenqinfa": {}, "jibenqinggong": {},
+	"jibenquanjiao": {}, "jibenshuangchi": {}, "jibenzhaojia": {},
+}
+
+// officialSpecialSkills are SKILL_TYPE_SPECIAL (skill.lua type=3, 门派/知识类
+// 特殊技能). 客户端 AdvanceCondition 的指定武学分组只统计 SKILL_TYPE_NORMAL(2)，
+// 因此这些技能在分组计数里要排除（总量仍按客户端口径计入）。
+var officialSpecialSkills = map[string]struct{}{
+	"baiyunxinfa": {}, "bingfazhance": {}, "chanzongxinfa": {}, "dachengboregong": {},
+	"daoxuexinfa": {}, "dislodgeDistracting": {}, "guanxingshu": {}, "jiaohuajuehuo": {},
+	"jibenduji": {}, "jiguananqi": {}, "kuihuaxinfa": {}, "langrenmindskill": {},
+	"luoyuejiaxun": {}, "luoyuezhuanggui": {}, "meirongshu": {}, "mingjiaojiaoyi": {},
+	"mizongxinfa": {}, "qimenwuxing": {}, "qinqishuhua": {}, "qufengshu": {},
+	"raoliangqinyi": {}, "renshu": {}, "shalangjue": {}, "shayi": {},
+	"shengcaizhidao": {}, "shenghuolingfa": {}, "sifangzalu": {}, "stGammaSutra": {},
+	"tiezhangbanggui": {}, "wudujing": {}, "yangsheshu": {}, "yangxinjue": {},
+	"yongyemishu": {}, "youmingjiaoyi": {}, "yunlongxinfa": {}, "zhengqijue": {},
+}
+
+func skillClassTokens(classify string) []string {
+	if classify == "" {
+		return nil
+	}
+	return strings.FieldsFunc(classify, func(r rune) bool { return r == ',' || r == '#' })
+}
+
+func isBaseSkill(id string) bool {
+	_, ok := officialBaseSkills[id]
+	return ok
+}
+
+func isSelfCreatedSkill(id string) bool {
+	return strings.Contains(id, "_selfCreatedSkill_") || strings.Contains(id, "__selfCreatedSkill")
+}
+
+func containsToken(tokens []string, wanted string) bool {
+	for _, token := range tokens {
+		if strings.TrimSpace(token) == wanted {
+			return true
+		}
+	}
+	return false
 }
 
 // GetInsightData implements get_insight_data.
@@ -46,6 +111,8 @@ func (s *Service) GetInsightData(ctx context.Context, accountID string, userID i
 
 // StartInsight implements start_insight. The numbers (time, proficiency) are
 // recomputed from the embedded tables; client-supplied values are ignored.
+// A lost-response retry with the same signature within startReplayTTL replays
+// the successful response instead of failing with "already in progress".
 func (s *Service) StartInsight(ctx context.Context, accountID string, userID int64, body map[string]any) (map[string]any, error) {
 	insight := objectParam(body, "insightData")
 	if insight == nil {
@@ -77,10 +144,18 @@ func (s *Service) StartInsight(ctx context.Context, accountID string, userID int
 	if canyeNum > 0 && canye.CostTimeBase <= 0 {
 		return nil, fail("残页配置缺少领悟时长")
 	}
+	requestID := stringParam(body, "requestId", "request_id")
+	if requestID == "" {
+		requestID = stringParam(insight, "requestId", "request_id")
+	}
+	sig := startSignature(zhaoID, canyeID, canyeNum, energyCost, requestID)
 
 	role, state, err := s.readInsight(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
+	}
+	if replay := replayStart(state, sig, s.now()); replay != nil {
+		return replay, nil
 	}
 	if len(state.Active) > 0 {
 		return nil, fail("当前已在领悟中，请先完成或取消")
@@ -101,39 +176,56 @@ func (s *Service) StartInsight(ctx context.Context, accountID string, userID int
 		return nil, fail("领悟时间计算异常")
 	}
 	addExp := s.calcProficiency(level, canye, canyeNum, energyCost)
-
-	if err := s.spendEnergy(ctx, accountID, userID, energyCost); err != nil {
-		return nil, err
-	}
+	startTime := s.nowUnix()
 	record := map[string]any{
 		"zhaoId":             zhaoID,
 		"meditateenergyCost": energyCost,
 		"canyeId":            canyeID,
-		"startTime":          s.nowUnix(),
+		"startTime":          startTime,
 		"canyeCost":          canyeNum,
 		"needTime":           needTime,
 		"addZhaoExp":         addExp,
 	}
+	if err := s.spendEnergy(ctx, accountID, userID, energyCost); err != nil {
+		return nil, err
+	}
 	var response map[string]any
+	replayed := false
 	err = s.updateInsight(ctx, accountID, userID, func(role *roledata.Role, current *insightState) error {
+		if replay := replayStart(current, sig, s.now()); replay != nil {
+			replayed = true
+			response = replay
+			return nil
+		}
 		if len(current.Active) > 0 {
 			return fail("当前已在领悟中，请先完成或取消")
 		}
 		current.Active = []map[string]any{record}
 		current.Energy = role.Currency("meditateenergy")
+		response = map[string]any{"currencyVersion": currencyVersion(role)}
+		current.LastStart = map[string]any{
+			"sig":       sig,
+			"ts":        s.nowUnix(),
+			"startTime": startTime,
+			"zhaoId":    zhaoID,
+			"resp":      response,
+		}
 		current.mark(s.now(), "start_insight",
 			fmt.Sprintf("%s pages=%d energy=%d time=%ds exp=%d", zhaoID, canyeNum, energyCost, needTime, addExp))
-		response = map[string]any{"currencyVersion": currencyVersion(role)}
 		return nil
 	})
 	if err != nil {
 		s.refundEnergy(ctx, accountID, userID, energyCost)
 		return nil, err
 	}
+	if replayed {
+		s.refundEnergy(ctx, accountID, userID, energyCost)
+	}
 	return response, nil
 }
 
-// CancelInsight implements cancel_insight.
+// CancelInsight implements cancel_insight. A repeated cancel for the same
+// zhao within cancelReplayTTL replays the previous success instead of failing.
 func (s *Service) CancelInsight(ctx context.Context, accountID string, userID int64, zhaoID string) (map[string]any, error) {
 	if zhaoID == "" {
 		return nil, fail("参数异常")
@@ -142,6 +234,10 @@ func (s *Service) CancelInsight(ctx context.Context, accountID string, userID in
 	err := s.updateInsight(ctx, accountID, userID, func(role *roledata.Role, current *insightState) error {
 		index := activeIndex(current, zhaoID)
 		if index < 0 {
+			if replay := replayCancel(current, zhaoID, s.now()); replay != nil {
+				response = replay
+				return nil
+			}
 			return fail("当前没有招式正在领悟中，无法取消领悟")
 		}
 		record := current.Active[index]
@@ -149,8 +245,14 @@ func (s *Service) CancelInsight(ctx context.Context, accountID string, userID in
 			return fail("领悟已完成，请直接领取")
 		}
 		current.Active = append(current.Active[:index], current.Active[index+1:]...)
-		current.mark(s.now(), "cancel_insight", zhaoID+" cancelled (materials are not returned)")
+		current.Energy = role.Currency("meditateenergy")
 		response = map[string]any{"currencyVersion": currencyVersion(role)}
+		current.LastCancel = map[string]any{
+			"zhaoId": zhaoID,
+			"ts":     s.nowUnix(),
+			"resp":   response,
+		}
+		current.mark(s.now(), "cancel_insight", zhaoID+" cancelled (materials are not returned)")
 		return nil
 	})
 	if err != nil {
@@ -189,9 +291,11 @@ func (s *Service) CompleteInsight(ctx context.Context, accountID string, userID 
 		current.Active = append(current.Active[:index], current.Active[index+1:]...)
 		current.LastDone = map[string]any{
 			"zhaoId":     zhaoID,
+			"startTime":  intAt(record, "startTime"),
 			"ts":         s.nowUnix(),
 			"addZhaoExp": addExp,
 		}
+		current.LastCancel = nil
 		current.mark(s.now(), "complete_insight", fmt.Sprintf("%s +%d", zhaoID, addExp))
 		response = map[string]any{
 			"currencyVersion": currencyVersion(role),
@@ -444,33 +548,69 @@ func (s *Service) advanceMissing(role *roledata.Role, level Level) string {
 		return "当前已达到最大等级"
 	}
 	learned := roleSkills(role)
-	if level.NeedTotal > 0 && len(learned) < level.NeedTotal {
-		return fmt.Sprintf("还需收集 %d 门武学", level.NeedTotal-len(learned))
+	// 总收集数按客户端口径排除基本功(SKILL_TYPE_BASE)与自创武学。
+	total := int64(0)
+	for _, skill := range learned {
+		if isBaseSkill(skill.id) || isSelfCreatedSkill(skill.id) {
+			continue
+		}
+		total++
+	}
+	needTotal := int64(level.NeedTotal)
+	if needTotal > 0 && total < needTotal {
+		return fmt.Sprintf("还需收集 %d 门武学", needTotal-total)
 	}
 	for _, group := range level.NeedSkills {
 		classType, subType, minLevel, need := group[0], group[1], group[2], group[3]
 		if need <= 0 {
 			continue
 		}
-		hit := 0
+		hit := int64(0)
 		for _, skill := range learned {
 			if skill.level < int64(minLevel) {
 				continue
 			}
+			if isBaseSkill(skill.id) || isSelfCreatedSkill(skill.id) {
+				continue
+			}
+			if _, special := officialSpecialSkills[skill.id]; special {
+				continue
+			}
 			classify := s.content.SkillType(skill.id)
+			tokens := skillClassTokens(classify)
+			if len(tokens) == 0 {
+				continue
+			}
+			// 知识类 (type 4/6/7) 在客户端不是 SKILL_TYPE_NORMAL, 不参与指定武学分组。
+			if containsToken(tokens, "zhishi") {
+				continue
+			}
+			matched := false
 			switch classType {
 			case 1:
-				if containsString(firstTypeWXClass[subType], classify) {
-					hit++
+				for _, allowed := range firstTypeWXClass[subType] {
+					if containsToken(tokens, allowed) {
+						matched = true
+						break
+					}
 				}
 			case 2:
-				if containsString(firstTypeWXClass[subType], classify) || classify == strconv.Itoa(subType) {
-					hit++
+				for _, allowed := range secondTypeWXClass[subType] {
+					if containsToken(tokens, allowed) {
+						matched = true
+						break
+					}
+				}
+				if !matched && containsToken(tokens, strconv.Itoa(subType)) {
+					matched = true
 				}
 			}
+			if matched {
+				hit++
+			}
 		}
-		if hit < need {
-			return fmt.Sprintf("还需要 %d 门 %d 级武学（类型 %d）", need-hit, minLevel, subType)
+		if hit < int64(need) {
+			return fmt.Sprintf("还需要 %d 门 %d 级武学（类型 %d）", int64(need)-hit, minLevel, subType)
 		}
 	}
 	return ""
@@ -536,6 +676,54 @@ func activeIndex(state *insightState, zhaoID string) int {
 		}
 	}
 	return -1
+}
+
+func startSignature(zhaoID, canyeID string, canyeNum, energyCost int64, requestID string) string {
+	return fmt.Sprintf("%s|%s|%d|%d|%s", zhaoID, canyeID, canyeNum, energyCost, strings.TrimSpace(requestID))
+}
+
+func replayStart(state *insightState, sig string, now time.Time) map[string]any {
+	if state == nil || state.LastStart == nil || stringAt(state.LastStart, "sig") != sig {
+		return nil
+	}
+	if now.Sub(time.Unix(intAt(state.LastStart, "ts"), 0)) >= startReplayTTL {
+		return nil
+	}
+	startTime := intAt(state.LastStart, "startTime")
+	zhaoID := stringAt(state.LastStart, "zhaoId")
+	found := false
+	for _, record := range state.Active {
+		if stringAt(record, "zhaoId") == zhaoID && intAt(record, "startTime") == startTime {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil
+	}
+	response, ok := state.LastStart["resp"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return copyResponse(response)
+}
+
+func replayCancel(state *insightState, zhaoID string, now time.Time) map[string]any {
+	if state == nil || state.LastCancel == nil || stringAt(state.LastCancel, "zhaoId") != zhaoID {
+		return nil
+	}
+	ts := intAt(state.LastCancel, "ts")
+	if now.Sub(time.Unix(ts, 0)) >= cancelReplayTTL {
+		return nil
+	}
+	if state.LastDone != nil && intAt(state.LastDone, "ts") > ts {
+		return nil
+	}
+	response, ok := state.LastCancel["resp"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return copyResponse(response)
 }
 
 func replayFuse(state *insightState, signature string, now time.Time) map[string]any {

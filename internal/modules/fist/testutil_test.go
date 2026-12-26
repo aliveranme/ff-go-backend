@@ -2,7 +2,9 @@ package fist
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -314,3 +317,21 @@ func findTask(t *testing.T, list []any, taskID string) map[string]any {
 	t.Fatalf("task %s not found", taskID)
 	return nil
 }
+
+// testMailer 记录被投递的系统邮件。
+type testMailer struct {
+	title   string
+	content string
+	items   []mailbox.SystemItem
+	fail    bool
+}
+
+func (m *testMailer) Deliver(_ context.Context, _ string, _ int64, title, contents string, items []mailbox.SystemItem) (int64, error) {
+	m.title, m.content, m.items = title, contents, append([]mailbox.SystemItem(nil), items...)
+	if m.fail {
+		return 0, errTestMail
+	}
+	return 1, nil
+}
+
+var errTestMail = errors.New("test mail failure")

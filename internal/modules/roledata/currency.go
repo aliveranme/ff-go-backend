@@ -14,6 +14,10 @@ func (r *Role) Currency(name string) int64 {
 	return r.Int(name)
 }
 
+// currencyAbsMax 与 wallet.MaxValue / 存档数值上限一致；所有货币写入都不得
+// 超过该上限（G4-92/G7-471）。
+const currencyAbsMax int64 = 1_000_000_000_000
+
 // AddCurrency adds delta to the balance in Doc[name].
 //
 // A negative delta spends and returns ErrInsufficientCurrency if the balance
@@ -38,8 +42,14 @@ func (r *Role) AddCurrency(name string, delta int64, max int64) (int64, error) {
 	if next < 0 {
 		return 0, fmt.Errorf("roledata: spending %d from currency %q (balance %d): %w", -delta, name, current, ErrInsufficientCurrency)
 	}
-	if delta > 0 && max > 0 && next > max {
-		next = max
+	if delta > 0 {
+		limit := max
+		if limit <= 0 || limit > currencyAbsMax {
+			limit = currencyAbsMax
+		}
+		if next > limit {
+			next = limit
+		}
 	}
 	r.SetInt(name, next)
 	return next, nil

@@ -154,6 +154,7 @@ func (s *Service) buyBlackMarket(
 		charges []charge
 		grants  []grant
 		plan    []map[string]any
+		ids     []string
 		total   int64
 	)
 	for _, entry := range goods {
@@ -165,10 +166,15 @@ func (s *Service) buyBlackMarket(
 		if quantity <= 0 {
 			quantity = 1
 		}
+		// 官方 buyBlackGoods 明确要求每行 number==1。
+		if quantity != 1 {
+			return nil, fmt.Errorf("%w: black market quantity %d must be 1", ErrInvalidRequest, quantity)
+		}
 		item, ok := s.content.Item(itemID)
 		if !ok {
 			return nil, fmt.Errorf("shop: goods %q: %w", itemID, ErrUnknownItem)
 		}
+		ids = append(ids, item.ItemID)
 		price := s.content.priceOf(item.ItemID, ShopBlack)
 		total += price * quantity
 		charges = append(charges, charge{Currency: wallet.AccountCurrency, Amount: price * quantity})
@@ -182,11 +188,20 @@ func (s *Service) buyBlackMarket(
 			"priceUnit": wallet.AccountCurrency,
 		})
 	}
+	spec := shelfSpec{Scope: "black", Period: s.gameDay(), Pool: s.content.Pool(tagBlack), N: 12}
 	result, err := s.purchase(ctx, accountID, userID, purchaseRequest{
 		Endpoint:   "buy_black_goods",
 		RequestKey: key,
 		Charges:    charges,
 		Grants:     grants,
+		Prepare: func(st *roleState) error {
+			for _, itemID := range ids {
+				if !s.has(st, spec, itemID) {
+					return fmt.Errorf("shop: goods %q not on today's black market shelf: %w", itemID, ErrUnknownItem)
+				}
+			}
+			return nil
+		},
 		Response: func(_ *roledata.Role, _ *roleState) map[string]any {
 			return map[string]any{"goodsList": plan}
 		},
@@ -579,7 +594,7 @@ func (m *Module) handlePrestigeGoods(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, err)
 		return
 	}
-	shengwang, err := m.service.Balance(r.Context(), accountID, userID, "reputation")
+	shengwang, err := m.service.Balance(r.Context(), accountID, userID, "prestige")
 	if err != nil {
 		m.fail(w, r, err)
 		return
@@ -650,7 +665,22 @@ const (
 )
 
 func (s *Service) mattersSpec() shelfSpec {
-	return shelfSpec{Scope: "matters", Period: s.gameDay(), Pool: s.content.Pool(tagMatters), N: mattersItems}
+	return shelfSpec{Scope: "matters", Period: s.gameDay(), Pool: s.mattersPool(), N: mattersItems}
+}
+
+// mattersPool 只保留突破续卷 (skillUpItemNN)。
+//
+// 目录里带 matters 标签的还有 skillpage / glcz* 等普通物品; 它们不是
+// breakThroughItems, 客户端 getBreakThroughItem(id) 会 assert。
+func (s *Service) mattersPool() []string {
+	pool := s.content.Pool(tagMatters)
+	out := make([]string, 0, len(pool))
+	for _, itemID := range pool {
+		if strings.HasPrefix(itemID, "skillUpItem") {
+			out = append(out, itemID)
+		}
+	}
+	return out
 }
 
 // handleMattersInfo 返回续卷商店货架; type=2 是刷新 (每天 3 次)。
@@ -688,7 +718,7 @@ func (m *Module) handleMattersInfo(w http.ResponseWriter, r *http.Request) {
 	mattersList := make([]map[string]any, 0, len(view.Keys))
 	for _, itemID := range view.Keys {
 		item, ok := m.service.content.Item(itemID)
-		if !ok {
+		if !ok || view.Stocks[itemID] <= 0 {
 			continue
 		}
 		goodsList = append(goodsList, map[string]any{
@@ -764,10 +794,7 @@ func (m *Module) handleBuyMatters(w http.ResponseWriter, r *http.Request) {
 		Charges:    []charge{{Currency: "gongxiandian", Amount: price}},
 		Grants:     []grant{{ItemID: item.ItemID, Count: 1}},
 		Prepare: func(st *roleState) error {
-			if !m.service.has(st, spec, item.ItemID) {
-				return fmt.Errorf("shop: goods %q not in today's matters shelf: %w", item.ItemID, ErrUnknownItem)
-			}
-			return nil
+			return m.service.take(st, spec, item.ItemID)
 		},
 		Response: func(_ *roledata.Role, _ *roleState) map[string]any {
 			return map[string]any{
@@ -815,6 +842,53 @@ func roleFamily(role *roledata.Role) string {
 	return "youxia"
 }
 
+// devoteRefreshBaseCost 是官方 Devote::$devote_yuanbao: 刷残本基础价 50 元宝,
+// 第 n 次刷新为 50*(n+1); 江湖名士每天第一次免费。
+const devoteRefreshBaseCost int64 = 50
+
+// devoteRefreshQuote 返回本次刷新所需元宝 (0=名士每日首次免费)。
+func (s *Service) devoteRefreshQuote(role *roledata.Role, typ string) (int64, bool) {
+	node := stateOf(role).sub("devoteRefresh")
+	day := s.gameDay()
+	times := int64(0)
+	freeUsed := false
+	if asString(node["day"]) == day {
+		times = intMap(node["times"])[typ]
+		freeUsed = intMap(node["free"])[typ] > 0
+	}
+	if stateOf(role).privilegeUntil("yueka") > s.now().Unix() && !freeUsed {
+		return 0, true
+	}
+	return devoteRefreshBaseCost * (times + 1), false
+}
+
+func (s *Service) markDevoteRefresh(st *roleState, typ string, free bool) {
+	node := st.sub("devoteRefresh")
+	day := s.gameDay()
+	if asString(node["day"]) != day {
+		node["day"] = day
+		node["times"] = map[string]any{}
+		node["free"] = map[string]any{}
+	}
+	if free {
+		// 官方名士每日首次免费刷新不计入付费刷新次数 (getMingshiFreshTime
+		// 单独计数, 下一次仍是 50 元宝起步)。
+		freeMap := intMap(node["free"])
+		if freeMap == nil {
+			freeMap = map[string]int64{}
+		}
+		freeMap[typ] = 1
+		node["free"] = toAnyMap(freeMap)
+		return
+	}
+	times := intMap(node["times"])
+	if times == nil {
+		times = map[string]int64{}
+	}
+	times[typ]++
+	node["times"] = toAnyMap(times)
+}
+
 // handleDevoteList 返回贡献点商人货架; refresh=true 时(元宝刷新)换货并清零已售。
 func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -829,27 +903,84 @@ func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 			typ = "1"
 		}
 		menpai := stringParam(body, "menpai", "familyId")
-		if menpai == "" {
-			menpai = "youxia"
+		role, err := m.service.roles.Load(r.Context(), accountID, userID)
+		if err != nil {
+			m.fail(w, r, err)
+			return
 		}
-		if officialRows, official, err := m.service.DevoteOfficialList(r.Context(), accountID, userID, typ, menpai, refresh); err != nil {
+		if menpai == "" || menpai == "seclusion" {
+			if typ == "2" {
+				menpai = "youxia"
+			} else {
+				menpai = roleFamily(role)
+			}
+		}
+		orderID := stringParam(body, "order_id")
+		if refresh {
+			// 官方 get_devote_list_by_yuanbao 必须带 order_id。
+			if orderID == "" {
+				m.fail(w, r, fmt.Errorf("%w: missing order_id", ErrInvalidRequest))
+				return
+			}
+			npc, rows, official := m.service.devoteOfficialRows(typ, menpai)
+			if !official {
+				m.fail(w, r, fmt.Errorf("%w: unknown menpai %q", ErrInvalidRequest, menpai))
+				return
+			}
+			cost, free := m.service.devoteRefreshQuote(role, typ)
+			nodeKey := devoteNodeKey(typ, menpai)
+			day := m.service.gameDay()
+			key := requestKey(accountID, userID, "get_devote_list_by_yuanbao", body)
+			var charges []charge
+			if cost > 0 {
+				charges = []charge{{Currency: wallet.AccountCurrency, Amount: cost}}
+			}
+			var payload map[string]any
+			result, err := m.service.purchase(r.Context(), accountID, userID, purchaseRequest{
+				Endpoint:   "get_devote_list_by_yuanbao",
+				RequestKey: key,
+				Charges:    charges,
+				Prepare: func(st *roleState) error {
+					expected, expectedFree := m.service.devoteRefreshQuote(st.role, typ)
+					if expected != cost || expectedFree != free {
+						return fmt.Errorf("%w: devote refresh state changed, retry", ErrInvalidRequest)
+					}
+					node := ensureDevoteNode(st, nodeKey, day, npc, rows)
+					node["sold"] = map[string]any{}
+					m.service.markDevoteRefresh(st, typ, free)
+					return nil
+				},
+				Response: func(_ *roledata.Role, st *roleState) map[string]any {
+					next, _ := m.service.devoteRefreshQuote(st.role, typ)
+					return map[string]any{
+						"list":     m.service.devoteOfficialListRows(st, nodeKey, day, npc, rows),
+						"yuanbao":  next,
+						"order_id": orderID,
+					}
+				},
+			})
+			if err != nil {
+				m.fail(w, r, err)
+				return
+			}
+			payload = result.Payload
+			m.ok(w, r, payload)
+			return
+		}
+		need, _ := m.service.devoteRefreshQuote(role, typ)
+		if officialRows, official, err := m.service.DevoteOfficialList(r.Context(), accountID, userID, typ, menpai, false); err != nil {
 			m.fail(w, r, err)
 			return
 		} else if official {
 			m.ok(w, r, map[string]any{
 				"list":     officialRows,
-				"yuanbao":  int64(0),
-				"order_id": stringParam(body, "order_id"),
+				"yuanbao":  need,
+				"order_id": orderID,
 			})
 			return
 		}
 		spec := m.service.devoteSpec(typ, menpai)
-		var view shelfView
-		if refresh {
-			view, err = m.service.rotate(r.Context(), accountID, userID, spec, int(m.service.now().Unix()%89))
-		} else {
-			view, err = m.service.ensure(r.Context(), accountID, userID, spec)
-		}
+		view, err := m.service.ensure(r.Context(), accountID, userID, spec)
 		if err != nil {
 			m.fail(w, r, err)
 			return
@@ -902,8 +1033,8 @@ func (m *Module) handleDevoteList(refresh bool) http.HandlerFunc {
 		}
 		m.ok(w, r, map[string]any{
 			"list":     rows,
-			"yuanbao":  0,
-			"order_id": stringParam(body, "order_id"),
+			"yuanbao":  need,
+			"order_id": orderID,
 		})
 	}
 }

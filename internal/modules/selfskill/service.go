@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/shenbing"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
@@ -194,6 +195,11 @@ func (s *Service) CreateZhao(ctx context.Context, accountID string, userID int64
 		if !ok {
 			return saveAndFail(failf(2, "自创武学失败6"))
 		}
+		// 旧档/旧客户端残留的 creating 可能带着失效的 templateId；按本次
+		// 上行 methods 对应的官方模板回填，避免客户端 SkillCreator 查不到模板。
+		if creating != nil && intValue(creating["templateId"]) != skill.ID {
+			creating["templateId"] = skill.ID
+		}
 
 		propID := activePropID(role)
 		rate := s.successRate(len(zhaos), lv, s.content.PropSuccessRate(propID))
@@ -264,6 +270,9 @@ func (s *Service) CompleteBook(ctx context.Context, accountID string, userID int
 	name := strings.TrimSpace(strParam(params, "skillName"))
 	if name == "" {
 		return nil, fail("参数错误")
+	}
+	if _, hit := shenbing.BlockedWordIn(name); hit {
+		return nil, fail(name + "是非法词汇，请更换后再试")
 	}
 	key, fingerprint := replayInfo("complete_book", params)
 	var out map[string]any
@@ -463,6 +472,11 @@ func (s *Service) SetZhaoAttr(ctx context.Context, accountID string, userID int6
 		return nil, fail("参数错误")
 	}
 	name := strings.TrimSpace(strParam(params, "name"))
+	if name != "" {
+		if _, hit := shenbing.BlockedWordIn(name); hit {
+			return nil, fail(name + "是非法词汇，请更换后再试")
+		}
+	}
 	colorID := intParam(params, "colorId")
 	dscID := intParam(params, "dscId")
 	key, fingerprint := replayInfo("set_zhao_attr", params)

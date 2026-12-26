@@ -72,6 +72,10 @@ const (
 	pathGMFistAll             = "/api/v5/gm_fist_all"
 	pathYueka                 = "/api/v5/test_yueka"
 	pathDeleteUserPointRank   = "/api/v5/delete_user_point_rank"
+	pathGMXinShenMax          = "/api/v5/gm_xinshen_max"
+	pathGMMeridianAll         = "/api/v5/gm_meridian_all"
+	pathGMShenbingLimit       = "/api/v5/gm_shenbing_limit"
+	pathGMShenbingWeight      = "/api/v5/gm_shenbing_weight"
 )
 
 // Module 实现官方 GM/测试接口子集。
@@ -91,11 +95,11 @@ var _ module.Module = (*Module)(nil)
 type Option func(*options)
 
 type options struct {
-	production  bool
-	allowAll    bool
-	disabled    bool
-	now         func() int64
-	themeReset  func(context.Context, string) error
+	production bool
+	allowAll   bool
+	disabled   bool
+	now        func() int64
+	themeReset func(context.Context, string) error
 }
 
 // WithProduction 注入运行环境判定: true 时只有 uuid 头含 "fzjhtest" 才放行。
@@ -224,6 +228,10 @@ func (m *Module) routes() []route {
 		{methodPost, pathGMFistAll, m.handleGMFistAll},
 		{methodGet, pathYueka, m.handleYueka},
 		{methodGet, pathDeleteUserPointRank, m.handleDeleteUserPointRank},
+		{methodPost, pathGMXinShenMax, m.handleGMXinShenMax},
+		{methodPost, pathGMMeridianAll, m.handleGMMeridianAll},
+		{methodPost, pathGMShenbingLimit, m.handleGMShenbingLimit},
+		{methodPost, pathGMShenbingWeight, m.handleGMShenbingWeight},
 	}
 }
 

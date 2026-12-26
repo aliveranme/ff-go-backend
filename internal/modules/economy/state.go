@@ -51,6 +51,9 @@ type econState struct {
 	WeaponHoldLevel int64                    `json:"weaponholdLevel"`
 	Warehouse       map[string]*warehouseBox `json:"warehouse,omitempty"`
 	Exchanges       map[string]exchangeAck   `json:"exchangeAcks,omitempty"`
+	// GuajiAwards 是师门挂机任务奖励 (add_currency_number addType=guajiTask)
+	// 按 record_id 的幂等回执，随角色档一次原子保存（G3-49/G3-52）。
+	GuajiAwards map[string]map[string]any `json:"guajiAwards,omitempty"`
 }
 
 // loadState 从角色档解出经济状态; 字段缺失时补默认值, JSON 损坏时报错,
@@ -90,6 +93,9 @@ func (st *econState) normalize() {
 	}
 	if st.Exchanges == nil {
 		st.Exchanges = map[string]exchangeAck{}
+	}
+	if st.GuajiAwards == nil {
+		st.GuajiAwards = map[string]map[string]any{}
 	}
 }
 

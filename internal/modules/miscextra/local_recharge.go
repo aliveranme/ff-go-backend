@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,9 @@ var localRechargeProducts = []rechargeProduct{
 	{id: 5, points: 30, name: "江湖名士", perk: "yueka_expired_time", days: 30},
 	{id: 124, points: 30, name: "江湖雅士", perk: "yashi_expired_time", days: 30},
 	{id: 102, points: 18, name: "观影堂特权", perk: "viewing_privilege", days: 14},
+	// 百锻阁/ MingShiLoginPZ 宝物页：官方 18 元解锁页（岁淬巧器 product109 / 岁淬长兵 product123）。
+	{id: 109, points: 18, name: "岁淬巧器宝物", perk: "festival_paid_page"},
+	{id: 123, points: 18, name: "岁淬长兵宝物", perk: "festival_paid_page"},
 }
 
 const rechargeProductPrefix = "com.mkjump.fzjha.product"
@@ -158,6 +162,11 @@ func (s *Service) GrantLocalRecharge(ctx context.Context, accountID string, user
 		return nil, false, nil
 	}
 	orderID = strings.TrimSpace(orderID)
+	// 元宝包必须由客户端上送唯一 order_id/trans_id（TransCheck 已有该能力），
+	// 缺失流水直接拒绝，避免重试/重复点按凭空增发（G7-488）。
+	if orderID == "" && product.yuanbao > 0 {
+		return nil, true, fmt.Errorf("miscextra: yuanbao recharge requires an order id")
+	}
 	if orderID == "" {
 		generated, err := newLocalOrderID()
 		if err != nil {
@@ -175,6 +184,16 @@ func (s *Service) GrantLocalRecharge(ctx context.Context, accountID string, user
 	if err := s.completeLocalRecharge(ctx, id, orderID, product); err != nil {
 		return nil, true, err
 	}
+	extra := map[string]any{}
+	if product.perk == "festival_paid_page" && s.paidPageUnlock != nil {
+		unlocked, err := s.paidPageUnlock(ctx, accountID, userID, productKey)
+		if err != nil {
+			return nil, true, fmt.Errorf("miscextra: unlocking paid activity page: %w", err)
+		}
+		for key, value := range unlocked {
+			extra[key] = value
+		}
+	}
 	return map[string]any{
 		"order_id": orderID,
 		"key":      productKey,
@@ -182,6 +201,7 @@ func (s *Service) GrantLocalRecharge(ctx context.Context, accountID string, user
 		"points":   product.points,
 		"yuanbao":  product.yuanbao,
 		"days":     perkDays(product),
+		"unlocked": extra,
 	}, true, nil
 }
 
@@ -207,7 +227,7 @@ func newLocalOrderID() (string, error) {
 }
 
 func perkDays(product rechargeProduct) int64 {
-	if product.perk == "" {
+	if product.perk == "" || product.perk == "festival_paid_page" {
 		return 0
 	}
 	if product.days > 0 {
@@ -278,6 +298,24 @@ func (s *Service) completeLocalRecharge(ctx context.Context, id roledata.Identit
 			privilege[product.perk] = max(number(privilege[product.perk]), s.now().Unix()) + perkDays(product)*24*3600
 		}
 		st.Recharge.LocalOrders[orderID] = product.id
+		if product.points > 0 {
+			// 累充/累消面板 (叠金 daily、totalPay1) 与累计额同账累加；按自然日保留 90 天。
+			if st.Recharge.Daily == nil {
+				st.Recharge.Daily = map[string]int64{}
+			}
+			day := s.now().Format("20060102")
+			st.Recharge.Daily[day] += product.points
+			if len(st.Recharge.Daily) > 90 {
+				keys := make([]string, 0, len(st.Recharge.Daily))
+				for key := range st.Recharge.Daily {
+					keys = append(keys, key)
+				}
+				sort.Strings(keys)
+				for _, key := range keys[:len(keys)-90] {
+					delete(st.Recharge.Daily, key)
+				}
+			}
+		}
 		st.Recharge.TotalRecharge += product.points
 		if err := saveState(role, st); err != nil {
 			return err
@@ -411,4 +449,21 @@ func (s *Service) CompensateLegacyViewing(ctx context.Context, accountID string,
 		st.Recharge.ViewingCompensationVer = viewingCompensationVersion
 		return saveState(role, st)
 	})
+}
+
+// RechargeDaily 返回按自然日累计的充值额 (YYYYMMDD → 元)，供叠金活动计算达标天数。
+func (s *Service) RechargeDaily(ctx context.Context, accountID string, userID int64) (map[string]int64, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	st, err := loadState(role)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int64, len(st.Recharge.Daily))
+	for day, value := range st.Recharge.Daily {
+		out[day] = value
+	}
+	return out, nil
 }

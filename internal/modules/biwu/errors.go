@@ -24,6 +24,7 @@ const (
 	codeChallengeMax  = 3
 	codeNoFight       = 4
 	codeChallengeLate = 5
+	codeFightClosed   = 6
 	codeInternal      = 3
 
 	maxRecordKeys     = 64

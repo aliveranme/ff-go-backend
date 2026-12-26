@@ -102,15 +102,11 @@ func (m *Module) handleLoginYuanbao(w http.ResponseWriter, r *http.Request) {
 			st.Login.Last = today
 			st.Login.Got++
 			st.Login.Days[today]++
-			yuanbao, err := m.walletBalance(c.ctx, c.account, c.userID)
-			if err != nil {
-				return nil, err
-			}
+			// 官方 data.item 只回本次增量 (不塞钱包全余额, 否则客户端弹出"元宝+全余额")。
 			return map[string]any{
 				"item": map[string]any{
-					"exp":     exp,
-					"gold":    gold,
-					"yuanbao": yuanbao,
+					"exp":  exp,
+					"gold": gold,
 				},
 				"attrs": map[string]any{"exp": exp, "gold": gold},
 				"name":  "登录奖励",
@@ -314,27 +310,44 @@ func (m *Module) handleLegacyTreasureExchange(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// zhaoMatterItems 是 skill/breakThroughItems.lua 里客户端读取的突破材料 id。
-// 名称/描述表未随仓库内嵌, 因此只回 id 与真实背包数量 (见 doc.go)。
-var zhaoMatterItems = []string{"skillUpItem01", "skillUpItem02", "skillUpItem03", "skillUpItem04"}
+// zhaoMatterItems 是官方 skill/breakThroughItems.lua 的全部续卷 id
+// (skillUpItem01..24)。续卷在 monetarymanagement.lua 中是服务器货币,
+// 余额落在角色档顶层字段, 不在背包物品容器里。
+var zhaoMatterItems = []string{
+	"skillUpItem01", "skillUpItem02", "skillUpItem03", "skillUpItem04",
+	"skillUpItem05", "skillUpItem06", "skillUpItem07", "skillUpItem08",
+	"skillUpItem09", "skillUpItem10", "skillUpItem11", "skillUpItem12",
+	"skillUpItem13", "skillUpItem14", "skillUpItem15", "skillUpItem16",
+	"skillUpItem17", "skillUpItem18", "skillUpItem19", "skillUpItem20",
+	"skillUpItem21", "skillUpItem22", "skillUpItem23", "skillUpItem24",
+}
 
 // handleZhaoMatters 实现 POST /api/v5/get_zhao_upgrade_matters。
+// 官方只返回 num>0 的续卷，客户端按 id 从 breakThroughItems.lua 取名称。
 func (m *Module) handleZhaoMatters(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
 		return m.view(c, func(role *roledata.Role, _ *state) (any, error) {
 			rows := make([]any, 0, len(zhaoMatterItems))
 			for _, id := range zhaoMatterItems {
+				num := role.Currency(id)
+				if num <= 0 {
+					continue
+				}
 				rows = append(rows, map[string]any{
 					"id":   id,
 					"name": id,
 					"dsc":  "",
 					"type": "",
-					"num":  role.ItemCount(id),
+					"num":  num,
 				})
+			}
+			version := role.Int("currencyVersion")
+			if version <= 0 {
+				version = 1
 			}
 			return map[string]any{
 				"matters_list":    rows,
-				"currencyVersion": role.Int("currencyVersion"),
+				"currencyVersion": version,
 			}, nil
 		})
 	})

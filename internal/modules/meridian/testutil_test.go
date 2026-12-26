@@ -246,6 +246,29 @@ func (e *testEnv) items(t *testing.T, itemID string) int64 {
 	return e.role(t).ItemCount(itemID)
 }
 
+func (e *testEnv) advance(d time.Duration) { e.now = e.now.Add(d) }
+
+// activateChart 把某张玄脉图的所有窍关标记为已激活（测试破境前置）。
+func (e *testEnv) activateChart(t *testing.T, chartID string) {
+	t.Helper()
+	chart, ok := e.content.Chart(chartID)
+	if !ok {
+		t.Fatalf("unknown chart %q", chartID)
+	}
+	ids := make([]string, 0, len(chart.Grooves))
+	for _, groove := range chart.Grooves {
+		ids = append(ids, groove.ID)
+	}
+	err := e.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		state := loadHidden(e.content, role, e.now)
+		state.Activated[chartID] = ids
+		return saveHidden(role, state)
+	})
+	if err != nil {
+		t.Fatalf("activating chart %s: %v", chartID, err)
+	}
+}
+
 func dataInt(t *testing.T, data map[string]any, key string) int64 {
 	t.Helper()
 	value, ok := data[key]

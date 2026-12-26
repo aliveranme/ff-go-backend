@@ -246,3 +246,76 @@ func TestLearnCreatingBookRejected(t *testing.T) {
 	env.seedCreating(1001, 1, 10010, 1)
 	mustErr(t, env.callPath(pathLearn, map[string]any{"skillId": 1}), 5, "该书籍尚未完成")
 }
+
+// 旧 creating.templateId 失效时按 methods 的官方模板回填（G2-105）。
+func TestCreateZhaoBackfillsTemplateID(t *testing.T) {
+	env := newTestEnv(t)
+	skill, ok := env.module.service.content.SkillByThird(1001)
+	if !ok {
+		t.Fatal("missing 1001 template")
+	}
+	env.seedCreating(1001, 999999, 10010, 1)
+	data := mustData(t, env.callPath(pathCreateZhao, map[string]any{"methods": 1001, "lv": 50}))
+	zhaoData := data["zhaoData"].(map[string]any)
+	if got := intAt(zhaoData, "templateId"); got != skill.ID {
+		t.Fatalf("response templateId = %d, want %d", got, skill.ID)
+	}
+	role, err := env.roles.Load(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		t.Fatal(err)
+	}
+	creating := st.creating()
+	if creating == nil || intValue(creating["templateId"]) != skill.ID {
+		t.Fatalf("persisted creating.templateId = %v, want %d", creating["templateId"], skill.ID)
+	}
+}
+
+// nextId 计算同时纳入 books 与正在创作的 creating（G2-112）。
+func TestNextIDIncludesCreating(t *testing.T) {
+	env := newTestEnv(t)
+	env.mutate(func(doc map[string]any) {
+		doc["books"] = []any{}
+		doc["nextId"] = int64(1)
+		doc["creating"] = map[string]any{
+			"id":         "9",
+			"templateId": int64(1),
+			"methods":    int64(1001),
+			"name":       "无名武学",
+			"colorId":    int64(1),
+			"outputType": int64(1),
+			"createDay":  env.clock.Now().Format("2006-01-02"),
+			"zhaos":      buildZhaos(t, 10010, 1),
+			"unlocks":    []any{},
+		}
+	})
+	role, err := env.roles.Load(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := loadState(role)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.intValue("nextId"); got != 10 {
+		t.Fatalf("nextId = %d, want 10 (creating id 9 + 1)", got)
+	}
+}
+
+// 成书书名与招式名必须过官方屏蔽词表（G7-450）。
+func TestBlockedNamesRejected(t *testing.T) {
+	env := newTestEnv(t)
+	env.seedCreating(1001, 1, 10010, 6)
+	response := env.callPath(pathSetAttr, map[string]any{
+		"skillId": "1", "zhaoIndex": 1, "name": "小贩招式",
+	})
+	mustErr(t, response, 1, "非法词汇")
+	response = env.callPath(pathComplete, map[string]any{"skillName": "小贩武学"})
+	mustErr(t, response, 1, "非法词汇")
+	if books := listOf(t, mustData(t, env.callPath(pathBooks, nil))["createdBooks"]); len(books) != 0 {
+		t.Fatalf("blocked book persisted: %v", books)
+	}
+}

@@ -2,6 +2,8 @@ package homeland
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"sort"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 var fidelityLevels = []struct {
@@ -778,16 +781,10 @@ func (s *Service) serveList(st *state, key, job, mid string) *candidateList {
 	if rec != nil && rec.Day != "" && rec.Day != s.today() {
 		rec = nil
 	}
-	if rec != nil && len(rec.Cands) > 0 {
-		job = firstNonEmpty(rec.JobType, job)
-		for _, candidate := range rec.Cands {
-			if empInt(candidate, "state") == 0 {
-				return rec
-			}
-		}
-		if job == "menke001" {
-			return rec
-		}
+	// 官方 getEmployeeList 只读取当日记录；即使候选全部已雇佣 (state=1)
+	// 也不会重新生成，必须由 save_employee_list type=2 付费刷新。
+	if rec != nil {
+		return rec
 	}
 	count := 3
 	if job == "menke001" {
@@ -827,7 +824,9 @@ func (s *Service) EmployeeList(ctx context.Context, accountID string, userID int
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		resolvedMid := s.curMid(role, mid)
-		if npcID == menkeNpc {
+		if isMenkeNPC(npcID) && st.MenkeOpenDay != s.today() {
+			// 官方只在当日还没打开过门客列表时检查沧浪帖与客房;
+			// save_employee_list 成功后写当日标记。
 			if role.ItemCount("menkecard1") < 1 {
 				return failf(1, "你需要拥有沧浪帖！")
 			}
@@ -865,31 +864,65 @@ func (s *Service) EmployeeList(ctx context.Context, accountID string, userID int
 }
 
 func npcJobHint(npcID string) string {
-	if strings.HasPrefix(strings.ToLower(npcID), "fb301zm") {
+	if isMenkeNPC(npcID) {
 		return "menke001"
 	}
 	return ""
 }
 
-// SaveEmployeeList implements save_employee_list. type=2 refreshes the batch
-// for 50 元宝.
-func (s *Service) SaveEmployeeList(ctx context.Context, accountID string, userID int64, npcID, mid string, typ int64, raw []map[string]any) ([]any, error) {
-	var result []any
-	charge := int64(0)
-	if typ == 2 {
-		charge = 50
+// isMenkeNPC 同时认官方门客 NPC (mkzmnpc) 与地图门客入口 (fb301zm*)。
+func isMenkeNPC(npcID string) bool {
+	if npcID == menkeNpc {
+		return true
 	}
-	err := s.updateWithCost(ctx, accountID, userID, "yuanbao", charge, func(role *roledata.Role, st *state) error {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(npcID)), "fb301zm")
+}
+
+// SaveEmployeeList implements save_employee_list. type=2 refreshes the batch
+// for 50 元宝. 空名单保留为空名单 (不再造 1 个候选); 刷新费与角色档同事务,
+// 可选 ver 乐观锁与 30 秒幂等回放。
+func (s *Service) SaveEmployeeList(ctx context.Context, accountID string, userID int64, npcID, mid string, typ int64, raw []map[string]any, ver string) ([]any, error) {
+	var result []any
+	now := s.nowUnix()
+	replay := requestReplayKey("save_employee_list", npcID, mid, typ, raw, strings.TrimSpace(ver))
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
 		resolvedMid := s.curMid(role, mid)
 		key := employeeListKey(npcID, resolvedMid)
 		old := st.Lists[key]
-		if typ == 1 && old != nil && len(old.Cands) > 0 && old.Day == s.today() {
+		if typ == 1 && old != nil && old.Day == s.today() {
 			return failf(1, "列表已存在")
 		}
-		if npcID == menkeNpc {
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			if list, ok := cached["list"].([]any); ok {
+				result = list
+				return nil
+			}
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = nil
+			return failf(-1, "版本不一致")
+		}
+		charge := int64(0)
+		if typ == 2 {
+			charge = 50
+			if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, charge,
+				fmt.Sprintf("homeland:save-employee-list:%s:%d:%s", accountID, userID, replay)); err != nil {
+				if errors.Is(err, wallet.ErrInsufficientFunds) {
+					return failf(1, "元宝不足")
+				}
+				return err
+			}
+		}
+		if isMenkeNPC(npcID) && st.MenkeOpenDay != s.today() {
+			// 沧浪帖每日只扣一次 (当日已开启后刷新/重存不再扣)。
+			if role.ItemCount("menkecard1") < 1 {
+				return failf(1, "你需要拥有沧浪帖！")
+			}
 			if _, err := role.SpendItem("menkecard1", 1); err != nil {
 				return failf(1, "你需要拥有沧浪帖！")
 			}
+			st.MenkeOpenDay = s.today()
 		}
 		job := ""
 		if len(raw) > 0 {
@@ -905,59 +938,45 @@ func (s *Service) SaveEmployeeList(ctx context.Context, accountID string, userID
 		for _, row := range raw {
 			candidates = append(candidates, s.fixPerson(row, job))
 		}
-		if len(candidates) == 0 {
-			candidates = s.genBatch(st, job, resolvedMid, 1)
-		}
 		rec := s.storeBatch(st, key, job, resolvedMid, candidates, charge)
 		list := make([]any, 0, len(rec.Cands))
 		for _, candidate := range rec.Cands {
 			list = append(list, candidate)
 		}
 		result = list
+		st.bumpVer()
+		st.rememberReplay(replay, now, map[string]any{"list": result, "ver": st.Ver})
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
 
 // AddEmployee implements add_employee.
-func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int64, hid, objID, mid, npcID string, push map[string]any) (map[string]any, error) {
+//
+// 私服加固: 接受可选 ver 乐观锁; 同一请求 30 秒内幂等回放, 元宝首付与角色档
+// 写入在同一 SQLite 事务提交 (不再先扣后写)。
+func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int64, hid, objID, mid, npcID string, push map[string]any, ver string) (map[string]any, error) {
 	if hid == "" || objID == "" || mid == "" || npcID == "" {
 		return nil, failf(1, "invalid param")
 	}
 	if hid == "0" && len(push) == 0 {
 		return nil, failf(1, "invalid param")
 	}
-	// Resolve the source and price once so a yuanbao hire can be debited before
-	// the serialised role update (and refunded if it fails).
-	role, err := s.readRole(ctx, accountID, userID)
-	if err != nil {
-		return nil, err
-	}
-	previewState, err := loadState(role)
-	if err != nil {
-		return nil, err
-	}
-	var preview map[string]any
-	if hid == "0" {
-		// 官方只在 hid=0 时使用客户端 push_data; 列表雇佣必须走服务端候选。
-		preview = s.fixPerson(push, "")
-	} else if _, _, candidate := findCandidate(previewState, hid, npcID, s.today()); candidate != nil {
-		preview = s.fixPerson(candidate, "")
-	}
-	chargeUnit := "yinpiao"
-	charge := int64(0)
-	if preview != nil {
-		chargeUnit = empString(preview, "price_unit")
-		charge = empInt(preview, "price")
-	}
-	if chargeUnit != "yuanbao" {
-		charge = 0
-	}
+	now := s.nowUnix()
+	replay := requestReplayKey("add_employee", mid, hid, objID, npcID, push, strings.TrimSpace(ver))
 	var result map[string]any
-	err = s.updateWithCost(ctx, accountID, userID, "yuanbao", charge, func(role *roledata.Role, st *state) error {
+	err := s.updateTx(ctx, accountID, userID, func(tx *roledata.Transaction, role *roledata.Role, st *state) error {
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
+		}
 		resolvedMid := s.curMid(role, mid)
 		var source map[string]any
 		var candKey string
@@ -1086,14 +1105,15 @@ func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int6
 		}
 		if price > 0 {
 			if unit == "yuanbao" {
-				// Debited before the update; nothing to do here.
+				if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, price,
+					requestReplayKey("add-employee-yuanbao", accountID, userID, replay)); err != nil {
+					if errors.Is(err, wallet.ErrInsufficientFunds) {
+						return failf(1, "元宝不足")
+					}
+					return err
+				}
 			} else if err := spendRoleCurrency(role, unit, price); err != nil {
 				return err
-			}
-		}
-		if job == "menke001" {
-			if _, err := role.SpendItem("menkecard1", 1); err != nil {
-				return failf(1, "需要拥有沧浪帖！")
 			}
 		}
 		st.Employees = append(st.Employees, source)
@@ -1107,12 +1127,16 @@ func (s *Service) AddEmployee(ctx context.Context, accountID string, userID int6
 			_ = candKey
 		}
 		s.assignRooms(role, st, resolvedMid)
+		if job == "guanjia001" {
+			st.GuanjiaLimit = int64(len(s.houseRooms(role, st, resolvedMid))) * 80
+		}
 		st.bumpVer()
 		result = s.personPayload(source)
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -1342,7 +1366,8 @@ func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, user
 			return failf(1, "没有这个人的信息。")
 		}
 		zcOld := float64(empInt(employee, "defaultZhongCheng"))
-		if zcOld >= zhongChengMax {
+		loyalLimit := st.loyaltyLimitFor(employee)
+		if zcOld >= float64(loyalLimit) {
 			return failf(3, "%s如今已同你生死与共，忠诚度无法再提升了。", empString(employee, "name"))
 		}
 		job := empString(employee, "jobType")
@@ -1402,7 +1427,7 @@ func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, user
 		} else if zcVal < 0 {
 			zcVal = 0
 		}
-		zcNew := math.Min(float64(zhongChengMax), zcOld+zcVal)
+		zcNew := math.Min(float64(loyalLimit), zcOld+zcVal)
 		if zcNew < 0 {
 			zcNew = 0
 		}
@@ -1443,6 +1468,15 @@ func (s *Service) UpdateEmployeeData(ctx context.Context, accountID string, user
 	return result, nil
 }
 
+// homebwZhongCheng 是官方珍宝 (Items.lua type=珍宝) 对应的忠诚度增长,
+// 与客户端 ServantRewardLayer.lua:131-136 的 baowuAddZhongCheng 一致。
+var homebwZhongCheng = map[string]float64{
+	"homebw1": 50,
+	"homebw2": 35,
+	"homebw3": 25,
+	"homebw4": 15,
+}
+
 // UseHomebw implements use_homebw (treasure reward).
 func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64, mid, prID, bwID string, zcVal float64) (map[string]any, error) {
 	if mid == "" || prID == "" || bwID == "" || zcVal < 0 {
@@ -1473,8 +1507,15 @@ func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64,
 			return failf(3, "每个仆人每日仅可赏赐一次银票")
 		}
 		zcOld := float64(empInt(employee, "defaultZhongCheng"))
-		if zcOld >= zhongChengMax {
+		loyalLimit := st.loyaltyLimitFor(employee)
+		if zcOld >= float64(loyalLimit) {
 			return failf(2, "该门客忠诚度已达到上限")
+		}
+		// 官方 getbwnum 只认 Redis hometreasure:<bwid> 里登记的珍宝
+		// (homebw1..4)；不能拿任意背包物品冒充珍宝。
+		gain, isTreasure := homebwZhongCheng[bwID]
+		if !isTreasure {
+			return failf(1, "需拥有珍宝才能赏赐")
 		}
 		owned := role.ItemCount(bwID)
 		if owned < 1 {
@@ -1483,7 +1524,10 @@ func (s *Service) UseHomebw(ctx context.Context, accountID string, userID int64,
 		if _, err := role.SpendItem(bwID, 1); err != nil {
 			return failf(1, "需拥有珍宝才能赏赐")
 		}
-		zcNew := math.Min(float64(zhongChengMax), zcOld+zcVal)
+		if zcVal <= 0 {
+			zcVal = gain
+		}
+		zcNew := math.Min(float64(loyalLimit), zcOld+zcVal)
 		employee["defaultZhongCheng"] = int64(zcNew)
 		levelUp := fidelityLevel(zcNew) > fidelityLevel(zcOld)
 		traits := map[string]any{}
@@ -1605,8 +1649,11 @@ func (s *Service) GuaikeReward(ctx context.Context, accountID string, userID int
 // gameDay mirrors the game's 05:00 local day boundary.
 func (s *Service) gameDay() int64 {
 	now := s.now().In(time.Local)
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	return midnight.Unix()
+	start := time.Date(now.Year(), now.Month(), now.Day(), 5, 0, 0, 0, time.Local)
+	if now.Before(start) {
+		start = start.AddDate(0, 0, -1)
+	}
+	return start.Unix()
 }
 
 // GMListEmployees is the GM "view all servants" extension.
@@ -1691,6 +1738,17 @@ func (s *Service) assignRooms(role *roledata.Role, st *state, mid string) bool {
 		return false
 	}
 	rooms := s.houseRooms(role, st, mid)
+	if len(rooms) == 0 {
+		// 拿不到房间集合时清空 fjId，避免把旧房型房间号继续下发（G7-407）。
+		changed := false
+		for _, employee := range employees {
+			if empString(employee, "fjId") != "" {
+				employee["fjId"] = ""
+				changed = true
+			}
+		}
+		return changed
+	}
 	ids := map[string]struct{}{}
 	for _, room := range rooms {
 		ids[room.FjID] = struct{}{}

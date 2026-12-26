@@ -53,9 +53,10 @@ type lotteryState struct {
 }
 
 type ybLotteryState struct {
-	Daily int64 `json:"daily"`
-	Total int64 `json:"total"`
-	YB    int64 `json:"yb"`
+	Day   string `json:"day"`
+	Daily int64  `json:"daily"`
+	Total int64  `json:"total"`
+	YB    int64  `json:"yb"`
 }
 
 type diyState struct {
@@ -106,10 +107,13 @@ type annivState struct {
 }
 
 type qixiState struct {
-	Day    int64    `json:"day"`
-	Finish int64    `json:"finish"`
-	State  int64    `json:"state"`
-	Got    counters `json:"got"`
+	// Day 是今日已接任务次数 (官方 day_limit_key); DayKey 是 05:00 游戏日键。
+	Day       int64    `json:"day"`
+	DayKey    string   `json:"day_key"`
+	Finish    int64    `json:"finish"`
+	FinishDay string   `json:"finish_day"`
+	State     int64    `json:"state"`
+	Got       counters `json:"got"`
 }
 
 type nianState struct {
@@ -121,6 +125,8 @@ type nianState struct {
 
 type eggState struct {
 	Number int64    `json:"number"`
+	Day    string   `json:"day"`
+	Used   int64    `json:"used"`
 	Counts counters `json:"counts"`
 }
 
@@ -130,8 +136,11 @@ type uploadState struct {
 }
 
 type answerState struct {
-	Status int64 `json:"status"`
-	Pass   int64 `json:"pass"`
+	Status    int64  `json:"status"`
+	Pass      int64  `json:"pass"`
+	Day       string `json:"day"`
+	RewardNum int64  `json:"reward_num"`
+	IsPass    int64  `json:"is_pass"`
 }
 
 type sachetState struct {
@@ -191,7 +200,8 @@ type state struct {
 	} `json:"yueka"`
 	Upload uploadState `json:"upload"`
 	Share  struct {
-		Times int64 `json:"times"`
+		Times int64  `json:"times"`
+		Day   string `json:"day"`
 	} `json:"share"`
 	Answer   answerState `json:"answer"`
 	Sachet   sachetState `json:"sachet"`

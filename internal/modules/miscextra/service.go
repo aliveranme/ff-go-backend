@@ -34,6 +34,9 @@ type Service struct {
 	content  *Content
 	log      *slog.Logger
 	now      func() time.Time
+
+	// paidPageUnlock 由组合根注入 festival 的活动人民币页解锁实现。
+	paidPageUnlock func(ctx context.Context, accountID string, userID int64, productKey string) (map[string]any, error)
 }
 
 // NewService 构造领域服务; 依赖必须非空。
@@ -63,12 +66,17 @@ func NewService(roles *roledata.Service, eco *economy.Service, versions *dataver
 		ledger:   ledger,
 		content:  content,
 		log:      log,
-		now:      time.Now,
+		now:      func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
 
 // Content 暴露只读配表。
 func (s *Service) Content() *Content { return s.content }
+
+// SetPaidPageUnlock 注入活动人民币页(百锻阁宝物页)解锁回调。
+func (s *Service) SetPaidPageUnlock(fn func(ctx context.Context, accountID string, userID int64, productKey string) (map[string]any, error)) {
+	s.paidPageUnlock = fn
+}
 
 // mutate 在 roledata.Update 内读写 _miscextra。
 func (s *Service) mutate(ctx context.Context, accountID string, userID int64, fn func(*roledata.Role, *state) error) error {
@@ -409,3 +417,6 @@ func array(value any) ([]any, bool) {
 	}
 	return nil, false
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

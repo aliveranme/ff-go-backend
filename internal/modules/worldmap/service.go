@@ -2,6 +2,7 @@ package worldmap
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strconv"
@@ -136,78 +137,162 @@ func (s *Service) UserMap(ctx context.Context, accountID string, userID int64, u
 		return nil, failf(1, "用户副本异常！")
 	}
 	result, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state, homeland *homelandView) (any, error) {
-		fq := roleFQ(role, false)
-		fqID := fqString(fq, "fqId")
-		if fqID == "" || fqString(fq, "mid") != midArg {
-			return nil, failf(1, "玩家副本不存在")
+		built, buildErr := s.buildUserMap(role, st, homeland, midArg, userID)
+		if buildErr != nil {
+			// 地图是"永远必须有"的东西：生成失败也回一张最小合法图
+			// （屋外+卧室，roomperson/roomfurniture 清空），避免客户端
+			// UserMap:initUserMap 拿到空图后 nil 索引卡死（G2-155/G7-407）。
+			s.log.Warn("家园地图生成异常（回退最小图）",
+				"account", accountID, "user", userID, "mid", midArg, "err", buildErr)
+			return s.minimalUserMap(role, midArg, userID, homeland), nil
 		}
-		layout, ok := s.content.House(fqID)
-		if !ok {
-			return nil, failf(1, "玩家副本不存在")
-		}
-		deed, _ := s.content.Deed(fqID)
-		home := homeland.home(midArg)
-		dpID := currentLandDP(fq, homeland)
-		land, bound := s.content.Land(dpID)
-		mapRooms := s.mapRooms(midArg, layout, home)
-		entry := entryRoom(layout, home)
-		appearance, appearanceIndex, overviewEntry := rebuildOverview(mapRooms, entry)
-		if overviewEntry != "" {
-			entry = overviewEntry
-		}
-
-		usermap := map[string]any{
-			"mid":                numericMid(midArg),
-			"fbId":               "",
-			"hxId":               layout.HxID,
-			"location":           fqString(fq, "location"),
-			"fqId":               fqID,
-			"dpId":               dpID,
-			"uid":                userID,
-			"name":               firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
-			"desc":               deed.TypeDSC,
-			"entryRoom":          entry,
-			"BGM":                firstNonEmpty(fqString(fq, "BGM"), "bgm001"),
-			"mapAppearance":      appearance,
-			"mapAppearanceIndex": appearanceIndex,
-			"houseName":          firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
-			"roomnum":            int64(len(mapRooms)),
-			"extra":              mapExtra(home),
-			"isChangeName":       firstNonEmpty(homeIsChangeName(home), "N"),
-			"loc_mark":           markNumbers(fqString(fq, "loc_mark")),
-			"loc_sort":           locSort(fq),
-			"isbind":             isBind(fq, dpID),
-			"dirMark":            int64(0),
-			"payTime":            int64(0),
-		}
-		if bound {
-			usermap["fbId"] = land.FBID
-			usermap["dirMark"] = land.DirMark
-			// Official addMapListCache: the first get_user_map of a bound home
-			// fills the Redis hash used by get_common_fuben.
-			if dpID != "" {
-				st.cacheMapRow(land.FBID, s.mapListRow(role, fq, midArg, layout, deed, land, dpID, home))
-			}
-		}
-		if homeland.onLand != nil && (homeland.onLand.DPID == dpID || homeland.onLand.Mid == midArg) {
-			usermap["payTime"] = homeland.onLand.MovedAt
-		}
-
-		result := map[string]any{
-			"owner":         role.String("name"),
-			"usermap":       usermap,
-			"maproom":       mapRooms,
-			"roomfurniture": s.mapFurniture(midArg, home),
-			"roomperson":    s.mapPersons(midArg, homeland.employees),
-			"ver":           homeland.ver,
-			"affair_count":  affairCount(home, dpID),
-		}
-		return result, nil
+		return built, nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return result.(map[string]any), nil
+}
+
+// buildUserMap renders get_user_map from the role's Homeland.fq and the
+// homeland module's _homeland object. A panic or malformed state is returned
+// as an error so UserMap can fall back to the minimal valid map.
+func (s *Service) buildUserMap(role *roledata.Role, st *state, homeland *homelandView, midArg string, userID int64) (result map[string]any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = nil
+			err = fmt.Errorf("panic while building user map: %v", recovered)
+		}
+	}()
+	fq := roleFQ(role, false)
+	fqID := fqString(fq, "fqId")
+	if fqID == "" || fqString(fq, "mid") != midArg {
+		return nil, failf(1, "玩家副本不存在")
+	}
+	layout, ok := s.content.House(fqID)
+	if !ok {
+		return nil, failf(1, "玩家副本不存在")
+	}
+	deed, _ := s.content.Deed(fqID)
+	home := homeland.home(midArg)
+	dpID := currentLandDP(fq, homeland)
+	land, bound := s.content.Land(dpID)
+	mapRooms := s.mapRooms(midArg, layout, home)
+	validRooms := roomIDSet(mapRooms)
+	entry := entryRoom(layout, home)
+	appearance, appearanceIndex, overviewEntry := rebuildOverview(mapRooms, entry)
+	if overviewEntry != "" {
+		entry = overviewEntry
+	}
+
+	usermap := map[string]any{
+		"mid":                numericMid(midArg),
+		"fbId":               "",
+		"hxId":               layout.HxID,
+		"location":           fqString(fq, "location"),
+		"fqId":               fqID,
+		"dpId":               dpID,
+		"uid":                userID,
+		"name":               firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
+		"desc":               deed.TypeDSC,
+		"entryRoom":          entry,
+		"BGM":                firstNonEmpty(fqString(fq, "BGM"), "bgm001"),
+		"mapAppearance":      appearance,
+		"mapAppearanceIndex": appearanceIndex,
+		"houseName":          firstNonEmpty(fqString(fq, "name"), deed.Name, "普通房屋"),
+		"roomnum":            int64(len(mapRooms)),
+		"extra":              mapExtra(home),
+		"isChangeName":       firstNonEmpty(homeIsChangeName(home), "N"),
+		"loc_mark":           markNumbers(fqString(fq, "loc_mark")),
+		"loc_sort":           locSort(fq),
+		"isbind":             isBind(fq, dpID),
+		"dirMark":            int64(0),
+		"payTime":            int64(0),
+	}
+	if bound {
+		usermap["fbId"] = land.FBID
+		usermap["dirMark"] = land.DirMark
+		// Official addMapListCache: the first get_user_map of a bound home
+		// fills the Redis hash used by get_common_fuben.
+		if dpID != "" {
+			st.cacheMapRow(land.FBID, s.mapListRow(role, fq, midArg, layout, deed, land, dpID, home))
+		}
+	}
+	if homeland.onLand != nil && (homeland.onLand.DPID == dpID || homeland.onLand.Mid == midArg) {
+		usermap["payTime"] = homeland.onLand.MovedAt
+	}
+
+	return map[string]any{
+		"owner":         role.String("name"),
+		"usermap":       usermap,
+		"maproom":       mapRooms,
+		"roomfurniture": s.mapFurniture(midArg, home, validRooms),
+		"roomperson":    s.mapPersons(midArg, homeland.employees, validRooms),
+		"ver":           homeland.ver,
+		"affair_count":  affairCount(home, dpID),
+	}, nil
+}
+
+// minimalUserMap is the complete, client-safe fallback shape (official
+// build_user_map fallback): one 屋外 + one 卧室, no furniture/persons.
+func (s *Service) minimalUserMap(role *roledata.Role, midArg string, userID int64, homeland *homelandView) map[string]any {
+	layout := HouseLayout{
+		HxID: "huxing001",
+		Rooms: []HouseRoom{
+			{FjID: "fb999_01", Name: "屋外", RoomType: "tsfangjian002", Links: map[string]string{"up": "fb999_02"}},
+			{FjID: "fb999_02", Name: "卧室", RoomType: "tsfangjian011", Links: map[string]string{"down": "fb999_01"}},
+		},
+	}
+	rooms := s.mapRooms(midArg, layout, nil)
+	entry := "fb999_01"
+	appearance, appearanceIndex, overviewEntry := rebuildOverview(rooms, entry)
+	if overviewEntry != "" {
+		entry = overviewEntry
+	}
+	ver := int64(1)
+	if homeland != nil && homeland.ver > 0 {
+		ver = homeland.ver
+	}
+	owner := ""
+	if role != nil {
+		owner = role.String("name")
+	}
+	if owner == "" {
+		owner = strconv.FormatInt(userID, 10)
+	}
+	usermap := map[string]any{
+		"mid":                numericMid(midArg),
+		"fbId":               "",
+		"hxId":               layout.HxID,
+		"location":           "家园",
+		"fqId":               "yangzhou001",
+		"dpId":               "",
+		"uid":                userID,
+		"name":               "家园",
+		"desc":               "这里是你的宅院。",
+		"entryRoom":          entry,
+		"BGM":                "bgm001",
+		"mapAppearance":      appearance,
+		"mapAppearanceIndex": appearanceIndex,
+		"houseName":          "家园",
+		"roomnum":            int64(len(rooms)),
+		"extra":              map[string]any{},
+		"isChangeName":       "N",
+		"loc_mark":           []int64{},
+		"loc_sort":           int64(0),
+		"isbind":             "N",
+		"dirMark":            int64(0),
+		"payTime":            int64(0),
+	}
+	return map[string]any{
+		"owner":         owner,
+		"usermap":       usermap,
+		"maproom":       rooms,
+		"roomfurniture": []any{},
+		"roomperson":    []any{},
+		"ver":           ver,
+		"affair_count":  int64(0),
+	}
 }
 
 func homeIsChangeName(home *homeView) string {
@@ -419,14 +504,37 @@ func (s *Service) roomRow(mid string, room HouseRoom, roomType string, home *hom
 	}
 }
 
+// roomIDSet 返回本次下发房间集合；家具与仆人共用同一集合规则（G1-66/G7-407）：
+// 不在集合里的 fjId 一律不下发，避免客户端 initFurniture/addRoomRole 对
+// 不存在的房间 nil 索引。
+func roomIDSet(rows []any) map[string]struct{} {
+	out := make(map[string]struct{}, len(rows))
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if id := strings.TrimSpace(stringValue(row["fjId"])); id != "" {
+			out[id] = struct{}{}
+		}
+	}
+	return out
+}
+
 // mapFurniture renders Furniture::getMapFurniture rows (init furniture
-// included, extra decoded).
-func (s *Service) mapFurniture(mid string, home *homeView) []any {
+// included, extra decoded). Rows pointing at rooms outside the emitted room
+// set are skipped (read-only query must not write the role document).
+func (s *Service) mapFurniture(mid string, home *homeView, validRooms map[string]struct{}) []any {
 	if home == nil {
 		return []any{}
 	}
 	rows := make([]any, 0, len(home.furniture))
+	skipped := 0
 	for _, row := range home.furniture {
+		if _, ok := validRooms[strings.TrimSpace(row.FjID)]; !ok {
+			skipped++
+			continue
+		}
 		info, _ := s.content.Furniture(row.JJID)
 		extra := row.Extra
 		if extra == nil {
@@ -444,18 +552,38 @@ func (s *Service) mapFurniture(mid string, home *homeView) []any {
 			"isInit":  boolInt(row.Builtin),
 		})
 	}
+	if skipped > 0 {
+		s.log.Warn("家园家具房间不存在，已跳过下发", "mid", mid, "skipped", skipped)
+	}
 	return rows
 }
 
 // mapPersons renders Person::getMapPerson rows for one home. Employee timers
 // (auto-leave, daily loyalty, trouble) stay with the homeland module.
-func (s *Service) mapPersons(mid string, employees []map[string]any) []any {
+// A roomperson whose room is not in the emitted set is dropped; when the room
+// set itself is empty every person is dropped (fail-closed, G7-407).
+func (s *Service) mapPersons(mid string, employees []map[string]any, validRooms map[string]struct{}) []any {
 	rows := make([]any, 0)
+	if len(validRooms) == 0 {
+		if len(employees) > 0 {
+			s.log.Warn("家园房间集合为空，跳过全部 roomperson", "mid", mid, "employees", len(employees))
+		}
+		return rows
+	}
+	skipped := 0
 	for _, employee := range employees {
 		if empString(employee, "mid") != mid {
 			continue
 		}
+		fjID := strings.TrimSpace(empString(employee, "fjId"))
+		if _, ok := validRooms[fjID]; !ok {
+			skipped++
+			continue
+		}
 		rows = append(rows, personRow(employee, int64(len(rows)+1)))
+	}
+	if skipped > 0 {
+		s.log.Warn("家园仆人房间不存在，已跳过下发", "mid", mid, "skipped", skipped)
 	}
 	return rows
 }

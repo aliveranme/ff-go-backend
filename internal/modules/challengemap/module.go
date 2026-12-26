@@ -2,6 +2,7 @@ package challengemap
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"aliveranme.io/ff-go-backend/internal/module"
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
@@ -38,6 +40,27 @@ const (
 	codeInternal = 3
 )
 
+// Mailer 是 mailbox.Service 的最小接口：背包满/邮件发放时投递系统邮件。
+type Mailer interface {
+	Deliver(ctx context.Context, accountID string, userID int64, title, contents string, items []mailbox.SystemItem) (int64, error)
+}
+
+// Option 调整模块依赖（组合根注入邮箱等）。
+type Option func(*options)
+
+type options struct {
+	mailer Mailer
+}
+
+// WithMailer 注入账号邮件投递服务（grant type=2 背包满转邮箱）。
+func WithMailer(mailer Mailer) Option {
+	return func(o *options) {
+		if mailer != nil {
+			o.mailer = mailer
+		}
+	}
+}
+
 // Module 实现挑战副本域的官方 HTTP 契约。
 type Module struct {
 	service *Service
@@ -46,9 +69,13 @@ type Module struct {
 }
 
 // New 构造挑战副本模块; proto 为空时只保留服务, 不挂路由。
-func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counter, proto *protocol.Store, log *slog.Logger) (*Module, error) {
+func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) (*Module, error) {
 	if log == nil {
 		log = slog.Default()
+	}
+	cfg := options{}
+	for _, opt := range opts {
+		opt(&cfg)
 	}
 	content, err := loadContent()
 	if err != nil {
@@ -58,6 +85,7 @@ func New(roles *roledata.Service, eco *economy.Service, versions *dataver.Counte
 	if err != nil {
 		return nil, err
 	}
+	service.mailer = cfg.mailer
 	return &Module{
 		service: service,
 		resp:    officialapi.NewResponder(proto, log),

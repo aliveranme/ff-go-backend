@@ -106,14 +106,15 @@ type ExportResult struct {
 // ImportResult 是 save_import 的领域结果。Preimport 只返回文件名，
 // 不返回服务器路径。
 type ImportResult struct {
-	Restored     []string
-	AccountID    string
-	Roles        int
-	Files        int
-	Preimport    string
-	PreimportSHA string
-	NeedRestart  bool
-	Diagnostics  map[string]any
+	Restored      []string
+	AccountID     string
+	Roles         int
+	Files         int
+	Preimport     string
+	PreimportSHA  string
+	NeedRestart   bool
+	ImportPending bool
+	Diagnostics   map[string]any
 }
 
 // DeleteResult 是 save_delete 的领域结果。

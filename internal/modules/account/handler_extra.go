@@ -80,6 +80,12 @@ func (m *Module) handleGameUserInfoLegacy(w http.ResponseWriter, r *http.Request
 		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
 		return
 	}
+	if blocked, err := m.store.Blacklisted(r.Context(), accountID); err != nil {
+		m.log.Warn("reading account blacklist", "err", err)
+	} else if blocked {
+		m.resp.Business(w, r, payload(1, "blacklist"))
+		return
+	}
 	roleMeta, err := m.store.Role(r.Context(), userID)
 	if errors.Is(err, ErrRoleNotFound) || (err == nil && roleMeta.AccountID != accountID) {
 		m.resp.Business(w, r, payload(552, "用户不存在"))
@@ -96,7 +102,7 @@ func (m *Module) handleGameUserInfoLegacy(w http.ResponseWriter, r *http.Request
 	// guanqialimit even when no volume goods are owned.
 	data := map[string]any{
 		"account": map[string]any{
-			"guanqialimit": map[string]any{},
+			"guanqialimit": guanqialimit(),
 			"duocundang":   int64(0),
 			"cid":          account.CID,
 			"createTime":   account.CreatedAt.Unix(),
@@ -565,6 +571,10 @@ func textOf(value any) string {
 // 本服没有 Options 表, 直接清 dailymisc 的 _dailyMiscState.login, 使
 // get_login_yuanbao 当天可再次领取; 只影响调用者自己的角色。
 func (m *Module) handleDeleteLoginYuanbaoCache(w http.ResponseWriter, r *http.Request) {
+	if m.production && !strings.Contains(r.Header.Get("uuid"), "fzjhtest") {
+		http.NotFound(w, r)
+		return
+	}
 	accountID, userID, role, ok := m.resolveRole(w, r)
 	if !ok {
 		return

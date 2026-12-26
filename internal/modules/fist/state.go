@@ -22,9 +22,10 @@ type guajiState struct {
 }
 
 type taskRecord struct {
-	Finish int64 `json:"finish"`
-	Count  int64 `json:"count"`
-	CDEnd  int64 `json:"cdEnd"`
+	Finish   int64   `json:"finish"`
+	Count    int64   `json:"count"`
+	CDEnd    int64   `json:"cdEnd"`
+	Finishes []int64 `json:"finishes,omitempty"`
 }
 
 // state 合并了 Python 的 fist_main_state 与 fist_liangong_state 两份账:
@@ -43,12 +44,13 @@ type state struct {
 	Flags             []string               `json:"flags"`
 	Tasks             map[string]*taskRecord `json:"tasks"`
 
-	TalentPage int64               `json:"talentPage"`
-	CurrPage   int64               `json:"currPageIndex"`
-	TechLv     map[string]int64    `json:"techLv"`
-	CharInUse  map[string][]string `json:"charInUse"`
-	CharUnused map[string][]string `json:"charUnused"`
-	PageReset  map[string]int64    `json:"pageReset"`
+	SlotMigrated bool                `json:"slotMigrated,omitempty"`
+	TalentPage   int64               `json:"talentPage"`
+	CurrPage     int64               `json:"currPageIndex"`
+	TechLv       map[string]int64    `json:"techLv"`
+	CharInUse    map[string][]string `json:"charInUse"`
+	CharUnused   map[string][]string `json:"charUnused"`
+	PageReset    map[string]int64    `json:"pageReset"`
 
 	XsInit         bool  `json:"xsInit"`
 	XsLevel        int64 `json:"xsLevel"`
@@ -141,8 +143,32 @@ func (st *state) normalize() {
 	}
 	for id, list := range st.CharUnused {
 		if len(list) > 1 {
-			st.CharUnused[id] = list[len(list)-1:]
+			list = list[len(list)-1:]
+			st.CharUnused[id] = list
 		}
+	}
+	// 一次性旧档迁移 (G3-45): 老存档里首次领悟的特性只写了未装备槽而装备槽为空，
+	// 客户端会显示为未装备。迁移标记落盘后不再重复搬运（GM 写入的未装备槽
+	// 不会被误搬）。
+	if !st.SlotMigrated {
+		for id, list := range st.CharUnused {
+			if len(st.CharInUse[id]) == 0 && len(list) > 0 {
+				st.CharInUse[id] = list[:1]
+				delete(st.CharUnused, id)
+			}
+		}
+		st.SlotMigrated = true
+	}
+	// 旧任务记录没有 finishes 时间戳时，用最后一次 finish 补齐（只用于 Fixed CD
+	// 周期计数；Interval 仍以 cdEnd 为准）。
+	for _, record := range st.Tasks {
+		if record == nil {
+			continue
+		}
+		if len(record.Finishes) == 0 && record.Finish > 0 {
+			record.Finishes = []int64{record.Finish}
+		}
+		record.Finishes = trimFinishes(record.Finishes)
 	}
 }
 

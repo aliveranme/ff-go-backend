@@ -520,6 +520,50 @@ func TestItemShapes(t *testing.T) {
 	}
 }
 
+func TestItemSpecialBoxes(t *testing.T) {
+	service, store := newTestService(t)
+	seedRole(t, store, `{
+		"items":[],
+		"medicinalBox":[{"itemId":"duyaoyc001","count":3,"id":10}],
+		"smeltBox":[{"itemId":"cuiliancailiao1","count":2,"id":11}],
+		"shuxiang":[{"itemId":"bookpage","count":4,"id":12}],
+		"zhaoShuXiang":[{"itemId":"residual","count":1,"id":13}],
+		"literaryBox":[{"itemId":"jianghudushu1","count":1,"exp":120,"id":14}],
+		"decorative":[{"itemId":"mask01","count":1,"portraitType":"mask"}],
+		"cwItems":[{"itemId":"storageitem","count":5}]
+	}`)
+
+	role, err := service.Load(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	for itemID, want := range map[string]int64{
+		"duyaoyc001": 3, "cuiliancailiao1": 2, "bookpage": 4,
+		"residual": 1, "jianghudushu1": 1, "mask01": 1, "storageitem": 5,
+	} {
+		if got := role.ItemCount(itemID); got != want {
+			t.Fatalf("ItemCount(%s) = %d, want %d", itemID, got, want)
+		}
+	}
+
+	if got, err := role.SpendItem("duyaoyc001", 2); err != nil || got != 1 {
+		t.Fatalf("SpendItem(duyaoyc001, 2) = %d, %v, want 1, nil", got, err)
+	}
+	box := role.Doc["medicinalBox"].([]any)
+	if len(box) != 1 || numberText(t, objectAt(t, box[0])["count"]) != "1" {
+		t.Fatalf("medicinalBox = %v, want one stack of 1", box)
+	}
+	if got, err := role.SpendItem("jianghudushu1", 1); err != nil || got != 0 {
+		t.Fatalf("SpendItem(jianghudushu1, 1) = %d, %v, want 0, nil", got, err)
+	}
+	if box := role.Doc["literaryBox"].([]any); len(box) != 0 {
+		t.Fatalf("literaryBox = %v, want empty after spend", box)
+	}
+	if _, err := role.SpendItem("cuiliancailiao1", 3); !errors.Is(err, ErrInsufficientItem) {
+		t.Fatalf("SpendItem(cuiliancailiao1, 3) error = %v, want ErrInsufficientItem", err)
+	}
+}
+
 func TestItemUnsupportedShape(t *testing.T) {
 	service, store := newTestService(t)
 	seedRole(t, store, `{"items":{}}`)
@@ -556,5 +600,33 @@ func TestItemEquipsList(t *testing.T) {
 	}
 	if equips := role.Doc["equips"].([]any); len(equips) != 0 {
 		t.Fatalf("equips after spend = %v, want empty", equips)
+	}
+}
+
+func TestAddItemRoutesSpecialBoxes(t *testing.T) {
+	role := &Role{Doc: map[string]any{"items": []any{}, "medicinalBox": []any{}, "smeltBox": []any{}}}
+	role.AddItem("duyaoyc001", 2)
+	role.AddItem("poison005", 1)
+	role.AddItem("cuiliancailiao1", 3)
+	role.AddItem("duanzaocailiao2", 4)
+	role.AddItem("zhuozi001", 1)
+
+	for box, want := range map[string]string{
+		"medicinalBox": "duyaoyc001:2,poison005:1",
+		"smeltBox":     "cuiliancailiao1:3,duanzaocailiao2:4",
+		"items":        "zhuozi001:1",
+	} {
+		list, _ := role.Doc[box].([]any)
+		got := ""
+		for _, raw := range list {
+			entry, _ := raw.(map[string]any)
+			if got != "" {
+				got += ","
+			}
+			got += entry["itemId"].(string) + ":" + numberText(t, entry["count"])
+		}
+		if got != want {
+			t.Fatalf("%s = %q, want %q", box, got, want)
+		}
 	}
 }

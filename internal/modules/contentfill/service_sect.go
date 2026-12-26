@@ -112,15 +112,27 @@ func (s *Service) TeacherBuildItems(ctx context.Context, accountID string, userI
 
 // featJudgeValue 按 featInfo.Completion[0] 的属性取真账 (官方 checkWhetherMeetConditions)。
 func (s *Service) featJudgeValue(ctx context.Context, accountID string, userID int64, role *roledata.Role, attr string) (int64, error) {
+	// 同口径读取：钱包账本与角色档顶层货币取较大值。shop 门派兑换等写角色档，
+	// contentfill/social 写钱包；只读其中一份会让名绩门槛永远不达标（G7-469）。
+	both := func(currency string) (int64, error) {
+		value, err := s.balance(ctx, accountID, userID, currency)
+		if err != nil {
+			return 0, err
+		}
+		if roleValue := role.Currency(currency); roleValue > value {
+			value = roleValue
+		}
+		return value, nil
+	}
 	switch attr {
 	case "", "sgbpoint":
-		return s.balance(ctx, accountID, userID, "sgbpoint")
+		return both("sgbpoint")
 	case "reputation":
-		return s.balance(ctx, accountID, userID, "reputation")
+		return both("reputation")
 	case "srenown":
-		return s.balance(ctx, accountID, userID, "renown")
+		return both("renown")
 	case "sdonate":
-		return s.balance(ctx, accountID, userID, "donate")
+		return both("donate")
 	case "noloyalsect":
 		family, _ := role.Doc["family"].(map[string]any)
 		if len(family) > 0 && (asString(family["name"]) != "" || asString(family["id"]) != "") {

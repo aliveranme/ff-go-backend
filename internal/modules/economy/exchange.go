@@ -171,55 +171,17 @@ func isYuanbaoExchange(kind string) bool {
 }
 
 func (s *Service) exchangeYuanbao(ctx context.Context, accountID string, userID int64, number int64, nonce string) (YinpiaoResult, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return YinpiaoResult{}, fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
-	}
-	st, err := loadState(role)
-	if err != nil {
-		return YinpiaoResult{}, err
-	}
-	if nonce != "" {
-		if ack, ok := st.Exchanges[nonce]; ok {
-			return replayYinpiao(ack, roleDataVer(role), false), nil
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	var (
+		result YinpiaoResult
+		raced  exchangeAck
+		replay bool
+	)
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
+		if err != nil {
+			return fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
 		}
-	}
-
-	balance, err := s.accountBalance(ctx, accountID, userID)
-	if err != nil {
-		return YinpiaoResult{}, err
-	}
-	cost := number
-	if cost <= 0 {
-		cost = min(balance, yinpiaoDialogNum/yinpiaoPerYuanbao)
-	}
-	if cost <= 0 {
-		return YinpiaoResult{}, fmt.Errorf("economy: yuanbao exchange with no yuanbao: %w", wallet.ErrInsufficientFunds)
-	}
-	if cost > maxYuanbaoPerExchange {
-		return YinpiaoResult{}, fmt.Errorf("%w: cost %d yuanbao exceeds single exchange limit", ErrExchangeLimit, cost)
-	}
-	if balance < cost {
-		return YinpiaoResult{}, fmt.Errorf("economy: spending %d yuanbao (balance %d): %w", cost, balance, wallet.ErrInsufficientFunds)
-	}
-	add, ok := mulInt64(cost, yinpiaoPerYuanbao)
-	if !ok {
-		return YinpiaoResult{}, fmt.Errorf("%w: yinpiao amount overflow", ErrInvalidRequest)
-	}
-	current := role.Currency("yinpiao")
-	if next, overflow := addInt64(current, add); overflow || next < 0 {
-		return YinpiaoResult{}, fmt.Errorf("%w: yinpiao balance overflow", ErrInvalidRequest)
-	}
-
-	// 元宝真源在钱包: 先扣款, 角色档写入失败时原路退回。
-	debited, err := s.applyAccountCurrency(ctx, accountID, userID, -cost)
-	if err != nil {
-		return YinpiaoResult{}, err
-	}
-
-	var result YinpiaoResult
-	var raced exchangeAck
-	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st, err := loadState(role)
 		if err != nil {
 			return err
@@ -227,14 +189,83 @@ func (s *Service) exchangeYuanbao(ctx context.Context, accountID string, userID 
 		if nonce != "" {
 			if ack, ok := st.Exchanges[nonce]; ok {
 				raced = ack
+				replay = true
 				return errExchangeReplay
 			}
 		}
+
+		balance, err := s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), wallet.AccountCurrency)
+		if err != nil {
+			return fmt.Errorf("economy: reading yuanbao balance: %w", err)
+		}
+		cost := number
+		if cost <= 0 {
+			cost = min(balance, yinpiaoDialogNum/yinpiaoPerYuanbao)
+		}
+		if cost <= 0 {
+			return fmt.Errorf("economy: yuanbao exchange with no yuanbao: %w", wallet.ErrInsufficientFunds)
+		}
+		if cost > maxYuanbaoPerExchange {
+			return fmt.Errorf("%w: cost %d yuanbao exceeds single exchange limit", ErrExchangeLimit, cost)
+		}
+		if balance < cost {
+			return fmt.Errorf("economy: spending %d yuanbao (balance %d): %w", cost, balance, wallet.ErrInsufficientFunds)
+		}
+		add, ok := mulInt64(cost, yinpiaoPerYuanbao)
+		if !ok {
+			return fmt.Errorf("%w: yinpiao amount overflow", ErrInvalidRequest)
+		}
+		current := role.Currency("yinpiao")
+		if next, overflow := addInt64(current, add); overflow || next < 0 {
+			return fmt.Errorf("%w: yinpiao balance overflow", ErrInvalidRequest)
+		}
+
+		key, err := idempotencyKey()
+		if err != nil {
+			return err
+		}
+		if nonce != "" {
+			key = "economy:exchange:" + accountID + ":" + roleBucket(userID) + ":" + nonce
+		}
+		debited, err := s.ledger.DebitInTx(ctx, tx.SQL, wallet.Entry{
+			IdempotencyKey: key,
+			AccountID:      accountID,
+			RoleID:         roleBucket(userID),
+			Currency:       wallet.AccountCurrency,
+			Amount:         cost,
+			Reference:      "economy:exchange_yinpiao",
+		})
+		if err != nil {
+			return fmt.Errorf("economy: spending %d yuanbao: %w", cost, err)
+		}
+		if debited.Replayed {
+			// 钱包流水命中同一 nonce 的历史扣款 (角色档 ack 可能已被裁剪):
+			// 不能再次发银票; 补回 ack 并回放结果。
+			if nonce != "" {
+				st.Exchanges[nonce] = exchangeAck{Get: add, Next: CurrencyCostYB, Cost: cost, At: time.Now().Unix()}
+				pruneExchangeAcks(&st)
+				if err := saveState(role, st); err != nil {
+					return err
+				}
+			}
+			result = YinpiaoResult{
+				GetYinpiao:  add,
+				NextYuanbao: CurrencyCostYB,
+				CostYB:      cost,
+				DataVer:     roleDataVer(role),
+			}
+			return tx.Save(ctx, role)
+		}
+
 		if _, err := role.AddCurrency("yinpiao", add, 0); err != nil {
 			return fmt.Errorf("economy: granting %d yinpiao: %w", add, err)
 		}
+		role.SetInt(wallet.AccountCurrency, debited.Balance)
+		// 客户端把 next_yuanbao 当作"下一次兑换的花费"(HomelandModule.lua),
+		// 而不是余额; 返回下一次弹窗默认价, 否则二次点击会把余额当成本兑光。
+		nextCost := CurrencyCostYB
 		if nonce != "" {
-			st.Exchanges[nonce] = exchangeAck{Get: add, Next: debited.Balance, Cost: cost, At: time.Now().Unix()}
+			st.Exchanges[nonce] = exchangeAck{Get: add, Next: nextCost, Cost: cost, At: time.Now().Unix()}
 			pruneExchangeAcks(&st)
 		}
 		if err := saveState(role, st); err != nil {
@@ -242,19 +273,22 @@ func (s *Service) exchangeYuanbao(ctx context.Context, accountID string, userID 
 		}
 		result = YinpiaoResult{
 			GetYinpiao:  add,
-			NextYuanbao: debited.Balance,
+			NextYuanbao: nextCost,
 			CostYB:      cost,
 			DataVer:     bumpDataVer(role),
 		}
-		return nil
+		return tx.Save(ctx, role)
 	})
-	if err != nil {
-		if refundErr := s.refundYuanbao(ctx, accountID, userID, cost); refundErr != nil {
-			return YinpiaoResult{}, fmt.Errorf("economy: exchange failed (%v) and refund failed: %w", err, refundErr)
-		}
-		if errors.Is(err, errExchangeReplay) {
+	if errors.Is(err, errExchangeReplay) {
+		if replay {
+			role, loadErr := s.roles.Load(ctx, accountID, userID)
+			if loadErr != nil {
+				return YinpiaoResult{}, loadErr
+			}
 			return replayYinpiao(raced, roleDataVer(role), false), nil
 		}
+	}
+	if err != nil {
 		return YinpiaoResult{}, err
 	}
 	return result, nil
@@ -282,10 +316,6 @@ func (s *Service) exchangeCheque(ctx context.Context, accountID string, userID i
 	if role.ItemCount(key) < 1 {
 		return YinpiaoResult{}, fmt.Errorf("economy: cheque %q not owned: %w", key, roledata.ErrInsufficientItem)
 	}
-	balance, err := s.accountBalance(ctx, accountID, userID)
-	if err != nil {
-		return YinpiaoResult{}, err
-	}
 
 	var result YinpiaoResult
 	var raced exchangeAck
@@ -307,7 +337,8 @@ func (s *Service) exchangeCheque(ctx context.Context, accountID string, userID i
 			return fmt.Errorf("economy: granting %d yinpiao: %w", amount, err)
 		}
 		if nonce != "" {
-			st.Exchanges[nonce] = exchangeAck{Get: amount, Next: balance, Cost: 0, At: time.Now().Unix()}
+			// 票据兑换没有"下一次元宝花费"; 回 0 而不是元宝余额。
+			st.Exchanges[nonce] = exchangeAck{Get: amount, Next: 0, Cost: 0, At: time.Now().Unix()}
 			pruneExchangeAcks(&st)
 		}
 		if err := saveState(role, st); err != nil {
@@ -315,7 +346,7 @@ func (s *Service) exchangeCheque(ctx context.Context, accountID string, userID i
 		}
 		result = YinpiaoResult{
 			GetYinpiao:  amount,
-			NextYuanbao: balance,
+			NextYuanbao: 0,
 			Cheque:      true,
 			DataVer:     bumpDataVer(role),
 		}
@@ -352,9 +383,15 @@ func chequeExchange(number int64, kind string) (string, int64, error) {
 }
 
 func replayYinpiao(ack exchangeAck, dataVer int64, cheque bool) YinpiaoResult {
+	// 兼容旧存档里 next=余额 的凭据: 元宝兑换统一回下一次弹窗花费,
+	// 票据兑换回 0 (客户端不读, 但不能是余额)。
+	next := int64(0)
+	if !cheque {
+		next = CurrencyCostYB
+	}
 	return YinpiaoResult{
 		GetYinpiao:  ack.Get,
-		NextYuanbao: ack.Next,
+		NextYuanbao: next,
 		CostYB:      ack.Cost,
 		DataVer:     dataVer,
 		Cheque:      cheque,

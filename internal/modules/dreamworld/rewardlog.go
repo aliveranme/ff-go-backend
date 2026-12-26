@@ -106,7 +106,7 @@ func (s *Service) DreamReward(ctx context.Context, accountID string, userID int6
 			st.RewardTimes = rewardTimes{Day: day}
 		}
 		limit := dreamRewardDailyLimit
-		if hasYueka(role) {
+		if s.hasYueka(role) {
 			limit = dreamRewardYuekaLimit
 		}
 		if st.RewardTimes.Count >= limit {
@@ -202,18 +202,32 @@ func (s *Service) TestTreasureBox(_ context.Context, _ string, _ int64, params m
 	}, nil
 }
 
-// hasYueka 复现官方 DreamReward::checkYueka 的角色侧判断。
-func hasYueka(role *roledata.Role) bool {
+// hasYueka 复现官方 DreamReward::checkYueka 的角色侧判断。官方查
+// tbl_month_product 有效月卡订单; 本服月卡权益落在商城特权账
+// _shop.privilege.yueka_expired_time (与 login/festival 同源), 同时兼容
+// 旧档的 YES 字符串与到期时间戳数值。
+func (s *Service) hasYueka(role *roledata.Role) bool {
 	if role == nil {
 		return false
 	}
 	if strings.EqualFold(strings.TrimSpace(role.String("yueka")), "YES") {
 		return true
 	}
+	now := s.now().Unix()
 	for _, key := range []string{"yueka", "monthCard", "month_card"} {
-		if role.Int(key) > 0 {
+		value := number(role.Doc[key])
+		if value <= 0 {
+			continue
+		}
+		// 大于 1e9 视为到期时间戳: 只有仍在有效期内才算月卡。
+		if value < 1_000_000_000 || value > now {
 			return true
 		}
+	}
+	shop, _ := role.Doc["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	if until := number(privilege["yueka_expired_time"]); until > now {
+		return true
 	}
 	return false
 }

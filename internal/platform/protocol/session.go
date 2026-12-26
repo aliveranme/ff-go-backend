@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -311,7 +313,48 @@ func writeSecret(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	if err := renameWithRetry(tmpName, path); err != nil {
+		return err
+	}
+	syncDir(filepath.Dir(path))
+	return nil
+}
+
+// renameWithRetry retries os.Rename on Windows when a concurrent reader holds
+// the destination briefly (PermissionError / sharing violation).
+func renameWithRetry(from, to string) error {
+	var err error
+	for attempt := 0; attempt < 8; attempt++ {
+		err = os.Rename(from, to)
+		if err == nil {
+			return nil
+		}
+		if runtime.GOOS != "windows" || !isTransientRenameError(err) {
+			return err
+		}
+		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
+	}
+	return err
+}
+
+func isTransientRenameError(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	return strings.Contains(text, "being used by another process") ||
+		strings.Contains(text, "access is denied") ||
+		strings.Contains(text, "permission denied") ||
+		strings.Contains(text, "sharing violation")
+}
+
+func syncDir(dir string) {
+	handle, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = handle.Sync()
+	_ = handle.Close()
 }
 
 func validKey(b []byte) bool {

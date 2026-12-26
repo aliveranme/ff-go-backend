@@ -48,12 +48,15 @@ func NewService(roles *roledata.Service, ledger *wallet.Ledger, mail *mailbox.Se
 		mail:    mail,
 		content: content,
 		log:     log,
-		now:     time.Now,
+		now:     func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
 
 // SetRechargeTotal 注入累计充值读取函数（每日充值/累计充值档位）。
 // 未注入时按 0 处理，面板保持未达成而不是伪造可领。
+// cstZone 是统一的活动时区 (官方服务器 Asia/Shanghai), 与 05:00 游戏日配合。
+var cstZone = time.FixedZone("CST", 8*3600)
+
 func (s *Service) SetRechargeTotal(total func(ctx context.Context, accountID string, userID int64) (int64, error)) {
 	s.rechargeTotal = total
 }

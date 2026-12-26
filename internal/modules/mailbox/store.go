@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 )
 
@@ -179,10 +180,75 @@ func insertDeliveredMail(ctx context.Context, tx *sql.Tx, accountID string, user
 	if err != nil {
 		return 0, fmt.Errorf("mailbox: allocating mail id for %q/%d: %w", accountID, userID, err)
 	}
+	if err := evictMailboxForCapacity(ctx, tx, accountID, userID, EmailMaxNum-1); err != nil {
+		return 0, err
+	}
 	if err := insertMail(ctx, tx, accountID, userID, mail); err != nil {
 		return 0, err
 	}
 	return mail.ID, nil
+}
+
+// evictMailboxForCapacity 在插入新邮件前把邮箱裁到 limit 封以内，执行客户端
+// 「满 50 按优先级自动删除」的文案：优先删已处理/已领（无未领附件）的旧邮件，
+// 其次已读，最后才删未读未领的旧邮件，同组按插入顺序最旧优先（G7-460）。
+func evictMailboxForCapacity(ctx context.Context, tx *sql.Tx, accountID string, userID int64, limit int) error {
+	if limit < 0 {
+		limit = 0
+	}
+	var count int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM mailbox_messages WHERE account_id = ? AND user_id = ?`,
+		accountID, userID,
+	).Scan(&count); err != nil {
+		return fmt.Errorf("mailbox: counting mails for %q/%d: %w", accountID, userID, err)
+	}
+	if count <= limit {
+		return nil
+	}
+	excess := count - limit
+	rows, err := tx.QueryContext(ctx,
+		`SELECT mail_id FROM mailbox_messages WHERE account_id = ? AND user_id = ?
+		 ORDER BY CASE WHEN is_get <> ? THEN 0 WHEN is_read = ? THEN 1 ELSE 2 END, seq ASC
+		 LIMIT ?`,
+		accountID, userID, UngetAward, IsRead, excess,
+	)
+	if err != nil {
+		return fmt.Errorf("mailbox: selecting eviction candidates for %q/%d: %w", accountID, userID, err)
+	}
+	evict := make([]int64, 0, excess)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("mailbox: scanning eviction candidate for %q/%d: %w", accountID, userID, err)
+		}
+		evict = append(evict, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("mailbox: iterating eviction candidates for %q/%d: %w", accountID, userID, err)
+	}
+	_ = rows.Close()
+	if len(evict) == 0 {
+		return nil
+	}
+	placeholders := make([]string, len(evict))
+	args := make([]any, 0, 2+len(evict))
+	args = append(args, accountID, userID)
+	for i, id := range evict {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM mailbox_messages WHERE account_id = ? AND user_id = ? AND mail_id IN (`+
+			strings.Join(placeholders, ",")+`)`, args...,
+	); err != nil {
+		return fmt.Errorf("mailbox: evicting %d mails for %q/%d: %w", len(evict), accountID, userID, err)
+	}
+	slog.Default().Warn("mailbox capacity exceeded, evicted oldest prioritized mails",
+		"account", accountID, "userid", userID, "evicted", len(evict), "limit", limit+1)
+	return nil
 }
 
 // DeliverOnce 在同一个事务里记录一次性系统邮件并投递；seed_key 已存在时返回 false。

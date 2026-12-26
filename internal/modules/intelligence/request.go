@@ -36,11 +36,11 @@ func parseUpload(params map[string]any) (uploadRequest, error) {
 		return uploadRequest{}, fail(codeBusiness, "参数错误")
 	}
 	currencyType, ok := intParam(params, "currency_type")
-	if !ok || currencyType < 0 {
+	if !ok || currencyType < 1 || currencyType > 3 {
 		return uploadRequest{}, fail(codeBusiness, "参数错误")
 	}
 	price, ok := intParam(params, "price")
-	if !ok || price < 0 {
+	if !ok || price <= 0 {
 		return uploadRequest{}, fail(codeBusiness, "参数错误")
 	}
 	if len(intelligence) == 0 && len(techniques) == 0 {

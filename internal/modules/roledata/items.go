@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // itemContainer is one editable list of item stacks inside the document.
@@ -40,8 +41,10 @@ func (r *Role) ItemCount(itemID string) int64 {
 
 // AddItem grants count of itemID. Non-positive counts and unsupported item
 // containers are ignored. Existing stacks are increased in place, preserving
-// their unknown fields; otherwise a new stack is appended to the "items" array
-// (created when absent) with the next id from "_ItemOnlyId" when available.
+// their unknown fields; otherwise a new stack is appended to the client's
+// special box for auto-routed item types (毒药/制药材料 → medicinalBox,
+// 淬炼/锻造材料 → smeltBox), falling back to the "items" array (created when
+// absent) with the next id from "_ItemOnlyId" when available.
 func (r *Role) AddItem(itemID string, count int64) {
 	if itemID == "" || count <= 0 {
 		return
@@ -68,7 +71,7 @@ func (r *Role) AddItem(itemID string, count int64) {
 		}
 	}
 
-	target, ok := r.itemAddTarget()
+	target, ok := r.itemAddTargetFor(itemID)
 	if !ok {
 		return
 	}
@@ -191,18 +194,67 @@ func (r *Role) itemContainers() []itemContainer {
 	appendField("equips")
 	appendField("ckitems")
 	appendField("storage")
+	// 客户端把毒药/制药材料放药囊、淬炼/锻造材料放冶炼箱、书页放书箱、
+	// 招式残页放招式书箱、书籍放书匣、面具等放装饰箱、家园储物放 cwItems。
+	// 这些容器同样承载物品堆叠，服务端计数与扣减必须能读到。
+	for _, key := range []string{
+		"medicinalBox", "smeltBox", "shuxiang", "zhaoShuXiang",
+		"literaryBox", "decorative", "cwItems", "equipsBox",
+	} {
+		appendField(key)
+	}
 	return out
 }
 
 // itemAddTarget returns the "items" list, creating it when absent.
 func (r *Role) itemAddTarget() (itemContainer, bool) {
+	return r.arrayAddTarget("items")
+}
+
+// itemBoxFor 复刻客户端 Role_Item:changeItemCount 的自动分流：毒药/制药
+// 材料进药囊，淬炼/锻造材料进冶炼箱 (按官方 Items.lua 的物品 id 前缀)。
+func itemBoxFor(itemID string) string {
+	switch {
+	case strings.HasPrefix(itemID, "duyaoyc"),
+		strings.HasPrefix(itemID, "poison") && hasDigitSuffix(itemID, len("poison")):
+		return "medicinalBox"
+	case strings.HasPrefix(itemID, "cuiliancailiao"),
+		strings.HasPrefix(itemID, "cuilianruyi"),
+		strings.HasPrefix(itemID, "duanzaocailiao"):
+		return "smeltBox"
+	}
+	return ""
+}
+
+func hasDigitSuffix(text string, start int) bool {
+	if len(text) <= start {
+		return false
+	}
+	for _, r := range text[start:] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Role) itemAddTargetFor(itemID string) (itemContainer, bool) {
+	if box := itemBoxFor(itemID); box != "" {
+		if target, ok := r.arrayAddTarget(box); ok {
+			return target, true
+		}
+	}
+	return r.itemAddTarget()
+}
+
+func (r *Role) arrayAddTarget(key string) (itemContainer, bool) {
 	r.ensureDoc()
-	value, ok := r.Doc["items"]
+	value, ok := r.Doc[key]
 	if !ok || value == nil {
-		r.Doc["items"] = []any{}
+		r.Doc[key] = []any{}
 		return itemContainer{
 			list:  nil,
-			write: func(updated []any) { r.Doc["items"] = updated },
+			write: func(updated []any) { r.Doc[key] = updated },
 		}, true
 	}
 	list, ok := value.([]any)
@@ -211,13 +263,17 @@ func (r *Role) itemAddTarget() (itemContainer, bool) {
 	}
 	return itemContainer{
 		list:  list,
-		write: func(updated []any) { r.Doc["items"] = updated },
+		write: func(updated []any) { r.Doc[key] = updated },
 	}, true
 }
 
 // hasItemField reports whether the document carries any item container field.
 func (r *Role) hasItemField() bool {
-	for _, key := range []string{"items", "equips", "ckitems", "storage"} {
+	for _, key := range []string{
+		"items", "equips", "ckitems", "storage",
+		"medicinalBox", "smeltBox", "shuxiang", "zhaoShuXiang",
+		"literaryBox", "decorative", "cwItems", "equipsBox",
+	} {
 		if value, ok := r.Doc[key]; ok && value != nil {
 			return true
 		}

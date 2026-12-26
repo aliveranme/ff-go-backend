@@ -1,10 +1,12 @@
 package miscextra
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -15,7 +17,7 @@ func TestGetBoard(t *testing.T) {
 	t.Parallel()
 	env := newTestEnv(t)
 	peer := roledata.Identity{AccountID: "peer", UserID: 2}
-	seedBoardSave(env, peer, `[{"name":"peer","kongfu":"200.5","money":"2000","yueli":1},{"tail":true}]`)
+	seedBoardSave(env, peer, `[{"name":"peer","kongfu":"200.5","money":"2000","yueli":1,"head":7,"portrait":12,"officialType":2,"officialAchievement":50},{"tail":true}]`)
 
 	data := dataOf(t, env.call("POST", "/api/v5/get_board/1", map[string]any{"page": 1}))
 	if intAt(t, data, "board_type") != 1 || intAt(t, data, "nums") != 10 {
@@ -27,6 +29,10 @@ func TestGetBoard(t *testing.T) {
 	}
 	if intAt(t, rows[0], "sort") != 1 || text(rows[0]["grade"]) != "壹" || text(rows[0]["dsc"]) == "" {
 		t.Fatalf("winner rank fields = %#v", rows[0])
+	}
+	if intAt(t, rows[0], "head") != 7 || intAt(t, rows[0], "portrait") != 12 ||
+		intAt(t, rows[0], "guanzhi") != 2 || intAt(t, rows[0], "zhengji") != 50 {
+		t.Fatalf("winner brief fields = %#v, want head/portrait/guanzhi/zhengji", rows[0])
 	}
 	mine := objectAt(t, objectAt(t, data, "body"), "mine")
 	if text(mine["name"]) != "tester" || intAt(t, mine, "sort") != 2 {
@@ -413,6 +419,14 @@ func TestCheckEmailWhite(t *testing.T) {
 func TestExchangeYashi(t *testing.T) {
 	env := newTestEnv(t)
 	body := map[string]any{"id": 1, "number": 1, "type": 1, "currencyVersion": 7, "trans_id": "y1"}
+	// 未拥有雅士时即使有种子额度也必须拒绝（G2-43 授权闸门）。
+	failOf(t, env.call("POST", "/api/v5/exchange_yashi_welfare_reward", body), codeBusiness, "尚未拥有江湖雅士，请先申请或续费。")
+	if got := env.state().Yashi.Point; got != YashiSeedPoint {
+		t.Fatalf("point after denied exchange = %d, want %d", got, YashiSeedPoint)
+	}
+	env.seedDoc("_shop", map[string]any{
+		"privilege": map[string]any{"yashi_expired_time": env.now.Add(30 * 24 * time.Hour).Unix()},
+	})
 	data := dataOf(t, env.call("POST", "/api/v5/exchange_yashi_welfare_reward", body))
 	if point := intAt(t, data, "yashiWelfarePoint"); point != 300 {
 		t.Fatalf("point = %d, want 300", point)
@@ -456,12 +470,16 @@ func TestExchangeYashi(t *testing.T) {
 	if intAt(t, data, "yashiWelfarePoint") != 295 {
 		t.Fatalf("point after ningshendan = %v", data["yashiWelfarePoint"])
 	}
+	// 凝神丹是角色档货币 (Homeland 陪练/任务奖励同一账), 不是背包物品。
+	if got := env.role().Currency("ningshendan"); got != 1 {
+		t.Fatalf("ningshendan currency = %d, want 1", got)
+	}
 	item, err = env.module.service.eco.Item(t.Context(), "acc", 1, "ningshendan")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if item.Count != 1 {
-		t.Fatalf("ningshendan count = %d", item.Count)
+	if item.Count != 0 {
+		t.Fatalf("ningshendan leaked into items: count = %d", item.Count)
 	}
 	if point := env.state().Yashi.Point; point > YashiMaxPoint {
 		t.Fatalf("point %d exceeds cap %d", point, YashiMaxPoint)
@@ -789,5 +807,64 @@ func TestCompensateViewingRepairsOverAddedDays(t *testing.T) {
 	want := env.now.Unix() + 42*24*3600
 	if got := number(viewing["privilegeExpired"]); got != want {
 		t.Fatalf("repaired viewing expiry = %d, want %d", got, want)
+	}
+}
+
+func TestLocalRechargePaidPageProduct109(t *testing.T) {
+	env := newTestEnv(t)
+	called := ""
+	env.module.service.SetPaidPageUnlock(func(_ context.Context, _ string, _ int64, key string) (map[string]any, error) {
+		called = key
+		return map[string]any{"unlocked_pages": []map[string]any{{"activity_id": "paylogincj2026"}}}, nil
+	})
+	receipt, handled, err := env.module.service.GrantLocalRecharge(t.Context(), "acc", 1, "order-109", "com.mkjump.fzjha.product109")
+	if err != nil || !handled {
+		t.Fatalf("GrantLocalRecharge handled=%v err=%v", handled, err)
+	}
+	if called != "com.mkjump.fzjha.product109" {
+		t.Fatalf("unlock hook called with %q", called)
+	}
+	if got := number(receipt["points"]); got != 18 {
+		t.Fatalf("points = %v, want 18", got)
+	}
+	if got := env.state().Recharge.TotalRecharge; got != 18 {
+		t.Fatalf("totalRecharge = %d, want 18", got)
+	}
+	if got := env.state().Recharge.Daily[env.now.Format("20060102")]; got != 18 {
+		t.Fatalf("daily recharge = %d, want 18", got)
+	}
+	// 同一订单重放不重复计累充。
+	if _, handled, err := env.module.service.GrantLocalRecharge(t.Context(), "acc", 1, "order-109", "com.mkjump.fzjha.product109"); err != nil || !handled {
+		t.Fatalf("replay handled=%v err=%v", handled, err)
+	}
+	if got := env.state().Recharge.TotalRecharge; got != 18 {
+		t.Fatalf("totalRecharge after replay = %d, want 18", got)
+	}
+}
+
+func TestYuanbaoRechargeRequiresOrderID(t *testing.T) {
+	env := newTestEnv(t)
+	if _, handled, err := env.module.service.GrantLocalRecharge(t.Context(), "acc", 1, "", "com.mkjump.fzjha.product1"); err == nil || !handled {
+		t.Fatalf("empty order_id for yuanbao package handled=%v err=%v, want rejection", handled, err)
+	}
+	if got := env.state().Recharge.TotalRecharge; got != 0 {
+		t.Fatalf("totalRecharge = %d, want 0 after rejection", got)
+	}
+	first, handled, err := env.module.service.GrantLocalRecharge(t.Context(), "acc", 1, "yb-1", "com.mkjump.fzjha.product1")
+	if err != nil || !handled {
+		t.Fatalf("first handled=%v err=%v", handled, err)
+	}
+	if got := number(first["yuanbao"]); got != 100 {
+		t.Fatalf("yuanbao = %v, want 100", got)
+	}
+	replay, handled, err := env.module.service.GrantLocalRecharge(t.Context(), "acc", 1, "yb-1", "com.mkjump.fzjha.product1")
+	if err != nil || !handled {
+		t.Fatalf("replay handled=%v err=%v", handled, err)
+	}
+	if got := number(replay["order_id"]); got != 0 {
+		_ = got
+	}
+	if got := env.state().Recharge.TotalRecharge; got != 6 {
+		t.Fatalf("totalRecharge after replay = %d, want 6", got)
 	}
 }

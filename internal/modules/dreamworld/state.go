@@ -60,27 +60,29 @@ type goodsUsage struct {
 
 // dreamRun 是一次梦境闯荡的服务端游标。
 type dreamRun struct {
-	Attr       map[string]any    `json:"attr,omitempty"`
-	Run        int64             `json:"run,omitempty"`
-	FloorTimes int64             `json:"floor_times,omitempty"`
-	MaxFloor   int64             `json:"max_floor,omitempty"`
-	UpdatedAt  int64             `json:"updated_at,omitempty"`
-	Records    map[string]int64  `json:"records,omitempty"`
-	Replay     map[string]string `json:"replay,omitempty"`
+	Attr          map[string]any    `json:"attr,omitempty"`
+	Run           int64             `json:"run,omitempty"`
+	FloorTimes    int64             `json:"floor_times,omitempty"`
+	MaxFloor      int64             `json:"max_floor,omitempty"`
+	LastAdvanceAt int64             `json:"last_advance_at,omitempty"`
+	UpdatedAt     int64             `json:"updated_at,omitempty"`
+	Records       map[string]int64  `json:"records,omitempty"`
+	Replay        map[string]string `json:"replay,omitempty"`
 }
 
 // fondRun 是南柯棋局的一次对局; Status 取官方 tbl_dream_role.status。
 type fondRun struct {
-	Attr       map[string]any    `json:"attr,omitempty"`
-	Run        int64             `json:"run,omitempty"`
-	FloorTimes int64             `json:"floor_times,omitempty"`
-	MaxFloor   int64             `json:"max_floor,omitempty"`
-	UpdatedAt  int64             `json:"updated_at,omitempty"`
-	CreatedAt  int64             `json:"created_at,omitempty"`
-	FinalAt    int64             `json:"final_at,omitempty"`
-	Status     int64             `json:"status,omitempty"`
-	Records    map[string]int64  `json:"records,omitempty"`
-	Replay     map[string]string `json:"replay,omitempty"`
+	Attr          map[string]any    `json:"attr,omitempty"`
+	Run           int64             `json:"run,omitempty"`
+	FloorTimes    int64             `json:"floor_times,omitempty"`
+	MaxFloor      int64             `json:"max_floor,omitempty"`
+	LastAdvanceAt int64             `json:"last_advance_at,omitempty"`
+	UpdatedAt     int64             `json:"updated_at,omitempty"`
+	CreatedAt     int64             `json:"created_at,omitempty"`
+	FinalAt       int64             `json:"final_at,omitempty"`
+	Status        int64             `json:"status,omitempty"`
+	Records       map[string]int64  `json:"records,omitempty"`
+	Replay        map[string]string `json:"replay,omitempty"`
 }
 
 // eventRow 是一条待结算的天赋事件 (官方 tbl_dream_record.extra 的一项)。
@@ -277,6 +279,7 @@ func (st *state) expireDream() {
 	st.Dream.MaxFloor = 0
 	st.Dream.Records = map[string]int64{}
 	st.Dream.Replay = map[string]string{}
+	st.Dream.LastAdvanceAt = 0
 	st.Dream.UpdatedAt = 0
 	st.Pending = nil
 	st.Talents = map[string]int64{}
@@ -485,7 +488,8 @@ func claimPayload(claims map[string]claim, key string) (map[string]any, bool) {
 	return payload, true
 }
 
-// dailyAllow 复现官方 addDreamCoins 的每日上限: 仅对 7/10 两个币种生效。
+// dailyAllow 返回当日剩余额度允许发放的数量，不修改 st.Daily；
+// 真正入账成功后再调用 recordDaily，避免 AddCurrency 失败却消耗当日额度。
 func (st *state) dailyAllow(currency string, amount int64, now time.Time) int64 {
 	if amount <= 0 {
 		return 0
@@ -503,7 +507,6 @@ func (st *state) dailyAllow(currency string, amount int64, now time.Time) int64 
 		if allowed := dreamCoinsDailyLimit - used; allowed < amount {
 			amount = allowed
 		}
-		st.Daily.DreamCoins += amount
 	case "dreamYiYu":
 		used := st.Daily.DreamYiYu
 		if used >= dreamYiYuDailyLimit {
@@ -512,11 +515,22 @@ func (st *state) dailyAllow(currency string, amount int64, now time.Time) int64 
 		if allowed := dreamYiYuDailyLimit - used; allowed < amount {
 			amount = allowed
 		}
-		st.Daily.DreamYiYu += amount
 	default:
 		return 0
 	}
 	return amount
+}
+
+func (st *state) recordDaily(currency string, amount int64) {
+	if amount <= 0 {
+		return
+	}
+	switch currency {
+	case "dreamCoins":
+		st.Daily.DreamCoins += amount
+	case "dreamYiYu":
+		st.Daily.DreamYiYu += amount
+	}
 }
 
 // pijuanFor 返回某层疲倦值增量 (官方 getPiJuan 的配置不在仓库)。

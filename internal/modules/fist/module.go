@@ -1,6 +1,7 @@
 package fist
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/module"
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
@@ -91,6 +93,12 @@ type options struct {
 	now       func() time.Time
 	randFloat func() float64
 	versions  *dataver.Counter
+	mailer    Mailer
+}
+
+// Mailer 是 mailbox.Service 的最小接口：修行任务背包满时投递道具邮件。
+type Mailer interface {
+	Deliver(ctx context.Context, accountID string, userID int64, title, contents string, items []mailbox.SystemItem) (int64, error)
 }
 
 // Option 用于替换时钟/随机源/dataVer 计数器 (测试与重放)。
@@ -119,6 +127,15 @@ func WithDataVer(counter *dataver.Counter) Option {
 	return func(o *options) {
 		if counter != nil {
 			o.versions = counter
+		}
+	}
+}
+
+// WithMailer 注入系统邮件投递服务（finish_fist_task 背包满时邮寄道具）。
+func WithMailer(mailer Mailer) Option {
+	return func(o *options) {
+		if mailer != nil {
+			o.mailer = mailer
 		}
 	}
 }
@@ -154,7 +171,7 @@ func New(
 	if log == nil {
 		log = slog.Default()
 	}
-	service := NewService(roles, ledger, content, WithClock(cfg.now), WithRand(cfg.randFloat))
+	service := NewService(roles, ledger, content, WithClock(cfg.now), WithRand(cfg.randFloat), WithServiceMailer(cfg.mailer))
 	return &Module{
 		service:  service,
 		resp:     officialapi.NewResponder(proto, log),

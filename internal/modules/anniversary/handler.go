@@ -2,6 +2,7 @@ package anniversary
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -20,7 +21,7 @@ func (m *Module) handleInfo(w http.ResponseWriter, r *http.Request) {
 	var payload map[string]any
 	err := m.roles.Update(r.Context(), accountID, userID, func(role *roledata.Role) error {
 		st := loadState(role)
-		m.dailyRecord(&st, m.now().Format("2006-01-02"))
+		m.dailyRecord(&st, m.gameDay())
 		m.unlock(&st, int(role.Int("lv")))
 		if err := saveState(role, st); err != nil {
 			return err
@@ -46,7 +47,7 @@ func (m *Module) handleClaimAll(w http.ResponseWriter, r *http.Request) {
 	failCode, failMessage := 0, ""
 	err := m.roles.Update(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), func(role *roledata.Role) error {
 		st := loadState(role)
-		m.dailyRecord(&st, m.now().Format("2006-01-02"))
+		m.dailyRecord(&st, m.gameDay())
 		m.unlock(&st, int(role.Int("lv")))
 
 		if claimType == 1 {
@@ -148,7 +149,7 @@ func (m *Module) handleClaimSingle(w http.ResponseWriter, r *http.Request) {
 	failCode, failMessage := 0, ""
 	err := m.roles.Update(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), func(role *roledata.Role) error {
 		st := loadState(role)
-		m.dailyRecord(&st, m.now().Format("2006-01-02"))
+		m.dailyRecord(&st, m.gameDay())
 		m.unlock(&st, int(role.Int("lv")))
 
 		key := field(poolID, day)
@@ -203,20 +204,64 @@ func (m *Module) handleClaimSingle(w http.ResponseWriter, r *http.Request) {
 	m.resp.Business(w, r, map[string]any{"errcode": 0, "data": data, "rand_t": officialapi.RandT()})
 }
 
+// grant 解析商品键 → 真 itemId/货币后落账:
+//   - accpoint/characterPoint 暂无拳脚所属域接口, 暂以真 itemId 入物品账 (已记录待接线);
+//   - yuanbao 走邮箱(钱包账本), 不在角色档另记影子余额;
+//   - 角色级货币 (yinpiao/jinchanzhu/ningshendan/gold) 写角色档货币字段;
+//   - 普通物品入背包; isEmail=true 时所有非属性奖励走江湖游驿。
 func (m *Module) grant(ctx context.Context, role *roledata.Role, accountID string, userID int64, items []mailbox.SystemItem, isEmail bool) ([]map[string]any, error) {
-	if isEmail && m.mail != nil {
-		if _, err := m.mail.Deliver(ctx, accountID, userID, mailTitle, mailBody, items); err != nil {
+	out := make([]map[string]any, 0, len(items))
+	mailItems := make([]mailbox.SystemItem, 0, len(items))
+	for _, item := range items {
+		itemID := resolveItemID(item.ID)
+		num := item.Num
+		if num <= 0 {
+			continue
+		}
+		switch itemID {
+		case "accpoint", "characterPoint":
+			// 拳脚本域无对外接口且本模块未注入拳脚账; 不越域写 _fist,
+			// 暂以真 itemId 走物品账, 待组合根提供拳脚发放接口 (已记录)。
+			role.AddItem(itemID, num)
+		case "yuanbao":
+			if m.mail == nil {
+				return nil, errMissingWallet
+			}
+			mailItems = append(mailItems, mailbox.SystemItem{ID: itemID, Num: num, Currency: true})
+		default:
+			if _, isCurr := roleCurrencies[itemID]; isCurr {
+				if isEmail && m.mail != nil {
+					mailItems = append(mailItems, mailbox.SystemItem{ID: itemID, Num: num, Currency: true})
+				} else if _, err := role.AddCurrency(itemID, num, 0); err != nil {
+					return nil, err
+				}
+				break
+			}
+			if isEmail && m.mail != nil {
+				mailItems = append(mailItems, mailbox.SystemItem{ID: itemID, Num: num})
+			} else {
+				role.AddItem(itemID, num)
+			}
+		}
+		out = append(out, map[string]any{"id": item.ID, "itemId": itemID, "num": num})
+	}
+	if len(mailItems) > 0 {
+		body := mailBody
+		if !isEmail {
+			body = "少侠，这是您本次活动的奖励，请注意查收。"
+		}
+		if _, err := m.mail.Deliver(ctx, accountID, userID, mailTitle, body, mailItems); err != nil {
 			return nil, err
 		}
-		return []map[string]any{}, nil
-	}
-	out := make([]map[string]any, 0, len(items))
-	for _, item := range items {
-		role.AddItem(item.ID, item.Num)
-		out = append(out, map[string]any{"id": item.ID, "num": item.Num})
+		if isEmail {
+			return []map[string]any{}, nil
+		}
 	}
 	return out, nil
 }
+
+// errMissingWallet 表示模块未注入邮箱/钱包链路, 无法安全发放元宝。
+var errMissingWallet = errors.New("anniversary: mailbox wallet channel is required for yuanbao rewards")
 
 func (m *Module) infoData(st state) map[string]any {
 	cumulative := make([]map[string]any, 0, len(cumulativePools))

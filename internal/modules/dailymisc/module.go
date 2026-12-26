@@ -31,6 +31,9 @@ type Module struct {
 	log        *slog.Logger
 	now        func() time.Time
 	production bool
+	// propValidator 校验 add_prop 的 propId 是否为官方 selfCreatedSkill
+	// propMap 里的创作/改良道具（组合根注入 inheritskin.Service.HasProp）。
+	propValidator func(string) bool
 }
 
 // New 构造散件域模块; proto 为空时不挂路由 (不伪造成功)。
@@ -57,7 +60,7 @@ func New(
 		resp:    officialapi.NewResponder(proto, log),
 		proto:   proto,
 		log:     log,
-		now:     time.Now,
+		now:     func() time.Time { return time.Now().In(cstZone) },
 	}
 	for _, opt := range opts {
 		opt(m)
@@ -65,12 +68,21 @@ func New(
 	return m
 }
 
+// cstZone 统一使用官方 UTC+8 时区做日切。
+var cstZone = time.FixedZone("CST", 8*3600)
+
 // Option 调整模块运行参数。
 type Option func(*Module)
 
 // WithProduction 设置生产环境; 测试路由只对 uuid 含 fzjhtest 的账号开放。
 func WithProduction(production bool) Option {
 	return func(m *Module) { m.production = production }
+}
+
+// WithPropValidator 注入自创武学道具表校验（唯一真账本仍是 _misc.prop，
+// 与 inheritskin 的 get_propList/use_create_prop/use_improve_prop 共用）。
+func WithPropValidator(validator func(string) bool) Option {
+	return func(m *Module) { m.propValidator = validator }
 }
 
 // Name 实现 module.Module。

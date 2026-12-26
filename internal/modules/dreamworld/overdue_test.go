@@ -97,6 +97,7 @@ func TestOverdueFondDreamAndResume(t *testing.T) {
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_fond_dream_role", map[string]any{"roleAttr": attr(1)}))
 	for floor := int64(1); floor <= 5; floor++ {
 		dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(floor)}))
+		env.now = env.now.Add(time.Second)
 	}
 	dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", map[string]any{
 		"roleAttr": attr(5), "rewardParams": rewardParams(5),
@@ -118,6 +119,7 @@ func TestFondCheatDoesNotDowngradeCompletedWeek(t *testing.T) {
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_fond_dream_role", map[string]any{"roleAttr": attr(1)}))
 	for floor := int64(1); floor <= 5; floor++ {
 		dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(floor)}))
+		env.now = env.now.Add(time.Second)
 	}
 	dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", map[string]any{
 		"roleAttr": attr(5), "rewardParams": rewardParams(5),

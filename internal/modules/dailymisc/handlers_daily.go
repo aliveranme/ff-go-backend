@@ -49,7 +49,7 @@ func (m *Module) handleDailyPoint(w http.ResponseWriter, r *http.Request) {
 		return m.view(c, func(role *roledata.Role, st *state) (any, error) {
 			return map[string]any{
 				"userid":      c.userID,
-				"total_point": dailyPoint(role, st),
+				"total_point": m.dailyPoint(role, st),
 			}, nil
 		})
 	})
@@ -62,7 +62,7 @@ func (m *Module) handleDailyPoint(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleDailyBoard(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
 		return m.view(c, func(role *roledata.Role, st *state) (any, error) {
-			point := dailyPoint(role, st)
+			point := m.dailyPoint(role, st)
 			mine := map[string]any{
 				"userid":      c.userID,
 				"sort":        1,
@@ -99,7 +99,7 @@ func (m *Module) handleDailyBoard(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleDailyRewardList(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
 		return m.view(c, func(role *roledata.Role, st *state) (any, error) {
-			point := dailyPoint(role, st)
+			point := m.dailyPoint(role, st)
 			def, has := st.highestEligibleTier(point)
 			if !has {
 				if _, claimed := st.bestClaimedTier(); !claimed {
@@ -198,7 +198,7 @@ func (m *Module) handleDailyClaim(w http.ResponseWriter, r *http.Request) {
 			wantTier = c.integer("id", 0)
 		}
 		return m.mutate(c, func(role *roledata.Role, st *state) (any, error) {
-			point := dailyPoint(role, st)
+			point := m.dailyPoint(role, st)
 			if _, claimed := st.bestClaimedTier(); claimed {
 				return nil, fail("你没有奖励可领或已经领取。")
 			}
@@ -259,7 +259,7 @@ func (m *Module) handleDailyRollback(w http.ResponseWriter, r *http.Request) {
 				"state":  0,
 				"msg":    msg,
 				"rolled": st.Daily.Rolled,
-				"list":   dailyPanelRows(st, dailyPoint(role, st)),
+				"list":   dailyPanelRows(st, m.dailyPoint(role, st)),
 			}, nil
 		})
 	})
@@ -270,7 +270,7 @@ func (m *Module) handleDailyRollback(w http.ResponseWriter, r *http.Request) {
 func (m *Module) handleDailyNotice(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
 		return m.view(c, func(role *roledata.Role, st *state) (any, error) {
-			point := dailyPoint(role, st)
+			point := m.dailyPoint(role, st)
 			isGet := "N"
 			if _, claimed := st.bestClaimedTier(); claimed {
 				isGet = "Y"

@@ -19,6 +19,9 @@ const (
 	mailBody  = "少侠，我们在发放奖励时发现您背包已满/道具已达可持有上限，这是我们替您保管的道具，请注意领取。"
 )
 
+// cstZone 统一使用官方 UTC+8 时区做登录日切。
+var cstZone = time.FixedZone("CST", 8*3600)
+
 // Module 是「十载共此约」登录奖励域。
 type Module struct {
 	roles *roledata.Service
@@ -37,7 +40,7 @@ func New(roles *roledata.Service, mail *mailbox.Service, proto *protocol.Store, 
 		resp:  officialapi.NewResponder(proto, log),
 		proto: proto,
 		log:   log,
-		now:   time.Now,
+		now:   func() time.Time { return time.Now().In(cstZone) },
 	}
 }
 
@@ -100,6 +103,11 @@ func intParam(params map[string]any, key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// gameDay 返回 05:00 分界的活动日 (YYYY-MM-DD, 与全服日切口径一致)。
+func (m *Module) gameDay() string {
+	return m.now().Add(-5 * time.Hour).Format("2006-01-02")
 }
 
 func (m *Module) dailyRecord(st *state, today string) bool {

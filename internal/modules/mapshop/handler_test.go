@@ -217,12 +217,23 @@ func TestExamUploadAndBoard(t *testing.T) {
 	if got := intAt(uploaded, "point"); got != 80 {
 		t.Fatalf("uploaded point = %d, want 80", got)
 	}
+	if got := intAt(uploaded, "flag"); got != 1 {
+		t.Fatalf("province flag = %d, want 1 (12*5>=60)", got)
+	}
+
+	// 进场/中途带低分上报：只升不降。
+	lower := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_exam_point", map[string]any{
+		"type": 1, "point": 10, "rightCount": 2, "time": 5, "skillExp": 1, "cheat": 0,
+	}))
+	if got := intAt(lower, "point"); got != 80 {
+		t.Fatalf("lower upload point = %d, want 80 (only-up)", got)
+	}
 
 	env.now = time.Date(2026, 12, 26, 10, 0, 0, 0, time.Local) // Saturday, board open
-	// Without the official ExamReward ranking job there is no flag yet, so the
-	// 殿试 gate follows the official _canExam answer.
-	if code, _ := mustFail(t, env.call(t, http.MethodGet, "/api/v5/check_whether_exam/2", nil)); code != 4 {
-		t.Fatalf("dian gate errcode = %d, want 4 before ranking", code)
+	// 省试 flag=1 已由上传结算，殿试资格判定放行。
+	dianEligible := mustData(t, env.call(t, http.MethodGet, "/api/v5/check_whether_exam/2", nil))
+	if got := intAt(dianEligible, "id"); got != examPaperID {
+		t.Fatalf("dian paper = %d, want %d", got, examPaperID)
 	}
 	board := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_exam_point/1", nil))
 	if got := intAt(board, "point"); got != 80 {
@@ -231,11 +242,11 @@ func TestExamUploadAndBoard(t *testing.T) {
 	if got := intAt(board, "rightCount"); got != 12 {
 		t.Fatalf("board rightCount = %d, want 12", got)
 	}
-	if value, exists := board["flag"]; !exists || value != nil {
-		t.Fatalf("board flag = %#v, want explicit null before ranking", value)
+	if got := intAt(board, "flag"); got != 1 {
+		t.Fatalf("board flag = %d, want 1", got)
 	}
-	if value, exists := board["rank"]; !exists || value != nil {
-		t.Fatalf("board rank = %#v, want explicit null before ranking", value)
+	if got := intAt(board, "rank"); got != 1 {
+		t.Fatalf("board rank = %d, want 1", got)
 	}
 
 	rankedDoc := defaultRoleDoc()
@@ -271,6 +282,16 @@ func TestExamCheatOnlyOneZeroesPoint(t *testing.T) {
 		if got := intAt(data, "point"); got != testCase.want {
 			t.Fatalf("cheat=%d point = %d, want %d", testCase.cheat, got, testCase.want)
 		}
+	}
+	// cheat=1 后粘住：后续正常上报也不能清除作弊或恢复分数。
+	sticky := mustData(t, env.call(t, http.MethodPost, "/api/v5/upload_exam_point", map[string]any{
+		"type": 1, "point": 90, "rightCount": 18, "time": 60, "skillExp": 5, "cheat": 0,
+	}))
+	if got := intAt(sticky, "flag"); got != 0 {
+		t.Fatalf("cheat sticky flag = %d, want 0", got)
+	}
+	if got := intAt(sticky, "point"); got != 0 {
+		t.Fatalf("cheat sticky point = %d, want 0", got)
 	}
 }
 

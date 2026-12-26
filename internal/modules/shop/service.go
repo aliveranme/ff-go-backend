@@ -19,10 +19,10 @@ import (
 //   - 货币/物品的真源是角色档 (roledata) 与钱包账本 (wallet.Ledger);
 //     economy.Service 提供它们的只读视图与单币种入账。
 //   - 一次购买必须"校验限购/库存 → 扣货币 → 发货 → 记收据"一起生效,
-//     因此购买走 roledata.Update 的**单次角色档写入**; 元宝在这一步里通过
-//     wallet.Ledger 扣减, 幂等键由请求键派生, 客户端重发不会二次扣款。
-//   - 元宝先落账、角色档写入随后失败时**不回滚**: 钱包是元宝真源, 客户端重试
-//     会用同一幂等键重放那笔扣款并完成发货, 不会重复扣钱 (与 economy 模块口径一致)。
+//     因此购买走 roledata.InTransaction 的**单次 SQLite 事务**: 角色档状态、
+//     收据与元宝钱包流水 (wallet.*InTx) 一起提交或一起回滚。
+//   - 幂等键由请求键派生, 客户端重发命中角色档收据直接回放; 元宝扣款回滚后
+//     重试也不会留下影子扣款。
 type Service struct {
 	roles   *roledata.Service
 	economy *economy.Service
@@ -107,7 +107,9 @@ type purchaseResult struct {
 	Replayed bool
 }
 
-// purchase 在一个角色档写入里完成校验、扣款、发货与收据落盘。
+// purchase 在同一 SQLite 事务里完成角色档校验/扣款/发货/收据与钱包流水:
+// roledata.InTransaction + wallet.*InTx 保证元宝扣/加与角色档状态要么一起
+// 提交、要么一起回滚 (不会出现扣了元宝但权益/发货没落盘)。
 func (s *Service) purchase(
 	ctx context.Context,
 	accountID string,
@@ -129,7 +131,12 @@ func (s *Service) purchase(
 		}
 		walletKey = generated
 	}
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
+		if err != nil {
+			return err
+		}
 		st := stateOf(role)
 		if payload, ok := st.receipt(req.RequestKey); ok {
 			result.Payload = payload
@@ -171,7 +178,7 @@ func (s *Service) purchase(
 		}
 		var balance int64
 		if yuanbao > 0 {
-			applied, err := s.ledger.Debit(ctx, wallet.Entry{
+			applied, err := s.ledger.DebitInTx(ctx, tx.SQL, wallet.Entry{
 				IdempotencyKey: walletKey,
 				AccountID:      accountID,
 				RoleID:         roleBucket(userID),
@@ -194,7 +201,7 @@ func (s *Service) purchase(
 			}
 		}
 		if req.CreditYuanbao > 0 {
-			applied, err := s.ledger.Credit(ctx, wallet.Entry{
+			applied, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
 				IdempotencyKey: walletKey + ":credit",
 				AccountID:      accountID,
 				RoleID:         roleBucket(userID),
@@ -225,12 +232,14 @@ func (s *Service) purchase(
 			if g.Count <= 0 || g.ItemID == "" {
 				continue
 			}
-			role.AddItem(g.ItemID, g.Count)
+			if err := s.grantGood(role, g.ItemID, g.Count); err != nil {
+				return err
+			}
 		}
 		payload := req.Response(role, st)
 		st.putReceipt(req.RequestKey, req.Endpoint, payload, s.now().Unix())
 		result.Payload = payload
-		return nil
+		return tx.Save(ctx, role)
 	})
 	switch {
 	case errors.Is(err, errReplay):
@@ -240,6 +249,54 @@ func (s *Service) purchase(
 	}
 	s.audit(ctx, accountID, userID, req, charged)
 	return result, nil
+}
+
+// grantGood 按商品类型发货:
+//   - 钱包注册表里的货币键 (money/amartial/skillUpItemNN 等) 写角色档货币,
+//     不能塞进背包堆叠 (否则武学/续卷系统扣不到);
+//   - 自创/改良道具 (catalog itype=12, 如神思卷轴) 写 `_misc.prop`, 与
+//     add_prop / inheritskin 共用同一本道具账;
+//   - 其余物品照常进背包。
+func (s *Service) grantGood(role *roledata.Role, itemID string, count int64) error {
+	if count <= 0 || itemID == "" {
+		return nil
+	}
+	if itemID == wallet.AccountCurrency {
+		return fmt.Errorf("shop: yuanbao grants need the wallet: %w", ErrInvalidRequest)
+	}
+	// 江湖令商品键 (400017 / yxjianghuling1) 的唯一账本是钱包/角色档币种
+	// jianghuling；不能塞进物品账，否则名武录抽奖扣钱包时余额永远为 0（G7-401）。
+	switch itemID {
+	case "400017", "yxjianghuling1":
+		itemID = "jianghuling"
+	}
+	if economy.IsKnownCurrency(itemID) {
+		if _, err := role.AddCurrency(itemID, count, 0); err != nil {
+			return fmt.Errorf("shop: granting %d %s: %w", count, itemID, err)
+		}
+		return nil
+	}
+	if item, ok := s.content.Item(itemID); ok && item.IType == 12 && itemID != "canghuangling" {
+		return addMiscProp(role, itemID, count)
+	}
+	role.AddItem(itemID, count)
+	return nil
+}
+
+// addMiscProp 把创作/改良道具数量累加到 `_misc.prop` (官方 add_prop 账)。
+func addMiscProp(role *roledata.Role, propID string, count int64) error {
+	misc, ok := role.Doc["_misc"].(map[string]any)
+	if !ok || misc == nil {
+		misc = map[string]any{}
+		role.Doc["_misc"] = misc
+	}
+	props, ok := misc["prop"].(map[string]any)
+	if !ok || props == nil {
+		props = map[string]any{}
+		misc["prop"] = props
+	}
+	props[propID] = int64Value(props[propID]) + count
+	return nil
 }
 
 // audit 记录服务端真实结算过的购买; 失败只记日志, 不影响业务结果。

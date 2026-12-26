@@ -20,27 +20,6 @@ type teacherShopState struct {
 	Sold    map[string]bool `json:"sold"`
 }
 
-// zhipaiRecord 是一条师门指派记录 (官方 tbl_task_record 的当日投影)。
-type zhipaiRecord struct {
-	RecordID   string `json:"record_id"`
-	HireUserID string `json:"hire_userid"`
-	UserID     string `json:"userid"`
-	Username   string `json:"username"`
-	TaskName   string `json:"task_name"`
-	TaskID     string `json:"task_id"`
-	SpendTime  int64  `json:"spend_time"`
-	UpdateTime string `json:"update_time"`
-	CompleteAt int64  `json:"complete_at"`
-	Day        string `json:"day"`
-}
-
-// zhipaiState 是当日指派账。
-type zhipaiState struct {
-	Day     string         `json:"day"`
-	Count   int64          `json:"count"`
-	Records []zhipaiRecord `json:"records"`
-}
-
 // activityState 是活动红点账。
 type activityState struct {
 	Signed bool     `json:"signed"`
@@ -79,7 +58,6 @@ type receipt struct {
 // contentState 是角色档里的本模块账。
 type contentState struct {
 	TeacherShop teacherShopState   `json:"teacherShop"`
-	Zhipai      zhipaiState        `json:"zhipai"`
 	Activity    activityState      `json:"activity"`
 	Festival    festivalState      `json:"festival"`
 	Feat        featState          `json:"feat"`
@@ -92,9 +70,6 @@ func (s *contentState) normalize() {
 	}
 	if s.TeacherShop.Items == nil {
 		s.TeacherShop.Items = []string{}
-	}
-	if s.Zhipai.Records == nil {
-		s.Zhipai.Records = []zhipaiRecord{}
 	}
 	if s.Activity.Seen == nil {
 		s.Activity.Seen = []string{}

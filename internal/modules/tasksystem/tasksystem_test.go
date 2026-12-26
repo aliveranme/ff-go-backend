@@ -363,3 +363,127 @@ func TestZhipaiRewardOnce(t *testing.T) {
 	unknown := env.call(t, "/api/v5/get_zhipai_task_reward", map[string]any{"reward_id": "NOPE"})
 	mustErr(t, unknown)
 }
+
+func TestTrainingPanelSharesLedgerWithPoint(t *testing.T) {
+	env := newTestEnv(t, testNow())
+	env.seedSelf(t)
+	pool := env.taskTypePool()
+
+	panel := mustData(t, env.call(t, "/api/v5/get_training_task_list", map[string]any{
+		"activityId": "trainingtask",
+		"taskList":   pool,
+	}))
+	tasks, ok := panel["task_list"].([]any)
+	if !ok || len(tasks) != 3 {
+		t.Fatalf("task_list = %v, want 3 tasks", panel["task_list"])
+	}
+	rewards, ok := panel["reward_list"].([]any)
+	if !ok || len(rewards) != 5 {
+		t.Fatalf("reward_list len = %d, want 5", len(rewards))
+	}
+	if poolList, ok := panel["reward_pool_list"].(map[string]any); !ok || len(poolList) == 0 {
+		t.Fatalf("reward_pool_list = %v", panel["reward_pool_list"])
+	}
+
+	// 完成面板上的三单后, 面板积分/完成数应与 add_training_task_point 同一账本。
+	for _, raw := range tasks {
+		row := raw.(map[string]any)
+		tid, _ := row["tasktype"].(string)
+		response := env.call(t, "/api/v5/add_training_task_point", map[string]any{
+			"tid":      tid,
+			"taskList": pool,
+		})
+		if code := numberAt(response, "errcode"); code != 0 {
+			t.Fatalf("add point(%s) errcode = %v", tid, response["errcode"])
+		}
+	}
+	after := mustData(t, env.call(t, "/api/v5/get_training_task_list", map[string]any{
+		"activityId": "trainingtask",
+		"taskList":   pool,
+	}))
+	if got := numberAt(after, "point"); got <= 0 {
+		t.Fatalf("panel point after completions = %d, want positive", got)
+	}
+	if got := numberAt(after, "completion_times"); got != 3 {
+		t.Fatalf("panel completion_times = %d, want 3", got)
+	}
+	firstReward := after["reward_list"].([]any)[0].(map[string]any)
+	if got := numberAt(firstReward, "state"); got != 1 {
+		t.Fatalf("first reward state = %d, want claimable (1)", got)
+	}
+	// 未知活动仍回 errcode 1。
+	if resp := env.call(t, "/api/v5/get_training_task_list", map[string]any{
+		"activityId": "nope", "taskList": pool,
+	}); numberAt(resp, "errcode") == 0 {
+		t.Fatalf("unknown activity accepted: %v", resp)
+	}
+}
+
+func TestTrainingPointRejectsForeignTaskPool(t *testing.T) {
+	env := newTestEnv(t, testNow())
+	env.seedSelf(t)
+	pool := env.taskTypePool()
+
+	// 用不包含面板任务的池子加分, 不应串档加分。
+	foreign := []any{"not-a-real-task-type"}
+	for _, tid := range []string{"yiwen", "tiaoxi", "chuangmen"} {
+		response := env.call(t, "/api/v5/add_training_task_point", map[string]any{
+			"tid":      tid,
+			"taskList": foreign,
+		})
+		if code := numberAt(response, "errcode"); code != 0 {
+			t.Fatalf("add point errcode = %v", response["errcode"])
+		}
+	}
+	state := env.trainingStateForTest(t, "trainingtask")
+	if state.Point != 0 || state.CompletionTimes != 0 {
+		t.Fatalf("foreign pool added points: %+v", state)
+	}
+	// 正常任务池仍可加分。
+	response := env.call(t, "/api/v5/add_training_task_point", map[string]any{
+		"tid":      pool[0],
+		"taskList": pool,
+	})
+	if code := numberAt(response, "errcode"); code != 0 {
+		t.Fatalf("valid pool errcode = %v", response["errcode"])
+	}
+}
+
+func TestTrainingPointUsesLastPanelActivity(t *testing.T) {
+	env := newTestEnv(t, testNow())
+	env.seedSelf(t)
+	pool := env.taskTypePool()
+
+	// 先打开 trainingtask1 面板; 之后不带 activityId 的加分必须落 trainingtask1, 不能串到第一个活动。
+	panel := mustData(t, env.call(t, "/api/v5/get_training_task_list", map[string]any{
+		"activityId": "trainingtask1",
+		"taskList":   pool,
+	}))
+	tasks, _ := panel["task_list"].([]any)
+	if len(tasks) == 0 {
+		t.Fatal("trainingtask1 panel returned no tasks")
+	}
+	row := tasks[0].(map[string]any)
+	tid, _ := row["tasktype"].(string)
+	times := numberAt(row, "cnumber")
+	if times < 1 {
+		times = 1
+	}
+	for i := int64(0); i < times; i++ {
+		response := env.call(t, "/api/v5/add_training_task_point", map[string]any{
+			"tid":      tid,
+			"taskList": pool,
+		})
+		if code := numberAt(response, "errcode"); code != 0 {
+			t.Fatalf("add point errcode = %v", response["errcode"])
+		}
+	}
+	state1 := env.trainingStateForTest(t, "trainingtask1")
+	state0 := env.trainingStateForTest(t, "trainingtask")
+	if state1.Point <= 0 {
+		t.Fatalf("trainingtask1 point = %d, want positive", state1.Point)
+	}
+	if state0.Point != 0 {
+		t.Fatalf("trainingtask point = %d, want 0 (must not cross activity)", state0.Point)
+	}
+}

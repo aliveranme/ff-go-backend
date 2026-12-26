@@ -179,7 +179,7 @@ func (s *Service) spendPlanBody(st *state, activityID string, rechargeTotal int6
 		for j, number := range []int64{1, 2, 3} {
 			good := s.content.good(6 + i*2 + j)
 			entries = append(entries, map[string]any{
-				"itemId": good.ID, "id": good.ID, "name": good.Name,
+				"itemId": good.ItemID, "id": good.ID, "name": good.Name,
 				"number": number, "imagePath": good.Icon, "showType": 1,
 				"nameDes": "", "isVirtual": 0, "count": number,
 			})

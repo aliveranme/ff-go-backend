@@ -109,10 +109,85 @@ func TestUserMapAndHouseInfo(t *testing.T) {
 	})); code != 1 || message != "参数错误" {
 		t.Fatalf("missing userid = %d/%q, want 1/参数错误", code, message)
 	}
-	if code, message := mustFail(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+	// G2-155：fqId/mid 不符时不再回错，而是回一张结构完整的最小合法图，
+	// roomperson/roomfurniture 为空，避免客户端 nil 索引卡死。
+	fallback := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
 		"userid": testUserID, "mid": "2",
-	})); code != 1 || message != "玩家副本不存在" {
-		t.Fatalf("unknown mid = %d/%q, want 1/玩家副本不存在", code, message)
+	}))
+	fbMap, ok := fallback["usermap"].(map[string]any)
+	if !ok {
+		t.Fatalf("fallback usermap = %T", fallback["usermap"])
+	}
+	if got := dataString(t, fbMap, "entryRoom"); got != "fb999_01" {
+		t.Fatalf("fallback entryRoom = %q, want fb999_01", got)
+	}
+	if got := dataString(t, fbMap, "fqId"); got != "yangzhou001" {
+		t.Fatalf("fallback fqId = %q, want yangzhou001", got)
+	}
+	if fbMap["mapAppearance"] == nil || fbMap["mapAppearanceIndex"] == nil || fbMap["loc_mark"] == nil {
+		t.Fatalf("fallback usermap missing required fields: %v", fbMap)
+	}
+	if rooms, ok := fallback["maproom"].([]any); !ok || len(rooms) != 2 {
+		t.Fatalf("fallback maproom = %v, want 2 rooms", fallback["maproom"])
+	}
+	if person, ok := fallback["roomperson"].([]any); !ok || len(person) != 0 {
+		t.Fatalf("fallback roomperson = %v, want empty", fallback["roomperson"])
+	}
+}
+
+func TestUserMapRoomFilteringDropsDanglingFurnitureAndPersons(t *testing.T) {
+	doc := defaultRoleDoc()
+	homeland := doc["_homeland"].(map[string]any)
+	home := homeland["homes"].(map[string]any)[testMid].(map[string]any)
+	// 拆掉 fb319_04（桌上家具挂着它），并塞一个指向不存在房间的仆人。
+	home["rooms"] = map[string]any{
+		"fb319_04": map[string]any{"isdeleted": "Y"},
+	}
+	employees := homeland["employees"].([]any)
+	employees = append(employees, map[string]any{
+		"rwId": "ghost-1", "objId": "ghost-1", "jobType": "puren001",
+		"name": "幽灵", "mid": testMid, "fjId": "fb999_99",
+	})
+	homeland["employees"] = employees
+	env := newTestEnv(t, doc)
+
+	data := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+		"userid": testUserID, "mid": testMid,
+	}))
+	rooms, _ := data["maproom"].([]any)
+	for _, raw := range rooms {
+		row, _ := raw.(map[string]any)
+		if stringValue(row["fjId"]) == "fb319_04" {
+			t.Fatalf("deleted room fb319_04 was emitted: %v", rooms)
+		}
+	}
+	furniture, _ := data["roomfurniture"].([]any)
+	if len(furniture) != 1 {
+		t.Fatalf("roomfurniture = %v, want only the valid door001", furniture)
+	}
+	for _, raw := range furniture {
+		row, _ := raw.(map[string]any)
+		if stringValue(row["fjId"]) == "fb319_04" || stringValue(row["jjId"]) == "zhuozi001" {
+			t.Fatalf("furniture in deleted room was emitted: %v", row)
+		}
+	}
+	persons, _ := data["roomperson"].([]any)
+	if len(persons) != 1 {
+		t.Fatalf("roomperson = %v, want only the valid employee", persons)
+	}
+	person, _ := persons[0].(map[string]any)
+	if got := stringValue(person["fjId"]); got != "fb319_03" {
+		t.Fatalf("roomperson fjId = %q, want fb319_03", got)
+	}
+
+	// 房间集合为空时不下发任何 roomperson（fail-closed）。
+	if got := env.service.mapPersons(testMid, []map[string]any{map[string]any{"mid": testMid, "fjId": "fb319_03"}}, roomIDSet(nil)); len(got) != 0 {
+		t.Fatalf("empty valid room set emitted roomperson: %v", got)
+	}
+	// 空房间集合时家具同样不下发。
+	homeView := &homeView{furniture: []furnitureView{{FID: "1", JJID: "door001", FjID: "fb319_03"}}}
+	if got := env.service.mapFurniture(testMid, homeView, roomIDSet(nil)); len(got) != 0 {
+		t.Fatalf("empty valid room set emitted furniture: %v", got)
 	}
 }
 
@@ -504,10 +579,10 @@ func TestPersistenceAndDataVer(t *testing.T) {
 	before := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
 		"userid": testUserID, "mid": testMid,
 	}))
-	if code, message := mustFail(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
+	if fallback := mustData(t, env.call(t, http.MethodPost, pathUserMap, map[string]any{
 		"userid": testUserID, "mid": "2",
-	})); code != 1 || message != "玩家副本不存在" {
-		t.Fatalf("mid guard = %d/%q", code, message)
+	})); fallback["usermap"] == nil {
+		t.Fatalf("mid mismatch should fall back to minimal map, got %v", fallback)
 	}
 	upgrade := mustData(t, env.call(t, http.MethodPost, pathUpgradeUserMap, map[string]any{
 		"mid": testMid, "new_fqId": "yangzhou002", "yinpiao_num": 1000,

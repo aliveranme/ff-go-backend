@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/economy"
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
@@ -32,6 +33,7 @@ type Service struct {
 	content  *Content
 	log      *slog.Logger
 	now      func() time.Time
+	mailer   Mailer
 
 	// awardMu 串行化领奖: 角色档的 pending 闸门在 Update 内检查,
 	// 而货币/物品发放是另一组账, 不能靠 roledata 的 per-role 锁覆盖。
@@ -97,6 +99,10 @@ func (s *Service) Enter(ctx context.Context, accountID string, userID int64, map
 		return nil, err
 	}
 	anecdote := loadAnecdote(role, now)
+	// 轶闻值是入场门槛；ExpendItem 含奇闻札记(challengelv*)时允许札记入场不扣点。
+	if def.Strain > 0 && !def.NotebookConfigured() && anecdote.Number < def.Strain {
+		return nil, fail(fmt.Sprintf("轶闻值不足（需要 %d，当前 %d）", def.Strain, anecdote.Number))
+	}
 	return map[string]any{
 		"anecdote":     anecdote.Number,
 		"consume_map":  def.ExpendPayload(),
@@ -159,8 +165,8 @@ func (s *Service) ConfirmConsume(ctx context.Context, accountID string, userID i
 		}
 		anecdote := loadAnecdote(role, s.now())
 
-		// 同一张图已扣过且仍在进行中: 幂等重试。
-		if st.CurrentMap == mapID && st.Attempt.MapID == mapID && st.Attempt.Charged {
+		// 同一张图已确认过且仍在进行中: 幂等重试（含札记免扣的 attempt）。
+		if st.CurrentMap == mapID && st.Attempt.MapID == mapID {
 			data = map[string]any{
 				"map_id":      mapID,
 				"consume_map": consumePayload(consume),
@@ -170,15 +176,17 @@ func (s *Service) ConfirmConsume(ctx context.Context, accountID string, userID i
 			return nil
 		}
 
-		if def.Strain > 0 {
+		charged := false
+		if def.Strain > 0 && !def.NotebookBypass(consume) {
 			if anecdote.Number < def.Strain {
 				return fail(fmt.Sprintf("当前所需消耗轶闻不足%d，无法开始", def.Strain))
 			}
 			anecdote.Number -= def.Strain
-			saveAnecdote(role, anecdote)
+			charged = true
 		}
+		saveAnecdote(role, anecdote)
 		st.CurrentMap = mapID
-		st.Attempt = attempt{MapID: mapID, Strain: def.Strain, Charged: def.Strain > 0}
+		st.Attempt = attempt{MapID: mapID, Strain: def.Strain, Charged: charged}
 		st.Entered[mapID]++
 		st.Consumed[mapID] = consumeMap(consume)
 		if err := saveState(role, st); err != nil {
@@ -238,6 +246,17 @@ func (s *Service) Finish(ctx context.Context, accountID string, userID int64, ma
 				awardID = def.AwardID
 			}
 		}
+		// 正常通关返还本次真正扣过的轶闻值（札记入场 Charged=false 不返）；
+		// 匆匆了事没有经过 confirm_consume，不能凭空返点。
+		anecdote := loadAnecdote(role, now)
+		if finishType == 1 && st.Attempt.MapID == mapID && st.Attempt.Charged && st.Attempt.Strain > 0 {
+			anecdote.Number += st.Attempt.Strain
+			if anecdote.Number > anecdote.Max {
+				anecdote.Number = anecdote.Max
+			}
+			saveAnecdote(role, anecdote)
+			st.Attempt = attempt{}
+		}
 		st.Pending = pendingAward{MapID: mapID, FinishType: finishType, AwardID: awardID}
 		if err := saveState(role, st); err != nil {
 			return err
@@ -246,7 +265,7 @@ func (s *Service) Finish(ctx context.Context, accountID string, userID int64, ma
 			"award_id":        awardID,
 			"map_id":          mapID,
 			"finish_type":     finishType,
-			"anecdote":        loadAnecdote(role, now).Number,
+			"anecdote":        anecdote.Number,
 			"currencyVersion": s.versions.Next(),
 		}
 		return nil
@@ -283,42 +302,20 @@ func (s *Service) Award(ctx context.Context, accountID string, userID int64, req
 			return nil, fail("非法请求")
 		}
 	}
-	role, st, err := s.load(ctx, accountID, userID)
-	if err != nil {
-		return nil, err
-	}
-	if req.FinishType == 2 {
-		if st.CurrentMap != "" {
-			return nil, fail("当前还有副本未探索完成，无法匆匆了事")
-		}
-		if !st.cleared(req.MapID) {
-			return nil, fail("该难度还没通关，不能匆匆了事")
-		}
-	} else if st.CurrentMap != req.MapID {
-		return nil, fail("非法请求")
-	}
-	if st.Pending.MapID != req.MapID || st.Pending.FinishType != req.FinishType {
-		return nil, fail("非法请求")
-	}
-	if req.FinishType == 2 && def.Strain > 0 {
-		if loadAnecdote(role, now).Number < def.Strain {
-			return nil, fail(fmt.Sprintf("当前所需消耗轶闻不足%d，无法开始", def.Strain))
-		}
+
+	// 背包满转邮件：先确认有邮箱投递能力，再提交状态，避免状态已结算却发不出邮件。
+	mailItems := localAwardItems(req.AwardList)
+	if req.Type == 2 && len(mailItems) > 0 && s.mailer == nil {
+		return nil, fail("邮件发送失败，请先整理背包")
 	}
 
-	resources := def.Resources()
-	awardList, err := s.grantResources(ctx, accountID, userID, resources, req.AwardList)
-	if err != nil {
-		return nil, err
-	}
-
-	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+	resources := awardResources(def, req.FinishType)
+	// 先原子占住 pending（一次 finish 只结算一次），后续发奖失败则回滚状态。
+	var rollback awardRollback
+	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st, err := loadState(role)
 		if err != nil {
 			return err
-		}
-		if st.Pending.MapID != req.MapID || st.Pending.FinishType != req.FinishType {
-			return fail("非法请求")
 		}
 		if req.FinishType == 2 {
 			if st.CurrentMap != "" {
@@ -330,41 +327,166 @@ func (s *Service) Award(ctx context.Context, accountID string, userID int64, req
 		} else if st.CurrentMap != req.MapID {
 			return fail("非法请求")
 		}
+		if st.Pending.MapID != req.MapID || st.Pending.FinishType != req.FinishType {
+			return fail("非法请求")
+		}
+		anecdote := loadAnecdote(role, now)
 		if req.FinishType == 2 && def.Strain > 0 {
-			anecdote := loadAnecdote(role, now)
 			if anecdote.Number < def.Strain {
 				return fail(fmt.Sprintf("当前所需消耗轶闻不足%d，无法开始", def.Strain))
 			}
+		}
+		rollback = awardRollback{
+			mapID:            req.MapID,
+			finishType:       req.FinishType,
+			pending:          st.Pending,
+			currentMap:       st.CurrentMap,
+			attempt:          st.Attempt,
+			awardedBefore:    st.Awarded[req.MapID],
+			finishedBefore:   st.Finished[req.MapID],
+			anecdoteDeducted: 0,
+			defType:          def.Type,
+		}
+		if def.Type == 2 {
+			counter := st.Daily[req.MapID]
+			rollback.dailyBefore = counter
+			rollback.totalBefore = st.Total[req.MapID]
+		}
+		if req.FinishType == 2 && def.Strain > 0 {
 			anecdote.Number -= def.Strain
 			saveAnecdote(role, anecdote)
+			rollback.anecdoteDeducted = def.Strain
 		}
 		st.Awarded[req.MapID]++
-		st.Finished[req.MapID]++
-		if def.Type == 2 {
-			st.bumpFinishTimes(req.MapID, now)
-		}
-		st.Pending = pendingAward{}
 		if req.FinishType == 1 {
+			st.Finished[req.MapID]++
+			if def.Type == 2 {
+				st.bumpFinishTimes(req.MapID, now)
+			}
 			st.CurrentMap = ""
 			st.Attempt = attempt{}
 		}
+		st.Pending = pendingAward{}
 		return saveState(role, st)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("challengemap: awarding %q for %q/%d: %w", req.MapID, accountID, userID, err)
 	}
+	compensate := func(cause error) (map[string]any, error) {
+		s.rollbackAward(ctx, accountID, userID, rollback)
+		return nil, cause
+	}
+
+	if req.Type == 2 && len(mailItems) > 0 {
+		if _, mailErr := s.mailer.Deliver(ctx, accountID, userID, "挑战副本奖励",
+			"背包已满，奖励已通过江湖邮驿发放。", mailItems); mailErr != nil {
+			return compensate(fail("邮件发送失败，请先整理背包"))
+		}
+	}
+	awardList, err := s.grantResources(ctx, accountID, userID, resources, req.AwardList)
+	if err != nil {
+		return compensate(err)
+	}
 	anecdote := int64(0)
 	if role, err := s.roles.Load(ctx, accountID, userID); err == nil {
 		anecdote = loadAnecdote(role, now).Number
 	}
+	msg := ""
+	if req.Type == 2 {
+		msg = "背包已满，奖励已通过江湖邮驿发放。"
+	}
 	return map[string]any{
 		"award_list":      awardList,
-		"msg":             "",
+		"msg":             msg,
 		"map_id":          req.MapID,
 		"isEmail":         boolInt(req.Type == 2),
 		"anecdote":        anecdote,
 		"currencyVersion": s.versions.Next(),
 	}, nil
+}
+
+// awardRollback 保存一次 award 认领前的状态，发奖失败时逆序恢复。
+type awardRollback struct {
+	mapID            string
+	finishType       int64
+	pending          pendingAward
+	currentMap       string
+	attempt          attempt
+	awardedBefore    int64
+	finishedBefore   int64
+	anecdoteDeducted int64
+	defType          int64
+	dailyBefore      dailyCounter
+	totalBefore      int64
+}
+
+// rollbackAward 在发奖/邮件失败后恢复 pending 与计数，客户端可安全重试。
+func (s *Service) rollbackAward(ctx context.Context, accountID string, userID int64, rb awardRollback) {
+	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		st.Pending = rb.pending
+		st.CurrentMap = rb.currentMap
+		st.Attempt = rb.attempt
+		if rb.awardedBefore > 0 {
+			st.Awarded[rb.mapID] = rb.awardedBefore
+		} else {
+			delete(st.Awarded, rb.mapID)
+		}
+		if rb.finishedBefore > 0 {
+			st.Finished[rb.mapID] = rb.finishedBefore
+		} else {
+			delete(st.Finished, rb.mapID)
+		}
+		if rb.defType == 2 && rb.finishType == 1 {
+			if rb.dailyBefore.Count > 0 || rb.dailyBefore.Day != "" {
+				st.Daily[rb.mapID] = rb.dailyBefore
+			} else {
+				delete(st.Daily, rb.mapID)
+			}
+			if rb.totalBefore > 0 {
+				st.Total[rb.mapID] = rb.totalBefore
+			} else {
+				delete(st.Total, rb.mapID)
+			}
+		}
+		if rb.anecdoteDeducted > 0 {
+			anecdote := loadAnecdote(role, s.now())
+			anecdote.Number += rb.anecdoteDeducted
+			if anecdote.Number > anecdote.Max {
+				anecdote.Number = anecdote.Max
+			}
+			saveAnecdote(role, anecdote)
+		}
+		return saveState(role, st)
+	})
+	if err != nil {
+		s.log.Error("challengemap: rolling back award claim", "account", accountID, "user", userID, "map", rb.mapID, "err", err)
+	}
+}
+
+// awardResources 返回本次领奖发放的服务端资源。匆匆了事只发最基础的一档
+// （配表 rsesources 第一条），正常通关才发整档。
+func awardResources(def *mapDef, finishType int64) []resource {
+	resources := def.Resources()
+	if finishType == 2 && len(resources) > 1 {
+		return resources[:1]
+	}
+	return resources
+}
+
+// localAwardItems 取客户端上报的本地物品奖励（type=1），背包满时转邮件。
+func localAwardItems(list []awardItem) []mailbox.SystemItem {
+	out := make([]mailbox.SystemItem, 0, len(list))
+	for _, item := range list {
+		if item.Type != 1 || item.ID == "" || item.Num <= 0 {
+			continue
+		}
+		out = append(out, mailbox.SystemItem{ID: item.ID, Num: item.Num})
+	}
+	return out
 }
 
 // grantResources 按配表发放服务端资源, 返回回显给客户端的 award_list。

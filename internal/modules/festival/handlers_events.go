@@ -2,6 +2,7 @@ package festival
 
 import (
 	"context"
+	"math/rand/v2"
 	"sort"
 	"strconv"
 )
@@ -171,6 +172,16 @@ func qixiGrade(index int) string {
 	return strconv.Itoa(index + 1)
 }
 
+// qixiRollover 按 05:00 游戏日重置七夕当日接取次数 (官方 day_limit_key 按日过期)。
+func (s *Service) qixiRollover(st *state) {
+	day := s.today()
+	if st.Qixi.DayKey == day {
+		return
+	}
+	st.Qixi.DayKey = day
+	st.Qixi.Day = 0
+}
+
 func (s *Service) qixiInfo(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
@@ -179,6 +190,7 @@ func (s *Service) qixiInfo(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.qixiRollover(&st)
 	return map[string]any{
 		"day_times": st.Qixi.Day, "day_limit": 3,
 		"finish_days": st.Qixi.Finish, "full_days": 7,
@@ -195,8 +207,12 @@ func (s *Service) qixiTake(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.qixiRollover(&st)
+	if st.Qixi.State == 1 {
+		return nil, fail("当前正在任务中！")
+	}
 	if st.Qixi.Day >= 3 {
-		return nil, fail("今日七夕任务次数已用完")
+		return nil, fail("你已经达到了每日的活动上限！")
 	}
 	st.Qixi.Day++
 	st.Qixi.State = 1
@@ -218,8 +234,17 @@ func (s *Service) qixiFinish(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	st.Qixi.Finish++
-	entry := s.content.catalogGoods(200 + int(st.Qixi.Finish))
+	s.qixiRollover(&st)
+	if st.Qixi.State != 1 {
+		return nil, fail("当前没有进行中的任务！")
+	}
+	st.Qixi.State = 0
+	// 全勤天数按日去重: 同一天完成多次只记 1 天。
+	if st.Qixi.FinishDay != st.Qixi.DayKey {
+		st.Qixi.FinishDay = st.Qixi.DayKey
+		st.Qixi.Finish++
+	}
+	entry := s.content.catalogGoods(200 + int(max64(1, st.Qixi.Finish)))
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}
@@ -299,11 +324,15 @@ func (s *Service) qixiReward(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	gotKey := strconv.FormatInt(pageType, 10)
+	if st.Qixi.Got.has(gotKey) {
+		return nil, fail("该奖励已经领取")
+	}
 	entry := s.content.catalogGoods(200 + int(pageType))
 	if err := s.grant(ctx, c.account, c.userID, []grantRow{{Kind: grantItem, ItemID: entry.ItemID, Num: 1}}); err != nil {
 		return nil, err
 	}
-	st.Qixi.Got.mark(strconv.FormatInt(pageType, 10))
+	st.Qixi.Got.mark(gotKey)
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}
@@ -461,23 +490,51 @@ func (s *Service) duanwuNotice(ctx context.Context, c *call) (any, error) {
 
 // ---------------------------------------------------------------- 年兽
 
-func (s *Service) nianJackpot(count int64) ([]map[string]any, []grantRow) {
+// nianJackpot 按 expel_jack_config 的 prob 权重抽 times 次并合并同类奖励
+// (官方 ExpelNian::expelNian 每点一次鞭炮跑一次 Lottery).
+func (s *Service) nianJackpot(times int64) ([]map[string]any, []itemPair) {
 	entries := s.content.config.Nian.Jackpot
-	if len(entries) == 0 {
+	if len(entries) == 0 || times <= 0 {
 		return nil, nil
 	}
-	rows := make([]map[string]any, 0, 2)
-	grants := make([]grantRow, 0, 2)
-	for i := 0; i < 2; i++ {
-		entry := entries[(int(count)+i)%len(entries)]
-		num := entry.Number
-		if num <= 0 {
-			num = 1
+	total := 0
+	for _, entry := range entries {
+		if entry.Prob > 0 {
+			total += entry.Prob
 		}
-		rows = append(rows, map[string]any{"id": entry.GoodsID, "num": num, "number": num})
-		grants = append(grants, grantRow{Kind: grantItem, ItemID: entry.GoodsID, Num: num})
 	}
-	return rows, grants
+	if total <= 0 {
+		return nil, nil
+	}
+	order := make([]string, 0, len(entries))
+	counts := map[string]int64{}
+	nums := map[string]int64{}
+	for range times {
+		draw := rand.IntN(total)
+		acc := 0
+		for _, entry := range entries {
+			if entry.Prob <= 0 {
+				continue
+			}
+			acc += entry.Prob
+			if draw < acc {
+				if _, seen := counts[entry.GoodsID]; !seen {
+					order = append(order, entry.GoodsID)
+					nums[entry.GoodsID] = max64(1, entry.Number)
+				}
+				counts[entry.GoodsID]++
+				break
+			}
+		}
+	}
+	rows := make([]map[string]any, 0, len(order))
+	pairs := make([]itemPair, 0, len(order))
+	for _, id := range order {
+		num := counts[id] * nums[id]
+		rows = append(rows, map[string]any{"id": id, "num": num, "number": num})
+		pairs = append(pairs, itemPair{ID: id, Num: num})
+	}
+	return rows, pairs
 }
 
 func (s *Service) expelNian(ctx context.Context, c *call) (any, error) {
@@ -497,7 +554,14 @@ func (s *Service) expelNian(ctx context.Context, c *call) (any, error) {
 	}
 	st.Nian.Count += times
 	st.Nian.Drive += times
-	rows, grants := s.nianJackpot(st.Nian.Count)
+	rows, pairs := s.nianJackpot(times)
+	if len(pairs) == 0 {
+		return nil, fail("驱赶失败！")
+	}
+	grants, err := s.resolveKeys(pairs)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.grant(ctx, c.account, c.userID, grants); err != nil {
 		return nil, err
 	}
@@ -512,6 +576,20 @@ func (s *Service) expelNian(ctx context.Context, c *call) (any, error) {
 		"bianpao": st.Nian.Bianpao, "rewards": rows, "msg": "",
 		"dataVer": s.dataVer(), "currencyVersion": 0,
 	}, nil
+}
+
+// nianTierClaimed 兼容旧档按 "rid_giftId" 记账: 任一 giftId 已领即视为该档已领。
+func nianTierClaimed(got counters, rid int64) bool {
+	if got.has(strconv.FormatInt(rid, 10)) {
+		return true
+	}
+	prefix := strconv.FormatInt(rid, 10) + "_"
+	for key := range got {
+		if len(key) > len(prefix) && key[:len(prefix)] == prefix {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) expelReward(ctx context.Context, c *call) (any, error) {
@@ -531,14 +609,15 @@ func (s *Service) expelReward(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	key := strconv.FormatInt(rid, 10) + "_" + strconv.FormatInt(giftID, 10)
-	if st.Nian.Got.has(key) {
-		return nil, fail("该奖励已领取")
+	// 官方 ExpelNian::getExpelReward: 每档只能选一份 (state[rid] 记 giftId),
+	// giftId 必须在 gift_ids 白名单内, 非法参数回 "参数异常".
+	key := strconv.FormatInt(rid, 10)
+	if nianTierClaimed(st.Nian.Got, rid) {
+		return nil, fail("此奖励已领取")
 	}
 	if st.Nian.Count < tier.AwardLimit {
-		return nil, fail("驱赶次数不足，无法领取该档")
+		return nil, fail("未达到领取标准，无法领取")
 	}
-	chosen := giftID
 	allowed := false
 	for _, id := range tier.GiftIDs {
 		if int64(id) == giftID {
@@ -546,10 +625,10 @@ func (s *Service) expelReward(ctx context.Context, c *call) (any, error) {
 			break
 		}
 	}
-	if !allowed && len(tier.GiftIDs) > 0 {
-		chosen = int64(tier.GiftIDs[0])
+	if !allowed {
+		return nil, fail("参数异常")
 	}
-	pairs := s.content.nianGifts(int(chosen))
+	pairs := s.content.nianGifts(int(giftID))
 	grants, err := s.resolveKeys(pairs)
 	if err != nil {
 		return nil, err
@@ -617,7 +696,7 @@ func (s *Service) eggAdd(ctx context.Context, c *call) (any, error) {
 		return nil, err
 	}
 	return map[string]any{
-		"npcChallengeAllCountList": counts, "number": st.Egg.Number, "currency_num": 1,
+		"npcChallengeAllCountList": counts, "number": st.Egg.Number, "currency_num": int64(0),
 	}, nil
 }
 
@@ -844,6 +923,13 @@ func (s *Service) shareLink(ctx context.Context, c *call) (any, error) {
 	return map[string]any{"url": "http://" + host + "/share/" + strconv.FormatInt(c.userID, 10)}, nil
 }
 
+// shareConstItem / shareItemNum 来自官方 FileShareController 常量:
+// SHARE_PRIZE_ITEM_ID=gouniandaoju1、SHARE_ITEM_NUM=1。
+const (
+	shareConstItem = "gouniandaoju1"
+	shareItemNum   = int64(1)
+)
+
 func (s *Service) share(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
@@ -852,11 +938,25 @@ func (s *Service) share(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 官方 hasSendBefore 按 userid 记一次 (活动期间不可重复领)。
+	if st.Share.Times > 0 {
+		return nil, fail("你已经分享并获取了奖励，请去商城领取")
+	}
+	rows := []grantRow{{Kind: grantItem, ItemID: shareConstItem, Num: shareItemNum}}
+	if err := s.grant(ctx, c.account, c.userID, rows); err != nil {
+		return nil, err
+	}
 	st.Share.Times++
+	st.Share.Day = s.today()
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}
-	return map[string]any{"items": map[string]any{"xiyanshui": 1}, "msg": ""}, nil
+	// 官方配置里的元宝数 (fzjh.share.option items.yuanbao) 不在仓库,
+	// 未取得官方值前只发常量物品, 不凭空写死元宝数。
+	return map[string]any{
+		"items": map[string]any{shareConstItem: shareItemNum},
+		"msg":   "",
+	}, nil
 }
 
 // ---------------------------------------------------------------- 月卡加送
@@ -887,4 +987,11 @@ func (s *Service) yuekaGive(ctx context.Context, c *call) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"days": st.Yueka.Days}, nil
+}
+
+func max64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
 }

@@ -32,6 +32,8 @@ const (
 	insightReplayTTL  = 60 * time.Second
 	fuseReplayTTL     = 10 * time.Second
 	advanceReplayTTL  = 10 * time.Second
+	startReplayTTL    = 60 * time.Second
+	cancelReplayTTL   = 60 * time.Second
 	defaultRealmLevel = 1
 	maxRealmLevel     = 9
 )
@@ -98,6 +100,11 @@ type hiddenState struct {
 	XiuLian       actionSlot                `json:"xiuLian"`
 	LianGong      actionSlot                `json:"lianGong"`
 	Log           []string                  `json:"log"`
+
+	// ImprintMirror 是 m_meridianImprintings 的服务端镜像，放在 server-owned
+	// 的 _meridian 字段里，客户端上传存档无法把镜像一起抹掉（G2-148）。
+	ImprintMirror map[string]any `json:"imprintMirror,omitempty"`
+	ImprintRev    int64          `json:"imprintRev,omitempty"`
 }
 
 // insightState is the persisted insight domain state.
@@ -110,6 +117,8 @@ type insightState struct {
 	LastDone   map[string]any   `json:"lastComplete,omitempty"`
 	LastFuse   map[string]any   `json:"lastFuse,omitempty"`
 	LastAdv    map[string]any   `json:"lastAdvance,omitempty"`
+	LastStart  map[string]any   `json:"lastStart,omitempty"`
+	LastCancel map[string]any   `json:"lastCancel,omitempty"`
 	Log        []map[string]any `json:"log"`
 }
 

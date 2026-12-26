@@ -100,8 +100,8 @@
 //
 //	| endpoint | official method | rule | test | gap |
 //	| --- | --- | --- | --- | --- |
-//	| POST /api/v5/get_zhao_practiceInfo | HomelandController::getZhaoPracticeInfo, Employee::getPeiLianConfig/getPeiLianTimes | npcId/mid/currencyVersion required (参数异常); person must exist in mid (仆人不存在) and have a peilian job (参数异常); the fidelity level of defaultZhongCheng selects trainServant.lua {number,maxTimes,unlock}; returns practice_day_num, practice_max_num=maxTimes, curr_num=凝神丹 and max_num=9999 | TestZhaoPracticePages | ningshendan is the role-document currency (the same value `CurrencyFactory` reads), and currencyVersion is echoed from the role's own field instead of a currency-version object; trainServant is embedded because the admin option peilian_config is not in the repo |
-//	| POST /api/v5/zhao_practice | HomelandController::zhaoPractice, Employee::getPeiLianTimes/addPeiLianTimes | npcId/mid/zhaoId/type(1,2)/price(>=0)/currencyVersion required; peilian checks as above; zhaoId must already be in extra.zhaoIdList (该特殊招式你还未习得！); refuses at maxTimes (今日就到此为止…); type 2 needs unlock=1 (忠诚度等级不足…) and spends price 凝神丹 (数量不足/扣除失败); returns practice_day_num and curr_num, plus currencyVersion when something was spent | TestZhaoPracticePages | the daily counter is a date-bucketed _homeland.daily[date].zhao entry (role document) instead of the Redis fzjh:peilian:<uid> hash, so it survives a save/restart with the same reset semantics; no game log table |
+//	| POST /api/v5/get_zhao_practiceInfo | HomelandController::getZhaoPracticeInfo, Employee::getPeiLianConfig/getPeiLianTimes | npcId/mid/currencyVersion required (参数异常); person must exist in mid (仆人不存在) and have a peilian job (参数异常); the fidelity level of defaultZhongCheng selects trainServant.lua {number,maxTimes,unlock}; returns practice_day_num, practice_max_num=maxTimes, curr_num=凝神丹, max_num=9999, and jing/jing_max for energy | TestZhaoPracticePages | ningshendan is the role-document currency (the same value `CurrencyFactory` reads), and currencyVersion is echoed from the role's own field instead of a currency-version object; trainServant is embedded because the admin option peilian_config is not in the repo |
+//	| POST /api/v5/zhao_practice | HomelandController::zhaoPractice, Employee::getPeiLianTimes/addPeiLianTimes | npcId/mid/zhaoId/type(1,2)/price(>=0)/currencyVersion required; peilian checks as above; zhaoId must already be in extra.zhaoIdList (该特殊招式你还未习得！); refuses at maxTimes (今日就到此为止…); type 2 needs unlock=1 (忠诚度等级不足…) and spends price 凝神丹 (数量不足/扣除失败); returns practice_day_num, curr_num=凝神丹, max_num=9999, jing/jing_max, plus currencyVersion when something was spent | TestZhaoPracticePages | the daily counter is a date-bucketed _homeland.daily[date].zhao entry (role document) instead of the Redis fzjh:peilian:<uid> hash, so it survives a save/restart with the same reset semantics; no game log table |
 //	| POST /api/v5/gift_zhao_page | HomelandController::giftZhaoPage | npcId/zhaoId/mid required; person and peilian checks; an already-learned zhao is rejected (该招式陪练已经学习过了); extra.zhaoIdList is initialised, zhaoLearnNum defaults to the list length, the zhao is appended and both are persisted only when len(list) < trainServant.number (该陪练目前的忠诚度有限…) | TestZhaoPracticePages | like the official controller this endpoint does not touch the item bag; the client removes the 残页 locally, so no item or money ledger is written |
 //	| POST /api/v5/forget_zhao_page | HomelandController::forgetZhaoPage, homeServant.lua deleteCostYuanbao | npcId/zhaoId/mid required; person/peilian checks; zhaoId must be learned (你的陪练没有学习该招式); config must exist; charges 2300 yuanbao through wallet.Ledger after an explicit balance check (元宝不足), then removes the zhao, sets zhaoLearnNum to the remaining count and returns yuanbao_num | TestZhaoPracticePages | the 元宝计划 (YuanbaoPlan) hook and add_game_log have no counterpart; a wallet debit failure is refunded by updateWithCost instead of leaving the official half-deducted state |
 //	| POST /api/v5/get_all_numrsper | HomelandController::getAllRoomPerson, Affair::getRomPersonNum | mid required (invalid param), actionType defaults to 3; 1 returns {rnum} from the effective house layout, 2 returns {pnum} from the servants assigned to mid, anything else returns both; an unknown mid yields zero counts | TestAllRoomPersonCounts | tbl_map_room/tbl_room_person are not SQL tables here; room rows come from the fq layout with transformed rooms applied and person rows from _homeland.employees |
@@ -233,40 +233,60 @@
 //     leaves furniture accounting to the client).
 //   - transform_room requires attr/fjId/mid/point (point > 0), charges point
 //     in yinpiao, removes only isInit furniture, regenerates the room's
-//     built-in furniture and returns remove_point + specialFurn.
-//   - upload_map_extra requires attr/mid/point (>= 0), charges point and
-//     merges attr; upload_furniture_extra merges (not replaces) extra;
-//     revamp_room_attr accepts only desc; update_home_attr requires mid,
-//     validates rooms and charges cost.value in yinpiao; restore_user_map
-//     charges Map::getRestoreHomePoint (10000) and returns remove_point.
+//     built-in furniture (respecting builtin_removed_items so removed
+//     fixtures stay gone) and returns remove_point + specialFurn. All charged
+//     homeland write endpoints (transform/upload_map_extra/restore/
+//     update_home_attr/buy_homeland/extension/rename/move/store refresh) accept
+//     an optional `ver` optimistic lock and keep a 30s request replay cache.
+//   - upload_map_extra derives the price server-side from home.json doorcost /
+//     couplet cost and rejects unknown ids (官方 PHP 采信客户端 point, 此处为
+//     私服加固); collectScore-only updates stay free. upload_furniture_extra
+//     merges (not replaces) extra; revamp_room_attr accepts only desc;
+//     update_home_attr requires mid, validates rooms, charges cost.value in the
+//     requested currency (yuanbao via wallet in the same tx), and persists
+//     pr_update.defaultZhongCheng; restore_user_map charges
+//     Map::getRestoreHomePoint (10000) and returns remove_point.
 //   - get_land_store_list and get_land_info_by_dp expose public auction and
-//     ownership data. query_bidding_info shows the calling role's bid results.
-//     bidding_land requires a house and permits one active bid per role.
-//     Auctions last 86400 seconds and a late bid leaves at least one hour.
+//     ownership data; an auction past its deadline reports state 3 (竞拍截止).
+//     query_bidding_info shows the calling role's bid results.
+//     bidding_land and get_bidding_land require a house; one active bid per
+//     role. Auctions last 86400 seconds and a late bid leaves at least one hour.
 //     A bidder pays only the increase over their previous escrow for that
 //     plot. get_bidding_land awards the deed to the winning role during the
 //     claim window and get_bidding_return_point releases each refund once.
 //     move_home_land transfers the house to the owned plot and settles tax
 //     on the previous plot. recycle_land releases an eligible owned deed.
-//   - Affairs: push_affair checks the home, plot availability, minimum price,
-//     and absence of an active bid before escrowing a local purchase request.
-//     process_affair read/process/other deal_type follows the official switch:
-//     affair 2 charges yuanbao tax, affairs 3/4 charge salary and add loyalty,
-//     affair 5 handles buy requests, other affairs are deleted. processPayAffairs
-//     charges yinpiao/yuanbao, adds loyalty, clears naoshi and returns
-//     {cost_yinpiao, cost_yuanbao}. Land tax is pay_unit=yuanbao and is pushed
-//     after 5 unpaid days; salary affairs are pushed after 7 days.
+//   - Affairs: push_affair checks the home, plot availability, price within
+//     [startprice, startprice*2], and absence of an active bid before escrowing
+//     a local purchase request. process_affair read/process/other deal_type
+//     follows the official switch: affair 2 charges tax, affairs 3/4 charge
+//     salary (没有 30 天截断) and add loyalty, affair 5 handles buy requests
+//     (accepted ask 不能再取消退款), other affairs are deleted.
+//     processPayAffairs charges yinpiao/yuanbao, adds loyalty, clears naoshi,
+//     caps salary days at 30 and returns {cost_yinpiao, cost_yuanbao}. Land tax
+//     is single-player extension pay_unit=yinpiao (官方 PHP 为 yuanbao, 单机无
+//     元宝来源) and is pushed after 5 unpaid days; salary affairs after 7 days.
+//     get_affair_list returns all unread/active functional rows before trimming
+//     read rows so salary affairs cannot crowd out other requests.
 //   - Employees: add_employee requires hid/objId/mid/npcId (hid=0 also needs
 //     push_data), rejects a menke before a manager, rejects duplicate 身世 and
 //     duplicate non-manager objId, charges price/price_unit and stores
 //     pay_base={unit, val: price/14}. get_employee_data/get_all_persons require
 //     their params. save_employee_list type1 refuses an existing same-day list;
-//     type2 costs 50 yuanbao; the menke npc (mkzmnpc) consumes one 沧浪帖.
-//     delete_employee removes the person's salary affairs and (like the
-//     official server, which trusts the client UI) allows deleting the manager.
-//   - Rewards: use_homebw requires mid/prId/bwid/zc_val, enforces one treasure
-//     reward per servant per day (errcode 3), caps loyalty (errcode 2), consumes
-//     one owned treasure and returns bwnum/trait/level_up/defaultZhongCheng.
+//     type2 costs 50 yuanbao; the menke npc (mkzmnpc / fb301zm*) consumes one
+//     沧浪帖 once per day at list-save time and records the daily open flag
+//     (get_employee_list only requires card/room before that flag, add_employee
+//     no longer deducts a second card). An empty save list is preserved as an
+//     empty list (不再造 1 个候选). add_employee/save_employee_list accept
+//     optional ver + 30s replay, and yuanbao charges share the role tx. A
+//     same-day list is never regenerated after all candidates are hired.
+//     delete_employee removes the person's salary affairs and allows deleting
+//     the manager.
+//   - Rewards: use_homebw requires mid/prId/bwid/zc_val, bwid must be one of
+//     homebw1..4 (官方珍宝表), enforces one treasure reward per servant per day
+//     (errcode 3), caps loyalty to the official per-role limit (管家 = 房间数×80,
+//     其它默认 4000; errcode 2), consumes one owned treasure and returns
+//     bwnum/trait/level_up/defaultZhongCheng.
 //     get_guaike_reward requires mid for a menke reward, uses the official
 //     3/2 daily limits and 25/40/60 + 30/50/75 reward table, and resets at local
 //     midnight. get_shenshi_reward rejects an already-finished task (status 3)
@@ -318,10 +338,21 @@
 //     tbl_affair_list tables. Writes that also move yuanbao use one shared
 //     SQLite transaction (roledata.InTransaction + wallet.*InTx); the remaining
 //     pure role writes use roledata.Update.
+//   - 管家忠诚上限按官方在雇佣管家/扩建房间时写 room_num*80（记在
+//     _homeland.guanjia_limit）；旧档无该字段时回退官方默认 4000。
+//   - get_land_store_list 仍保留已售 (state 3) 地皮供单机界面查看所有权，
+//     官方列表会移除 state 3 行；其余行已按官方截止后置 state 3。
 //   - There is no get_user_map generator in this repository. Room ids come
 //     from houses.json keyed by Homeland.fq.fqId; upload/extra room links from
 //     transform_room are not persisted, and extension_room (out of scope) has
 //     no endpoint. mapAppearance/entryRoom are therefore not recomputed.
+//   - get_client_data / get_ckitems_list_by_uid / upload_client_data for
+//     xuanbingdong/cangyige all use economy `_economy.warehouse` (与
+//     beput/outgoing/del 单账); upload_client_data imports through
+//     economy.ImportWarehouseItem (idempotent per itemId) and no longer writes
+//     legacy _homeland.storage.
+//   - test_homeland type 7/8 resolve mid via fq/on_land (dpId fallback retained)
+//     and use datime as a seconds offset from the 5-day / 15-day boundary.
 //   - get_location_map returns the official-shaped empty list: official reads
 //     unbound rows from tbl_map_user by address mark, a public address pool
 //     this server does not model.

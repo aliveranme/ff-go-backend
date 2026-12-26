@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -126,10 +127,14 @@ type SutraContent struct {
 
 // SutraConfig 是 `SutraPavilionConfigure`。
 type SutraConfig struct {
-	FreeTimes    int64   `json:"freeTimes"`
-	RefreshMoney int64   `json:"refreshMoney"`
-	BuyTimes     int64   `json:"buyTimes"`
-	ShopSell     [][]any `json:"shopSell"`
+	FreeTimes       int64   `json:"freeTimes"`
+	RefreshMoney    int64   `json:"refreshMoney"`
+	RefreshType     int64   `json:"refreshType"`
+	RefreshDiscount int64   `json:"refreshDiscount"`
+	BuyTimes        int64   `json:"buyTimes"`
+	Discounts       int64   `json:"discounts"`
+	DiscountsNum    float64 `json:"discountsNum"`
+	ShopSell        [][]any `json:"shopSell"`
 }
 
 // SutraGift 是 `SutraPavilionCornucopiagift` 的一行。
@@ -730,6 +735,13 @@ func number(v any) int64 {
 		return n
 	case int:
 		return int64(n)
+	case json.Number:
+		if parsed, err := n.Int64(); err == nil {
+			return parsed
+		}
+		if parsed, err := n.Float64(); err == nil {
+			return int64(parsed)
+		}
 	case string:
 		parsed, err := strconv.ParseInt(n, 10, 64)
 		if err == nil {

@@ -102,7 +102,30 @@
 //   - get_jhms_desc 的 canBuy 固定 false (本服不走应用商店内购), 到期时间取本角色账。
 //   - del_buy_npc_time 的碎银由客户端本地扣减 (官方 addChapmanItemCount 语义),
 //     服务端只校验货架并发货, 不重复扣钱。
-//   - 功绩商店的货架档取角色档 `_shop.merit.tier`, 缺省最高档 (104);
-//     师门建设等级 (teacherbuild 领域) 尚未移植。
-//   - 副本/藏衣阁仓库只投影角色档已有的 ckitems 容器, 不另存一份。
+//   - 功绩商店的货架档优先读师门建设天宝斋 (building 109) 等级 ->
+//     sectBuildEffect 的 shop 100..104, 再回落 `_shop.merit.tier`, 缺省最高档。
+//   - 仓库列表 (get_ckitems_list) 与 beput_ckitems/outgoing_ckitems/del_ckitems
+//     统一读 economy 的 `_economy.warehouse`; 不再读角色档里客户端上传的
+//     ckitems 容器 (homeland 的 get_ckitems_list_by_uid 仍读 `_homeland.storage`,
+//     待家园域收敛)。
+//   - 货币类货品 (钱包注册表里的 money/amartial/skillUpItemNN 等) 购买后写
+//     角色档货币字段; 自创/改良道具 (catalog itype=12) 写 `_misc.prop`;
+//     不再塞进背包堆叠。
+//   - 一次购买的角色档状态与元宝钱包流水在同一 SQLite 事务
+//     (roledata.InTransaction + wallet.*InTx) 内提交与回滚。
+//   - 续卷商店只上架 skillUpItemNN (breakThroughItems 交集), 买后扣当日库存;
+//     官方 skill_upgrade_matters_shop 权重/价格/刷新档位配置不在仓库, 仍按
+//     目录推导价与免费刷新 3 次 (缺口)。
+//   - 黑市购买校验当日货架与官方 number==1, 按服务端价扣元宝。
+//   - 新式商人按 shownums + weight 确定性抽取展示子集 (基于重置周期 seed),
+//     售罄只隐藏不改变上期集合; 多组货架轮换/刷新费/召回仍只取第一组 (缺口)。
+//   - 功绩商店档位优先读师门建设天宝斋 (building 109) 等级 -> shop 100..104,
+//     再回落 `_shop.merit.tier`; 刷新拒绝已购未领并保留周购买次数; 领取只回
+//     goods 由客户端本地入包 (不再服务端重复 Grants)。
+//   - 贡献点商人 get_devote_list_by_yuanbao 复刻官方 50×(次数+1) 与名士每日
+//     首次免费 (需 order_id 幂等); 默认 menpai 取角色当前门派。
+//   - 声望商人 shengwang 读角色档 prestige (social 写钱包的口径仍待统一)。
+//   - throw_weapon 按官方校验 type/index∈1..3 且 type=1 土堆仅限一把；
+//     get_history_weapon 返回本角色全部记录 (埋藏 type=0 显示土堆，弃/销毁
+//     type=1 显示剑冢)，官方只回 type=1 的单条埋藏记录。
 package shop

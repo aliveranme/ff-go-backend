@@ -28,6 +28,8 @@ var (
 	ErrNotUnlocked = errors.New("shop: unlock condition not met")
 	// ErrAlreadyOwned 表示该虚拟商品已经拥有。
 	ErrAlreadyOwned = errors.New("shop: already owned")
+	// ErrWeaponBuried 表示当前土堆已经埋藏过一把兵器 (官方 type=1 限一把)。
+	ErrWeaponBuried = errors.New("shop: weapon already buried")
 )
 
 // errReplay 是 roledata.Update 回调里的控制流: 命中收据时中止写入并回放上次应答。
@@ -173,6 +175,9 @@ func pruneShelves(root map[string]any, keepKey, period string) {
 		return
 	}
 	for key, raw := range shelves {
+		if key == keepKey {
+			continue
+		}
 		node, ok := raw.(map[string]any)
 		if !ok || asString(node["period"]) != period {
 			delete(shelves, key)

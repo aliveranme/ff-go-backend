@@ -29,7 +29,7 @@ func (s *Service) stamp(label string) int64 {
 	if len(parts) > 2 {
 		minute, _ = strconv.Atoi(strings.TrimSpace(parts[2]))
 	}
-	value, err := time.ParseInLocation("20060102 15:04", fmt.Sprintf("%s %02d:%02d", strings.TrimSpace(parts[0]), hour, minute), time.Local)
+	value, err := time.ParseInLocation("20060102 15:04", fmt.Sprintf("%s %02d:%02d", strings.TrimSpace(parts[0]), hour, minute), s.now().Location())
 	if err != nil {
 		return 0
 	}
@@ -40,7 +40,7 @@ func (s *Service) format(unix int64) string {
 	if unix <= 0 {
 		return ""
 	}
-	return time.Unix(unix, 0).Format("2006-01-02 15:04:05")
+	return time.Unix(unix, 0).In(s.now().Location()).Format("2006-01-02 15:04:05")
 }
 
 // yuekaActive 读名士特权到期时间。
@@ -80,15 +80,18 @@ func loginPageKey(activityID string, rid int64) string {
 	return fmt.Sprintf("%s:%d", activityID, rid)
 }
 
-// loginPages 生成 get_login_reward_list 的页面: 官方 MingShiLogin 窗口优先,
-// 没有窗口才回退旧三页。
-func (s *Service) loginPages(role *roledata.Role, st *state, activity string) []map[string]any {
-	if window, ok := s.content.mingshiWindow(activity); ok {
-		if pages := s.officialLoginPages(role, st, activity, window); len(pages) > 0 {
-			return pages
-		}
+// loginPages 生成 get_login_reward_list 的页面: 官方 8 个 MingShiLogin
+// activityId 之外不再回退硬编码三页, 按官方直接回 "活动未开启或者已结束"。
+func (s *Service) loginPages(role *roledata.Role, st *state, activity string) ([]map[string]any, error) {
+	window, ok := s.content.mingshiWindow(activity)
+	if !ok {
+		return nil, fail("活动未开启或者已结束")
 	}
-	return s.fallbackLoginPages(role, st)
+	pages := s.officialLoginPages(role, st, activity, window)
+	if len(pages) == 0 {
+		return nil, fail("服务器配置异常")
+	}
+	return pages, nil
 }
 
 func (s *Service) officialLoginPages(role *roledata.Role, st *state, activity string, window mingshiWindow) []map[string]any {
@@ -184,63 +187,6 @@ func boolInt(value bool) int64 {
 	return 0
 }
 
-// fallbackLoginPages 是没有官方窗口时的旧三页 (布衣/名士/豪侠)。
-func (s *Service) fallbackLoginPages(role *roledata.Role, st *state) []map[string]any {
-	hasYueka := s.yuekaActive(role)
-	tags := []struct {
-		name       string
-		unlock     int
-		productKey string
-	}{
-		{"布衣之约", 1, ""},
-		{"名士之约", 3, ""},
-		{"豪侠之约", 2, "com.mkjump.fzjha.product119"},
-	}
-	pages := make([]map[string]any, 0, len(tags))
-	for index, tag := range tags {
-		unlocked := tag.unlock == 1 || hasYueka
-		daily := make([]map[string]any, 0, 7)
-		merged := make([]map[string]any, 0, 7)
-		for day := 1; day <= 7; day++ {
-			entry := s.content.catalogGoods(index*7 + day + 3)
-			num := int64(1 + day%2)
-			rid := int64(index+1)*100 + int64(day)
-			stateValue := int64(0)
-			if st.Login.Got.has(strconv.FormatInt(rid, 10)) {
-				stateValue = 2
-			} else if unlocked {
-				stateValue = 1
-			}
-			daily = append(daily, map[string]any{
-				"rid": rid, "reward": []map[string]any{{"id": entry.ID, "num": num}},
-				"state": stateValue,
-			})
-			row := DisplayRow(entry, num)
-			row["number"] = num
-			merged = append(merged, row)
-		}
-		lockDesc := ""
-		if tag.unlock == 3 {
-			lockDesc = "需成为江湖名士才能领取此页奖励。"
-		} else if tag.unlock == 2 {
-			lockDesc = "需购买豪侠之约才能领取此页奖励。"
-		}
-		pages = append(pages, map[string]any{
-			"rid":          index + 1,
-			"name":         fmt.Sprintf("%s（七日）", tag.name),
-			"desc":         describeRows(merged),
-			"reward":       merged,
-			"state":        boolInt(unlocked),
-			"tag_name":     tag.name,
-			"unlock_type":  tag.unlock,
-			"lock_desc":    lockDesc,
-			"product_key":  tag.productKey,
-			"daily_reward": daily,
-		})
-	}
-	return pages
-}
-
 // loginRewardList 实现 get_login_reward_list/<activity_id>。
 func (s *Service) loginRewardList(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
@@ -251,7 +197,10 @@ func (s *Service) loginRewardList(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	pages := s.loginPages(role, &st, activity)
+	pages, err := s.loginPages(role, &st, activity)
+	if err != nil {
+		return nil, err
+	}
 	title := loginTitles[activity]
 	if title == "" {
 		title = "百段阁·每日登录福利"
@@ -280,7 +229,10 @@ func (s *Service) loginRewardClaim(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	pages := s.loginPages(role, &st, activity)
+	pages, err := s.loginPages(role, &st, activity)
+	if err != nil {
+		return nil, err
+	}
 	pageIndex := int(rid) - 1
 	if rid >= 100 {
 		pageIndex = int(rid/100) - 1
@@ -627,12 +579,26 @@ func (s *Service) lotteryDraw(ctx context.Context, c *call) (any, error) {
 
 // ---------------------------------------------------------------- 元宝抽奖
 
+// ybLotteryRollover 按 05:00 游戏日重置每日抽奖次数。
+func (s *Service) ybLotteryRollover(st *state) {
+	day := s.today()
+	if st.YBLottery.Day == day {
+		return
+	}
+	st.YBLottery.Day = day
+	st.YBLottery.Daily = 0
+}
+
 func (s *Service) yuanbaoList(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
 
 	_, st, err := s.load(ctx, c.account, c.userID)
 	if err != nil {
+		return nil, err
+	}
+	s.ybLotteryRollover(&st)
+	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}
 	balance, err := s.balance(ctx, c.account, c.userID, "yuanbao")
@@ -671,6 +637,7 @@ func (s *Service) yuanbaoDraw(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.ybLotteryRollover(&st)
 	if st.YBLottery.Daily >= 10 {
 		return nil, fail("今日抽奖次数已用完")
 	}
@@ -710,22 +677,40 @@ func (s *Service) mingtieExchange(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
 
-	_, st, err := s.load(ctx, c.account, c.userID)
+	var out map[string]any
+	err := s.roles.Update(ctx, c.account, c.userID, func(role *roledata.Role) error {
+		st := loadState(role)
+		// 拜会名帖与 spcl 都是角色档货币 (activity/抽奖同账), 不再用本地影子计数。
+		if _, exists := role.Doc["baifangmingtie"]; !exists && st.Sachet.BFMT > 0 {
+			// 旧档/新角色迁移: 把本地默认 21 张写入角色档统一货币账, 再走同一扣减。
+			role.SetInt("baifangmingtie", st.Sachet.BFMT)
+		}
+		if role.Currency("baifangmingtie") < 2 {
+			return fail("拜会名帖不足")
+		}
+		left, err := role.AddCurrency("baifangmingtie", -2, 0)
+		if err != nil {
+			return fail("拜会名帖不足")
+		}
+		spcl, err := role.AddCurrency("spcl", 333, 0)
+		if err != nil {
+			return err
+		}
+		st.Sachet.BFMT = left
+		st.Sachet.SPCL = spcl
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		out = map[string]any{
+			"baifangmingtie": left, "removebfmt": 2,
+			"addspcl": 333, "spcl": spcl,
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if st.Sachet.BFMT < 2 {
-		return nil, fail("拜会名帖不足")
-	}
-	st.Sachet.BFMT -= 2
-	st.Sachet.SPCL += 333
-	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"baifangmingtie": st.Sachet.BFMT, "removebfmt": 2,
-		"addspcl": 333, "spcl": st.Sachet.SPCL,
-	}, nil
+	return out, nil
 }
 
 // ---------------------------------------------------------------- DIY 礼包
@@ -852,9 +837,14 @@ func (s *Service) voucher(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
 
-	voucher := c.text("voucher", "")
+	voucher := strings.TrimSpace(c.text("voucher", ""))
 	if voucher == "" {
 		return nil, fail("兑换券参数错误")
+	}
+	// 官方 Voucher::check: 券码必须命中 tbl_voucher_list, 否则 errcode 9。
+	reward, ok := s.vouchers[voucher]
+	if !ok {
+		return nil, failCode(9, "兑换券不存在")
 	}
 	_, st, err := s.load(ctx, c.account, c.userID)
 	if err != nil {
@@ -863,14 +853,27 @@ func (s *Service) voucher(ctx context.Context, c *call) (any, error) {
 	if st.Voucher.has(voucher) {
 		return nil, fail("该兑换券已使用")
 	}
-	if err := s.addCurrency(ctx, c.account, c.userID, "yuanbao", 88); err != nil {
-		return nil, err
+	out := map[string]any{}
+	if reward.Yuanbao > 0 {
+		if err := s.addCurrency(ctx, c.account, c.userID, "yuanbao", reward.Yuanbao); err != nil {
+			return nil, err
+		}
+		out["yuanbao"] = reward.Yuanbao
+	}
+	if item := strings.TrimSpace(reward.ItemID); item != "" {
+		if err := s.grant(ctx, c.account, c.userID, []grantRow{{Kind: grantItem, ItemID: item, Num: 1}}); err != nil {
+			return nil, err
+		}
+		out["itemId"] = item
+	}
+	if reward.Day > 0 {
+		out["day"] = reward.Day
 	}
 	st.Voucher.mark(voucher)
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}
-	return map[string]any{"yuanbao": 88}, nil
+	return out, nil
 }
 
 // cleanVoucherRecord 复现 VoucherController::cleanVoucher / cleanVoucher2:
@@ -888,4 +891,59 @@ func (s *Service) cleanVoucherRecord(ctx context.Context, c *call) (any, error) 
 	}
 	// 官方 withJson(['errcode'=>0]) 不带 data。
 	return map[string]any{}, nil
+}
+
+// UnlockPaidProduct 把活动人民币页的产品键记入本角色活动账本，返回被解锁的页。
+// 仅处理 MingShiLoginPZ 中 poollock[0]==2 的宝物页（product109/123 等）与
+// 醒梦付费奖池；单机没有 IAP 回调，check_pay_sign/本地充值在这一步完成解锁（G7-52/G7-172）。
+func (s *Service) UnlockPaidProduct(ctx context.Context, accountID string, userID int64, productKey string) (map[string]any, error) {
+	productKey = strings.TrimSpace(productKey)
+	if productKey == "" {
+		return nil, fail("商品参数缺失")
+	}
+	unlockedPages := make([]map[string]any, 0)
+	waking := false
+	err := s.mutate(ctx, accountID, userID, func(st *state) error {
+		for _, window := range s.content.config.Mingshi.Windows {
+			for index, poolID := range window.PoolList {
+				pool, ok := s.content.mingshiPoolByID(poolID)
+				if !ok || len(pool.Lock) < 2 {
+					continue
+				}
+				lockType, ok := toInt64(pool.Lock[0])
+				if !ok || lockType != 2 || stringValue(pool.Lock[1]) != productKey {
+					continue
+				}
+				pageKey := fmt.Sprintf("%s:%d", window.ActivityID, pool.ID)
+				if st.Login.PaidPages == nil {
+					st.Login.PaidPages = counters{}
+				}
+				st.Login.PaidPages.mark(pageKey)
+				if st.Login.PaidProducts == nil {
+					st.Login.PaidProducts = map[string]string{}
+				}
+				st.Login.PaidProducts[productKey] = window.ActivityID
+				unlockedPages = append(unlockedPages, map[string]any{
+					"activity_id": window.ActivityID,
+					"page":        pool.ID,
+					"rid":         (index + 1) * 100,
+					"name":        pool.Name,
+					"key":         productKey,
+				})
+			}
+		}
+		if paid, ok := s.content.wakingPaidPool(); ok && paid.ProductKey == productKey && st.Waking.Unlocked == 0 {
+			st.Waking.Unlocked = 1
+			waking = true
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"product_key":     productKey,
+		"unlocked_pages":  unlockedPages,
+		"waking_unlocked": waking,
+	}, nil
 }

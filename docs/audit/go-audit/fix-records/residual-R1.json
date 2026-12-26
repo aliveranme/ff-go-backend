@@ -1,0 +1,746 @@
+[
+ {
+  "id": "G2-43",
+  "module": "钱包/活动",
+  "problem": "`misc_extra._ep_exchange_yashi` 只读 `yashi.point` 不校验是否拥有雅士/expiredTime，未拥有时可直接消费 10000 点（服务端授权缺口）",
+  "rule": "兑换入口先走 privilege_expired/yashi_expired_time 闸门",
+  "source": "`docs/57-uncertain-confirmation-2026-11-08.md:22`；`docs/57-uncertain-confirmation-2026-11-08.md:86`；`docs/58-scope-fixes-retest-2026-11-08.md:17`",
+  "note": ""
+ },
+ {
+  "id": "G2-44",
+  "module": "活动/钱包",
+  "problem": "累充/累消三份账本只读不写，面板恒 0",
+  "rule": "统一累充/累消账本并真实累加",
+  "source": "`docs/45-data-binding-lifecycle-2026-10-27.md:243`",
+  "note": ""
+ },
+ {
+  "id": "G2-48",
+  "module": "活动/面具",
+  "problem": "面具升级 `mask_upgrade` 无支付校验：`_wallet_add(money)` 余额不足仍返回当前值并成功；`spcl`/`paymaskmake` 用 max(0,..) 静默截断；服务端不校验面具 id/等级（全部信客户端）",
+  "rule": "余额不足拒绝；服务端校验面具 id/等级/成本；禁止静默截断",
+  "source": "`docs/59-hangup-fractional-money-2026-11-10.md:130`",
+  "note": ""
+ },
+ {
+  "id": "G2-51",
+  "module": "活动",
+  "problem": "名士补领读取从未写入的 `shop_store_state.yueka.expired_time`；当前内容层 `not_received_days=0` 入口隐藏",
+  "rule": "读取真实月卡到期字段或隐藏补领接口",
+  "source": "`docs/61-audit-2026-11-12.md:151`；`docs/62-singleplayer-fixes-2026-11-13.md:60`；`docs/66-singleplayer-checklist-2026-11-16.md:140`",
+  "note": ""
+ },
+ {
+  "id": "G2-63",
+  "module": "活动/面具",
+  "problem": "面具制作成本由客户端传入，余额不足钳 0 仍产出",
+  "rule": "随机制作成本服务端钳制 1..100；特殊制作按配置 type7/11 校验余额，不足拒绝",
+  "source": "`docs/61-audit-2026-11-12.md:64`；`docs/62-singleplayer-fixes-2026-11-13.md:15`",
+  "note": ""
+ },
+ {
+  "id": "G2-100",
+  "module": "自创/历练",
+  "problem": "历练副本道具掉落：`SelfCreatedSkillPropSystem:addProp` 为空实现，地图 result 调用后道具只在文字出现，重开面板即消失",
+  "rule": "改走 `HttpManagerEx:addProp` → 服务端 `add_prop` 真账本（inherit_skin.props）",
+  "source": "`docs/51-selfskill-usable-2026-11-02.md:36`",
+  "note": ""
+ },
+ {
+  "id": "G2-175",
+  "module": "活动/科举",
+  "problem": "无法正常考官拿头衔：① `upload_exam_point` 无任何模块实现、被宿主宽容兜底；② `get_exam_point` 无成绩回空对象，客户端 `data.flag==nil` 静默无反应；③ `get_user_designation` 恒回 `guanzhi=0`，主界面每次登录把 `officialType` 清零并删除 20000-20017 头衔",
+  "rule": "map_shop 新增 `upload_exam_point`（只升不降、cheat 粘住、省试 `rightCount*5>=60`、殿试按分数 1..5 档并写 guanzhi）；无成绩回 `errcode!=0`；`get_user_designation` 读当前角色档并以 `map_shop_state.exam` 兜底；奖励按成绩阈值（11 最好 … 16 最差）并幂等",
+  "source": "`docs/47-round27-bugfixes-2026-10-27.md:60`",
+  "note": ""
+ },
+ {
+  "id": "G3-57",
+  "module": "名士/钱包",
+  "problem": "名士每日元宝/美誉/银票未真实入账：客户端 `TransCheck` 不处理 `yuanbao/meiyu/yinpiao`，旧 `get_reward_2` 只核销订单",
+  "rule": "官方 `get_jhms_desc`：`yuanbao=100`、`money=20000`、`exp=10000`、`pot=10000`、`meiyu=5`、`yinpiao=0`；服务端真实入账",
+  "source": "`docs/74-privilege-currency-audit-2026-11-16.md:19-32`",
+  "note": ""
+ },
+ {
+  "id": "G3-61",
+  "module": "名士/背包",
+  "problem": "每日掘金铲仅客户端本地 `TransCheck` 入背包，服务端不记 items",
+  "rule": "官方文本：每日可领取一把掘金铲",
+  "source": "`docs/74-privilege-currency-audit-2026-11-16.md:58`",
+  "note": ""
+ },
+ {
+  "id": "G3-64",
+  "module": "名士/角色",
+  "problem": "最大精力 +100 未写入角色 `jingMax` 或邮件（`title_name.desc=最大精力值+100`、`title_receive_once_prize.jingli_max=100`）",
+  "rule": "官方描述最大精力值 +100",
+  "source": "`docs/74-privilege-currency-audit-2026-11-16.md:71-72`",
+  "note": ""
+ },
+ {
+  "id": "G4-79",
+  "module": "活动/钱包",
+  "problem": "`MAP-07`/`F-12`/`WALLET-02`：节日礼券/活动积分存在 `map_shop_state.currency`、`misc_state.jifen`、`action_festival_state.calendar.point` 三本互不相通账，兑换可无限白拿",
+  "rule": "统一读钱包 `zhounianqin_cz` 等；`add_currency` 与 `get_shop_info.total_points` 同源；兑换按同分类价扣",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:130, docs/95-game-interface-server-audit-2026-11-25.md:425, docs/98-interface-fixes-wave3-2026-11-25.md:13",
+  "note": ""
+ },
+ {
+  "id": "G4-81",
+  "module": "活动/兑换",
+  "problem": "`F03`/`IDEM-02`：`shop_exchange_goods` 不读积分、不扣券、不限购、不发货；周年兑换客户端本地发货可无限白嫖，礼券商人页服务端不发货",
+  "rule": "按同一分类价扣积分；周年兑换只扣、礼券商人非书页类服务端补发；幂等流水",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:133, docs/95-game-interface-server-audit-2026-11-25.md:297, docs/98-interface-fixes-wave3-2026-11-25.md:13",
+  "note": ""
+ },
+ {
+  "id": "G4-90",
+  "module": "活动/赠礼",
+  "problem": "`NS-06`：墨千秋赠礼把 `itype=6/10` 的 shoplist 行（笃志/凝神丹/银票）交给只认 1/2/3/7/9 的 `GoodsHelper`，静默 no-op",
+  "rule": "按 itype 完整分派发货或转换为客户端可处理类型",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:252",
+  "note": ""
+ },
+ {
+  "id": "G5-43",
+  "module": "活动",
+  "problem": "新活动日切用本地 00:00，不是项目统一 05:00（官方活动键 15:00），23:50 与次日 00:30 各进一次导致登录天数 +2；`item_recycle` 与 `homeland_person._today` 同口径。",
+  "rule": "统一按 `gametime.game_day()`（05:00）；旧 state `YYYY-MM-DD` 迁移，跨日最多重计一天。",
+  "source": "`docs/109-official-source-semantic-review-2026-12-06.md:21`；`docs/109-official-source-semantic-review-2026-12-06.md:150-162`；`docs/109-official-source-semantic-review-2026-12-06.md:294`",
+  "note": ""
+ },
+ {
+  "id": "G6-01",
+  "module": "活动",
+  "problem": "醉仙楼/年兽/铁匠铺的档位、礼包、奖池按商品目录顺序伪造，无官方表；铁匠铺 `state` 也是伪造",
+  "rule": "读官方 `toastqian*`、`Nien*`、`smithy` 表；20 档/22 礼包/4 奖池/铁匠铺 10 档，`state` 按 `award_limit`、`count`、`quench_count >= condition` 现算",
+  "source": "`docs/119-archive-activity-data-and-anecdote-damage-2026-12-10.md:24`, `docs/119-archive-activity-data-and-anecdote-damage-2026-12-10.md:36-48`, `docs/119-archive-activity-data-and-anecdote-damage-2026-12-10.md:54-67`",
+  "note": ""
+ },
+ {
+  "id": "G7-14",
+  "module": "活动/状态",
+  "problem": "限时历练与天缘奇盒购买/领奖分写两处 state；醒梦 `pay_state` 取值不符客户端（仅认 1=已解锁）且无 `maxFloor`，退梦/重开回退历史最高层。",
+  "rule": "面板/领取同账；`pay_state=1` 表示已解锁；服务端持久化 `maxFloor`，回退/重开不回退。",
+  "source": "docs/137-archive-activity-data-round4-2026-12-20.md:30-31",
+  "note": ""
+ },
+ {
+  "id": "G7-52",
+  "module": "活动/充值",
+  "problem": "活动人民币页（百锻阁 product123/109）未记账/未解锁，客户端等待 IAP。",
+  "rule": "对宝物页记账并返回 `mock_unlock`，页面解锁，客户端直接完成购买回调。",
+  "source": "docs/140-activity-security-deep-review-2026-12-21.md:313-315",
+  "note": ""
+ },
+ {
+  "id": "G7-64",
+  "module": "活动/账本",
+  "problem": "叠金 daily 只统计普通充值，活动页购买不计累充；修复前越界已领记录不回补；旧 `zhaocai.got` 已领未落账不回补；其余 A1/A2 老活动仍“返回 reward、客户端本地入包”。",
+  "rule": "需产品确认是否计入累充、是否补偿、是否统一服务端记账。",
+  "source": "docs/141-project-review-2026-12-22.md:344-358",
+  "note": ""
+ },
+ {
+  "id": "G7-76",
+  "module": "活动/通用",
+  "problem": "修复期间未暂停存在扣款、抽奖、领奖风险的入口，也缺统一功能开关。",
+  "rule": "暂停风险入口或增加明确功能开关，避免经济损失。",
+  "source": "TODO.md:11",
+  "note": ""
+ },
+ {
+  "id": "G7-83",
+  "module": "活动/发奖",
+  "problem": "发奖失败仍返回成功，调用方未检查结果。",
+  "rule": "检查发奖结果，失败进入可回滚或可重试事务。",
+  "source": "TODO.md:30",
+  "note": ""
+ },
+ {
+  "id": "G7-151",
+  "module": "活动/随机面具",
+  "problem": "`make_randomMask` 将面具 ID flatten 后均匀 `random.choice`，展示概率按 `100 // 2^(level-1)` 推算，无分组权重/保底。",
+  "rule": "补 `MaskRandomGoods/MaskRandomGroup/MaskRandomProbability` 并接官方 Lottery。",
+  "source": "TODO.md:197",
+  "note": ""
+ },
+ {
+  "id": "G7-172",
+  "module": "活动/充值",
+  "problem": "【已勾选】活动充值跳转：宝物页返回 `mock_unlock` 并记账，百锻阁 product109/123 解锁。",
+  "rule": "客户端六个活动入口不再等 IAP。",
+  "source": "TODO.md:259",
+  "note": ""
+ },
+ {
+  "id": "G7-201",
+  "module": "活动/醉仙楼等",
+  "problem": "醉仙楼/年兽/铁匠铺状态未按官方 `award_limit/count` 现算；`get_toast_reward` 读从未写入的 `d['state']`，面板可领但领取永远未达标。",
+  "rule": "按官方表现算状态；共饮/驱赶按 `prob` 权重抽。",
+  "source": "CHANGELOG.md:319-322",
+  "note": ""
+ },
+ {
+  "id": "G7-291",
+  "module": "每日/观影/杂项",
+  "problem": "shop_exchange_goods 不校验也不扣活动积分、不限购、不在服务端发货；周年兑换页可无限免费领取，礼券商人页则拿不到物品",
+  "rule": "shop_exchange_goods 按 shop_id 找到服务端货架/单价，校验余额与限购（map_shop_state.spent 或 per-shop 计数），先扣后发、失败回滚，服务端真实发货（items_currency.add_count/add_currency，属性走当前角色档），应答补 total_points；LiQuan 类商品按 itemId 而非商品表键发货。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:21（F03）",
+  "note": ""
+ },
+ {
+  "id": "G7-292",
+  "module": "每日/观影/杂项",
+  "problem": "get_config_times 读没人写的 misc_state.action_times，导致所有“第几次/本次花费”判断恒为首次免费，真实扣款由 remove_config_point 另算",
+  "rule": "get_config_times 与 remove_config_point 共用 map_shop_state.spent（或把 action_times 统一到同一文件并让扣费侧写入）；返回真实 used/remove/yuanbao。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:22（F05）",
+  "note": ""
+ },
+ {
+  "id": "G7-307",
+  "module": "活动",
+  "problem": "活动积分账本 calendar.point 从无写入方：限时礼包累计积分恒 0、兑换按钮全禁用，活动日历游字令恒 0",
+  "rule": "在 buy_goods_3 的限时礼包成功路径按次数/金额给账号级 calendar.point 累加并落 account 账本；get_xianshilibao_gift_list_2/ get_shop_info / get_activity_calendar 统一读该账本，并补一次“积分消耗”接口（或明确说明按钮实际消耗元宝）。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:37（F-09）",
+  "note": ""
+ },
+ {
+  "id": "G7-362",
+  "module": "每日/观影/杂项",
+  "problem": "面具材料双账本：鹿胶(payNum)只存在 misc_state 私有计数器（初值 300、无补充入口），饰品材料钱包为 0 时会从旧镜像回灌",
+  "rule": "材料统一走钱包/背包：spNum/payNum 用 items_currency 读真值、扣减用同一账本；删除 misc_state.mask.spcl/paymaskmake 影子字段；如确需迁移，按“钱包为权威、镜像只读”一次性迁移并去掉回灌逻辑。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:92（F06）",
+  "note": ""
+ },
+ {
+  "id": "G7-365",
+  "module": "每日/观影/杂项",
+  "problem": "get_guanzhi_fenlu 只发碎银/阅历的提示，美誉与银票既不本地加也不服务端发；meiyu 数值取的是称号档位 number（1-4）",
+  "rule": "服务端在领俸禄时按官方口径把 meiyu/yinpiao 加进钱包（items_currency.add_currency），按 officialChenHao 真实字段取数（若无配置则回 0 并如实展示）。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:95（F11）",
+  "note": ""
+ },
+ {
+  "id": "G7-366",
+  "module": "每日/观影/杂项",
+  "problem": "mask_upgrade 扣材料不校验余额：spcl 被 max(0,...) 截断、钱包碎银扣款失败被忽略，材料为 0 也能解锁成功",
+  "rule": "参考 make_payMask 的写法，先全量校验 spcl/paymaskmake/碎银，任一不足返回 errcode≠0 且不落盘；扣减使用同一账本并检查返回值。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:96（F14）",
+  "note": ""
+ },
+ {
+  "id": "G7-367",
+  "module": "每日/观影/杂项",
+  "problem": "领奖/扣材料均为 check-then-act 且无锁，ThreadingHTTPServer 下并发请求可重复领奖或少扣材料",
+  "rule": "在模块入口按角色/账号加锁（role_data 级锁或统一 request lock），领奖类把“判重+发奖+落盘”做成原子操作并引入幂等键（trans_id/dataVer）。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:97（F15）",
+  "note": ""
+ },
+ {
+  "id": "G7-401",
+  "module": "活动",
+  "problem": "名武录抽奖币购买与钱包脱节：商城买 yxjianghuling1 进物品账，抽奖扣钱包 jianghuling",
+  "rule": "无显式修复方案；按官方/客户端契约对齐（见该条 impact/reason）",
+  "source": "report/interface-audit-findings-2026-11-25.csv:132（ACT-13）",
+  "note": ""
+ },
+ {
+  "id": "G7-410",
+  "module": "每日/观影/杂项",
+  "problem": "邮箱/手机绑定：验证码只落盘不下发，且客户端 tonumber 后与 6 位补零码比较——玩家无法完成绑定（首位为 0 必失败），依赖绑定的功能被永久锁死",
+  "rule": "验证码要么通过可被玩家看到的通道返回（私服可回显到 data 或 UI），要么取消绑定门槛；比较时统一转数字/去前导零（int(code)==int(stored)），并存为数字。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:141（F13）",
+  "note": ""
+ },
+ {
+  "id": "G7-510",
+  "module": "日切/周期",
+  "problem": "签到/登录奖励的「今日」闸门不在服务端：签到日期由客户端 8 位串决定且补签不扣元宝，登录奖励有测试接口可清当日计数",
+  "rule": "签到：服务端校验 date 必须等于本地今天（或允许的补签日且已在服务端扣 20 元宝/记录已补签），按账号记录每日已签；未来日期拒绝。登录：发布包移除或 GM 鉴权 `delete_login_yuanbao_cache`，并让日闸门只由服务端状态决定。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:290（day-boundary-sign-login-client-authoritative）",
+  "note": ""
+ },
+ {
+  "id": "G7-512",
+  "module": "日切/周期",
+  "problem": "服务端所有日/周切依赖服务器本地时区；客户端固定按东八区并把 timezone 头传给服务端，服务端忽略",
+  "rule": "服务端显式计算东八区时间（如 `time.gmtime(now + 8*3600)` 或 `datetime.timezone(timedelta(hours=8))`）再取日期/周，而不依赖进程 TZ；或启动时强制 `TZ=Asia/Shanghai` 并加启动自检（对比 `time.localtime().tm_gmtoff`）。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:292（day-boundary-server-local-timezone）",
+  "note": ""
+ },
+ {
+  "id": "G0-40",
+  "module": "经济/价格",
+  "problem": "`remove_yuanbao/<num>`、`test_wish/<num>` 金额走 URL 路径，客户端可控（P6）",
+  "rule": "服务端按业务重算金额",
+  "source": "`docs/02-price-analysis.md:170-174`",
+  "note": ""
+ },
+ {
+  "id": "G0-113",
+  "module": "登录/背包",
+  "problem": "登录不下发 `bag_level`/`warehouse_level`，重登后显示错误",
+  "rule": "按 `weight`/`baseCkLimit` 反查并下发",
+  "source": "`docs/16-fixes-2026-10-23.md:38`、`docs/20-three-issues-2026-10-24.md:96`",
+  "note": ""
+ },
+ {
+  "id": "G0-152",
+  "module": "经济/钱包",
+  "problem": "货币散落 6 个文件（`homeland_state.currency`、`items_state`、`activities_state`、`misc_extra_state`、`teacherbuild_state`、wallet 快照）且单文件多身份串账；`bridge_bank` 共用全局钱袋",
+  "rule": "`wallet.json` 为唯一真源，按 uuid 隔离；`bridge_bank` 加 `?account=`；活动计数器/门派维度账本明确保留",
+  "source": "`docs/11-official-data-sync-plan.md:41-42`、`docs/11-official-data-sync-plan.md:562-571`",
+  "note": ""
+ },
+ {
+  "id": "G1-88",
+  "module": "经济/协议",
+  "problem": "钱包对账未挂到上传/主下发/回退下发；`reconcile_wallet_from_role` 只增不减",
+  "rule": "上传、主下发、回退下发三处挂对账，只增不减",
+  "source": "docs/24-source-in-git-2026-10-25.md:134；docs/24-source-in-git-2026-10-25.md:142",
+  "note": ""
+ },
+ {
+  "id": "G2-35",
+  "module": "挂机/钱包",
+  "problem": "挂机结算碎银是浮点数，客户端原样 `addAttr` 入档；钱包对账把带小数币值判 `invalid currency` 且不带 preserve_progress ⇒ 409 + localContinueAllowed=false，开机反复“货币未对账/网络错误”",
+  "rule": "对账边界币值统一为整数：服务端收益向下取整、对账允许小数截断、客户端入档 floor",
+  "source": "`docs/59-hangup-fractional-money-2026-11-10.md:25`；`docs/59-hangup-fractional-money-2026-11-10.md:34`；`docs/59-hangup-fractional-money-2026-11-10.md:44`；`docs/59-hangup-fractional-money-2026-11-10.md:91`",
+  "note": ""
+ },
+ {
+  "id": "G2-36",
+  "module": "钱包",
+  "problem": "客户端两处无余额校验固定扣碎银（主动任务 money-100、放弃师门 money-100），余额不足写出负数，对账判 `invalid currency` 硬 409",
+  "rule": "负数按 0 归一，钱包不得为负，上传自愈",
+  "source": "`docs/59-hangup-fractional-money-2026-11-10.md:103`",
+  "note": ""
+ },
+ {
+  "id": "G2-40",
+  "module": "商店/钱包",
+  "problem": "跟城市商家买完再点排名提示“货币尚未对账”：客户端 `Store:__settlementLocal` 与 `NpcMapBagLayer` 重复把服务端已结算金额加回角色档，服务端对账又把商家扣款当并发改动；同类商店/活动扣款无 ref 窗口期同样会 409",
+  "rule": "服务端应答下发权威余额，客户端覆盖；按 echoed/silent 归类流水并打 ref，对账减掉/排除已结算扣款",
+  "source": "`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:20`；`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:34`；`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:62`；`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:91`",
+  "note": ""
+ },
+ {
+  "id": "G3-06",
+  "module": "钱包/商店",
+  "problem": "扣款/入账未走同一钱包函数、缺 `ref`/流水，买+卖对账返回 409",
+  "rule": "所有扣款/入账走同套钱包函数并生成 `ref`/流水",
+  "source": "`docs/68-ai-dev-pipeline-2026-11-15.md:171`",
+  "note": ""
+ },
+ {
+  "id": "G3-112",
+  "module": "存档位/商店",
+  "problem": "购买第二存档位报「商品数据错误」；服务端无 `cundangwei` 商品，`get_goods_2` 返回未找到商品信息",
+  "rule": "官方 `ArchiveLayer` 调 `cundangwei`，应为 300 元宝虚拟商品",
+  "source": "`docs/81-official-multi-role-feasibility-2026-11-16.md:38-56`",
+  "note": ""
+ },
+ {
+  "id": "G4-92",
+  "module": "钱包/上限",
+  "problem": "`WALLET-05`：`WALLET_VALUE_MAX` 只在读取修复时夹取，写入不设上限，响应/落盘/钱包分叉",
+  "rule": "`set_`/`add` 统一夹到上限，流水 delta 用夹取后的差值",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:246, docs/96-interface-fixes-wave1-2026-11-25.md:30",
+  "note": ""
+ },
+ {
+  "id": "G5-30",
+  "module": "支付",
+  "problem": "`get_game_product_info` 返回 404，支付页报“商品信息获取失败”。",
+  "rule": "官方按 `recharge.json` 回 `data.goods.name/real_price`、`data.yuanbao`、`data.pay`（非空数组，含 weixin/zhifubao），`enc_session` FZJH03；只读不发货。",
+  "source": "`docs/107-official-source-gap-closure-2026-12-06.md:19`；`docs/107-official-source-gap-closure-2026-12-06.md:108-114`",
+  "note": ""
+ },
+ {
+  "id": "G7-259",
+  "module": "商城/礼包",
+  "problem": "限时礼包丢响应重试二次扣元宝；名士每日福利未服务端日切/入账或全服白送；雅士藏经阁未按 9 折真扣。",
+  "rule": "`client_trans_id` 幂等；名士福利服务端真实入账+`trans_id`；赠礼邮件只发有效名士；雅士残片按 9 折真扣。",
+  "source": "CHANGELOG.md:770-775",
+  "note": ""
+ },
+ {
+  "id": "G7-469",
+  "module": "钱包/账本",
+  "problem": "师门名绩的 sgbpoint 门槛读的是已被删除的本地副本，六档名绩永远不可领",
+  "rule": "_feat_judge_value 直接读 fz_api.wallet.get(ctx,'sgbpoint',0)（或 teacher_build._wallet_get），不要再读两个已死的本地字段。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:217（WALLET-03）",
+  "note": ""
+ },
+ {
+  "id": "G7-471",
+  "module": "钱包/账本",
+  "problem": "WALLET_VALUE_MAX 只在读取修复时夹取，add/set_/对账写入不设上限，响应/落盘/钱包会分叉",
+  "rule": "在 wallet.add/set_ 与 role_data 对账写入处统一夹取 [0, WALLET_VALUE_MAX]（或拒绝并返回错误），保证任何持久化/应答值都不超过上限。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:228（WALLET-05）",
+  "note": ""
+ },
+ {
+  "id": "G3-49",
+  "module": "师门/幂等",
+  "problem": "`record_id` 由 `task.id + 秒级 startTime + userid + random` 组成；旧实现同秒取消重开可能复用旧缓存导致奖励不结算",
+  "rule": "幂等键需唯一，含随机后缀",
+  "source": "`docs/71-selfskill-affix-fist-feature-teacher-speed-2026-11-16.md:147-148`",
+  "note": ""
+ },
+ {
+  "id": "G3-52",
+  "module": "师门/幂等",
+  "problem": "幂等键在 `items_state.guajiAwards`；钱包已入账但 `items_state` 落盘失败时可能重复发放",
+  "rule": "钱包与幂等记录一次原子保存",
+  "source": "`docs/72-task-rewards-and-item-expiry-audit-2026-11-16.md:32`; `docs/72-task-rewards-and-item-expiry-audit-2026-11-16.md:41-42`",
+  "note": ""
+ },
+ {
+  "id": "G7-31",
+  "module": "存档/门派",
+  "problem": "门派次数若按角色存会被多角色拆分/换档丢失。",
+  "rule": "新增世界级 `pursue_effect_state.json` 并纳入 v2 `legacy/root` 导出导入。",
+  "source": "docs/138-activity-security-and-merchant-fixes-2026-12-21.md:33",
+  "note": ""
+ },
+ {
+  "id": "G7-200",
+  "module": "师门/易物堂",
+  "problem": "购买未先校验解锁+日限，多材料非一次性校验，失败可能已扣。",
+  "rule": "先校验解锁+日限，再一次性校验并扣 `bmaterials1..3`，失败不扣任何材料；成功发 `renown/donate`。",
+  "source": "CHANGELOG.md:308-309",
+  "note": ""
+ },
+ {
+  "id": "G7-257",
+  "module": "师门/挂机",
+  "problem": "挂机师门任务提交回调 `data.buff` 判空导致“永远待提交”；坏存档/缺时间字段 assert；恒真七夕×1.5；背包不足未提示；同秒幂等键复用；奖励未入钱包。",
+  "rule": "修判空；容错；移除恒真倍率；提示背包不足；按 record_id 幂等+随机后缀；声望/贡献/银票白名单入钱包；回写权威余额。",
+  "source": "CHANGELOG.md:754-762",
+  "note": ""
+ },
+ {
+  "id": "G7-459",
+  "module": "社交/邮箱",
+  "problem": "帮助/历史公告默认返回 url:''（非 nil），客户端只判 `url ~= nil`，于是打开空白网页/无反应，而不是注释所说的『正常提示』",
+  "rule": "无配置时不要返回 url 键（或返回 nil / 空响应），让客户端走 `data.url ~= nil` 的 false 分支；若必须返回字符串，则在 state 里配一个真实可打开的兜底页面。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:192（SOC-11）",
+  "note": ""
+ },
+ {
+  "id": "G7-460",
+  "module": "社交/邮箱",
+  "problem": "邮箱容量只上报不执行：服务端 EMAIL_MAX_NUM=50 但从不拒绝/按优先级清理，客户端却按官方文案展示『满 50 后按优先级自动删除』",
+  "rule": "在 add_system_mail/_ensure_system_mails（以及任何投递入口）先按客户端文案的优先级淘汰到 49 封再插入，或在 get_email_info 时执行同一淘汰；超过上限时明确记录日志。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:193（SOC-12）",
+  "note": ""
+ },
+ {
+  "id": "G0-17",
+  "module": "战斗/PVP",
+  "problem": "客户端 `MapPvp` 在本地 SharedPreferences 服务端改不到；需下发角色存档 flag `PVP战斗状态=离线模式` 才拦住 `BaseMap:__connectWeb()`（残留：邮箱检查门控读本地 MapPvp，服务端改不到）",
+  "rule": "三条下发路径都写 `role['_flags']['PVP战斗状态']='离线模式'`",
+  "source": "`docs/10-official-backend-takeover-plan.md:555-574`",
+  "note": ""
+ },
+ {
+  "id": "G2-19",
+  "module": "传承",
+  "problem": "`inheritCount` 存在客户端角色档、服务端账本、下载覆盖三处口径，次数会漂移",
+  "rule": "传承次数应有单一服务端权威值并统一下发/回写",
+  "source": "`docs/45-data-binding-lifecycle-2026-10-27.md:229`",
+  "note": ""
+ },
+ {
+  "id": "G3-55",
+  "module": "挑战地图/账本",
+  "problem": "挑战地图任务奖励服务端 `_ic().grant` 与客户端 `fromNetworkGrantGoods` 各写一次，无双计去重标记",
+  "rule": "需统一去重，避免同一物品双计",
+  "source": "`docs/72-task-rewards-and-item-expiry-audit-2026-11-16.md:18`; `docs/72-task-rewards-and-item-expiry-audit-2026-11-16.md:57-58`",
+  "note": ""
+ },
+ {
+  "id": "G3-109",
+  "module": "传承/存档",
+  "problem": "传承已切槽但客户端尚未下载窗口内，v2 导出未把 `nextRole.roleData` 写入包，备份缺新角色",
+  "rule": "导出时写为 `roles/<newRole>/save.json`，同时清洗 `nextRole/heir`",
+  "source": "`docs/80-save-transfer-diagnostics-2026-11-16.md:65-67`",
+  "note": ""
+ },
+ {
+  "id": "G3-110",
+  "module": "传承/存档",
+  "problem": "`inherit_skin_state` 历史/`inheritCount`/皮肤/任务/道具/书案记录未随账号迁移；前世完整快照未随 v2 包迁移",
+  "rule": "账号文件 + `lineage/heirs/*.json` 随 v2 迁移",
+  "source": "`docs/80-save-transfer-diagnostics-2026-11-16.md:68-71`",
+  "note": ""
+ },
+ {
+  "id": "G4-82",
+  "module": "地图/行动次数",
+  "problem": "`F05`/`MAP-06`：`get_config_times` 读全仓无人写的 `misc_state.action_times`，真实扣款走 `remove_config_point` 按 `ACTION_COST` 扣钱包，界面显示免费实际每次扣 20-100 元宝；限购失效",
+  "rule": "读 `map_shop_state.spent` 与扣款同账，旧 `action_times` 仅兜底",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:134, docs/95-game-interface-server-audit-2026-11-25.md:299, docs/96-interface-fixes-wave1-2026-11-25.md:41",
+  "note": ""
+ },
+ {
+  "id": "G7-188",
+  "module": "传承/存档",
+  "problem": "传承未拆客户端 `roleData.roleData` 包装、`heirName` 丢失、待下载窗口内 v2 备份漏 pending 角色；预落盘/迁移未带前世 canonical save 第二元素（`jingMaxRecord` 等）。",
+  "rule": "拆包装、保留 `heirName`、备份导出 pending role；预落盘与迁移携带 `nextRole.roleSecond` 且与 pending 导出一致。",
+  "source": "CHANGELOG.md:680-683",
+  "note": ""
+ },
+ {
+  "id": "G7-288",
+  "module": "地图/杂项",
+  "problem": "礼券/活动积分三处账本：add_currency 写的余额无人读，商店 total_points 恒 0，兑换完全不扣礼券",
+  "rule": "把礼券归并到唯一账本（钱包或 action_festival calendar.point 二选一），get_shop_info 与 add_currency 读写同一处；shop_exchange_goods 校验并扣减 price×数量，失败回滚，成功后返回真实余额。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:18（MAP-07）",
+  "note": ""
+ },
+ {
+  "id": "G7-355",
+  "module": "地图/杂项",
+  "problem": "新式商人结算先扣后发且无回滚：中途失败会丢物品/多记碎银且 sold 账未落盘",
+  "rule": "把买/卖/赎回做成一个原子批次：先在内存完成全部校验与变更，再统一落盘；wallet 与 items 的多次写入用事务式补偿（失败时逆序回滚已扣物品/已入账货币），并先落 sold 账或随成功一起提交。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:85（MAP-14）",
+  "note": ""
+ },
+ {
+  "id": "G7-417",
+  "module": "地图/杂项",
+  "problem": "真实用户不足 10 人时客户端不渲染 body.mine：小服玩家永远看不到自己的名次",
+  "rule": "服务端按 `_board_pad` docstring 已列的约束补到整页边界（补位行过 `_row_of`、排序键 0、按 ceil(len/10)*10），或打客户端补丁让 mine 行不依赖 #list>=10。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:150（MAP-15）",
+  "note": ""
+ },
+ {
+  "id": "G7-418",
+  "module": "地图/杂项",
+  "problem": "藏书榜行缺 guanzhi/zhengji：客户端称号列恒显示『白身』",
+  "rule": "在 `role_brief`/`_row_of` 中加入 guanzhi（officialType）与 zhengji（officialAchievement），并保证类型为数字。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:151（MAP-16）",
+  "note": ""
+ },
+ {
+  "id": "G7-419",
+  "module": "地图/杂项",
+  "problem": "update_daily_point 写入的 map_shop.daily_point 无任何读取方，答题『活动积分 +10』实际进不了任何榜单",
+  "rule": "让 update_daily_point 写进榜单实际读取的账本（activities_state.daily.point 或统一钱包/榜单服务），或让 get_daily_board/get_daily_point 合并读 map_shop.daily_point。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:152（MAP-17）",
+  "note": ""
+ },
+ {
+  "id": "G4-39",
+  "module": "协议/兜底",
+  "problem": "24 fallback + 51 boot-inline 无「客户端必读字段」清单；init 类接口缺字段仍回 errcode=0，面板初始化崩",
+  "rule": "按客户端必读字段建模，缺字段回 errcode=1 走 PopText",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:510",
+  "note": "无法确认/记录: 24 fallback + 51 boot-inline init 的客户端必读字段清单与探针未补，无法确认。"
+ },
+ {
+  "id": "G4-73",
+  "module": "通用/幂等",
+  "problem": "`IDEM-08`：领奖类接口只写 got/state 不检查重放，重试/重放每次发货",
+  "rule": "统一写接口幂等入口，同 key 重放只结算一次",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:473",
+  "note": ""
+ },
+ {
+  "id": "G4-74",
+  "module": "通用/幂等",
+  "problem": "`IDEM-09`：通用货币只对派遣/挂机 addType 幂等，其余发放无幂等",
+  "rule": "所有扣款/发货/领奖统一幂等键",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:482",
+  "note": ""
+ },
+ {
+  "id": "G4-75",
+  "module": "通用/幂等",
+  "problem": "`IDEM-15` / `IDEM-17`：文档仅列编号（幂等/事务 B5 批次），未展开描述",
+  "rule": "按 B5 批补齐幂等键与重放测试",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:580",
+  "note": ""
+ },
+ {
+  "id": "G6-40",
+  "module": "协议",
+  "problem": "接口清单长期漂移：新增端点未收录、`upload_user_file_*` 前缀接管未归一、`path.endswith`/`if 'name' in path` 内联路由未进服务端清单、`HttpManager.lua` 中注释掉的旧方法 `join_fight`/`remove_room`/`get_fight_times`/`get_dream_world` 被当成现役端点；原 67 条缺口多为清单过时",
+  "rule": "新增可复跑 `fz_endpoint_inventory.py`：官方现役客户端 664 / 服务端 700 / missing 0；兜底名单删除仅注释存在的方法；`--check` 进验收链",
+  "source": "`docs/125-interface-consistency-2026-12-18.md:14-35`, `docs/125-interface-consistency-2026-12-18.md:55-57`",
+  "note": "无法确认/记录: 官方现役 664 端点与 routes_gen 的逐条对账/死方法剔除缺机器证据，无法确认。"
+ },
+ {
+  "id": "G7-37",
+  "module": "存档/迁移",
+  "problem": "缺少真实旧 state 的导出→导入→业务操作→再导向往返验证。",
+  "rule": "新增往返测试，重复请求不重复扣款/发奖，钱包与世界账一致。",
+  "source": "docs/138-activity-security-and-merchant-fixes-2026-12-21.md:42",
+  "note": "无法确认/记录: 无真实旧 state 从旧档→升级→业务操作→再导出往返验证（依赖 Python v1/v2 导入能力，见 G3-104）。"
+ },
+ {
+  "id": "G7-71",
+  "module": "存档/事务",
+  "problem": "DATA-01 钱包、物品、活动状态、角色存档分散多个 JSON，单文件原子替换无法保证一组写操作全部成功或回滚。",
+  "rule": "仓储/工作单元、持久幂等、可恢复事务。",
+  "source": "docs/143-architecture-evolution-and-gaps-2026-12-22.md:34",
+  "note": ""
+ },
+ {
+  "id": "G7-103",
+  "module": "旧档迁移/易金",
+  "problem": "旧默认 `integral=120` 及旧商品键 `bought/stock` 未迁移，旧积分超新上限 36 后无法兑换。",
+  "rule": "迁移旧默认积分与旧键，处理超上限不永久锁死。",
+  "source": "TODO.md:75",
+  "note": ""
+ },
+ {
+  "id": "G7-104",
+  "module": "旧档迁移/天缘",
+  "problem": "旧 `keys/state` 与已购待领行未迁移，只保留 `buy_times` 丢已付款奖励。",
+  "rule": "迁移旧 keys/state 与已购行。",
+  "source": "TODO.md:76",
+  "note": ""
+ },
+ {
+  "id": "G7-249",
+  "module": "存档/多角色",
+  "problem": "缺官方 `cundangwei` 存档位商品（300 元宝，最多 5 位），购买后开位/失败退款未实现。",
+  "rule": "`buy_goods_3` 扣款后开位，失败退款。",
+  "source": "CHANGELOG.md:662",
+  "note": ""
+ },
+ {
+  "id": "G7-262",
+  "module": "历史/通用",
+  "problem": "10-20 M2 三条 P1：KNOWN 刷新、黑市价格与币种、PVP 离线钉死。",
+  "rule": "按审计结论修复。",
+  "source": "CHANGELOG.md:842",
+  "note": "无法确认/记录: 黑市/商人刷新与价格/币种逐项规则未在本次核对，无法确认。"
+ },
+ {
+  "id": "G7-488",
+  "module": "幂等/事务",
+  "problem": "check_pay_sign 无订单号/回执幂等，重复调用重复发放 30 天特权或整档元宝",
+  "rule": "要求客户端上送唯一 order_id/trans_id（TransCheck 已有该能力），按 (account,key,order_id) 落回执；同单重放回放上次结果，缺失流水拒绝；元宝包必须强制。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:268（IDEM-01）",
+  "note": ""
+ },
+ {
+  "id": "G7-489",
+  "module": "幂等/事务",
+  "problem": "shop_exchange_goods 不校验也不扣活动积分、不限购、无幂等：可无限免费兑换，另一兑换路径还不到账",
+  "rule": "按 shop_id/itemId 从服务端货架取价，校验并扣减唯一账本，按商品限购；以 client_trans_id 落回执并在重复请求时回放；服务端真实发货（items_currency.add_count/add_currency），应答补 total_points。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:269（IDEM-02）",
+  "note": ""
+ },
+ {
+  "id": "G7-490",
+  "module": "幂等/事务",
+  "problem": "商城/商人购买幂等只覆盖 buy_goods_3 的少数分支；重放/重试会重复扣款、重复发货或钱货两失",
+  "rule": "在每种购买入口统一以 client_trans_id/order_id 查回执，只有整单成功（扣款+发货都成功）后才写回执，重复请求回放上次结果；发货失败立即退款/回滚；黑市多件按整单预校验余额并整单提交；无幂等键的商人接口要求客户端补流水。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:270（IDEM-03）",
+  "note": ""
+ },
+ {
+  "id": "G7-492",
+  "module": "幂等/事务",
+  "problem": "多处活动/每日领奖接口没有「已领取」校验：同一请求可反复领取并本地入包",
+  "rule": "在发货前 check-and-set 已领状态（按 activity/rid/type 唯一），重复请求回空奖励或 errcode 非 0；get_treasury_reward 在无 pending 时拒绝而不是发默认件；qixi 除 trans_id 非空外还要校验 got。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:272（IDEM-08）",
+  "note": ""
+ },
+ {
+  "id": "G7-494",
+  "module": "幂等/事务",
+  "problem": "领悟全部写接口无幂等；advance 多币种逐项扣款、后项失败不回滚",
+  "rule": "为 5 个写接口加客户端 requestId 或 (zhaoId+startTime) 幂等键，服务端保存最近成功的 (endpoint,key,result) 并回放；advance 先预检全部 upgradeCost 再统一扣款，任一失败整单回滚；complete 保留短期墓碑以回放 addZhaoExp。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:274（IDEM-04）",
+  "note": ""
+ },
+ {
+  "id": "G7-497",
+  "module": "幂等/事务",
+  "problem": "通用货币写接口只对派遣/挂机两种 addType 幂等，其余发放无幂等（重放重复加钱）",
+  "rule": "按 (endpoint, addType/record_id, 请求指纹) 落通用回执，重复请求回放或拒绝；对非白名单 addType 校验币种/上限；长期把客户端上报金额改为服务端按活动配置计算。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:277（IDEM-09）",
+  "note": ""
+ },
+ {
+  "id": "G7-502",
+  "module": "幂等/事务",
+  "problem": "upload_event_record 无事件去重且忽略 dreamCoins 扣款结果，可免费/重复解锁梦境天赋",
+  "rule": "先校验余额并检查扣款结果，失败不落事件；按 (type,id,count) 或客户端 requestId 幂等，重复请求回放上次结果；天赋状态以服务端事件推导为准。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:282（IDEM-15）",
+  "note": ""
+ },
+ {
+  "id": "G7-504",
+  "module": "幂等/事务",
+  "problem": "刷新/加速/捐献类写接口每次调用重复扣费，无流水或幂等键",
+  "rule": "为这些扣费型操作加请求级幂等键或服务端状态水位（例如同一任务当前 endTime 未变则拒绝二次加速、同一日刷新凭证只生效一次），重复请求回放上次应答。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:284（IDEM-17）",
+  "note": ""
+ },
+ {
+  "id": "G0-12",
+  "module": "模拟器/ABI",
+  "problem": "x86_64（模拟器/平板/ChromeOS）Python 运行时未打包",
+  "rule": "如需支持则采集 x86_64 运行时",
+  "source": "`docs/17-partial-machine-boot-failure.md:328-331`",
+  "note": ""
+ },
+ {
+  "id": "G0-129",
+  "module": "榜单",
+  "problem": "榜单行不含 `portrait` 头像",
+  "rule": "`BRIEF_KEYS` 加 `portrait/head` 并透传",
+  "source": "`docs/16-fixes-2026-10-23.md:53`",
+  "note": ""
+ },
+ {
+  "id": "G0-143",
+  "module": "榜单",
+  "problem": "`get_rank_list_4`/`get_board` 官方要求先绑邮箱（`errcode 2`）；私服榜曾使用样例种子（真实玩家 userid），需按账号名录实时算",
+  "rule": "榜由账号/存档实时聚合，无样例种子",
+  "source": "`docs/11-official-data-sync-plan.md:63`、`docs/11-official-data-sync-plan.md:348`、`docs/11-official-data-sync-plan.md:556-558`、`docs/12-official-capture-log.md:111`",
+  "note": ""
+ },
+ {
+  "id": "G3-67",
+  "module": "雅士/特权",
+  "problem": "部分活动接口仍返回 `yashi_expired_time=FAR_FUTURE`，客户端显示已拥有但服务端 `privilege_expired=0`",
+  "rule": "以特权账本为准",
+  "source": "`docs/74-privilege-currency-audit-2026-11-16.md:81`",
+  "note": ""
+ },
+ {
+  "id": "G4-18",
+  "module": "系统/内嵌服务",
+  "problem": "内嵌 Python 服务端进程退出后无人拉起，出现「7901 闸门还在、7902 没人接、get_token 永远 nil」",
+  "rule": "Java 侧保存 Process 句柄，每 3 秒检查存活并自愈重启（最多 5 次）；闸门失败先尝试重启",
+  "source": "docs/93-chain-audit-2026-11-23.md:194, docs/93-chain-audit-2026-11-23.md:198",
+  "note": ""
+ },
+ {
+  "id": "G5-46",
+  "module": "梦境",
+  "problem": "`upload_fond_dream_role` 不做 `checkRoleAttr`，也不回 `errcode=2 + roleAttr`；`get_fond_dream_role` 无官方 `errcode=3` 时间锁。",
+  "rule": "官方 `DreamController::uploadFondDreamRole` 用校验后的值回 `errcode=2+data.roleAttr`；`getFondDreamRole` 区分 `errcode=3` 本周期刚观摩。",
+  "source": "`docs/109-official-source-semantic-review-2026-12-06.md:24`；`docs/109-official-source-semantic-review-2026-12-06.md:192-201`",
+  "note": ""
+ },
+ {
+  "id": "G7-412",
+  "module": "未实现接口",
+  "problem": "师门指派奖励接口返回元数据而非奖励映射，且指派记录缺 is_get/reward_id，奖励按钮不出现",
+  "rule": "get_zhipai_task_record 的行补 is_get（\"N\"/\"Y\"）与 reward_id；get_zhipai_task_reward 按 reward_id 真正发奖（wallet/物品账、幂等、领后回 is_get=Y），不要返回元数据 dict。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:145（UNI-06）",
+  "note": ""
+ }
+]

@@ -24,6 +24,9 @@ const (
 	startDiligentLimit    int64 = 100
 	startBMaterial        int64 = 360
 	speedUpSecondsPerCost int64 = 300
+	// donateDailyLimit 是官方 SectBuilding::DAILY_DONATE_LIMIT (daydonate 效果未随
+	// 快照导出, 按基础值 3 显示)。
+	donateDailyLimit int64 = 3
 )
 
 // teacherCurrencies 是住在钱包的"师门属性" (Role.lua:getCHAttrName 的键)。
@@ -105,6 +108,7 @@ func (s *Service) prepareTeacher(ctx context.Context, accountID string, userID i
 	if st.Day != today {
 		st.Day = today
 		st.TaskNumDay = 0
+		st.DonateNumDay = 0
 	}
 	st.FamilyID = familyID
 	return nil
@@ -258,12 +262,15 @@ func (s *Service) TeacherDonateInfo(ctx context.Context, accountID string, userI
 					continue
 				}
 			}
-			rows = append(rows, map[string]any{"donateId": id, "state": 0})
+			// 官方 getBuildingDonateInfo 对已列出的档位给 state=1 (未解锁才 0);
+			// 快照未携带 unlockcondition, 列出的档位即可捐献。
+			rows = append(rows, map[string]any{"donateId": id, "state": 1})
 		}
 		data = map[string]any{
 			"buildTeacherExp": state.Exp,
-			"donateNum":       len(rows),
-			"donateMax":       len(rows),
+			"donateNum":       st.DonateNumDay,
+			"donateNumDay":    st.DonateNumDay,
+			"donateMax":       donateDailyLimit,
 			"donateList":      rows,
 		}
 		return nil
@@ -280,41 +287,39 @@ func (s *Service) TeacherTasks(ctx context.Context, accountID string, userID int
 		if err := s.prepareTeacher(ctx, accountID, userID, st, familyID); err != nil {
 			return err
 		}
-		current := ""
-		if st.Task != nil {
-			current = st.Task.TaskID
-		}
 		flags := map[string]struct{}{}
 		for _, flag := range st.Flags {
 			flags[flag] = struct{}{}
 		}
+		balances, err := s.teacherBalances(ctx, accountID, userID)
+		if err != nil {
+			return err
+		}
 		rows := []any{}
-		for index, id := range s.content.taskIDs {
-			if index >= 40 {
-				break
-			}
+		for _, id := range s.content.taskIDs {
 			task, ok := s.content.task(id)
 			if !ok {
 				continue
 			}
-			state := int64(1)
+			// 官方 getSectTasks: sign 不满足直接剔除 (continue), 不返回 state=0。
 			if len(task.Sign) > 0 {
-				locked := false
+				signed := true
 				for _, sign := range task.Sign {
 					if _, ok := flags[sign]; !ok {
-						locked = true
+						signed = false
 						break
 					}
 				}
-				state = 1
-				if locked {
-					state = 0
+				if !signed {
+					continue
 				}
-			} else if index >= 8 {
-				state = 0
 			}
-			if current != "" && current == id {
-				state = 2
+			state := int64(1)
+			for _, condition := range task.Unlock {
+				if balances[condition.Currency] < condition.Amount {
+					state = 0
+					break
+				}
 			}
 			rows = append(rows, map[string]any{"taskId": id, "state": state, "cdTime": 0})
 		}
@@ -480,6 +485,7 @@ func (s *Service) TeacherDonate(ctx context.Context, accountID string, userID in
 			state.TargetLv = 0
 			state.NeedExp = 0
 		}
+		st.DonateNumDay++
 		fresh, err := s.teacherBalances(ctx, accountID, userID)
 		if err != nil {
 			return err
@@ -497,7 +503,9 @@ func (s *Service) TeacherDonate(ctx context.Context, accountID string, userID in
 				"addRenown":   donation.Renown,
 				"addDonate":   donation.Donate,
 			},
-			"msg": donation.TitleText + "：修筑度+" + strconv.FormatInt(donation.UpResources, 10),
+			"msg":       donation.TitleText + "：修筑度+" + strconv.FormatInt(donation.UpResources, 10),
+			"donateNum": st.DonateNumDay,
+			"donateMax": donateDailyLimit,
 		}
 		return nil
 	}); err != nil {

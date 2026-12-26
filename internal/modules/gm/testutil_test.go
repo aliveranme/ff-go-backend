@@ -73,7 +73,72 @@ func festivalStateJSON() string {
 	raw, _ := json.Marshal(map[string]any{
 		"total_spend": map[string]any{"spent": int64(20)},
 		"boat":        map[string]any{"1": int64(1), "2": int64(1)},
-		"ybconsume":   map[string]any{"spent": int64(20)},
+		"plan":        map[string]any{"1": int64(1)},
+		"ybconsume":   map[string]any{"spent": int64(20), "got": map[string]any{"1": int64(1)}},
+	})
+	return string(raw)
+}
+
+func tasksystemStateJSON() string {
+	raw, _ := json.Marshal(map[string]any{
+		"weekly": map[string]any{
+			"task22": map[string]any{
+				"taskId": "task22", "uid": testUserID, "state": int64(3),
+				"startTime": int64(0), "finishTime": int64(0), "endTime": int64(0),
+				"dcount": int64(0), "zcount": int64(0),
+				"extra": map[string]any{"gujiPoint": int64(0)},
+			},
+		},
+		"zhipai": map[string]any{
+			"day":          "20260101",
+			"claimCount":   int64(2),
+			"publishCount": int64(5),
+			"records": map[string]any{
+				"TX1": map[string]any{
+					"rewardId": "TX1", "userid": testUserID, "isDone": true, "isGet": true,
+					"reward": map[string]any{"money": int64(100)}, "updateTime": testNow - 10,
+				},
+			},
+		},
+		"menpai": map[string]any{"day": "20260101", "refreshCount": int64(3), "users": []any{}},
+	})
+	return string(raw)
+}
+
+func dreamWorldStateJSON() string {
+	raw, _ := json.Marshal(map[string]any{
+		"version":      int64(1),
+		"owned_skills": map[string]any{"old": int64(1)},
+		"fond": map[string]any{
+			"attr": map[string]any{"hp": int64(1)}, "status": int64(4),
+			"created_at": testNow - 3600, "updated_at": testNow - 3600,
+		},
+	})
+	return string(raw)
+}
+
+func dailyMiscStateJSON() string {
+	raw, _ := json.Marshal(map[string]any{
+		"respect":  map[string]any{"times": int64(2), "point": int64(20)},
+		"roommate": []any{map[string]any{"roommate_id": "r1", "room_id": "1", "at": testNow - 10}},
+		"exam":     map[string]any{"claim1": map[string]any{"scheme": "s", "claimed": true}},
+	})
+	return string(raw)
+}
+
+func mapshopStateJSON() string {
+	raw, _ := json.Marshal(map[string]any{
+		"exam": map[string]any{
+			"records": map[string]any{
+				"1": map[string]any{
+					"week": "20260101", "point": int64(88), "right_count": int64(5),
+					"time": int64(60), "skill_exp": int64(10), "cheat": int64(0),
+					"flag": int64(1), "rank": int64(7),
+				},
+			},
+		},
+		"seventh": map[string]any{"open_mark": "Y"},
+		"dream":   map[string]any{"skills": []any{"already"}},
 	})
 	return string(raw)
 }
@@ -119,15 +184,51 @@ func defaultRoleDoc() map[string]any {
 		"_fist":          fistStateJSON(),
 		"_festivalState": festivalStateJSON(),
 		"_meridian":      meridianStateJSON(),
+		"_shop": map[string]any{
+			"privilege": map[string]any{"yueka_expired_time": int64(0)},
+			"devote":    map[string]any{"day": "20260101", "today": int64(9)},
+		},
 		"_teacherBuild": map[string]any{
-			"diligent": int64(3),
+			"diligent":   int64(3),
+			"taskNumDay": int64(4),
+			"day":        "20260101",
+			"task":       map[string]any{"taskId": "100001", "startTime": testNow - 60},
 			"builds": map[string]any{
 				"b1": map[string]any{"exp": int64(10), "lv": int64(1)},
 			},
 		},
-		"_shop": map[string]any{
-			"privilege": map[string]any{"yueka_expired_time": int64(0)},
+		"_tasksystem": tasksystemStateJSON(),
+		"_contentFill": map[string]any{
+			"zhipai": map[string]any{"day": "20260101", "count": int64(4), "records": []any{}},
+			"teacherShop": map[string]any{
+				"day": "20260101", "refresh": int64(2),
+				"items": []any{"item-a"}, "sold": map[string]any{"item-a": true},
+			},
 		},
+		"_dreamworld":     dreamWorldStateJSON(),
+		"_dailyMiscState": dailyMiscStateJSON(),
+		"_mapshop":        mapshopStateJSON(),
+		"_social": map[string]any{
+			"wishes": []any{
+				map[string]any{
+					"record_id": int64(11), "wish_id": "qixiqifu1", "wish_type": "caiyuanguangjin",
+					"wished_users": []any{"7"}, "wished_times": int64(1), "total_wish": int64(1),
+					"userid": strconv.FormatInt(testUserID, 10),
+				},
+			},
+		},
+		"_misc": map[string]any{
+			"official": map[string]any{
+				"guanzhi": int64(3), "zhengji": int64(250), "fenluDay": "20260101",
+				"ciguanTill": testNow + 3600, "isNormal": "Y",
+			},
+			"mask": map[string]any{"made": []any{}},
+		},
+		"officialType":        int64(3),
+		"officialAchievement": int64(250),
+		"_timeLimitFlags":     map[string]any{"乡试": int64(1), "省试": int64(1), "other": int64(1)},
+		"_flags":              map[string]any{"商城物品使用限制": int64(1), "unrelated": int64(2)},
+		"_dayFlags":           map[string]any{"药品使用时间": int64(1)},
 	}
 }
 

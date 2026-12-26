@@ -1,6 +1,7 @@
 package savetransfer
 
 import (
+	"archive/zip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,8 +12,10 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"time"
 )
 
 var backupNamePattern = regexp.MustCompile(`^fzjh_save_(?:preimport_)?[0-9_]+\.zip$`)
@@ -120,6 +123,11 @@ func (s *Service) writeBackup(_ context.Context, accountID string, snapshot acco
 		_ = os.Remove(tempName)
 		return backupRecord{}, fmt.Errorf("savetransfer: closing backup: %w", err)
 	}
+	// 落盘后重开 zip 复核每个条目的 size/sha256，防止短写或截断的包被当成成功。
+	if err := verifyWrittenArchive(tempName, manifest); err != nil {
+		_ = os.Remove(tempName)
+		return backupRecord{}, err
+	}
 
 	now := s.now().UTC()
 	base := prefix + now.Format("20060102_150405") + fmt.Sprintf("_%06d", now.Nanosecond()/1000)
@@ -137,7 +145,7 @@ func (s *Service) writeBackup(_ context.Context, accountID string, snapshot acco
 			_ = os.Remove(tempName)
 			return backupRecord{}, fmt.Errorf("savetransfer: checking backup name: %w", statErr)
 		}
-		if err := os.Rename(tempName, target); err != nil {
+		if err := renameWithRetry(tempName, target); err != nil {
 			if errors.Is(err, os.ErrExist) {
 				continue
 			}
@@ -151,6 +159,7 @@ func (s *Service) writeBackup(_ context.Context, accountID string, snapshot acco
 		_ = os.Remove(tempName)
 		return backupRecord{}, fmt.Errorf("%w: too many backups in the same microsecond", ErrLimit)
 	}
+	syncDir(dir)
 
 	sum := sha256.Sum256(data)
 	return backupRecord{
@@ -310,6 +319,81 @@ func (s *Service) deleteBackup(accountID, name, expectedSHA string) error {
 		return fmt.Errorf("savetransfer: deleting backup: %w", err)
 	}
 	return nil
+}
+
+// verifyWrittenArchive reopens a written zip and checks every manifest member's
+// uncompressed size and sha256 against the in-memory manifest.
+func verifyWrittenArchive(filename string, manifest Manifest) error {
+	reader, err := zip.OpenReader(filename)
+	if err != nil {
+		return fmt.Errorf("%w: reopening written backup: %v", ErrManifest, err)
+	}
+	defer reader.Close()
+	entries := make(map[string]*zip.File, len(reader.File))
+	for _, file := range reader.File {
+		entries[file.Name] = file
+	}
+	if _, ok := entries[manifestPath]; !ok {
+		return fmt.Errorf("%w: written backup missing manifest", ErrManifest)
+	}
+	for _, declared := range manifest.Files {
+		file, ok := entries[declared.Path]
+		if !ok {
+			return fmt.Errorf("%w: written backup missing %s", ErrManifest, declared.Path)
+		}
+		stream, err := file.Open()
+		if err != nil {
+			return fmt.Errorf("%w: opening written %s: %v", ErrManifest, declared.Path, err)
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(stream, declared.Size+1))
+		_ = stream.Close()
+		if readErr != nil {
+			return fmt.Errorf("%w: reading written %s: %v", ErrManifest, declared.Path, readErr)
+		}
+		if int64(len(raw)) != declared.Size {
+			return fmt.Errorf("%w: written %s size %d (manifest %d)", ErrChecksum, declared.Path, len(raw), declared.Size)
+		}
+		sum := sha256.Sum256(raw)
+		if !strings.EqualFold(hex.EncodeToString(sum[:]), declared.SHA256) {
+			return fmt.Errorf("%w: written %s sha256", ErrChecksum, declared.Path)
+		}
+	}
+	return nil
+}
+
+func renameWithRetry(from, to string) error {
+	var err error
+	for attempt := 0; attempt < 8; attempt++ {
+		err = os.Rename(from, to)
+		if err == nil {
+			return nil
+		}
+		if runtime.GOOS != "windows" || !isTransientRenameError(err) {
+			return err
+		}
+		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
+	}
+	return err
+}
+
+func isTransientRenameError(err error) bool {
+	if err == nil {
+		return false
+	}
+	text := strings.ToLower(err.Error())
+	return strings.Contains(text, "being used by another process") ||
+		strings.Contains(text, "access is denied") ||
+		strings.Contains(text, "permission denied") ||
+		strings.Contains(text, "sharing violation")
+}
+
+func syncDir(dir string) {
+	handle, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = handle.Sync()
+	_ = handle.Close()
 }
 
 func fileSHA256(filename string) (string, error) {

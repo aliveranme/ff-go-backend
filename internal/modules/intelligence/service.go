@@ -95,6 +95,11 @@ func (s *Service) UploadIntelligenceData(ctx context.Context, accountID string, 
 		if st.Daily.Uploaded {
 			return fail(codeBusiness, "今日情报已经存在，无需再次上传")
 		}
+		// 官方模板表校验：价格/币种不再采信上行原文，必须与官方模板四元组一致。
+		tpl, ok := matchTemplate(req)
+		if !ok {
+			return fail(codeBusiness, "参数错误")
+		}
 		intelligence := itemsFromIDs(req.Intelligence)
 		for at := range intelligence {
 			if row := st.purchasedByType(rowIntelligence, intelligence[at].ID); row >= 0 {
@@ -104,8 +109,9 @@ func (s *Service) UploadIntelligenceData(ctx context.Context, accountID string, 
 		sequence := st.Daily.Sequence + 1
 		st.Daily = daily{
 			Uploaded:     true,
-			CurrencyType: req.CurrencyType,
-			Price:        req.Price,
+			TemplateID:   tpl.ID,
+			CurrencyType: tpl.CurrencyType,
+			Price:        tpl.Price,
 			Intelligence: intelligence,
 			Techniques:   req.Techniques,
 			Sequence:     sequence,
@@ -136,7 +142,18 @@ func (s *Service) BuyDayIntelligence(ctx context.Context, accountID string, user
 		if st.Daily.Bought {
 			return fail(codeBusiness, "今日已经购买情报，无需重复购买")
 		}
-		if err := s.charge(ctx, accountID, userID, role, st); err != nil {
+		// 以模板表为准重算价格与币种：旧档没有 template_id 时，至少要求
+		// (currency_type, price) 落在官方模板组合内，不接受 0 元/未知币种。
+		if st.Daily.TemplateID > 0 {
+			tpl, ok := templateByID(st.Daily.TemplateID)
+			if !ok || tpl.CurrencyType != st.Daily.CurrencyType || tpl.Price != st.Daily.Price {
+				return fail(codeBusiness, "参数错误")
+			}
+		} else if !pricingAllowed(st.Daily.CurrencyType, st.Daily.Price) {
+			return fail(codeBusiness, "参数错误")
+		}
+		balance, err := s.charge(ctx, accountID, userID, role, st)
+		if err != nil {
 			return err
 		}
 		rows := make([]purchase, 0, len(st.Daily.Intelligence)+len(st.Daily.Techniques))
@@ -155,6 +172,7 @@ func (s *Service) BuyDayIntelligence(ctx context.Context, accountID string, user
 			"currency_type":     st.Daily.CurrencyType,
 			"remove_price":      st.Daily.Price,
 			"intelligence_list": itemsPayload(st.Daily.Intelligence),
+			"balance":           balance,
 		}
 		return nil
 	})
@@ -164,35 +182,41 @@ func (s *Service) BuyDayIntelligence(ctx context.Context, accountID string, user
 	return data, nil
 }
 
-// charge 复刻官方 checkCurrencyEnough + removeCurrency:
-// 0/1 (碎银) 不扣, 2 扣银票, 3 扣元宝, 其它类型回参数错误。
-func (s *Service) charge(ctx context.Context, accountID string, userID int64, role *roledata.Role, st *state) error {
+// charge 按官方模板推导出的币种/价格扣款：1 碎银（角色 money）、
+// 2 银票（角色 yinpiao）、3 元宝（wallet 账本）；价格 <=0 或未知币种拒绝。
+// 返回扣款后的该币种余额。
+func (s *Service) charge(ctx context.Context, accountID string, userID int64, role *roledata.Role, st *state) (int64, error) {
 	price := st.Daily.Price
+	if price <= 0 {
+		return 0, fail(codeBusiness, "参数错误")
+	}
 	switch st.Daily.CurrencyType {
-	case 0, 1:
-		return nil
-	case 2:
-		if price <= 0 {
-			return nil
-		}
-		if _, err := role.SpendCurrency("yinpiao", price); err != nil {
+	case 1:
+		balance, err := role.SpendCurrency("money", price)
+		if err != nil {
 			if errors.Is(err, roledata.ErrInsufficientCurrency) {
-				return fail(codeBusiness, "购买失败，你的银票不足")
+				return 0, fail(codeBusiness, "购买失败，你的碎银不足")
 			}
-			return err
+			return 0, err
 		}
-		return nil
+		return balance, nil
+	case 2:
+		balance, err := role.SpendCurrency("yinpiao", price)
+		if err != nil {
+			if errors.Is(err, roledata.ErrInsufficientCurrency) {
+				return 0, fail(codeBusiness, "购买失败，你的银票不足")
+			}
+			return 0, err
+		}
+		return balance, nil
 	case 3:
-		if price <= 0 {
-			return nil
-		}
 		bucket := roleBucket(userID)
 		balance, err := s.ledger.Balance(ctx, accountID, bucket, wallet.AccountCurrency)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if balance < price {
-			return fail(codeBusiness, "购买失败，你的元宝不足")
+			return 0, fail(codeBusiness, "购买失败，你的元宝不足")
 		}
 		result, err := s.ledger.Debit(ctx, wallet.Entry{
 			IdempotencyKey: s.buyKey(accountID, userID, st),
@@ -204,14 +228,14 @@ func (s *Service) charge(ctx context.Context, accountID string, userID int64, ro
 		})
 		if err != nil {
 			if errors.Is(err, wallet.ErrInsufficientFunds) {
-				return fail(codeBusiness, "购买失败，你的元宝不足")
+				return 0, fail(codeBusiness, "购买失败，你的元宝不足")
 			}
-			return err
+			return 0, err
 		}
 		role.SetInt(wallet.AccountCurrency, result.Balance)
-		return nil
+		return result.Balance, nil
 	default:
-		return fail(codeBusiness, "参数错误")
+		return 0, fail(codeBusiness, "参数错误")
 	}
 }
 

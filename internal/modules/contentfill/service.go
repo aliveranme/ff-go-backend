@@ -128,9 +128,12 @@ func NewService(
 		content: content,
 		counter: counter,
 		log:     log,
-		now:     time.Now,
+		now:     func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切。
+var cstZone = time.FixedZone("CST", 8*3600)
 
 // SetRechargeTotal 注入累计充值额 (元); 本服没有支付通道, 缺省恒为 0。
 func (s *Service) SetRechargeTotal(fn func(ctx context.Context, accountID string, userID int64) (int64, error)) {

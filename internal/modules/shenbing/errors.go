@@ -14,16 +14,30 @@ var (
 	ErrInsufficient = errors.New("shenbing: insufficient resources")
 )
 
-// fault 是带官方 errcode/errmsg 的业务错误。
+// fault 是带官方 errcode/errmsg 的业务错误；data 非空时随失败应答一起返回
+// (remove_yuanbao 客户端先判 data 非空再判 errcode)。
 type fault struct {
 	code    int
 	message string
+	data    map[string]any
 }
 
 func (e *fault) Error() string { return e.message }
 
 func failf(code int, message string) error {
 	return &fault{code: code, message: message}
+}
+
+func failDataf(code int, message string, data map[string]any) error {
+	return &fault{code: code, message: message, data: data}
+}
+
+func faultData(err error) map[string]any {
+	var f *fault
+	if errors.As(err, &f) {
+		return f.data
+	}
+	return nil
 }
 
 // reason 把错误映射成官方 errcode/errmsg。

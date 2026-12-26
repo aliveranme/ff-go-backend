@@ -73,7 +73,7 @@ func New(roles *roledata.Service, proto *protocol.Store, data *dataver.Counter, 
 		proto: proto,
 		data:  data,
 		log:   log,
-		now:   time.Now,
+		now:   func() time.Time { return time.Now().In(cstZone) },
 	}
 }
 
@@ -114,8 +114,16 @@ func (m *Module) load(role *roledata.Role) state {
 	return st
 }
 
+// cstZone 是项目统一的东八区活动时区。
+var cstZone = time.FixedZone("CST", 8*3600)
+
+// gameDay 返回 05:00 分界的活动日 (YYYY-MM-DD)，与 activity/festival 口径一致。
+func (m *Module) gameDay() string {
+	return m.now().Add(-5 * time.Hour).Format("2006-01-02")
+}
+
 func (m *Module) normalize(st *state) {
-	today := m.now().Format("2006-01-02")
+	today := m.gameDay()
 	if st.Daily.Date != today {
 		st.Daily = bucket{Date: today, Counts: map[string]int{}}
 	}

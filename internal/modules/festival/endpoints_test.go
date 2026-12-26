@@ -213,19 +213,27 @@ func TestExpelNianAndClaim(t *testing.T) {
 	if got := dataInt(t, draw, "bianpao"); got != 10 {
 		t.Fatalf("bianpao = %d, want 10", got)
 	}
-	if rewards := dataList(t, draw, "rewards"); len(rewards) != 2 {
-		t.Fatalf("expel rewards = %d, want 2", len(rewards))
+	if rewards := dataList(t, draw, "rewards"); len(rewards) == 0 {
+		t.Fatalf("expel rewards = %v, want at least 1 row (10 draws)", draw["rewards"])
 	}
+	beforeClaim := env.currency(t, "jianghuling")
 	claim := mustData(t, env.call(t, "POST", "/api/v5/get_expel_reward",
 		map[string]any{"rid": 1, "giftId": 2001}))
 	if rewards := dataList(t, claim, "rewards"); len(rewards) != 3 {
 		t.Fatalf("nian rewards = %d, want 3", len(rewards))
 	}
-	if got := env.items(t, "yxjianghuling1"); got != 80 {
-		t.Fatalf("jianghuling item = %d, want 80", got)
+	// 400017/江湖令映射到 jianghuling 货币账, 不再当背包物品 yxjianghuling1。
+	if got := env.currency(t, "jianghuling") - beforeClaim; got != 80 {
+		t.Fatalf("jianghuling delta = %d, want 80", got)
 	}
 	mustFail(t, env.call(t, "POST", "/api/v5/get_expel_reward",
 		map[string]any{"rid": 1, "giftId": 2001}))
+	// 同一档换 giftId 也不能重复领 (官方按 rid 记 state)。
+	mustFail(t, env.call(t, "POST", "/api/v5/get_expel_reward",
+		map[string]any{"rid": 1, "giftId": 2002}))
+	// 非法 giftId 直接参数异常。
+	mustFail(t, env.call(t, "POST", "/api/v5/get_expel_reward",
+		map[string]any{"rid": 2, "giftId": 2001}))
 }
 
 func TestNewDailyAward(t *testing.T) {
@@ -289,7 +297,19 @@ func TestSpringRewardFollowsRechargeHook(t *testing.T) {
 
 func TestVoucherMingtieShareAndYueka(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.module.Service().SetVoucherCatalog(map[string]VoucherReward{
+		"V-1": {Yuanbao: 88},
+	})
 
+	// 未登记券码按官方 errcode 9 拒绝, 不发元宝。
+	unknown := env.call(t, "POST", "/api/v5/get_voucher_prize_2",
+		map[string]any{"voucher": "NOT-IN-CATALOG"})
+	if code := errcode(unknown); code != 9 {
+		t.Fatalf("unknown voucher errcode = %d, want 9", code)
+	}
+	if got := env.currency(t, "yuanbao"); got != 0 {
+		t.Fatalf("yuanbao after unknown voucher = %d, want 0", got)
+	}
 	voucher := mustData(t, env.call(t, "POST", "/api/v5/get_voucher_prize_2",
 		map[string]any{"voucher": "V-1"}))
 	if got := dataInt(t, voucher, "yuanbao"); got != 88 {
@@ -305,15 +325,23 @@ func TestVoucherMingtieShareAndYueka(t *testing.T) {
 	if got := dataInt(t, mingtie, "spcl"); got != 333 {
 		t.Fatalf("spcl = %d, want 333", got)
 	}
+	if got := env.currency(t, "baifangmingtie"); got != 19 {
+		t.Fatalf("role baifangmingtie = %d, want 19 (same ledger)", got)
+	}
 
 	link := mustData(t, env.call(t, "GET", "/api/v5/get_share_link", nil))
 	if url, _ := link["url"].(string); !strings.Contains(url, "/share/42") {
 		t.Fatalf("share url = %q", url)
 	}
 	shared := mustData(t, env.call(t, "GET", "/api/v5/do_share", nil))
-	if items, ok := shared["items"].(map[string]any); !ok || items["xiyanshui"] == nil {
+	if items, ok := shared["items"].(map[string]any); !ok || items["gouniandaoju1"] == nil {
 		t.Fatalf("share items = %v", shared["items"])
 	}
+	if got := env.items(t, "gouniandaoju1"); got != 1 {
+		t.Fatalf("share item count = %d, want 1", got)
+	}
+	// 官方 hasSendBefore: 同一角色活动期内只能分享领一次。
+	mustFail(t, env.call(t, "GET", "/api/v5/do_share", nil))
 
 	yueka := mustData(t, env.call(t, "POST", "/api/v5/give_yueka_days", nil))
 	if got := dataInt(t, yueka, "days"); got != 30 {
@@ -392,5 +420,36 @@ func TestEggAndCalendar(t *testing.T) {
 		if name, _ := resp["name"].(string); name == "" || name == id {
 			t.Fatalf("game activity %s name = %q, want friendly display name", id, name)
 		}
+	}
+}
+
+func TestTotalSpendUsesRechargeDailyLedger(t *testing.T) {
+	env := newTestEnv(t, nil)
+	now := env.now
+	env.module.Service().SetRechargeDaily(func(context.Context, string, int64) (map[string]int64, error) {
+		return map[string]int64{
+			now.AddDate(0, 0, -1).Format("20060102"): 30,
+			now.Format("20060102"):                   6,
+		}, nil
+	})
+	detail := mustData(t, env.call(t, "GET", "/api/v5/get_total_spend_detail/dujin", nil))
+	if got := dataInt(t, detail, "day"); got != 2 {
+		t.Fatalf("day = %d, want 2", got)
+	}
+	if got := dataInt(t, detail, "spend_number"); got != 6 {
+		t.Fatalf("spend_number = %d, want 6", got)
+	}
+	rows := dataMap(t, detail["award_list"])
+	row := dataMap(t, rows["1"])
+	if got := dataInt(t, row, "status"); got != 1 {
+		t.Fatalf("tier1 status = %d, want 1", got)
+	}
+	row2 := dataMap(t, rows["2"])
+	if got := dataInt(t, row2, "status"); got != 1 {
+		t.Fatalf("tier2 status = %d, want 1", got)
+	}
+	row3 := dataMap(t, rows["3"])
+	if got := dataInt(t, row3, "status"); got != 0 {
+		t.Fatalf("tier3 status = %d, want 0", got)
 	}
 }

@@ -261,3 +261,46 @@ func TestDeliverAllocatesSequentialIDs(t *testing.T) {
 		t.Fatalf("state = %+v, want next_id 6 currency_version 3", state)
 	}
 }
+
+func TestDeliverEnforcesMailboxCapacity(t *testing.T) {
+	store := newTestStore(t)
+	ctx := t.Context()
+	if _, err := store.EnsureState(ctx, testAccount, testUserID, fixtureUnix); err != nil {
+		t.Fatalf("EnsureState() error = %v", err)
+	}
+	// 种子 3 封 + 57 封 = 60；容量 50，插入后应只剩最新 50 封。
+	lastID := int64(0)
+	for i := 0; i < 57; i++ {
+		id, err := store.Deliver(ctx, testAccount, testUserID, Mail{
+			Title:    "系统邮件",
+			IsGet:    UngetAward,
+			ExpireAt: fixtureUnix + daySeconds,
+		}, fixtureUnix)
+		if err != nil {
+			t.Fatalf("Deliver(%d) error = %v", i, err)
+		}
+		lastID = id
+	}
+	mails, err := store.Mails(ctx, testAccount, testUserID)
+	if err != nil {
+		t.Fatalf("Mails() error = %v", err)
+	}
+	if len(mails) != EmailMaxNum {
+		t.Fatalf("mail count = %d, want %d", len(mails), EmailMaxNum)
+	}
+	foundLast := false
+	for _, mail := range mails {
+		if mail.ID == lastID {
+			foundLast = true
+		}
+	}
+	if !foundLast {
+		t.Fatalf("newest mail %d was evicted", lastID)
+	}
+	// 已处理的种子邮件（id=3）优先级最低，应先被淘汰。
+	for _, mail := range mails {
+		if mail.ID == 3 {
+			t.Fatalf("processed seed mail should be evicted first")
+		}
+	}
+}

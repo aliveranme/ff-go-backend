@@ -38,18 +38,29 @@ func (s *Service) SpendInfo(ctx context.Context, accountID string, userID int64,
 		return nil, err
 	}
 	plan := st.Spend[action]
-	out := map[string]any{
-		"spend_yuanbao":      int64(0),
-		"is_update_to_20000": int64(0),
-	}
+	spend := int64(0)
 	if plan != nil {
-		out["spend_yuanbao"] = plan.Spend
+		spend = plan.Spend
+	}
+	// totalPay1 面板读真实累充账本（local recharge/check_pay_sign 写入），
+	// 不再只读 internal updatePlanUserData 的空账（G2-44）。
+	if action == "totalPay1" && s.rechargeTotal != nil {
+		if total, err := s.rechargeTotal(ctx, accountID, userID); err == nil && total > spend {
+			spend = total
+		}
+	}
+	out := map[string]any{
+		"spend_yuanbao":      spend,
+		"is_update_to_20000": int64(0),
 	}
 	for _, tier := range s.content.Spend.Tiers {
 		key := strconv.FormatInt(tier, 10)
 		state := int64(0)
 		if plan != nil {
 			state = plan.Claims[key]
+		}
+		if state == 0 && spend >= tier && action == "totalPay1" {
+			state = 1
 		}
 		out[key] = state
 	}

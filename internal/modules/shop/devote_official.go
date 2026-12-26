@@ -131,6 +131,43 @@ func ensureDevoteNode(st *roleState, key, day, npc string, rows []devoteOfficial
 	return node
 }
 
+// devoteOfficialListRows 把官方固定货架按当前 sold 账本组装成应答行。
+func (s *Service) devoteOfficialListRows(st *roleState, key, day, npc string, rows []devoteOfficialRow) []map[string]any {
+	node := ensureDevoteNode(st, key, day, npc, rows)
+	sold := mapAt(node, "sold")
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		soldCount := int64Value(sold[row.StoreID])
+		remaining := row.Stock - soldCount
+		status := int64(0)
+		if remaining <= 0 {
+			status = 1
+			remaining = 0
+		}
+		numID, err := strconv.ParseInt(row.StoreID, 10, 64)
+		var idValue any = numID
+		if err != nil || numID <= 0 {
+			idValue = shelfNumericID(s.content, row.ItemID)
+		}
+		out = append(out, map[string]any{
+			"id":        idValue,
+			"itemId":    row.ItemID,
+			"name":      row.Name,
+			"dsc":       row.Dsc,
+			"unit":      "gongxiandian",
+			"buyPrice":  row.Price,
+			"salePrice": row.Sale,
+			"priceUnit": "gongxiandian",
+			"type":      "秘籍残页",
+			"status":    status,
+			"count":     1,
+			"stock":     remaining,
+			"storeId":   row.StoreID,
+		})
+	}
+	return out
+}
+
 // DevoteOfficialList 返回固定门派货架；official=false 表示该门派无官方映射，
 // 调用方再走旧的残页池兜底。
 func (s *Service) DevoteOfficialList(ctx context.Context, accountID string, userID int64, typ, menpai string, refresh bool) ([]map[string]any, bool, error) {
@@ -147,37 +184,7 @@ func (s *Service) DevoteOfficialList(ctx context.Context, accountID string, user
 		if refresh {
 			node["sold"] = map[string]any{}
 		}
-		sold := mapAt(node, "sold")
-		out = make([]map[string]any, 0, len(rows))
-		for _, row := range rows {
-			soldCount := int64Value(sold[row.StoreID])
-			remaining := row.Stock - soldCount
-			status := int64(0)
-			if remaining <= 0 {
-				status = 1
-				remaining = 0
-			}
-			numID, err := strconv.ParseInt(row.StoreID, 10, 64)
-			var idValue any = numID
-			if err != nil || numID <= 0 {
-				idValue = shelfNumericID(s.content, row.ItemID)
-			}
-			out = append(out, map[string]any{
-				"id":        idValue,
-				"itemId":    row.ItemID,
-				"name":      row.Name,
-				"dsc":       row.Dsc,
-				"unit":      "gongxiandian",
-				"buyPrice":  row.Price,
-				"salePrice": row.Sale,
-				"priceUnit": "gongxiandian",
-				"type":      "秘籍残页",
-				"status":    status,
-				"count":     1,
-				"stock":     remaining,
-				"storeId":   row.StoreID,
-			})
-		}
+		out = s.devoteOfficialListRows(st, key, day, npc, rows)
 		return nil
 	})
 	if err != nil {

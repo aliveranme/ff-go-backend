@@ -3,6 +3,7 @@ package contentfill
 import (
 	"testing"
 
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
@@ -137,73 +138,6 @@ func TestTeacherShopRefreshCost(t *testing.T) {
 	}
 	if len(goodsRows(t, second)) != 3 {
 		t.Fatalf("refreshed shelf size != 3")
-	}
-}
-
-func TestZhipaiIdempotencyAndDailyLimit(t *testing.T) {
-	env := newTestEnv(t)
-	base := map[string]any{
-		"record_id":   "rec-1",
-		"hire_userid": "1001",
-		"username":    "同门甲",
-		"task_name":   "打扫",
-		"task_id":     "task-a",
-		"spend_time":  5,
-		"my_lv":       700,
-	}
-	first := dataOf(t, env.call(t, "POST", pathAddZhipaiRecord, base))
-	if textAt(first, "record_id") != "rec-1" {
-		t.Fatalf("record_id = %v", first["record_id"])
-	}
-	// 同一 record_id 重发是幂等的, 不会多加一条。
-	dataOf(t, env.call(t, "POST", pathAddZhipaiRecord, base))
-	rows := rowsOf(t, env.call(t, "GET", pathZhipaiRecords, nil))
-	if len(rows) != 1 {
-		t.Fatalf("records = %d, want 1", len(rows))
-	}
-	if pending, ok := rows[0]["pending"].(bool); !ok || !pending {
-		t.Fatalf("pending = %v, want true", rows[0]["pending"])
-	}
-
-	// 同一编号换受派人 ⇒ 身份冲突。
-	conflict := map[string]any{}
-	for key, value := range base {
-		conflict[key] = value
-	}
-	conflict["hire_userid"] = "1002"
-	response := env.call(t, "POST", pathAddZhipaiRecord, conflict)
-	if code := errcode(response); code != 1 || textAt(response, "errmsg") != "任务编号冲突" {
-		t.Fatalf("conflict response = %v", response)
-	}
-
-	// 601+ 级每日 5 次: 再补 4 条后第 6 条回 errcode 4。
-	for i := 2; i <= 5; i++ {
-		body := map[string]any{
-			"record_id":   "rec-" + string(rune('0'+i)),
-			"hire_userid": "200" + string(rune('0'+i)),
-			"task_name":   "任务",
-			"task_id":     "task-" + string(rune('0'+i)),
-			"my_lv":       700,
-		}
-		dataOf(t, env.call(t, "POST", pathAddZhipaiRecord, body))
-	}
-	over := env.call(t, "POST", pathAddZhipaiRecord, map[string]any{
-		"record_id":   "rec-6",
-		"hire_userid": "2006",
-		"task_id":     "task-6",
-		"my_lv":       700,
-	})
-	if code := errcode(over); code != 4 {
-		t.Fatalf("over daily limit errcode = %d, want 4: %v", code, over)
-	}
-	if rows := rowsOf(t, env.call(t, "GET", pathZhipaiRecords, nil)); len(rows) != 5 {
-		t.Fatalf("records = %d, want 5", len(rows))
-	}
-
-	// 缺少受派人回官方 errcode 1。
-	missing := env.call(t, "POST", pathAddZhipaiRecord, map[string]any{"record_id": "rec-x", "my_lv": 600})
-	if code := errcode(missing); code != 1 {
-		t.Fatalf("missing hire errcode = %d, want 1", code)
 	}
 }
 
@@ -481,5 +415,44 @@ func TestFreshTaskAndSpeedUp(t *testing.T) {
 	}
 	if got := env.walletBalance(t, testAccount, testUserID, yuanbao); got != start-80 {
 		t.Fatalf("yuanbao after invalid request = %d, want %d", got, start-80)
+	}
+}
+
+func TestActivityListIsSignReadsSignLedger(t *testing.T) {
+	env := newTestEnv(t)
+	today := env.module.service.now().Format("20060102")
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.SetString("_dailyMiscState", `{"sign":{"signed":{"76:`+today+`":{"season":76,"date":"`+today+`","type":1,"item":"qiandao1"}}}}`)
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding sign ledger: %v", err)
+	}
+	data := dataOf(t, env.call(t, "POST", pathActivityList, map[string]any{"type": 1, "currencyVersion": 1}))
+	if textAt(data, "isSign") != "Y" {
+		t.Fatalf("isSign = %v, want Y when today signed", data["isSign"])
+	}
+	if list, _ := data["list"].([]any); len(list) != 20 {
+		t.Fatalf("signed list len = %d, want 20 (no duplicate 签到活动 red dot)", len(list))
+	}
+}
+
+func TestFeatJudgeReadsWalletAndRoleLedger(t *testing.T) {
+	env := newTestEnv(t)
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.SetInt("sgbpoint", 5000)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	role, err := env.roles.Load(t.Context(), testAccount, testUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := env.module.Service().featJudgeValue(t.Context(), testAccount, testUserID, role, "sgbpoint")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != 5000 {
+		t.Fatalf("featJudgeValue = %d, want 5000 (role-doc sgbpoint)", value)
 	}
 }

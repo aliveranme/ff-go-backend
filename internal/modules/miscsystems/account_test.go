@@ -44,6 +44,39 @@ func TestSendVerifyCodeValidatesEmail(t *testing.T) {
 	if got := dataInt(t, data, "expired_time"); got != want {
 		t.Fatalf("expired_time = %d, want %d", got, want)
 	}
+	if got, _ := data["code"].(string); len(got) != 6 {
+		t.Fatalf("returned code = %q, want visible 6-digit code", got)
+	}
+}
+
+func TestBindDeviceAcceptsNumericCodeWithoutLeadingZeros(t *testing.T) {
+	env := newTestEnv(t, nil)
+	const email = "zero@example.com"
+	issued := mustData(t, env.call(t, "POST", "/api/v5/send_verify_code", map[string]any{
+		"send_type": "email", "email": email, "event_type": 1,
+	}))
+	code, _ := issued["code"].(string)
+	if len(code) != 6 {
+		t.Fatalf("code = %q", code)
+	}
+	stored, found, err := env.store.Code(t.Context(), "bind", email, env.now)
+	if err != nil || !found {
+		t.Fatalf("stored code found=%v err=%v", found, err)
+	}
+	if stored[0] != '0' {
+		// 强制存一个前导零码，复现客户端 tonumber 丢零的场景。
+		if err := env.store.IssueCode(t.Context(), "bind", email, "012345", env.now.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		stored = "012345"
+	}
+	trimmed := strings.TrimLeft(stored, "0")
+	if trimmed == "" {
+		trimmed = "0"
+	}
+	mustData(t, env.call(t, "POST", "/api/v5/bind_device", map[string]any{
+		"email": email, "verify_code": trimmed,
+	}))
 }
 
 func TestBindDeviceEmailFlow(t *testing.T) {

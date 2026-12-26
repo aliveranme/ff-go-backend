@@ -24,6 +24,12 @@ func (m *Module) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 		m.resp.Error(w, r, 551, "uuid非法")
 		return
 	}
+	existed, err := m.store.Exists(r.Context(), accountID)
+	if err != nil {
+		m.log.Error("checking account existence", "err", err)
+		m.resp.Error(w, r, 4, "创建帐号失败")
+		return
+	}
 	if err := m.store.EnsureAccount(r.Context(), accountID, r.Header.Get("channel")); err != nil {
 		m.log.Error("ensuring account", "err", err)
 		m.resp.Error(w, r, 4, "创建帐号失败")
@@ -50,44 +56,82 @@ func (m *Module) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		m.resp.Business(w, r, payload(0, ""))
 
+	case userID == -1:
+		// 官方 UserController::createAccount 对已存在 uuid 的 userid=-1 回 errcode=1。
+		if existed {
+			m.resp.Business(w, r, payload(1, ""))
+			return
+		}
+		active, _ := m.store.ActiveRole(r.Context(), accountID)
+		m.resp.Business(w, r, map[string]any{
+			"errcode": 0,
+			"data":    map[string]any{"userid": active},
+			"rand_t":  officialapi.RandT(),
+		})
+
 	case userID == -3:
-		doc, err := m.resp.Decode(r)
-		if err != nil {
-			m.log.Debug("decoding create_account role data", "err", err)
+		m.handleCreateAccountWithDocument(w, r, accountID)
+
+	default:
+		active, _ := m.store.ActiveRole(r.Context(), accountID)
+		m.resp.Business(w, r, map[string]any{
+			"errcode": 0,
+			"data":    map[string]any{"userid": active},
+			"rand_t":  officialapi.RandT(),
+		})
+	}
+}
+
+func (m *Module) handleCreateAccountWithDocument(w http.ResponseWriter, r *http.Request, accountID string) {
+	doc, err := m.resp.Decode(r)
+	if err != nil {
+		m.log.Debug("decoding create_account role data", "err", err)
+	}
+	doc = extractRoleData(doc)
+	if len(bytes.TrimSpace(doc)) == 0 {
+		m.resp.Error(w, r, 4, "创建帐号失败")
+		return
+	}
+	normalized, _, err := saves.NormalizeRoleDocument(doc)
+	if err != nil {
+		m.resp.Error(w, r, 2, "用户数据异常")
+		return
+	}
+	fingerprint, err := saves.RoleDocumentFingerprint(normalized)
+	if err != nil {
+		m.resp.Error(w, r, 2, "用户数据异常")
+		return
+	}
+
+	tx, err := m.store.BeginTx(r.Context())
+	if err != nil {
+		m.log.Error("beginning role creation transaction", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// 重试幂等：同一份角色档（忽略服务端分配的 userid）已落库时复用原角色，
+	// 不再每次重试新建角色。
+	existingSaves, err := m.saves.ListRoleSavesTx(r.Context(), tx, accountID)
+	if err != nil {
+		m.log.Error("listing existing role saves", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	for _, existing := range existingSaves {
+		existingDoc, _, normErr := saves.NormalizeRoleDocument(existing.Document)
+		if normErr != nil {
+			continue
 		}
-		doc = extractRoleData(doc)
-		if len(bytes.TrimSpace(doc)) == 0 {
-			m.resp.Error(w, r, 4, "创建帐号失败")
-			return
+		existingFP, fpErr := saves.RoleDocumentFingerprint(existingDoc)
+		if fpErr != nil || existingFP != fingerprint {
+			continue
 		}
-		if err := validateRoleDocument(doc); err != nil {
-			m.resp.Error(w, r, 2, "用户数据异常")
-			return
+		if _, roleErr := m.store.RoleInTx(r.Context(), tx, existing.UserID); roleErr != nil {
+			continue
 		}
-		tx, err := m.store.BeginTx(r.Context())
-		if err != nil {
-			m.log.Error("beginning role creation transaction", "err", err)
-			m.resp.Error(w, r, 3, "插入数据库错误")
-			return
-		}
-		defer func() { _ = tx.Rollback() }()
-		newID, err := m.store.CreateRoleInTx(r.Context(), tx, accountID, roleName(doc))
-		if err != nil {
-			m.log.Error("creating role from uploaded data", "err", err)
-			m.resp.Error(w, r, 3, "插入数据库错误")
-			return
-		}
-		normalized, err := saves.NormalizeRoleDocumentUserID(doc, newID)
-		if err != nil {
-			m.resp.Error(w, r, 2, "用户数据异常")
-			return
-		}
-		if err := m.saves.PutRoleSaveInTx(r.Context(), tx, saves.RoleSave{AccountID: accountID, UserID: newID, SlotIndex: 1, Document: normalized}); err != nil {
-			m.log.Error("storing uploaded role save", "err", err)
-			m.resp.Error(w, r, 3, "插入数据库错误")
-			return
-		}
-		if err := m.store.SetActiveRoleInTx(r.Context(), tx, accountID, newID); err != nil {
+		if err := m.store.SetActiveRoleInTx(r.Context(), tx, accountID, existing.UserID); err != nil {
 			m.log.Error("setting active role", "err", err)
 			m.resp.Error(w, r, 3, "插入数据库错误")
 			return
@@ -99,18 +143,100 @@ func (m *Module) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		m.resp.Business(w, r, map[string]any{
 			"errcode": 0,
-			"data":    map[string]any{"userid": newID},
+			"data":    map[string]any{"userid": existing.UserID},
 			"rand_t":  officialapi.RandT(),
 		})
-
-	default:
-		active, _ := m.store.ActiveRole(r.Context(), accountID)
-		m.resp.Business(w, r, map[string]any{
-			"errcode": 0,
-			"data":    map[string]any{"userid": active},
-			"rand_t":  officialapi.RandT(),
-		})
+		return
 	}
+
+	// 复用 create_role 已分配但尚未 upload 的当前角色，避免遗留孤儿角色行。
+	var targetUserID int64
+	var targetRoleID string
+	var targetSlot int
+	activeUser, _ := m.store.ActiveRoleInTx(r.Context(), tx, accountID)
+	if activeUser > 0 {
+		if roleMeta, roleErr := m.store.RoleInTx(r.Context(), tx, activeUser); roleErr == nil && roleMeta.AccountID == accountID {
+			if _, saveErr := saves.GetRoleInTx(r.Context(), tx, accountID, activeUser); errors.Is(saveErr, saves.ErrNoSave) {
+				targetUserID = activeUser
+				targetRoleID = roleMeta.RoleID
+				if slot, found, slotErr := m.saves.LookupRoleSlotTx(r.Context(), tx, accountID, activeUser, targetRoleID); slotErr == nil && found && slot.SlotIndex > 0 {
+					targetSlot = slot.SlotIndex
+				}
+			} else if saveErr != nil && !errors.Is(saveErr, saves.ErrNoSave) {
+				m.log.Error("reading active role save", "err", saveErr)
+				m.resp.Error(w, r, 3, "插入数据库错误")
+				return
+			}
+		}
+	}
+	if targetUserID == 0 {
+		newID, newRoleID, err := m.store.CreateRoleRecordInTx(r.Context(), tx, accountID, roleName(normalized))
+		if err != nil {
+			m.log.Error("creating role from uploaded data", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		targetUserID = newID
+		targetRoleID = newRoleID
+	}
+	if targetSlot == 0 {
+		if slot, found, slotErr := m.saves.ActiveSlotTx(r.Context(), tx, accountID); slotErr == nil && found &&
+			slot.RoleID == "" && slot.UserID == 0 && !slot.HasSave {
+			targetSlot = slot.SlotIndex
+		} else {
+			if slotErr != nil {
+				m.log.Error("reading active slot", "err", slotErr)
+				m.resp.Error(w, r, 3, "插入数据库错误")
+				return
+			}
+			free, freeErr := m.saves.FirstFreeSlotTx(r.Context(), tx, accountID)
+			if freeErr != nil || free == 0 {
+				if freeErr != nil {
+					m.log.Error("finding free slot", "err", freeErr)
+				}
+				m.resp.Error(w, r, 3, "插入数据库错误")
+				return
+			}
+			targetSlot = free
+		}
+	}
+	normalizedDoc, err := saves.NormalizeRoleDocumentUserID(normalized, targetUserID)
+	if err != nil {
+		m.resp.Error(w, r, 2, "用户数据异常")
+		return
+	}
+	if err := m.saves.WriteSlotTx(r.Context(), tx, accountID, targetSlot, targetRoleID, targetUserID, true); err != nil {
+		m.log.Error("writing role slot", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.store.RaiseSlotsBoughtInTx(r.Context(), tx, accountID, targetSlot); err != nil {
+		m.log.Error("raising slots bought", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.store.SetActiveRoleInTx(r.Context(), tx, accountID, targetUserID); err != nil {
+		m.log.Error("setting active role", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.saves.PutRoleSaveInTx(r.Context(), tx, saves.RoleSave{
+		AccountID: accountID, RoleID: targetRoleID, UserID: targetUserID, SlotIndex: targetSlot, Document: normalizedDoc,
+	}); err != nil {
+		m.log.Error("storing uploaded role save", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		m.log.Error("committing role creation", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	m.resp.Business(w, r, map[string]any{
+		"errcode": 0,
+		"data":    map[string]any{"userid": targetUserID},
+		"rand_t":  officialapi.RandT(),
+	})
 }
 
 func (m *Module) handleCreateRole(w http.ResponseWriter, r *http.Request) {
@@ -124,9 +250,159 @@ func (m *Module) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 		m.resp.Error(w, r, 3, "插入数据库错误")
 		return
 	}
-	userID, err := m.store.CreateRole(r.Context(), accountID, "")
+
+	tx, err := m.store.BeginTx(r.Context())
+	if err != nil {
+		m.log.Error("beginning create_role transaction", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	headerUserID := officialapi.UserID(r)
+	resetUserID := int64(0)
+	if headerUserID > 0 {
+		if roleMeta, roleErr := m.store.RoleInTx(r.Context(), tx, headerUserID); roleErr == nil && roleMeta.AccountID == accountID {
+			resetUserID = headerUserID
+		} else if roleErr != nil && !errors.Is(roleErr, ErrRoleNotFound) {
+			m.log.Error("reading role for reset", "err", roleErr)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+	}
+
+	var (
+		targetSlot int
+		carry      map[string]any
+		oldRoleID  string
+		oldName    string
+		oldDoc     []byte
+	)
+	if resetUserID > 0 {
+		// 官方 upload_user_file_3/chongzhi/3 重置前校验未领取邮件附件。
+		unclaimed, mailErr := m.saves.HasUnclaimedMail(r.Context(), accountID, resetUserID)
+		if mailErr != nil {
+			m.log.Error("checking unclaimed mailbox for reset", "err", mailErr)
+			m.resp.Business(w, r, payload(8, "服务器异常，请重试"))
+			return
+		}
+		if unclaimed {
+			m.resp.Business(w, r, payload(7, "当前角色还有附件未领取，请领完之后再来重置"))
+			return
+		}
+		roleMeta, _ := m.store.RoleInTx(r.Context(), tx, resetUserID)
+		oldRoleID, oldName = roleMeta.RoleID, roleMeta.Name
+		if slot, found, slotErr := m.saves.LookupRoleSlotTx(r.Context(), tx, accountID, resetUserID, oldRoleID); slotErr == nil && found {
+			targetSlot = slot.SlotIndex
+		} else if slotErr != nil {
+			m.log.Error("looking up role slot for reset", "err", slotErr)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if activeSlot, found, activeErr := m.saves.ActiveSlotTx(r.Context(), tx, accountID); activeErr == nil && found && targetSlot == 0 {
+			targetSlot = activeSlot.SlotIndex
+		}
+		oldSave, saveErr := saves.GetRoleInTx(r.Context(), tx, accountID, resetUserID)
+		if saveErr == nil {
+			oldDoc = oldSave.Document
+			if oldRoleID == "" {
+				oldRoleID = oldSave.RoleID
+			}
+			if targetSlot == 0 {
+				targetSlot = oldSave.SlotIndex
+			}
+		} else if !errors.Is(saveErr, saves.ErrNoSave) {
+			m.log.Error("reading role save for reset backup", "err", saveErr)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if targetSlot <= 0 {
+			targetSlot = 1
+		}
+		if err := m.store.BackupRoleInTx(r.Context(), tx, accountID, resetUserID, oldRoleID, oldName, "create_role", oldDoc); err != nil {
+			m.log.Error("backing up reset role", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		carry = roleCarryOver(oldDoc)
+		if err := m.saves.RemoveRoleSaveTx(r.Context(), tx, accountID, oldRoleID, resetUserID); err != nil {
+			m.log.Error("removing reset role save", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if err := m.store.DeleteRoleInTx(r.Context(), tx, accountID, resetUserID); err != nil {
+			m.log.Error("deleting reset role", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if _, err := m.saves.ClearImportPendingTx(r.Context(), tx, accountID, ""); err != nil {
+			m.log.Warn("clearing import pending on reset", "err", err)
+		}
+	} else {
+		if slot, found, slotErr := m.saves.ActiveSlotTx(r.Context(), tx, accountID); slotErr == nil && found &&
+			slot.RoleID == "" && slot.UserID == 0 && !slot.HasSave {
+			targetSlot = slot.SlotIndex
+		} else {
+			if slotErr != nil {
+				m.log.Error("reading active slot for create_role", "err", slotErr)
+				m.resp.Error(w, r, 3, "插入数据库错误")
+				return
+			}
+			free, freeErr := m.saves.FirstFreeSlotTx(r.Context(), tx, accountID)
+			if freeErr != nil || free == 0 {
+				if freeErr != nil {
+					m.log.Error("finding free slot for create_role", "err", freeErr)
+				}
+				m.resp.Error(w, r, 3, "存档位已满")
+				return
+			}
+			targetSlot = free
+		}
+	}
+
+	userID, roleID, err := m.store.CreateRoleRecordInTx(r.Context(), tx, accountID, "")
 	if err != nil {
 		m.log.Error("creating role", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.saves.WriteSlotTx(r.Context(), tx, accountID, targetSlot, roleID, userID, true); err != nil {
+		m.log.Error("writing new role slot", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.store.RaiseSlotsBoughtInTx(r.Context(), tx, accountID, targetSlot); err != nil {
+		m.log.Error("raising slots bought", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if err := m.store.SetActiveRoleInTx(r.Context(), tx, accountID, userID); err != nil {
+		m.log.Error("setting active role", "err", err)
+		m.resp.Error(w, r, 3, "插入数据库错误")
+		return
+	}
+	if len(carry) > 0 {
+		seed := make(map[string]any, len(carry)+1)
+		for key, value := range carry {
+			seed[key] = value
+		}
+		seed["userid"] = userID
+		seedRaw, marshalErr := json.Marshal(seed)
+		if marshalErr != nil {
+			m.log.Error("encoding role reset carry-over", "err", marshalErr)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+		if err := m.saves.PutRoleSaveInTx(r.Context(), tx, saves.RoleSave{
+			AccountID: accountID, RoleID: roleID, UserID: userID, SlotIndex: targetSlot, Document: seedRaw,
+		}); err != nil {
+			m.log.Error("storing role reset carry-over", "err", err)
+			m.resp.Error(w, r, 3, "插入数据库错误")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		m.log.Error("committing create_role", "err", err)
 		m.resp.Error(w, r, 3, "插入数据库错误")
 		return
 	}
@@ -138,6 +414,77 @@ func (m *Module) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 		},
 		"rand_t": officialapi.RandT(),
 	})
+}
+
+// roleCarryOver extracts account-level paid state that official createRole
+// preserves across a role reset (monthly card/yashi/clone charm, purchase
+// idempotency orders and account-level mixed-file keys).
+func roleCarryOver(raw []byte) map[string]any {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil
+	}
+	var role map[string]any
+	switch typed := value.(type) {
+	case map[string]any:
+		role = typed
+	case []any:
+		if len(typed) == 0 {
+			return nil
+		}
+		first, ok := typed[0].(map[string]any)
+		if !ok {
+			return nil
+		}
+		role = first
+	default:
+		return nil
+	}
+	out := map[string]any{}
+	if shop, ok := role["_shop"].(map[string]any); ok {
+		kept := map[string]any{}
+		for _, key := range []string{"privilege", "privilegeSettled", "orders"} {
+			if value, ok := shop[key]; ok {
+				kept[key] = value
+			}
+		}
+		if limits, ok := shop["limits"].(map[string]any); ok {
+			giftLimits := map[string]any{}
+			for key, value := range limits {
+				if len(key) >= 5 && key[:5] == "gift|" {
+					giftLimits[key] = value
+				}
+			}
+			if len(giftLimits) > 0 {
+				kept["limits"] = giftLimits
+			}
+		}
+		if len(kept) > 0 {
+			out["_shop"] = kept
+		}
+	}
+	if extra, ok := role["_miscextra"].(map[string]any); ok {
+		kept := map[string]any{}
+		for _, key := range []string{"recharge", "yashi", "email_auth"} {
+			if value, ok := extra[key]; ok {
+				kept[key] = value
+			}
+		}
+		if len(kept) > 0 {
+			out["_miscextra"] = kept
+		}
+	}
+	if mapshop, ok := role["_mapshop"].(map[string]any); ok {
+		if value, ok := mapshop["spend_tier"]; ok {
+			out["_mapshop"] = map[string]any{"spend_tier": value}
+		}
+	}
+	return out
 }
 
 func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
@@ -157,6 +504,12 @@ func (m *Module) handleGameUserInfo(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		m.log.Error("ensuring account for login", "err", err)
 		m.resp.Business(w, r, payload(1, "获取账号信息失败"))
+		return
+	}
+	if blocked, err := m.store.Blacklisted(r.Context(), accountID); err != nil {
+		m.log.Warn("reading account blacklist", "err", err)
+	} else if blocked {
+		m.resp.Business(w, r, payload(1, "blacklist"))
 		return
 	}
 	roleMeta, err := m.store.Role(r.Context(), userID)

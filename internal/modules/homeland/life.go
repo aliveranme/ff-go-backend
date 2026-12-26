@@ -3,6 +3,7 @@ package homeland
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -15,7 +16,11 @@ func (s *Service) TestHomeland(ctx context.Context, accountID string, userID int
 		defer s.landMu.Unlock()
 	}
 	dpID := stringParam(body, "dpId")
-	datime, _, _ := intParam(body, "datime")
+	midParam := stringParam(body, "mid")
+	datime, present, _ := intParam(body, "datime")
+	if !present {
+		datime = 180
+	}
 	var result any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		switch kind {
@@ -95,29 +100,71 @@ func (s *Service) TestHomeland(ctx context.Context, accountID string, userID int
 			}
 			result = rows
 		case "7":
-			if dpID != "" {
-				tax := st.Tax[dpID]
-				if tax == nil {
-					tax = &taxState{}
-					st.Tax[dpID] = tax
-				}
-				if datime > 0 {
-					tax.LastPay = datime
-				}
-				st.bumpVer()
+			// 地皮缴费状态: datime 是相对"15 天/5 天边界"的秒偏移 (官方默认 180),
+			// 支持只传 mid 时从 fq/on_land 解析 dpId。
+			resolvedMid := resolveMid(role, midParam)
+			targetDP := dpID
+			if targetDP == "" && st.OnLand != nil {
+				targetDP = st.OnLand.DPID
 			}
-			result = map[string]any{"type": kind, "dpId": dpID}
+			if targetDP == "" {
+				targetDP = roleHomelandString(role, "fq", "dpId")
+			}
+			if targetDP == "" {
+				return failf(1, "当前没有地皮")
+			}
+			home := st.home(resolvedMid)
+			for _, row := range home.Affairs {
+				if row != nil && row.AffairID == 2 {
+					return failf(1, "房屋事务中已存缴费数据，请先删除原来数据")
+				}
+			}
+			payTime := s.nowUnix() - 5*86400 + datime - 1
+			if st.OnLand == nil {
+				loc := roleHomelandString(role, "fq", "location")
+				st.OnLand = &onLand{DPID: targetDP, Location: loc, Mid: resolvedMid}
+			}
+			st.OnLand.DPID = targetDP
+			st.OnLand.MovedAt = payTime
+			if st.OnLand.Mid == "" {
+				st.OnLand.Mid = resolvedMid
+			}
+			st.bumpVer()
+			result = map[string]any{"type": kind, "dpId": targetDP, "pay_time": payTime}
 		case "8":
-			if dpID != "" {
-				land := st.Lands[dpID]
-				if land == nil {
-					land = map[string]any{}
-					st.Lands[dpID] = land
-				}
-				land["deadline"] = datime
-				st.bumpVer()
+			// 地皮回收状态: 要求已有房屋事务, 并把缴费基准推到 15 天前边界。
+			resolvedMid := resolveMid(role, midParam)
+			targetDP := dpID
+			if targetDP == "" && st.OnLand != nil {
+				targetDP = st.OnLand.DPID
 			}
-			result = map[string]any{"type": kind, "dpId": dpID}
+			if targetDP == "" {
+				targetDP = roleHomelandString(role, "fq", "dpId")
+			}
+			if targetDP == "" {
+				return failf(1, "当前没有地皮")
+			}
+			home := st.home(resolvedMid)
+			if len(home.Affairs) == 0 {
+				return failf(1, "房屋事务没有数据，请先添加数据")
+			}
+			payTime := s.nowUnix() - 15*86400 + datime - 1
+			if st.OnLand == nil {
+				loc := roleHomelandString(role, "fq", "location")
+				st.OnLand = &onLand{DPID: targetDP, Location: loc, Mid: resolvedMid}
+			}
+			st.OnLand.DPID = targetDP
+			st.OnLand.MovedAt = payTime
+			if st.OnLand.Mid == "" {
+				st.OnLand.Mid = resolvedMid
+			}
+			for _, row := range home.Affairs {
+				if row != nil {
+					row.ExpiredTime = nowText(time.Unix(payTime, 0))
+				}
+			}
+			st.bumpVer()
+			result = map[string]any{"type": kind, "dpId": targetDP, "pay_time": payTime}
 		default:
 			result = map[string]any{"type": kind}
 		}

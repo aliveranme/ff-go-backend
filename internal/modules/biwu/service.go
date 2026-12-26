@@ -94,6 +94,12 @@ func (s *Service) Content() *Content { return s.content }
 
 func (s *Service) nowUnix() int64 { return s.now().Unix() }
 
+// fightClosed 对应官方 Sword::checkFightTime 的 23:00 封盘：客户端在
+// 本地 23:00-23:59 关闭入口并期待 errcode=6 的每日结算提示。
+func (s *Service) fightClosed() bool { return s.now().Hour() == 23 }
+
+const closedFightMessage = "比武擂台暂时关闭，开放时间为0点-23点"
+
 // update 在一次 roledata.Update 中加载、结算并保存状态。
 func (s *Service) update(
 	ctx context.Context,
@@ -107,7 +113,7 @@ func (s *Service) update(
 		if err != nil {
 			return err
 		}
-		st.roll(s.now())
+		s.rollState(ctx, accountID, userID, &st, s.now())
 		result, err := fn(role, &st)
 		if err != nil {
 			return err
@@ -137,7 +143,7 @@ func (s *Service) load(ctx context.Context, accountID string, userID int64) (*ro
 	if err != nil {
 		return nil, state{}, err
 	}
-	st.roll(s.now())
+	s.rollState(ctx, accountID, userID, &st, s.now())
 	return role, st, nil
 }
 
@@ -576,6 +582,10 @@ func (s *Service) Join(ctx context.Context, accountID string, userID int64) (map
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
+	if s.fightClosed() {
+		return nil, failf(codeFightClosed, ErrInvalidRequest, closedFightMessage)
+	}
+
 	var out map[string]any
 	var chargeKey string
 	charge := int64(0)
@@ -585,7 +595,7 @@ func (s *Service) Join(ctx context.Context, accountID string, userID int64) (map
 		if err != nil {
 			return err
 		}
-		st.roll(s.now())
+		s.rollState(ctx, accountID, userID, &st, s.now())
 		if st.OnStage {
 			out = s.joinData(&st)
 			return saveState(role, st)
@@ -647,6 +657,10 @@ func (s *Service) Fight(ctx context.Context, accountID string, userID, kind int6
 	if kind < 1 || kind > 4 {
 		return nil, failf(codeBusiness, ErrInvalidRequest, "invalid param")
 	}
+	// 官方只在邀战(2)与挑战(4)前 checkFightTime；挑衅(1)/告辞(3)不拦。
+	if (kind == 2 || kind == 4) && s.fightClosed() {
+		return nil, failf(codeFightClosed, ErrInvalidRequest, closedFightMessage)
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
@@ -660,7 +674,7 @@ func (s *Service) Fight(ctx context.Context, accountID string, userID, kind int6
 		if err != nil {
 			return err
 		}
-		st.roll(s.now())
+		s.rollState(ctx, accountID, userID, &st, s.now())
 		if st.FID <= 0 || (fid > 0 && fid != st.FID) {
 			return failf(codeBusiness, ErrInvalidRequest, "invalid param")
 		}
@@ -808,6 +822,41 @@ type localParticipant struct {
 	state state
 }
 
+// rollState 执行跨天/跨周结算；周切换时按上一周最终榜单价固化 last_week_sort。
+func (s *Service) rollState(ctx context.Context, accountID string, userID int64, st *state, now time.Time) {
+	if st.Week != "" && st.Week != gameWeek(now) {
+		finalRank := int64(0)
+		if local, err := s.localParticipantsRaw(ctx, accountID, userID); err == nil {
+			entries := s.ranking(st, userID, 2, local)
+			finalRank = rankOf(st.WeekRenqi, entries)
+		}
+		st.rollAt(now, finalRank)
+		return
+	}
+	st.roll(now)
+}
+
+// localParticipantsRaw 读取本地其他角色的原始状态（不滚动），用于周切换时
+// 固化上一周最终榜单名次。
+func (s *Service) localParticipantsRaw(ctx context.Context, accountID string, userID int64) ([]localParticipant, error) {
+	roles, err := s.roles.LocalRoles(ctx, roledata.Identity{AccountID: accountID, UserID: userID})
+	if err != nil {
+		return nil, err
+	}
+	participants := make([]localParticipant, 0, len(roles))
+	for _, role := range roles {
+		if role.String(stateKey) == "" {
+			continue
+		}
+		st, err := loadState(role)
+		if err != nil {
+			continue
+		}
+		participants = append(participants, localParticipant{role: role, state: st})
+	}
+	return participants, nil
+}
+
 func (s *Service) localParticipants(ctx context.Context, accountID string, userID int64) ([]localParticipant, error) {
 	roles, err := s.roles.LocalRoles(ctx, roledata.Identity{AccountID: accountID, UserID: userID})
 	if err != nil {
@@ -888,7 +937,7 @@ func (s *Service) Report(ctx context.Context, accountID string, userID int64, pa
 		if err != nil {
 			return err
 		}
-		st.roll(reportedAt)
+		s.rollState(ctx, accountID, userID, &st, reportedAt)
 		now := reportedAt.Unix()
 
 		if st.LastReport != nil && st.LastReport.Sig == sig && now-st.LastReport.At <= maxReportReplay {
@@ -1041,6 +1090,10 @@ func (s *Service) CanWatch(ctx context.Context, accountID string, userID int64) 
 		if st.Watch.Seconds > s.content.DailyWatchSeconds {
 			return nil, failf(codeBusiness, ErrInvalidRequest, "每天只能观战8个小时，请明日再次观战。")
 		}
+		// 23 点后比武擂台关闭（客户端对 errcode 6 有专用提示分支）。
+		if s.fightClosed() {
+			return nil, failf(codeFightClosed, ErrInvalidRequest, closedFightMessage)
+		}
 		return map[string]any{}, nil
 	})
 	if err != nil {
@@ -1051,6 +1104,9 @@ func (s *Service) CanWatch(ctx context.Context, accountID string, userID int64) 
 
 // Watch 实现 POST /api/v5/watch_fight。
 func (s *Service) Watch(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	if s.fightClosed() {
+		return nil, failf(codeFightClosed, ErrInvalidRequest, closedFightMessage)
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
@@ -1156,15 +1212,19 @@ func (s *Service) currentRank(st *state, userID int64, local []localParticipant)
 	return rankOf(st.WeekRenqi, s.ranking(st, userID, 2, local))
 }
 
-func lastPair(st *state, currentRank int64) (renqi, rank int64) {
+// lastPair 返回上一周的最终人气与固化名次。没有上一周记录时返回 0/0
+// （不拿本周数据冒充上周）；名次缺失时按实际垫底 bottom 处理，绝不默认第 1。
+func lastPair(st *state, bottom int64) (renqi, rank int64) {
 	renqi = st.LastWeekRenqi
-	rank = st.LastWeekSort
 	if renqi <= 0 {
-		renqi = st.WeekRenqi
-		rank = st.LastSort
+		return 0, 0
 	}
+	rank = st.LastWeekSort
 	if rank <= 0 {
-		rank = max(1, currentRank)
+		if bottom < 1 {
+			bottom = 1
+		}
+		rank = bottom
 	}
 	return renqi, rank
 }
@@ -1205,12 +1265,17 @@ func (s *Service) RewardList(ctx context.Context, accountID string, userID int64
 		return nil, err
 	}
 	out, err := s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (any, error) {
-		rank := s.currentRank(st, userID, local)
+		entries := s.ranking(st, userID, 2, local)
+		rank := rankOf(st.WeekRenqi, entries)
+		bottom := int64(len(entries) + 1)
 		st.LastSort = rank
 		if st.Reward.IsGet {
 			return nil, failf(codeBusiness, ErrRewardClaimed, "本周奖励已经领取过了")
 		}
-		renqi, lastRank := lastPair(st, rank)
+		renqi, lastRank := lastPair(st, bottom)
+		if renqi <= 0 || lastRank <= 0 {
+			return nil, failf(codeBusiness, ErrNoReward, "上轮人气未达到1200，无论剑奖励可领。")
+		}
 		group, tier, ok := s.content.rewardRule(renqi, lastRank)
 		if !ok {
 			return nil, failf(codeBusiness, ErrNoReward, "上轮人气未达到1200，无论剑奖励可领。")
@@ -1262,7 +1327,12 @@ func (s *Service) ClaimReward(ctx context.Context, accountID string, userID int6
 	if err != nil {
 		return nil, err
 	}
-	renqi, lastRank := lastPair(&st, s.currentRank(&st, userID, local))
+	entries := s.ranking(&st, userID, 2, local)
+	bottom := int64(len(entries) + 1)
+	renqi, lastRank := lastPair(&st, bottom)
+	if renqi <= 0 || lastRank <= 0 {
+		return nil, failf(codeBusiness, ErrNoReward, "你没有奖励可领或已经领取。")
+	}
 	_, tier, ok := s.content.rewardRule(renqi, lastRank)
 	if !ok {
 		return nil, failf(codeBusiness, ErrNoReward, "你没有奖励可领或已经领取。")
@@ -1304,7 +1374,7 @@ func (s *Service) ClaimReward(ctx context.Context, accountID string, userID int6
 		if err != nil {
 			return err
 		}
-		st.roll(s.now())
+		s.rollState(ctx, accountID, userID, &st, s.now())
 		if st.Reward.IsGet {
 			return failf(codeBusiness, ErrRewardClaimed, "你没有奖励可领或已经领取。")
 		}

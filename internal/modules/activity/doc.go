@@ -31,9 +31,8 @@
 //	POST /api/v5/get_treasury_reward
 //	GET  /api/v5/enter_next_treasury
 //
-// 限时历练 (TaskSystemController):
-//
-//	POST /api/v5/get_training_task_list
+// 限时历练 (TaskSystemController): get_training_task_list 已归 tasksystem 模块
+// (与 add_training_task_point/get_training_task_reward/refresh 共用 _tasksystem 账)。
 //
 // 丹青阁 (CommonController):
 //

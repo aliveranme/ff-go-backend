@@ -61,7 +61,7 @@ func NewService(
 		content:  content,
 		versions: versions,
 		log:      log,
-		now:      time.Now,
+		now:      func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
 
@@ -296,3 +296,6 @@ func (s *Service) examBoardDeadline(level int64) time.Time {
 		return now
 	}
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

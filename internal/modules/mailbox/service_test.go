@@ -718,6 +718,16 @@ func TestPrivilegeGiftDeliveredOnceToActiveYueka(t *testing.T) {
 		gift.LocItems[0].ID != "fuyuandan" || gift.LocItems[0].Num != 2 {
 		t.Fatalf("privilege gift = %+v", gift)
 	}
+	if len(gift.LocAttrs) != 1 || gift.LocAttrs[0].ID != "jingMax" || gift.LocAttrs[0].Num != 100 {
+		t.Fatalf("privilege gift attrs = %+v, want jingMax +100", gift.LocAttrs)
+	}
+	beforeJing := env.role(t).Int("jingMax")
+	if _, err := env.svc.Claim(t.Context(), testAccount, testUserID, gift.ID); err != nil {
+		t.Fatalf("Claim(privilege gift) error = %v", err)
+	}
+	if got := env.role(t).Int("jingMax"); got != beforeJing+100 {
+		t.Fatalf("jingMax = %d, want %d after privilege gift", got, beforeJing+100)
+	}
 	if err := env.svc.Delete(t.Context(), testAccount, testUserID, gift.ID); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}

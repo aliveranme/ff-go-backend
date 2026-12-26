@@ -239,14 +239,11 @@ func (s *Service) GetLuckBox(ctx context.Context, accountID string, userID int64
 // 再按官方奖池确定性地摇一轮（保证模块单独运行时购买/领取仍有定义）。
 func (s *Service) ensureShelf(role *roledata.Role, st *state, cfg LuckConfig, activityID, accountID string, userID int64) (*luckActState, error) {
 	act := st.activity(activityID)
-	if len(act.Rows) > 0 {
-		return act, nil
-	}
 	day := gameDay(s.now())
-	act.Day = day
+	// activity 模块刷新货架后以它为准（即使本模块已有旧的本地行），避免
+	// 购买/领奖分写两处 state 导致面板与领奖不同步（G7-14）。
 	if rows, discount, buyTimes, ok := importActivityShelf(role, activityID); ok && len(rows) > 0 {
-		// activity 模块可能刷新了货架; 每次以它为准, 同时保留更大的购买计数
-		// (镜像偶发失败时本模块计数不会倒退)。
+		act.Day = day
 		act.Rows = rows
 		act.Discount = discount
 		if buyTimes > act.BuyTimes {
@@ -254,6 +251,10 @@ func (s *Service) ensureShelf(role *roledata.Role, st *state, cfg LuckConfig, ac
 		}
 		return act, nil
 	}
+	if len(act.Rows) > 0 {
+		return act, nil
+	}
+	act.Day = day
 	rows, discount, err := s.rollShelf(role, cfg, activityID, accountID, userID, day)
 	if err != nil {
 		return nil, err

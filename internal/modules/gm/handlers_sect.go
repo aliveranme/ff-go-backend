@@ -181,24 +181,34 @@ func (m *Module) handleSectBuildAction(w http.ResponseWriter, r *http.Request) {
 		}
 		m.ok(w, r, map[string]any{field: updated})
 		return
-	case 3, 6:
+	case 3:
+		// 重置师门日常任务进度/当前任务。
 		err = m.service.update(r.Context(), account, userID, func(role *roledata.Role) error {
 			teacher, err := teacherDocument(role)
 			if err != nil {
 				return err
 			}
-			if buildType == 3 {
-				teacher["taskNumDay"] = int64(0)
-				teacher["task"] = map[string]any{}
-			}
-			teacher["day"] = m.service.today()
+			teacher["taskNumDay"] = int64(0)
+			delete(teacher, "task")
+			teacher["day"] = m.service.gameDayDash()
 			return saveTeacherDocument(role, teacher)
 		})
 		if err != nil {
 			m.failErr(w, r, err)
 			return
 		}
-		m.ok(w, r, nil)
+		m.ok(w, r, map[string]any{"taskNumDay": int64(0)})
+		return
+	case 6:
+		// 立即刷新门派昌盛度: 官方清 Redis pointsort 缓存; 本服昌盛度直接以
+		// 钱包 gbpoint 为真源, 没有缓存。返回当前真实余额, 绝不碰师门日常进度。
+		balance, err := m.service.balance(r.Context(), account, userID, "gbpoint")
+		if err != nil {
+			m.failErr(w, r, err)
+			return
+		}
+		m.log.Info("sect build degree refresh", "account", account, "user", userID, "gbpoint", balance)
+		m.ok(w, r, map[string]any{"gbpoint": balance, "refreshed": true})
 		return
 	case 14:
 		// 服务端没有每日捐献计数 (官方同一语义: 不扣任何账)。

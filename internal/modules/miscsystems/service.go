@@ -48,7 +48,7 @@ func NewService(roles *roledata.Service, economySvc *economy.Service, ledger *wa
 		mailer:  mailer,
 		store:   store,
 		content: content,
-		now:     time.Now,
+		now:     func() time.Time { return time.Now().In(cstZone) },
 		log:     log,
 	}
 }
@@ -246,3 +246,6 @@ func businessMessage(err error) (int, string, bool) {
 	}
 	return 0, "", false
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

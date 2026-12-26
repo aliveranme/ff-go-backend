@@ -1,6 +1,7 @@
 package social
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -99,6 +100,7 @@ type Content struct {
 	familyCN2ID   map[string]string
 	titles        []Title
 	gifts         map[string]struct{}
+	giftFamilies  map[string][]string
 	levels        []SectLevel
 	buildings     map[string]*Building
 	buildingIDs   []string
@@ -114,13 +116,14 @@ type Content struct {
 // loadContent 解析内嵌快照; 失败是构建缺陷, 由 New 直接 panic。
 func loadContent() (*Content, error) {
 	c := &Content{
-		familyCN2ID: map[string]string{},
-		gifts:       map[string]struct{}{},
-		buildings:   map[string]*Building{},
-		donations:   map[string]*Donation{},
-		effects:     map[string]int64{},
-		tasks:       map[string]*Task{},
-		pray:        map[string]prayItem{},
+		familyCN2ID:  map[string]string{},
+		gifts:        map[string]struct{}{},
+		giftFamilies: map[string][]string{},
+		buildings:    map[string]*Building{},
+		donations:    map[string]*Donation{},
+		effects:      map[string]int64{},
+		tasks:        map[string]*Task{},
+		pray:         map[string]prayItem{},
 	}
 
 	fami, err := decodeFamilies(mustReadAsset("families.json"))
@@ -134,12 +137,29 @@ func loadContent() (*Content, error) {
 	if err != nil {
 		return nil, err
 	}
-	giftIDs, err := decodeGiftIDs(mustReadAsset("gifts.json"))
+	giftRaw := mustReadAsset("gifts.json")
+	giftIDs, err := decodeGiftIDs(giftRaw)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range giftIDs {
 		c.gifts[id] = struct{}{}
+	}
+	var giftTable struct {
+		Families map[string][]string `json:"families"`
+	}
+	if err := json.Unmarshal(giftRaw, &giftTable); err != nil {
+		return nil, fmt.Errorf("social: decoding gifts families: %w", err)
+	}
+	for family, ids := range giftTable.Families {
+		key := strings.TrimSpace(family)
+		if key == "" {
+			continue
+		}
+		c.giftFamilies[key] = append([]string(nil), ids...)
+		if id, ok := c.familyCN2ID[key]; ok {
+			c.giftFamilies[id] = append([]string(nil), ids...)
+		}
 	}
 	c.levels, err = decodeLevels(mustReadAsset("sect_levels.json"))
 	if err != nil {
@@ -256,6 +276,21 @@ func (c *Content) titlesFor(prestige int64, menpai string) []string {
 func (c *Content) giftKnown(gift string) bool {
 	_, ok := c.gifts[gift]
 	return ok
+}
+
+// familyGiftList 返回某门派在 fgTemplate.lua 中的四个同门礼物 (item1..4)。
+func (c *Content) familyGiftList(family string) []string {
+	family = strings.TrimSpace(family)
+	if family == "" {
+		return nil
+	}
+	if ids := c.giftFamilies[family]; len(ids) > 0 {
+		return ids
+	}
+	if id, ok := c.familyCN2ID[family]; ok {
+		return c.giftFamilies[id]
+	}
+	return c.giftFamilies[strings.ToLower(family)]
 }
 
 // prayItem 返回祈福物品的客户端权威值。

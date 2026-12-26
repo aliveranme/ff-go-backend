@@ -88,25 +88,49 @@ func (m *Module) handleAddMoneyCeiling(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleAddProp 实现 POST /api/v5/add_prop。
-// 官方路由指向 SelfcreatedController::addProp, 但该实现未随源码提供;
-// Python 写 inherit_skin 的创作/改良道具账。Go 侧没有该账本, 因此只写
-// 本模块角色状态并在 doc.go 标注差异。
+// handleAddProp 实现 POST /api/v5/add_prop（GM「添加自创武学道具」）。
+// 创作/改良道具的唯一账本是 `_misc.prop`，与 inheritskin 的 get_propList /
+// use_create_prop / use_improve_prop 共用；旧 dailymisc 私有 Prop 只镜像。
+// propId 必须命中官方 propMap；负数扣减最低钳制到 0（Python add_props 口径）。
 func (m *Module) handleAddProp(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
-		propID := c.text("prop", c.text("propId", ""))
+		propID := strings.TrimSpace(c.text("prop", c.text("propId", "")))
 		if propID == "" {
 			return nil, fail("参数有误")
 		}
+		if m.propValidator != nil && !m.propValidator(propID) {
+			return nil, fail("不是自创武学道具：" + propID)
+		}
 		count := c.integer("count", 0)
-		return m.mutate(c, func(_ *roledata.Role, st *state) (any, error) {
-			if count != 0 {
-				st.Prop[propID] += count
-				if st.Prop[propID] < 0 {
-					st.Prop[propID] = 0
+		return m.mutate(c, func(role *roledata.Role, st *state) (any, error) {
+			misc, ok := role.Doc["_misc"].(map[string]any)
+			if !ok || misc == nil {
+				misc = map[string]any{}
+				role.Doc["_misc"] = misc
+			}
+			props, ok := misc["prop"].(map[string]any)
+			if !ok || props == nil {
+				props = map[string]any{}
+				misc["prop"] = props
+			}
+			// 以真账本当前值为准，避免与其它模块写入的 _misc.prop 漂移。
+			current := st.Prop[propID]
+			if value, ok := props[propID]; ok {
+				if parsed, ok := toInt64(value); ok {
+					current = parsed
 				}
 			}
-			return map[string]any{"prop": propID, "count": st.Prop[propID]}, nil
+			next := current + count
+			if next < 0 {
+				next = 0
+			}
+			if next > 0 {
+				props[propID] = next
+			} else {
+				delete(props, propID)
+			}
+			st.Prop[propID] = next
+			return map[string]any{"prop": propID, "count": next}, nil
 		})
 	})
 }

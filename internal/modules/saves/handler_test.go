@@ -118,7 +118,7 @@ func TestUploadDownloadRoundTrip(t *testing.T) {
 	proto, server := newTestServer(t)
 	client := server.Client()
 
-	role := []byte(`[{"userid":42,"name":"Alice","money":1234567890123}]`)
+	role := []byte(`[{"userid":42,"name":"Alice","money":1234567890.123456789}]`)
 	body, _ := doEncrypted(t, client, http.MethodPost,
 		server.URL+"/api/v5/upload_user_file_3/3/3", role, proto)
 	outer := decryptOuter(t, proto, body)
@@ -157,7 +157,7 @@ func TestUploadDownloadRoundTrip(t *testing.T) {
 	if string(doc[0]["name"]) != `"Alice"` {
 		t.Errorf("name = %s", doc[0]["name"])
 	}
-	if string(doc[0]["money"]) != "1234567890123" {
+	if string(doc[0]["money"]) != "1234567890.123456789" {
 		t.Errorf("money lost precision: %s", doc[0]["money"])
 	}
 	var downloadedKey string

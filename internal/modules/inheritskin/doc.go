@@ -128,4 +128,15 @@
 // 取名与传承生命周期（含 5 次上限、间隔、90 秒幂等、GM 直传）、
 // 前辈属性与请教池、皮肤购买/使用与并发幂等、洗点次数与冷却/元宝、
 // 洗点记录、道具分组与消耗、武学记录/学习、地宫古迹任务全流程与跨周行为。
+//
+// # 审计修复补充 (G2-17 / G6-42 / G6-49 / G6-50 / G7-179 / G7-186 / G7-187 / G7-450)
+//
+//   - finishNextRoleTask 落盘继承人前：清理服务端私有账本键（_fist/_selfskill/
+//     _biwu/_meridian 等前世进度），按客户端 Role_Inherit 官方白名单从旧角色重建
+//     skills；补齐 Role.lua inherit 默认模板、按传承链（含本次）合并投影
+//     inheritHistory（userid/名字后缀匹配、保留客户端字段、最近 5 世）。
+//   - 新建/落盘继承人名接入官方屏蔽词表（errcode 540）；全局 tbl_user 重名与
+//     全局技能名表仍缺基础设施。
+//   - ProjectInheritRole 供 saves/account 下载路径调用；当前下载/登录投影接线
+//     在非本域模块。
 package inheritskin

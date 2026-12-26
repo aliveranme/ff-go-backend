@@ -362,9 +362,6 @@ func (s *fistShopState) normalize() {
 	if s.DailyTiers == nil {
 		s.DailyTiers = map[string]int64{}
 	}
-	if s.SpecialState == 0 {
-		s.SpecialState = 1
-	}
 }
 
 func (s *luckState) normalize() {

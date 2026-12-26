@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -79,9 +81,15 @@ func run() (err error) {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	// 升级覆盖时旧进程可能尚未释放端口: 启动时每 250ms 重试一次, 最多 20 次
+	// (5 秒), 避免一次 bind 失败就永久退出造成「初始化失败，请检查网络」。
+	ln, err := listenWithRetry(ctx, "tcp", cfg.HTTPAddr, 20, 250*time.Millisecond, log)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", cfg.HTTPAddr, err)
+	}
 	serveErr := make(chan error, 1)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 			return
 		}
@@ -101,4 +109,38 @@ func run() (err error) {
 		return err
 	}
 	return <-serveErr
+}
+
+// listenWithRetry 在端口暂被旧进程占用时按固定间隔重试，最多 attempts 次。
+// 调用方取消 ctx 时立即停止等待并返回 ctx 错误。
+func listenWithRetry(ctx context.Context, network, addr string, attempts int, interval time.Duration, log *slog.Logger) (net.Listener, error) {
+	if attempts < 0 {
+		attempts = 0
+	}
+	var lastErr error
+	for attempt := 0; attempt <= attempts; attempt++ {
+		ln, err := net.Listen(network, addr)
+		if err == nil {
+			if attempt > 0 && log != nil {
+				log.Info("listener bound after retry", "addr", addr, "attempt", attempt)
+			}
+			return ln, nil
+		}
+		lastErr = err
+		if attempt == attempts {
+			break
+		}
+		if log != nil {
+			log.Warn("listen failed, retrying", "addr", addr, "attempt", attempt+1, "err", err)
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(interval):
+		}
+	}
+	return nil, lastErr
 }

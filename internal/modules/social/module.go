@@ -480,7 +480,8 @@ func (m *Module) handleRecordWish(w http.ResponseWriter, r *http.Request) {
 
 func (m *Module) handleAddQixi(w http.ResponseWriter, r *http.Request) {
 	m.invoke(w, r, func(c *call) (any, error) {
-		upload := c.text("uploadStr", c.text("upload_str", ""))
+		// 客户端 HttpManager:add_qixi_record 把整串放在 type 字段 (uploadStr 为旧别名)。
+		upload := c.text("uploadStr", c.text("upload_str", c.text("type", "")))
 		return m.service.AddQixiRecord(r.Context(), c.account, c.userID,
 			upload, c.integer("ratio", 0))
 	})
