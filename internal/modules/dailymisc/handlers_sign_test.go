@@ -130,7 +130,9 @@ func TestSignPrizeValidation(t *testing.T) {
 
 func TestSignPreviousCostsYuanbaoAndYinpiao(t *testing.T) {
 	t.Parallel()
-	env := newTestEnv(t, nil)
+	doc := defaultRoleDoc()
+	doc["_homeland"] = map[string]any{"on_land": map[string]any{"dpId": "dp1", "moved_at": int64(1796000000)}}
+	env := newTestEnv(t, doc)
 	seedYuanbao(t, env, 100)
 
 	first := mustData(t, env.call(t, "POST", "/api/v5/get_sign_prize", map[string]any{
@@ -229,5 +231,20 @@ func requireFail(t *testing.T, response map[string]any, code int64, message stri
 		if got, _ := response["errmsg"].(string); got != message {
 			t.Fatalf("errmsg = %q, want %q", got, message)
 		}
+	}
+}
+
+func TestSignHomelandCreatedAfterSignDateGetsNoYinpiao(t *testing.T) {
+	t.Parallel()
+	doc := defaultRoleDoc()
+	// 家园在 2026-12-20 才开通, 补签 2026-12-11 不应发银票。
+	doc["_homeland"] = map[string]any{"create_time": int64(1797715200)}
+	env := newTestEnv(t, doc)
+	seedYuanbao(t, env, 100)
+	out := mustData(t, env.call(t, "POST", "/api/v5/get_sign_prize", map[string]any{
+		"trans_id": "tx-home-late", "date": "20261211", "item_id": "qiandao1", "is_homeland": "1",
+	}))
+	if got := dataInt(t, out, "yinpiao"); got != 0 {
+		t.Fatalf("yinpiao = %d, want 0 when home created after sign date", got)
 	}
 }

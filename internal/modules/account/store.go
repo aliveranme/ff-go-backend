@@ -192,6 +192,42 @@ func (s *Store) TouchAccount(ctx context.Context, accountID string) error {
 	return nil
 }
 
+// ActiveRoleInTx returns the account's active userid inside tx.
+func (s *Store) ActiveRoleInTx(ctx context.Context, tx *sql.Tx, accountID string) (int64, error) {
+	var userID int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT active_userid FROM accounts WHERE account_id = ?`, accountID,
+	).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("account: querying active role in tx: %w", err)
+	}
+	return userID, nil
+}
+
+// RoleInTx returns a role's metadata inside tx.
+func (s *Store) RoleInTx(ctx context.Context, tx *sql.Tx, userID int64) (Role, error) {
+	var (
+		role      Role
+		createdMS int64
+	)
+	err := tx.QueryRowContext(ctx,
+		`SELECT userid, account_id, role_id, name, created_at_ms FROM account_roles WHERE userid = ?`,
+		userID,
+	).Scan(&role.UserID, &role.AccountID, &role.RoleID, &role.Name, &createdMS)
+	switch {
+	case err == nil:
+		role.CreatedAt = time.UnixMilli(createdMS)
+		return role, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return Role{}, ErrRoleNotFound
+	default:
+		return Role{}, fmt.Errorf("account: reading role %d in tx: %w", userID, err)
+	}
+}
+
 // Role returns a role's account ownership and creation metadata.
 func (s *Store) Role(ctx context.Context, userID int64) (Role, error) {
 	var (
@@ -235,29 +271,108 @@ func (s *Store) CreateRole(ctx context.Context, accountID, name string) (int64, 
 
 // CreateRoleInTx 在调用方事务中分配随机 userid 并写入角色元数据。
 func (s *Store) CreateRoleInTx(ctx context.Context, tx *sql.Tx, accountID, name string) (int64, error) {
+	userID, _, err := s.CreateRoleRecordInTx(ctx, tx, accountID, name)
+	return userID, err
+}
+
+// CreateRoleRecordInTx allocates a role and returns both its public userid and
+// the internal role_id used by archive slots.
+func (s *Store) CreateRoleRecordInTx(ctx context.Context, tx *sql.Tx, accountID, name string) (int64, string, error) {
 	now := time.Now().UnixMilli()
 	for attempt := 0; attempt < 16; attempt++ {
 		userID, err := randomPublicID()
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
+		roleID := uuid.New().String()
 		res, err := tx.ExecContext(ctx,
 			`INSERT OR IGNORE INTO account_roles (userid, account_id, role_id, name, created_at_ms, updated_at_ms)
 			 VALUES (?, ?, ?, ?, ?, ?)`,
-			userID, accountID, uuid.New().String(), name, now, now,
+			userID, accountID, roleID, name, now, now,
 		)
 		if err != nil {
-			return 0, fmt.Errorf("account: creating role for %s: %w", accountID, err)
+			return 0, "", fmt.Errorf("account: creating role for %s: %w", accountID, err)
 		}
 		affected, err := res.RowsAffected()
 		if err != nil {
-			return 0, fmt.Errorf("account: reading role insert attestation: %w", err)
+			return 0, "", fmt.Errorf("account: reading role insert attestation: %w", err)
 		}
 		if affected == 1 {
-			return userID, nil
+			return userID, roleID, nil
 		}
 	}
-	return 0, fmt.Errorf("account: allocating unique userid for %s: exhausted attempts", accountID)
+	return 0, "", fmt.Errorf("account: allocating unique userid for %s: exhausted attempts", accountID)
+}
+
+// Exists reports whether an account row has been created.
+func (s *Store) Exists(ctx context.Context, accountID string) (bool, error) {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM accounts WHERE account_id = ?)`, accountID,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("account: checking account %s: %w", accountID, err)
+	}
+	return exists, nil
+}
+
+// Blacklisted reads archive_accounts.blacklisted when that table exists.
+func (s *Store) Blacklisted(ctx context.Context, accountID string) (bool, error) {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'archive_accounts')`,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("account: checking blacklist table: %w", err)
+	}
+	if !exists {
+		return false, nil
+	}
+	var black int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT blacklisted FROM archive_accounts WHERE account_id = ?`, accountID,
+	).Scan(&black)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("account: reading blacklist: %w", err)
+	}
+	return black != 0, nil
+}
+
+// BackupRoleInTx archives a role before it is replaced by create_role.
+func (s *Store) BackupRoleInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64, roleID, name, reason string, document []byte) error {
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO account_role_backups (account_id, userid, role_id, name, document, reason, created_at_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		accountID, userID, roleID, name, document, reason, time.Now().UnixMilli(),
+	); err != nil {
+		return fmt.Errorf("account: backing up role %d: %w", userID, err)
+	}
+	return nil
+}
+
+// DeleteRoleInTx removes a role from the live account_roles table (after backup).
+func (s *Store) DeleteRoleInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64) error {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM account_roles WHERE account_id = ? AND userid = ?`, accountID, userID,
+	); err != nil {
+		return fmt.Errorf("account: deleting role %d: %w", userID, err)
+	}
+	return nil
+}
+
+// RaiseSlotsBoughtInTx ensures slots_bought covers slotIndex.
+func (s *Store) RaiseSlotsBoughtInTx(ctx context.Context, tx *sql.Tx, accountID string, slotIndex int) error {
+	if slotIndex < 1 || slotIndex > 5 {
+		return fmt.Errorf("account: slot index %d out of range", slotIndex)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE accounts SET slots_bought = MAX(slots_bought, ?), updated_at_ms = ? WHERE account_id = ?`,
+		slotIndex, time.Now().UnixMilli(), accountID,
+	); err != nil {
+		return fmt.Errorf("account: raising slots bought: %w", err)
+	}
+	return nil
 }
 
 // RoleAccount 返回 userid 所属账号。

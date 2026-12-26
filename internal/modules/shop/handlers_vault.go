@@ -268,68 +268,23 @@ func (m *Module) handleCkitems(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) ckitems(ctx context.Context, accountID string, userID int64, ckname string) ([]map[string]any, int64, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
+	// 真源统一为 economy 的 `_economy.warehouse` (beput_ckitems /
+	// outgoing_ckitems / del_ckitems 维护的同一份账); 不再读角色档里客户端
+	// 上传的 ckitems 容器, 避免入库后列表为空的三本账问题。
+	items, ver, err := s.economy.WarehouseView(ctx, accountID, userID, ckname)
 	if err != nil {
 		return nil, 0, err
 	}
-	ver := role.Int("ckVer")
-	if ver <= 0 {
-		ver = 1
-	}
 	now := s.now().Unix()
-	totals := make(map[string]int64)
-	stamp := make(map[string]int64)
-	collect := func(entries []any) {
-		for _, entry := range entries {
-			object, ok := entry.(map[string]any)
-			if !ok {
-				continue
-			}
-			itemID := stringParam(object, "itemId")
-			if itemID == "" {
-				continue
-			}
-			count := intAt(object, "count")
-			if count <= 0 {
-				count = intAt(object, "total")
-			}
-			if count <= 0 {
-				continue
-			}
-			totals[itemID] += count
-			if updated := intAt(object, "update_time"); updated > stamp[itemID] {
-				stamp[itemID] = updated
-			}
-		}
-	}
-	switch container := role.Doc["ckitems"].(type) {
-	case []any:
-		collect(container)
-	case map[string]any:
-		if scoped, ok := container[ckname].([]any); ok {
-			collect(scoped)
-		} else {
-			for _, value := range container {
-				if entries, ok := value.([]any); ok {
-					collect(entries)
-				}
-			}
-		}
-	}
-	keys := make([]string, 0, len(totals))
-	for itemID := range totals {
-		keys = append(keys, itemID)
-	}
-	sort.Strings(keys)
-	rows := make([]map[string]any, 0, len(keys))
-	for _, itemID := range keys {
-		updated := stamp[itemID]
+	rows := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		updated := item.UpdateTime
 		if updated <= 0 {
 			updated = now
 		}
 		rows = append(rows, map[string]any{
-			"itemId":      itemID,
-			"total":       totals[itemID],
+			"itemId":      item.ItemID,
+			"total":       item.Total,
 			"update_time": updated,
 		})
 	}
@@ -603,24 +558,10 @@ func (m *Module) handleThrowWeapon(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, err)
 		return
 	}
-	weaponType, ok := intParam(body, "type")
-	if !ok {
-		weaponType = 1
-	}
-	if path := pathSegment(r, "type"); path != "" {
-		if parsed, convErr := parseInt(path); convErr == nil {
-			weaponType = parsed
-		}
-	}
-	index, _ := intParam(body, "index")
-	if index <= 0 {
-		index = 1
-	}
-	if path := pathSegment(r, "index"); path != "" {
-		if parsed, convErr := parseInt(path); convErr == nil {
-			index = parsed
-		}
-	}
+	// 官方 WeaponController::throwWeapon 只读路由参数: type 与 index 必须
+	// 同时落在 1..3；缺 index 的 pattern 对应 index=0，会被拒绝。
+	weaponType, _ := parseInt(pathSegment(r, "type"))
+	index, _ := parseInt(pathSegment(r, "index"))
 	payload := body["data"]
 	if payload == nil {
 		payload = map[string]any{}
@@ -634,9 +575,23 @@ func (m *Module) handleThrowWeapon(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) throwWeapon(ctx context.Context, accountID string, userID int64, weaponType, index int64, payload any) (int64, error) {
+	if weaponType < 1 || weaponType > 3 || index < 1 || index > 3 {
+		return 0, fmt.Errorf("%w: invalid throw_weapon type=%d index=%d", ErrInvalidRequest, weaponType, index)
+	}
 	var seq int64
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		root := stateOf(role).root
+		// 官方 type=1 会先查 tbl_weapon_list 是否已有埋藏记录, 有则拒绝。
+		if weaponType == 1 {
+			if weapons, _ := root["weapons"].([]any); len(weapons) > 0 {
+				for _, entry := range weapons {
+					object, _ := entry.(map[string]any)
+					if intAt(object, "type") == 0 {
+						return ErrWeaponBuried
+					}
+				}
+			}
+		}
 		seq = intAt(root, "weapon_seq") + 1
 		root["weapon_seq"] = seq
 		// 埋 (type=1) 进土堆(0), 弃/销毁 进剑冢(1)。

@@ -13,13 +13,27 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
+// hangExtra 构造包含四个必填结算输入的 start/hang extra。
+func hangExtra(overrides map[string]any) map[string]any {
+	out := map[string]any{
+		"kongfu":          100,
+		"luck":            3,
+		"inheritAddition": 0,
+		"shiSiZhenValue":  0,
+	}
+	for key, value := range overrides {
+		out[key] = value
+	}
+	return out
+}
+
 func TestStartReplayAndPersistence(t *testing.T) {
 	env := newTestEnv(t)
 
 	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
-		"extra":   map[string]any{"kongfu": 100, "luck": 3},
+		"extra":   hangExtra(map[string]any{"kongfu": 100, "luck": 3}),
 	}))
 	startedAt := intAt(t, start, "start_time")
 	if want := env.now.Unix(); startedAt != want {
@@ -86,6 +100,16 @@ func TestStartValidation(t *testing.T) {
 		"task_id": "1001",
 		"version": -1,
 	}), codeBusiness, "参数错误")
+	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": 0,
+		"extra":   map[string]any{"kongfu": 100, "luck": 3},
+	}), codeBusiness, "挂机参数异常，请重试")
+	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
+		"task_id": "1001",
+		"version": 0,
+		"extra":   map[string]any{"kongfu": 100, "luck": 3, "inheritAddition": "x", "shiSiZhenValue": 0},
+	}), codeBusiness, "挂机参数异常，请重试")
 
 	// 校验失败不建任务。
 	if got := len(env.state().Tasks); got != 0 {
@@ -97,7 +121,7 @@ func TestConcurrentStartIsIdempotent(t *testing.T) {
 	env := newTestEnv(t)
 	const workers = 8
 
-	plain, err := json.Marshal(map[string]any{"task_id": "1001", "version": 0})
+	plain, err := json.Marshal(map[string]any{"task_id": "1001", "version": 0, "extra": hangExtra(nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,6 +201,7 @@ func TestStopBoundedElapsed(t *testing.T) {
 	startData := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}))
 	startedAt := intAt(t, startData, "start_time")
 	version := intAt(t, startData, "version")
@@ -239,16 +264,26 @@ func TestStopBoundedElapsed(t *testing.T) {
 		t.Fatalf("replay reward.money = %v, want original 5000", got)
 	}
 
-	// 未知任务回官方 errcode 2。
-	failOf(t, env.call(http.MethodPost, pathStop, map[string]any{
+	// 未知任务改为幻影零奖励结算 (errcode 0 + phantom=true)，让客户端能收尾。
+	phantom := mustOK(t, env.call(http.MethodPost, pathStop, map[string]any{
 		"task_id": "9999",
 		"version": 99,
-	}), codeInvalid, "参数异常")
+	}))
+	if got, _ := phantom["phantom"].(bool); !got {
+		t.Fatalf("phantom stop = %v, want phantom=true", phantom)
+	}
+	if got := objectAt(t, phantom, "reward"); len(got) != 0 {
+		t.Fatalf("phantom reward = %v, want zero/empty", got)
+	}
+	if got := len(env.state().Tasks); got < 1 {
+		t.Fatalf("phantom stop must not touch existing tasks")
+	}
 
 	// 停止后可以重新开始, 版本号继续递增。
 	next := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": version,
+		"extra":   hangExtra(nil),
 	}))
 	nextVersion := intAt(t, next, "version")
 	if nextVersion != version+1 {
@@ -273,6 +308,7 @@ func TestYashiTime(t *testing.T) {
 	startData := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}))
 	startedAt := intAt(t, startData, "start_time")
 	version := intAt(t, startData, "version")
@@ -485,6 +521,7 @@ func TestUploadAbnormalConflicts(t *testing.T) {
 	mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "running",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}))
 	failOf(t, env.call(http.MethodPost, pathAbnormal, map[string]any{
 		"task_id":       "repair",
@@ -501,6 +538,7 @@ func TestUploadAbnormalRepairsSameTask(t *testing.T) {
 	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}))
 	version := intAt(t, start, "version")
 	repairStart := env.now.Unix() - 120
@@ -549,6 +587,7 @@ func TestStartVersionExhausted(t *testing.T) {
 	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}), codeBusiness, "任务版本已耗尽")
 
 	if got := len(env.state().Tasks); got != 0 {
@@ -564,6 +603,7 @@ func TestVersionCeilingRejected(t *testing.T) {
 	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": maxTaskVersion,
+		"extra":   hangExtra(nil),
 	}), codeBusiness, "参数错误")
 
 	failOf(t, env.call(http.MethodPost, pathAbnormal, map[string]any{
@@ -603,6 +643,7 @@ func TestAbnormalHighVersionSettlesAndResumes(t *testing.T) {
 	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "next",
 		"version": maxTaskVersion - 1,
+		"extra":   hangExtra(nil),
 	}))
 	if got := intAt(t, start, "version"); got != maxTaskVersion {
 		t.Fatalf("assigned version = %d, want %d", got, maxTaskVersion)
@@ -617,6 +658,7 @@ func TestAbnormalHighVersionSettlesAndResumes(t *testing.T) {
 	failOf(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "again",
 		"version": 0,
+		"extra":   hangExtra(nil),
 	}), codeBusiness, "任务版本已耗尽")
 
 	st := env.state()
@@ -641,7 +683,7 @@ func TestInfoReflectsActiveTaskAndClicks(t *testing.T) {
 	start := mustOK(t, env.call(http.MethodPost, pathStart, map[string]any{
 		"task_id": "1001",
 		"version": 0,
-		"extra":   map[string]any{"kongfu": 100, "luck": 2},
+		"extra":   hangExtra(map[string]any{"kongfu": 100, "luck": 2}),
 	}))
 	version := intAt(t, start, "version")
 

@@ -36,7 +36,6 @@ const (
 	pathTreasuryDraw   = "POST /api/v5/treasury_lottery"
 	pathTreasuryClaim  = "POST /api/v5/get_treasury_reward"
 	pathTreasuryNext   = "GET /api/v5/enter_next_treasury"
-	pathTrainingList   = "POST /api/v5/get_training_task_list"
 	pathDanqingInfo    = "POST /api/v5/get_danqing_pavilion_info"
 	pathDanqingClaim   = "POST /api/v5/get_danqing_pavilion_reward"
 	pathDanqingBuy     = "POST /api/v5/exchange_danqing_pavilion_item"
@@ -174,9 +173,6 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathTreasuryNext, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		return m.service.TreasuryNext(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}))
-	mux.HandleFunc(pathTrainingList, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
-		return m.service.TrainingList(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
-	}))
 	mux.HandleFunc(pathDanqingInfo, m.endpoint(func(r *http.Request, p map[string]any) (map[string]any, error) {
 		return m.service.DanqingInfo(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), p)
 	}))
@@ -256,7 +252,6 @@ func (m *Module) OfficialPatterns() []string {
 		pathDetectGoods, pathEmploy,
 		pathSutraList, pathSutraGoods, pathSutraBuy,
 		pathTreasuryInfo, pathTreasuryDraw, pathTreasuryClaim, pathTreasuryNext,
-		pathTrainingList,
 		pathDanqingInfo, pathDanqingClaim, pathDanqingBuy,
 		pathDailyList, pathDailyClaim, pathDailyPoint,
 		pathToastList, pathToastClaim, pathToastDrink,

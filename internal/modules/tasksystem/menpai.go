@@ -215,6 +215,7 @@ func (m *Module) rerollMenpaiRewards(users []menpaiUser, req menpaiRequest, day 
 	for _, old := range users {
 		peer := Peer{
 			UserID:      old.UserID,
+			AccountID:   old.AccountID,
 			Name:        old.Username,
 			FamilyLevel: old.DSC,
 			Level:       old.Level,
@@ -258,6 +259,7 @@ func (m *Module) menpaiReward(peer Peer, req menpaiRequest, day string, refresh 
 	}
 	return menpaiUser{
 		UserID:     peer.UserID,
+		AccountID:  peer.AccountID,
 		Username:   peer.Name,
 		DSC:        peer.FamilyLevel,
 		Level:      peer.Level,
@@ -307,4 +309,20 @@ func cloneMenpaiUsers(users []menpaiUser) []menpaiUser {
 	out := make([]menpaiUser, len(users))
 	copy(out, users)
 	return out
+}
+
+// publishTimes 复刻官方 task_conf.publish_times: 角色等级 → 每日指派次数。
+func publishTimes(level int64) int64 {
+	switch {
+	case level >= 601:
+		return 5
+	case level >= 401:
+		return 4
+	case level >= 201:
+		return 3
+	case level >= 100:
+		return 2
+	default:
+		return 0
+	}
 }

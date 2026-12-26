@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func dreamAttr(floor, lv int64) map[string]any {
@@ -152,8 +154,8 @@ func TestDreamRoleRoundTrip(t *testing.T) {
 	if got := intAt(t, stored, "lv"); got != 10 {
 		t.Fatalf("lv = %d, want 10", got)
 	}
-	if got := intAt(t, stored, "dataVer"); got <= 0 {
-		t.Fatalf("dataVer = %d, want positive", got)
+	if _, exists := stored["dataVer"]; exists {
+		t.Fatal("get_dream_role must not inject dataVer into the dream role object")
 	}
 	if _, exists := env.state().Dream.Attr["dataVer"]; exists {
 		t.Fatal("response dataVer leaked into persisted roleAttr")
@@ -210,8 +212,8 @@ func TestFloorCompleteReplay(t *testing.T) {
 		t.Fatalf("dataVer did not bump on replay: %d <= %d", got, intAt(t, first, "dataVer"))
 	}
 	st := env.state()
-	if st.Dream.FloorTimes != 1 {
-		t.Fatalf("floor times = %d, want 1 (replay must not increment)", st.Dream.FloorTimes)
+	if st.Dream.FloorTimes != 2 {
+		t.Fatalf("floor times = %d, want 2 (initial 1 + one completion; replay must not increment)", st.Dream.FloorTimes)
 	}
 	if st.Dream.MaxFloor != 1 {
 		t.Fatalf("max floor = %d, want 1", st.Dream.MaxFloor)
@@ -273,13 +275,14 @@ func TestSettlementOnceAndReplay(t *testing.T) {
 		t.Fatalf("dream attr after settlement len = %d, want 0", got)
 	}
 
-	replay := dataOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", body))
-	if got := intAt(t, replay, "dataVer"); got <= intAt(t, settled, "dataVer") {
-		t.Fatalf("dataVer did not bump on settlement replay: %d <= %d", got, intAt(t, settled, "dataVer"))
-	}
-	replayReward := objectAt(t, replay, "reward")
-	if got := intAt(t, objectAt(t, replayReward, "net_attrTab"), "10"); got != 20 {
-		t.Fatalf("replayed yiyu bonus = %d, want 20", got)
+	// G7-452: 重复结算回 errcode=1（客户端按"梦境角色信息重复上传"幂等处理），
+	// 不再回放 reward，避免重复弹结算/重复加客户端经验。
+	replay := env.call(http.MethodPost, "/api/v5/dreamworld_complete", body)
+	failOf(t, replay, 1, "梦境角色信息重复上传")
+	if data, ok := replay["data"].(map[string]any); ok {
+		if _, hasReward := data["reward"]; hasReward {
+			t.Fatalf("duplicate settlement leaked reward: %v", replay)
+		}
 	}
 	if got := env.currency("dreamYiYu"); got != 20 {
 		t.Fatalf("dreamYiYu after replay = %d, want 20 (must not grant twice)", got)
@@ -339,12 +342,15 @@ func TestEventUploadInsufficient(t *testing.T) {
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
 		"roleAttr": dreamAttr(1, 10),
 	}))
-	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", map[string]any{
+	upload := map[string]any{
 		"params": []any{
 			map[string]any{"type": "unlockTalent", "id": 120, "count": 1, "currency": "dreamCoins", "cost": 10},
 			map[string]any{"type": "upgradeTalent", "id": 121, "count": 1, "currency": "dreamCoins", "cost": 20},
 		},
-	}))
+	}
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", upload))
+	// 重复上报同一批事件不重复挂账（G7-502）。
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", upload))
 	events := dataOf(t, env.call(http.MethodGet, "/api/v5/get_event_record", nil))
 	if got := intAt(t, events, "point"); got != 70 {
 		t.Fatalf("point = %d, want 70", got)
@@ -370,8 +376,8 @@ func TestFondVariants(t *testing.T) {
 		t.Fatalf("fond floor roleAttr = %#v, want []", first["roleAttr"])
 	}
 	dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(1)}))
-	if got := env.state().Fond.FloorTimes; got != 1 {
-		t.Fatalf("fond floor times = %d, want 1", got)
+	if got := env.state().Fond.FloorTimes; got != 2 {
+		t.Fatalf("fond floor times = %d, want 2 (initial 1 + one completion)", got)
 	}
 
 	body := map[string]any{"roleAttr": attr(1), "rewardParams": rewardParams(10)}
@@ -389,16 +395,23 @@ func TestFondVariants(t *testing.T) {
 	if got := len(env.state().Fond.Attr); got != 0 {
 		t.Fatalf("fond attr len = %d, want 0", got)
 	}
-	replay := dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", body))
-	replayReward := objectAt(t, replay, "reward")
-	if got := intAt(t, objectAt(t, replayReward, "loc_attrTab"), "1"); got != 20000000 {
-		t.Fatalf("replayed fond reward exp = %d", got)
+	replay := env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", body)
+	failOf(t, replay, 1, "梦境角色信息重复上传")
+	if data, ok := replay["data"].(map[string]any); ok {
+		if _, hasReward := data["reward"]; hasReward {
+			t.Fatalf("duplicate fond settlement leaked reward: %v", replay)
+		}
+	}
+	// 付费/事件没有被重复处理，棋局状态仍是首次结算后的结果。
+	if got := env.state().Fond.Status; got != 1 {
+		t.Fatalf("fond status after duplicate = %d, want 1", got)
 	}
 
 	// 完整一局: 官方 chessType=1 共 5 层 (DreamController 注释 1=5层, 2=8层)。
 	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_fond_dream_role", map[string]any{"roleAttr": attr(1)}))
 	for floor := int64(1); floor <= 5; floor++ {
 		dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(floor)}))
+		env.now = env.now.Add(time.Second)
 	}
 	finalBody := map[string]any{"roleAttr": attr(5), "rewardParams": rewardParams(5)}
 	final := dataOf(t, env.call(http.MethodPost, "/api/v5/fond_dreamworld_complete", finalBody))
@@ -486,5 +499,200 @@ func TestWebRewardIdempotent(t *testing.T) {
 	}))
 	if got := intAt(t, objectAt(t, fond, "item1"), "shuye8"); got != 1 {
 		t.Fatalf("fond reward item shuye8 = %d, want 1", got)
+	}
+}
+
+func TestRealClientFloorProgression(t *testing.T) {
+	env := newTestEnv(t)
+
+	// 第 1 层不经过 dream_floor_complete 直接结算 (eFloor=1)。
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	first := dataOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", map[string]any{
+		"roleAttr": dreamAttr(1, 10), "rewardParams": rewardParams(10),
+	}))
+	if got := intAt(t, objectAt(t, objectAt(t, first, "reward"), "loc_attrTab"), "1"); got != env.module.service.content.FloorExp(false, 1, 0) {
+		t.Fatalf("floor1 exp = %d", got)
+	}
+
+	// 真实客户端从第 1 层进入第 2 层时才首次上传 cFloor=2, eFloor=1。
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	transition := map[string]any{
+		"dreamWorld": map[string]any{"cFloor": 2, "eFloor": 1},
+		"lv":         10, "menpaiId": "emei", "qiMax": 100, "neiliMax": 50,
+	}
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{
+		"roleAttr": transition,
+	}))
+	st := env.state()
+	if st.Dream.FloorTimes != 2 || st.Dream.MaxFloor != 2 {
+		t.Fatalf("floor state after transition = %d/%d, want 2/2", st.Dream.FloorTimes, st.Dream.MaxFloor)
+	}
+	floor2 := map[string]any{
+		"dreamWorld": map[string]any{"cFloor": 2, "eFloor": 2},
+		"lv":         10, "menpaiId": "emei", "qiMax": 100, "neiliMax": 50,
+	}
+	settled := dataOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", map[string]any{
+		"roleAttr": floor2, "rewardParams": rewardParams(10),
+	}))
+	if got := intAt(t, objectAt(t, objectAt(t, settled, "reward"), "loc_attrTab"), "1"); got != env.module.service.content.FloorExp(false, 2, 0) {
+		t.Fatalf("floor2 exp = %d", got)
+	}
+}
+
+func TestRewardTypeValidationAndFloorClamp(t *testing.T) {
+	env := newTestEnv(t)
+	roleAttr := map[string]any{"menpaiId": "emei", "lv": 10, "qiMax": 100, "neiliMax": 50}
+	for _, body := range []map[string]any{
+		{"rewardId": "10", "roleAttr": roleAttr},
+		{"rewardType": 9, "rewardId": "10", "roleAttr": roleAttr},
+	} {
+		failOf(t, env.call(http.MethodPost, "/api/v5/get_web_reward", body), 1, "参数错误")
+	}
+	clamped := dataOf(t, env.call(http.MethodPost, "/api/v5/get_web_reward", map[string]any{
+		"rewardType": 2, "rewardId": "999", "roleAttr": roleAttr,
+	}))
+	want := env.module.service.content.FloorExp(false, 40, 0)
+	if got := intAt(t, objectAt(t, clamped, "loc_attrTab"), "1"); got != want {
+		t.Fatalf("clamped floor exp = %d, want %d", got, want)
+	}
+}
+
+func TestFloorReplayPersistsLatestAttr(t *testing.T) {
+	env := newTestEnv(t)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	first := dreamAttr(1, 10)
+	first["money"] = 100
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{"roleAttr": first}))
+	latest := dreamAttr(1, 10)
+	latest["money"] = 999
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{"roleAttr": latest}))
+	stored := dataOf(t, env.call(http.MethodGet, "/api/v5/get_dream_role", nil))
+	if got := intAt(t, stored, "money"); got != 999 {
+		t.Fatalf("stored money after replay = %d, want 999", got)
+	}
+	if st := env.state(); st.Dream.FloorTimes != 2 {
+		t.Fatalf("floor times = %d, want 2 (replay must not increment)", st.Dream.FloorTimes)
+	}
+}
+
+func TestUploadEventsWithoutActiveDream(t *testing.T) {
+	env := newTestEnv(t)
+	env.seedCurrency("dreamCoins", 100)
+	event := []any{map[string]any{
+		"type": "unlockTalent", "id": 120, "count": 1, "currency": "dreamCoins", "cost": 60,
+	}}
+	for range 2 {
+		dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", map[string]any{"params": event}))
+	}
+	if st := env.state(); len(st.Pending) != 0 || len(st.Talents) != 0 {
+		t.Fatalf("no-dream upload stored pending=%d talents=%d, want 0/0", len(st.Pending), len(st.Talents))
+	}
+}
+
+func TestOutOfRangeSettlementExpiresDream(t *testing.T) {
+	env := newTestEnv(t)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	failOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", map[string]any{
+		"roleAttr": dreamAttr(99, 10), "rewardParams": rewardParams(10),
+	}), -2, "梦境角色数据异常，如有疑问，请联系客服。")
+	if st := env.state(); len(st.Dream.Attr) != 0 {
+		t.Fatalf("dream attr after out-of-range settlement = %d, want cleared", len(st.Dream.Attr))
+	}
+	failOf(t, env.call(http.MethodGet, "/api/v5/get_dream_role", nil), 2, "")
+}
+
+func TestGrantDailyNotConsumedWhenCurrencyWriteFails(t *testing.T) {
+	env := newTestEnv(t)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	// 天赋 "天随人愿" 一重 (id=120) 结算会尝试发 20 梦内呓语 (net_attrTab 10)。
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_event_record", map[string]any{
+		"params": []any{map[string]any{
+			"type": "unlockTalent", "id": 120, "count": 1, "currency": "dreamCoins", "cost": 0,
+		}},
+	}))
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	env.update(func(role *roledata.Role) error {
+		role.Doc["dreamYiYu"] = []any{"bad"}
+		return nil
+	})
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", map[string]any{
+		"roleAttr": dreamAttr(1, 10), "rewardParams": rewardParams(10),
+	}))
+	if st := env.state(); st.Daily.DreamYiYu != 0 || st.Daily.DreamCoins != 0 {
+		t.Fatalf("daily counters mutated on failed grant: %+v", st.Daily)
+	}
+}
+
+func TestFloorCompleteRejectsSkippedFloor(t *testing.T) {
+	env := newTestEnv(t)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	// 跳过第 2 层直接上报第 3 层: 拒绝并标记作弊, 不推进 FloorTimes。
+	failOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{
+		"roleAttr": dreamAttr(3, 10),
+	}), -2, "梦境角色数据异常，如有疑问，请联系客服。")
+	st := env.state()
+	if st.Dream.FloorTimes != 1 || st.Dream.MaxFloor != 1 {
+		t.Fatalf("floor state after skipped floor = %d/%d, want 1/1", st.Dream.FloorTimes, st.Dream.MaxFloor)
+	}
+	// 随后结算第 3 层仍被拒绝。
+	failOf(t, env.call(http.MethodPost, "/api/v5/dreamworld_complete", map[string]any{
+		"roleAttr": dreamAttr(3, 10), "rewardParams": rewardParams(10),
+	}), -2, "梦境角色数据异常，如有疑问，请联系客服。")
+}
+
+func TestFloorCompleteRejectsRapidAdvance(t *testing.T) {
+	env := newTestEnv(t)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_dream_role", map[string]any{
+		"roleAttr": dreamAttr(1, 10),
+	}))
+	transition := map[string]any{
+		"dreamWorld": map[string]any{"cFloor": 2, "eFloor": 1},
+		"lv":         10, "menpaiId": "emei", "qiMax": 100, "neiliMax": 50,
+	}
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{"roleAttr": transition}))
+	// 同一秒内继续上报第 3 层: 被节流拒绝。
+	next := map[string]any{
+		"dreamWorld": map[string]any{"cFloor": 3, "eFloor": 2},
+		"lv":         10, "menpaiId": "emei", "qiMax": 100, "neiliMax": 50,
+	}
+	failOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{"roleAttr": next}),
+		-2, "梦境角色数据异常，如有疑问，请联系客服。")
+	if st := env.state(); st.Dream.MaxFloor != 2 {
+		t.Fatalf("max floor after throttled advance = %d, want 2", st.Dream.MaxFloor)
+	}
+	// 间隔超过 1 秒后正常推进。
+	env.now = env.now.Add(2 * time.Second)
+	dataOf(t, env.call(http.MethodPost, "/api/v5/dream_floor_complete", map[string]any{"roleAttr": next}))
+	if st := env.state(); st.Dream.MaxFloor != 3 || st.Dream.FloorTimes != 3 {
+		t.Fatalf("floor state after slow advance = %d/%d, want 3/3", st.Dream.FloorTimes, st.Dream.MaxFloor)
+	}
+}
+
+func TestFondFloorCompleteRejectsSkippedFloor(t *testing.T) {
+	env := newTestEnv(t)
+	attr := func(floor int64) map[string]any {
+		out := dreamAttr(floor, 10)
+		out["chessType"] = 1
+		return out
+	}
+	dataOf(t, env.call(http.MethodPost, "/api/v5/upload_fond_dream_role", map[string]any{"roleAttr": attr(1)}))
+	failOf(t, env.call(http.MethodPost, "/api/v5/fond_dream_floor_complete", map[string]any{"roleAttr": attr(4)}),
+		-2, "梦境角色数据异常，如有疑问，请联系客服。")
+	if st := env.state(); st.Fond.MaxFloor != 1 {
+		t.Fatalf("fond max floor after skipped floor = %d, want 1", st.Fond.MaxFloor)
 	}
 }

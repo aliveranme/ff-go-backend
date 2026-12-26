@@ -117,7 +117,7 @@ func NewService(store *Store, roles *roledata.Service, ledger *wallet.Ledger, lo
 		roles:  roles,
 		ledger: ledger,
 		log:    log,
-		now:    time.Now,
+		now:    func() time.Time { return time.Now().In(cstZone) },
 	}
 }
 
@@ -185,6 +185,9 @@ func (s *Service) ensurePrivilegeGift(ctx context.Context, accountID string, use
 		ExpireAt: now + 30*daySeconds,
 		Attachments: Attachments{
 			LocItems: []Attachment{{ID: "fuyuandan", Num: 2, State: ItemUnget}},
+			// title_receive_once_prize.jingli_max=100：最大精力 +100 随开通赠礼
+			// 入账（LocAttrs 领取时写角色档 jingMax，G3-64）。
+			LocAttrs: []Attachment{{ID: "jingMax", Num: 100, State: ItemUnget}},
 		},
 	}
 	_, delivered, err := s.store.DeliverOnce(ctx, accountID, userID, "jhms_once_prize", mail, now)
@@ -744,3 +747,6 @@ func intValue(value any) (int64, bool) {
 		return 0, false
 	}
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

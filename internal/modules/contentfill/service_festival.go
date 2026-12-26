@@ -2,8 +2,10 @@ package contentfill
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -13,7 +15,7 @@ import (
 // type=1 (启动) 只读不写; type=2 (打开活动面板) 会把返回的活动标记为已查看。
 // isSign 取角色档 _contentFill.activity.signed (本模块没有签到发奖端点, 缺省未签)。
 func (s *Service) ActivityList(ctx context.Context, accountID string, userID int64, req activityListRequest) (map[string]any, error) {
-	build := func(st *contentState) map[string]any {
+	build := func(role *roledata.Role, st *contentState) map[string]any {
 		seen := make(map[string]struct{}, len(st.Activity.Seen))
 		for _, name := range st.Activity.Seen {
 			seen[name] = struct{}{}
@@ -27,7 +29,10 @@ func (s *Service) ActivityList(ctx context.Context, accountID string, userID int
 			list = append(list, row.Name)
 			fresh = append(fresh, row.Name)
 		}
-		if !st.Activity.Signed && !containsString(fresh, "签到活动") {
+		// isSign 接真实签到账 (_dailyMiscState.sign.signed 今日记录), 不再读
+		// 从未写入的 _contentFill.activity.signed。
+		signed := signedToday(role, s.now())
+		if !signed && !containsString(fresh, "签到活动") {
 			list = append(list, "签到活动")
 			fresh = append(fresh, "签到活动")
 		}
@@ -36,7 +41,7 @@ func (s *Service) ActivityList(ctx context.Context, accountID string, userID int
 			isClick = "Y"
 		}
 		isSign := "N"
-		if st.Activity.Signed {
+		if signed {
 			isSign = "Y"
 		}
 		if req.Type == 2 {
@@ -61,18 +66,47 @@ func (s *Service) ActivityList(ctx context.Context, accountID string, userID int
 		if err != nil {
 			return nil, fmt.Errorf("contentfill: loading role: %w", err)
 		}
-		return build(stateOf(role)), nil
+		return build(role, stateOf(role)), nil
 	}
 	var payload map[string]any
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		st := stateOf(role)
-		payload = build(st)
+		payload = build(role, st)
 		return storeState(role, st)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return payload, nil
+}
+
+// signedToday 读 dailymisc 签到账, 返回今日 (YYYYMMDD) 是否已签到。
+// 只读角色档持久状态, 不写交叉域字段。
+func signedToday(role *roledata.Role, now time.Time) bool {
+	if role == nil {
+		return false
+	}
+	raw := role.String("_dailyMiscState")
+	if raw == "" {
+		return false
+	}
+	var doc struct {
+		Sign struct {
+			Signed map[string]struct {
+				Date string `json:"date"`
+			} `json:"signed"`
+		} `json:"sign"`
+	}
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		return false
+	}
+	today := now.Format("20060102")
+	for _, row := range doc.Sign.Signed {
+		if row.Date == today {
+			return true
+		}
+	}
+	return false
 }
 
 // FestivalMapInfo 实现 get_festivalmap_info: 与 mapGroup 等长的进度数组。

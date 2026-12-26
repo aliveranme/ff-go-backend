@@ -2,7 +2,9 @@ package hanguptask
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"math"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
@@ -60,6 +62,11 @@ func (s *Service) Start(ctx context.Context, accountID string, userID int64, req
 			}
 			return fail(codeBusiness, "已有进行中的挂机任务")
 		}
+		// 这四项是客户端结算公式的输入；缺失时客户端 __restoreHangUp 无法
+		// 领回任务，会留下既停不了也收不了尾的旧局。开新局前立即拒绝。
+		if !validStartStats(req.Extra) {
+			return fail(codeBusiness, "挂机参数异常，请重试")
+		}
 		if st.NextVersion < 0 || st.NextVersion >= maxTaskVersion {
 			return fail(codeBusiness, "任务版本已耗尽")
 		}
@@ -116,7 +123,23 @@ func (s *Service) Stop(ctx context.Context, accountID string, userID int64, req 
 		}
 		active := st.activeTask()
 		if active == nil || active.TaskID != req.TaskID {
-			return fail(codeInvalid, "参数异常")
+			// 幻影停止：客户端本地还有挂机任务，但服务端没有对应记录
+			// （存档回滚/导入丢档/GM 重置）。回零奖励结算让客户端收尾，
+			// 不写钱包、不动仍在进行的其它记录，避免每帧重试形成请求风暴。
+			start := int64(0)
+			if claimed, ok := toInt64(req.Extra["calStartTime"]); ok && claimed > 0 {
+				start = claimed
+			}
+			data = map[string]any{
+				"task_id":    req.TaskID,
+				"version":    req.Version,
+				"start_time": start,
+				"end_time":   start,
+				"elapsed":    int64(0),
+				"reward":     map[string]any{},
+				"phantom":    true,
+			}
+			return nil
 		}
 		start := active.StartTime
 		finish := s.now().Unix()
@@ -343,6 +366,34 @@ func (s *Service) UploadAbnormal(ctx context.Context, accountID string, userID i
 		return nil, wrapf("hanguptask: uploading abnormal task", err)
 	}
 	return map[string]any{}, nil
+}
+
+// validStartStats 校验 start_hang_up_task 的 extra 四个结算输入都是有限数字。
+func validStartStats(extra map[string]any) bool {
+	for _, key := range []string{"kongfu", "luck", "inheritAddition", "shiSiZhenValue"} {
+		value, ok := extra[key]
+		if !ok || !finiteNumber(value) {
+			return false
+		}
+	}
+	return true
+}
+
+func finiteNumber(value any) bool {
+	switch typed := value.(type) {
+	case json.Number:
+		number, err := typed.Float64()
+		return err == nil && !math.IsNaN(number) && !math.IsInf(number, 0)
+	case float64:
+		return !math.IsNaN(typed) && !math.IsInf(typed, 0)
+	case float32:
+		number := float64(typed)
+		return !math.IsNaN(number) && !math.IsInf(number, 0)
+	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+		return true
+	default:
+		return false
+	}
 }
 
 // replayVersion 判断客户端带来的 version 是否是当前任务的上一次/当前版本。

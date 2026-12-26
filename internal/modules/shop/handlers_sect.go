@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 )
 
@@ -41,31 +42,57 @@ func (m *Module) handleSectMeritStore(w http.ResponseWriter, r *http.Request) {
 	}
 	accountID, userID := officialapi.AccountID(r), officialapi.UserID(r)
 	if flagParam(body, "isRefresh", "is_refresh") {
-		if _, err := m.service.refreshMeritShelf(r.Context(), accountID, userID,
-			requestKey(accountID, userID, "get_sect_merit_store", body)); err != nil {
+		// 刷新: 资格校验、元宝扣款、换货与应答都在 shop.purchase 的同一事务里。
+		payload, err := m.service.refreshMeritShelf(r.Context(), accountID, userID,
+			requestKey(accountID, userID, "get_sect_merit_store", body))
+		if err != nil {
 			m.fail(w, r, err)
 			return
 		}
+		m.ok(w, r, payload)
+		return
 	}
 	shelf, rows, err := m.service.meritShelf(r.Context(), accountID, userID, true)
 	if err != nil {
 		m.fail(w, r, err)
 		return
 	}
-	m.ok(w, r, map[string]any{
+	m.ok(w, r, meritPayload(shelf, rows))
+}
+
+func meritPayload(shelf meritShelf, rows []map[string]any) map[string]any {
+	return map[string]any{
 		"buyTimes":    shelf.Bought,
 		"buyLimit":    shelf.BuyLimit,
 		"refreshCost": shelf.Refresh,
 		"list":        rows,
-	})
+	}
 }
 
-// meritTier 返回本角色可用的功绩货架档 (角色档可写 tier, 缺省最高档)。
-func (s *Service) meritTier(root map[string]any) string {
-	merit, _ := root["merit"].(map[string]any)
-	if tier := asString(merit["tier"]); tier != "" {
-		if _, ok := s.content.meritTiers[tier]; ok {
-			return tier
+// meritTier 返回本角色可用的功绩货架档:
+// 优先读师门建设天宝斋 (building 109) 等级 → sectBuildEffect 的 shop 效果
+// (level 1..5 -> 100..104); 读不到再回落 `_shop.merit.tier`, 最后取最高档。
+func (s *Service) meritTier(role *roledata.Role) string {
+	if role != nil {
+		if tb, ok := role.Doc["_teacherBuild"].(map[string]any); ok {
+			if builds, ok := tb["builds"].(map[string]any); ok {
+				if build, ok := builds["109"].(map[string]any); ok {
+					if level := intAt(build, "lv"); level > 0 {
+						tier := strconv.FormatInt(99+level, 10)
+						if _, ok := s.content.meritTiers[tier]; ok {
+							return tier
+						}
+					}
+				}
+			}
+		}
+		root, _ := role.Doc[stateKey].(map[string]any)
+		if merit, ok := root["merit"].(map[string]any); ok {
+			if tier := asString(merit["tier"]); tier != "" {
+				if _, ok := s.content.meritTiers[tier]; ok {
+					return tier
+				}
+			}
 		}
 	}
 	keys := make([]string, 0, len(s.content.meritTiers))
@@ -108,95 +135,136 @@ func (s *Service) meritPick(tier MeritTier, seed string) []string {
 	return out
 }
 
-// meritShelf 读取本角色本周货架; create=true 时按官方配置生成并落盘。
-func (s *Service) meritShelf(ctx context.Context, accountID string, userID int64, create bool) (meritShelf, []map[string]any, error) {
-	var (
-		out  meritShelf
-		rows []map[string]any
-		week = s.gameWeek()
-	)
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-		st := stateOf(role)
-		root := st.root
-		tierKey := s.meritTier(root)
-		tier := s.content.meritTiers[tierKey]
-		node := st.sub("merit")
-		keys := stringList(node["keys"])
-		if create && (asString(node["week"]) != week || asString(node["tier"]) != tierKey || len(keys) == 0) {
-			keys = s.meritPick(tier, "merit-"+week+"-"+tierKey)
-			stocks := make(map[string]int64, len(keys))
-			for _, key := range keys {
-				good := s.content.meritGoods[key]
-				stocks[key] = maxInt64(1, good.Stock)
-			}
-			node["week"] = week
-			node["tier"] = tierKey
-			node["keys"] = toAnyList(keys)
-			node["stocks"] = toAnyMap(stocks)
+// ensureMeritShelf 读取/初始化本周功绩货架并组装应答行。
+//
+// 跨周重置 bought/purchased; 同周仅因天宝斋档位变化重建 keys/stocks 时,
+// 保留周购买次数 (bought) 与已购待领记录 (purchased), 并把待领货行补回列表。
+func (s *Service) ensureMeritShelf(st *roleState, week string) (meritShelf, []map[string]any) {
+	tierKey := s.meritTier(st.role)
+	tier := s.content.meritTiers[tierKey]
+	node := st.sub("merit")
+	keys := stringList(node["keys"])
+	weekChanged := asString(node["week"]) != week
+	tierChanged := asString(node["tier"]) != tierKey
+	if weekChanged || tierChanged || len(keys) == 0 {
+		if weekChanged {
 			node["bought"] = int64(0)
 			node["purchased"] = map[string]any{}
 		}
-		purchased := intMap(node["purchased"])
-		stocks := intMap(node["stocks"])
-		buyLimit := tier.PurchaseCount
-		if buyLimit <= 0 {
-			buyLimit = meritDefaultBuyLimit
+		if _, ok := node["bought"]; !ok {
+			node["bought"] = int64(0)
 		}
-		refresh := tier.Refresh
-		if refresh <= 0 {
-			refresh = meritDefaultRefresh
+		if _, ok := node["purchased"]; !ok {
+			node["purchased"] = map[string]any{}
 		}
-		out = meritShelf{
-			Week:      asString(node["week"]),
-			Tier:      asString(node["tier"]),
-			Keys:      append([]string(nil), stringList(node["keys"])...),
-			Stocks:    stocks,
-			Bought:    intAt(node, "bought"),
-			Purchased: purchased,
-			BuyLimit:  buyLimit,
-			Refresh:   refresh,
+		keys = s.meritPick(tier, "merit-"+week+"-"+tierKey)
+		stocks := make(map[string]int64, len(keys))
+		for _, key := range keys {
+			good := s.content.meritGoods[key]
+			stocks[key] = maxInt64(1, good.Stock)
 		}
-		for _, key := range out.Keys {
-			good, ok := s.content.meritGoods[key]
-			if !ok {
-				continue
-			}
-			item, _ := s.content.Item(good.ItemID)
-			name, icon := item.Name, item.Icon
-			if name == "" {
-				name = good.ItemID
-			}
-			stock := out.Stocks[key]
-			state := int64(0)
-			switch {
-			case out.Purchased[key] > 0:
-				state = 1
-			case stock <= 0:
-				state = 2
-			}
-			price := good.Price
-			if price <= 0 {
-				price = s.content.priceOf(good.ItemID, ShopMerit)
-			}
-			quantity := maxInt64(1, good.Quantity)
-			rows = append(rows, map[string]any{
-				"id": key,
-				"goods": map[string]any{
-					"type":   1,
-					"id":     good.ItemID,
-					"number": quantity,
-					"name":   name,
-					"icon":   icon,
-				},
-				"state":         state,
-				"stock":         maxInt64(0, stock),
-				"price":         price,
-				"thresholdText": good.ThresholdText,
-				"origPrice":     price,
-				"icon":          icon,
-				"name":          name,
-			})
+		node["week"] = week
+		node["tier"] = tierKey
+		node["keys"] = toAnyList(keys)
+		node["stocks"] = toAnyMap(stocks)
+	}
+	purchased := intMap(node["purchased"])
+	stocks := intMap(node["stocks"])
+	buyLimit := tier.PurchaseCount
+	if buyLimit <= 0 {
+		buyLimit = meritDefaultBuyLimit
+	}
+	refresh := tier.Refresh
+	if refresh <= 0 {
+		refresh = meritDefaultRefresh
+	}
+	out := meritShelf{
+		Week:      asString(node["week"]),
+		Tier:      asString(node["tier"]),
+		Keys:      append([]string(nil), stringList(node["keys"])...),
+		Stocks:    stocks,
+		Bought:    intAt(node, "bought"),
+		Purchased: purchased,
+		BuyLimit:  buyLimit,
+		Refresh:   refresh,
+	}
+	rowFor := func(key string, stock int64) (map[string]any, bool) {
+		good, ok := s.content.meritGoods[key]
+		if !ok {
+			return nil, false
 		}
+		item, _ := s.content.Item(good.ItemID)
+		name, icon := item.Name, item.Icon
+		if name == "" {
+			name = good.ItemID
+		}
+		state := int64(0)
+		switch {
+		case out.Purchased[key] > 0:
+			state = 1
+		case stock <= 0:
+			state = 2
+		}
+		price := good.Price
+		if price <= 0 {
+			price = s.content.priceOf(good.ItemID, ShopMerit)
+		}
+		quantity := maxInt64(1, good.Quantity)
+		return map[string]any{
+			"id": key,
+			"goods": map[string]any{
+				"type":   1,
+				"id":     good.ItemID,
+				"number": quantity,
+				"name":   name,
+				"icon":   icon,
+			},
+			"state":         state,
+			"stock":         maxInt64(0, stock),
+			"price":         price,
+			"thresholdText": good.ThresholdText,
+			"origPrice":     price,
+			"icon":          icon,
+			"name":          name,
+		}, true
+	}
+	rows := make([]map[string]any, 0, len(out.Keys))
+	seen := make(map[string]struct{}, len(out.Keys))
+	for _, key := range out.Keys {
+		seen[key] = struct{}{}
+		if row, ok := rowFor(key, out.Stocks[key]); ok {
+			rows = append(rows, row)
+		}
+	}
+	// 档位变化后不在新货架上的已购待领商品仍要可领取。
+	pending := make([]string, 0)
+	for key, count := range out.Purchased {
+		if count <= 0 {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		pending = append(pending, key)
+	}
+	sort.Strings(pending)
+	for _, key := range pending {
+		if row, ok := rowFor(key, 0); ok {
+			rows = append(rows, row)
+		}
+	}
+	return out, rows
+}
+
+// meritShelf 读取本角色本周货架; create=true 时按官方配置生成并落盘。
+func (s *Service) meritShelf(ctx context.Context, accountID string, userID int64, _ bool) (meritShelf, []map[string]any, error) {
+	week := s.gameWeek()
+	var (
+		out  meritShelf
+		rows []map[string]any
+	)
+	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		out, rows = s.ensureMeritShelf(stateOf(role), week)
 		return nil
 	})
 	if err != nil {
@@ -205,61 +273,99 @@ func (s *Service) meritShelf(ctx context.Context, accountID string, userID int64
 	return out, rows, nil
 }
 
-// refreshMeritShelf 扣元宝并换一批货 (每周上限 3 次)。
-func (s *Service) refreshMeritShelf(ctx context.Context, accountID string, userID int64, key string) (int64, error) {
-	week := s.gameWeek()
-
-	// 先读本周刷新次数/档位并校验, 再扣费, 最后才消耗额度并换货:
-	// 扣费失败不能白吃一次刷新, 反过来先扣费后写账也只会多一次扣款 (玩家可见, 不会静默).
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return 0, err
-	}
+// meritRefreshQuote 返回本次刷新资格与花费; 不满足条件时返回 ErrPurchaseLimit。
+func (s *Service) meritRefreshQuote(role *roledata.Role) (week string, tierKey string, tier MeritTier, used int64, refresh int64, err error) {
+	week = s.gameWeek()
 	root, _ := role.Doc[stateKey].(map[string]any)
 	merit, _ := root["merit"].(map[string]any)
-	used := int64(0)
 	if asString(merit["refresh_week"]) == week {
 		used = intAt(merit, "refresh_times")
 	}
 	if used >= meritRefreshPerWeek {
-		return 0, fmt.Errorf("shop: merit refresh %d/%d: %w", used, meritRefreshPerWeek, ErrPurchaseLimit)
+		return "", "", MeritTier{}, used, 0, fmt.Errorf("shop: merit refresh %d/%d: %w", used, meritRefreshPerWeek, ErrPurchaseLimit)
 	}
-	tierKey := s.meritTier(root)
-	tier := s.content.meritTiers[tierKey]
-	refresh := tier.Refresh
+	// 官方 getMeritStore: 有已购未领商品时拒绝刷新; 周购买次数用完后也拒绝。
+	for _, count := range intMap(merit["purchased"]) {
+		if count > 0 {
+			return "", "", MeritTier{}, used, 0, fmt.Errorf("shop: unclaimed merit goods: %w", ErrPurchaseLimit)
+		}
+	}
+	tierKey = s.meritTier(role)
+	tier = s.content.meritTiers[tierKey]
+	buyLimit := tier.PurchaseCount
+	if buyLimit <= 0 {
+		buyLimit = meritDefaultBuyLimit
+	}
+	if asString(merit["week"]) == week && intAt(merit, "bought") >= buyLimit {
+		return "", "", MeritTier{}, used, 0, fmt.Errorf("shop: merit weekly purchases exhausted: %w", ErrPurchaseLimit)
+	}
+	refresh = tier.Refresh
 	if refresh <= 0 {
 		refresh = meritDefaultRefresh
 	}
-	if _, err := s.spendYuanbao(ctx, accountID, userID, "get_sect_merit_store", refresh, key); err != nil {
-		return 0, err
-	}
+	return week, tierKey, tier, used, refresh, nil
+}
 
-	times := used + 1
-	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-		node := stateOf(role).sub("merit")
-		if asString(node["refresh_week"]) != week {
-			node["refresh_week"] = week
-			node["refresh_times"] = int64(0)
-		}
-		node["refresh_times"] = intAt(node, "refresh_times") + 1
-		node["week"] = week
-		node["tier"] = tierKey
-		weekSeed := fmt.Sprintf("merit-%s-%s-%d", week, tierKey, s.now().UnixNano()%1_000_000)
-		keys := s.meritPick(tier, weekSeed)
-		stocks := make(map[string]int64, len(keys))
-		for _, id := range keys {
-			stocks[id] = maxInt64(1, s.content.meritGoods[id].Stock)
-		}
-		node["keys"] = toAnyList(keys)
-		node["stocks"] = toAnyMap(stocks)
-		node["bought"] = int64(0)
-		node["purchased"] = map[string]any{}
-		return nil
+// refreshMeritShelf 扣元宝并换一批货 (每周上限 3 次)。
+//
+// 资格校验、元宝扣款、换货与应答收据都在 shop.purchase 的同一 SQLite 事务
+// 里完成: 任意一步失败既不扣元宝也不消耗刷新次数, 也不会留下半换的货架。
+func (s *Service) refreshMeritShelf(ctx context.Context, accountID string, userID int64, key string) (map[string]any, error) {
+	role, err := s.roles.Load(ctx, accountID, userID)
+	if err != nil {
+		return nil, err
+	}
+	_, _, _, _, refresh, err := s.meritRefreshQuote(role)
+	if err != nil {
+		return nil, err
+	}
+	charges := []charge{{Currency: wallet.AccountCurrency, Amount: refresh}}
+	result, err := s.purchase(ctx, accountID, userID, purchaseRequest{
+		Endpoint:   "get_sect_merit_store",
+		RequestKey: key,
+		Charges:    charges,
+		Prepare: func(st *roleState) error {
+			week, tierKeyNow, tierNow, _, refreshNow, err := s.meritRefreshQuote(st.role)
+			if err != nil {
+				return err
+			}
+			if refreshNow != refresh {
+				return fmt.Errorf("%w: merit refresh cost changed, retry", ErrInvalidRequest)
+			}
+			node := st.sub("merit")
+			if asString(node["refresh_week"]) != week {
+				node["refresh_week"] = week
+				node["refresh_times"] = int64(0)
+			}
+			node["refresh_times"] = intAt(node, "refresh_times") + 1
+			node["week"] = week
+			node["tier"] = tierKeyNow
+			weekSeed := fmt.Sprintf("merit-%s-%s-%d", week, tierKeyNow, s.now().UnixNano()%1_000_000)
+			keys := s.meritPick(tierNow, weekSeed)
+			stocks := make(map[string]int64, len(keys))
+			for _, id := range keys {
+				stocks[id] = maxInt64(1, s.content.meritGoods[id].Stock)
+			}
+			node["keys"] = toAnyList(keys)
+			node["stocks"] = toAnyMap(stocks)
+			// 官方刷新只重抽货架; 周购买次数与已购待领记录保留。
+			if _, ok := node["bought"]; !ok {
+				node["bought"] = int64(0)
+			}
+			if _, ok := node["purchased"]; !ok {
+				node["purchased"] = map[string]any{}
+			}
+			return nil
+		},
+		Response: func(_ *roledata.Role, st *roleState) map[string]any {
+			shelf, rows := s.ensureMeritShelf(st, s.gameWeek())
+			return meritPayload(shelf, rows)
+		},
 	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return times, nil
+	return result.Payload, nil
 }
 
 // meetThreshold 校验官方累计门槛 (sgbpoint/donate/renown 等)。
@@ -340,7 +446,7 @@ func (m *Module) handleBuyMeritGoods(w http.ResponseWriter, r *http.Request) {
 			if stocks[goodKey] <= 0 {
 				return fmt.Errorf("shop: merit goods %q sold out: %w", goodKey, ErrOutOfStock)
 			}
-			tier := m.service.content.meritTiers[m.service.meritTier(st.root)]
+			tier := m.service.content.meritTiers[m.service.meritTier(st.role)]
 			limit := tier.PurchaseCount
 			if limit <= 0 {
 				limit = meritDefaultBuyLimit
@@ -411,11 +517,12 @@ func (m *Module) handleMeritClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	item, _ := m.service.content.Item(good.ItemID)
 	number := maxInt64(1, good.Quantity) * quantity
+	// G7-296: 官方客户端 doReward 会本地 addItemCount 入包; 服务端不重复
+	// Grants, 只核销已购并回 goods (物品最终由客户端上传的角色档承载)。
 	result, err := m.service.purchase(r.Context(), accountID, userID, purchaseRequest{
 		Endpoint:   "get_merit_goods",
 		RequestKey: requestKey(accountID, userID, "get_merit_goods", body),
 		ItemID:     good.ItemID,
-		Grants:     []grant{{ItemID: good.ItemID, Count: number}},
 		Prepare: func(st *roleState) error {
 			node := st.sub("merit")
 			purchased := intMap(node["purchased"])
@@ -517,7 +624,13 @@ func (m *Module) handleSectExchange(w http.ResponseWriter, r *http.Request) {
 			m.fail(w, r, err)
 			return
 		}
-		currencies = append(currencies, map[string]any{"id": currency, "count": balance})
+		currencies = append(currencies, map[string]any{
+			"id":     currency,
+			"name":   currencyName(currency),
+			"number": balance,
+			// count 保留兼容旧客户端读取。
+			"count": balance,
+		})
 	}
 	_ = body
 	m.ok(w, r, map[string]any{"currencies": currencies, "list": rows})

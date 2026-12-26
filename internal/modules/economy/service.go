@@ -152,6 +152,9 @@ func (s *Service) ItemMap(ctx context.Context, accountID string, userID int64) (
 
 // AddItem 增减服务端物品并返回新数量; delta < 0 时不够则返回包装了
 // roledata.ErrInsufficientItem 的错误且不改档。
+//
+// 钱包注册表里的货币键 (skillUpItemNN/amartial/money 等) 写角色档货币字段,
+// 不进 items 堆叠 (否则客户端查无物品模板, 武学/续卷系统也扣不到)。
 func (s *Service) AddItem(ctx context.Context, accountID string, userID int64, itemID string, delta int64) (Item, error) {
 	itemID, err := cleanItemID(itemID)
 	if err != nil {
@@ -159,6 +162,9 @@ func (s *Service) AddItem(ctx context.Context, accountID string, userID int64, i
 	}
 	if delta == 0 {
 		return s.Item(ctx, accountID, userID, itemID)
+	}
+	if IsKnownCurrency(itemID) {
+		return s.addCurrencyItem(ctx, accountID, userID, itemID, delta)
 	}
 
 	var item Item
@@ -175,6 +181,39 @@ func (s *Service) AddItem(ctx context.Context, accountID string, userID int64, i
 	})
 	if err != nil {
 		return Item{}, fmt.Errorf("economy: updating item %q for %q/%d: %w", itemID, accountID, userID, err)
+	}
+	return item, nil
+}
+
+// addCurrencyItem 把以物品形态上报的货币增减写到角色档货币字段;
+// 元宝仍走账号钱包 (mutateCurrencies 的单一事务)。
+func (s *Service) addCurrencyItem(ctx context.Context, accountID string, userID int64, currency string, delta int64) (Item, error) {
+	if currency == wallet.AccountCurrency {
+		balances, _, dataVer, err := s.mutateCurrencies(ctx, accountID, userID, mutation{
+			deltas: []CurrencyDelta{{Currency: currency, Amount: delta}},
+		})
+		if err != nil {
+			return Item{}, fmt.Errorf("economy: updating item %q for %q/%d: %w", currency, accountID, userID, err)
+		}
+		return Item{ItemID: currency, Count: balances[currency], Limit: DefaultItemLimit, DataVer: dataVer}, nil
+	}
+	var item Item
+	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		var next int64
+		var err error
+		if delta < 0 {
+			next, err = role.SpendCurrency(currency, -delta)
+		} else {
+			next, err = role.AddCurrency(currency, delta, 0)
+		}
+		if err != nil {
+			return fmt.Errorf("economy: changing currency %q: %w", currency, err)
+		}
+		item = Item{ItemID: currency, Count: next, Limit: DefaultItemLimit, DataVer: roleDataVer(role)}
+		return nil
+	})
+	if err != nil {
+		return Item{}, fmt.Errorf("economy: updating item %q for %q/%d: %w", currency, accountID, userID, err)
 	}
 	return item, nil
 }
@@ -354,14 +393,35 @@ func (s *Service) GrantGuajiRewards(
 	accountID string,
 	userID int64,
 	changes []CurrencyDelta,
+	recordID string,
 ) (map[string]any, error) {
 	if len(changes) == 0 {
 		return nil, fmt.Errorf("economy: empty guaji reward: %w", ErrInvalidRequest)
+	}
+	recordID = strings.TrimSpace(recordID)
+	if len(recordID) > 120 {
+		recordID = ""
 	}
 	now := time.Now()
 	day := now.Add(-5 * time.Hour).Format("20060102")
 	var payload map[string]any
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		if recordID != "" {
+			if previous, ok := st.GuajiAwards[recordID]; ok && previous != nil {
+				replay := make(map[string]any, len(previous))
+				for key, value := range previous {
+					replay[key] = value
+				}
+				replay["today_point"] = int64Value(ensureMap(ensureMap(role.Doc, "_shop"), "devote")["today"])
+				replay["daily_cap"] = guajiDailyCap
+				payload = replay
+				return nil
+			}
+		}
 		shop := ensureMap(role.Doc, "_shop")
 		privilege := ensureMap(shop, "privilege")
 		devote := ensureMap(shop, "devote")
@@ -418,6 +478,20 @@ func (s *Service) GrantGuajiRewards(
 			"today_point": today,
 			"daily_cap":   guajiDailyCap,
 			"dataVer":     roleDataVer(role),
+		}
+		if recordID != "" {
+			if len(st.GuajiAwards) >= 300 {
+				for key := range st.GuajiAwards {
+					delete(st.GuajiAwards, key)
+					if len(st.GuajiAwards) < 300 {
+						break
+					}
+				}
+			}
+			st.GuajiAwards[recordID] = payload
+			if err := saveState(role, st); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -477,85 +551,101 @@ type mutation struct {
 // mutateCurrencies 先校验、再写钱包/角色档, 返回每个币种的最终余额、
 // 货币版本与 dataVer。
 //
-// 元宝与角色档无法共享一个 SQL 事务: 元宝先在钱包落账, 再把余额回写
-// 角色档。预检查会把可预见的余额不足挡在写入之前; 角色档写入失败时
-// 钱包里已成功的元宝变动不会回滚 (钱包仍是元宝真源)。
+// 元宝钱包流水与角色档在同一 SQLite 事务里提交 (roledata.InTransaction +
+// wallet.*InTx): 任一角色档写入或保存失败都会连同钱包流水一起回滚,
+// 不会出现"扣了元宝但角色档没落盘"或"加了币但钱包没扣"的半成品。
 func (s *Service) mutateCurrencies(ctx context.Context, accountID string, userID int64, m mutation) (map[string]int64, int64, int64, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, 0, 0, fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
-	}
-	if err := checkGrant(role, m.grantAddType, m.grantSign); err != nil {
-		return nil, 0, 0, err
-	}
-
-	needsYuanbao := false
-	for _, delta := range m.deltas {
-		if delta.Currency == wallet.AccountCurrency {
-			needsYuanbao = true
-			break
-		}
-	}
-
-	var yuanbao int64
-	if needsYuanbao {
-		yuanbao, err = s.accountBalance(ctx, accountID, userID)
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	var (
+		balances map[string]int64
+		version  int64
+		dataVer  int64
+	)
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
 		if err != nil {
-			return nil, 0, 0, err
+			return fmt.Errorf("economy: loading role %q/%d: %w", accountID, userID, err)
 		}
-	}
-
-	pending := make(map[string]int64)
-	yuanbaoPending := yuanbao
-	for _, delta := range m.deltas {
-		if delta.Currency == wallet.AccountCurrency {
-			next, overflow := addInt64(yuanbaoPending, delta.Amount)
-			if overflow {
-				return nil, 0, 0, fmt.Errorf("economy: %s amount overflow: %w", delta.Currency, ErrInvalidRequest)
-			}
-			if next < 0 {
-				return nil, 0, 0, fmt.Errorf(
-					"economy: spending %d %s (balance %d): %w",
-					-next, delta.Currency, yuanbaoPending, wallet.ErrInsufficientFunds,
-				)
-			}
-			yuanbaoPending = next
-			continue
-		}
-		current, ok := pending[delta.Currency]
-		if !ok {
-			current = role.Currency(delta.Currency)
-		}
-		next, overflow := addInt64(current, delta.Amount)
-		if overflow {
-			return nil, 0, 0, fmt.Errorf("economy: %s amount overflow: %w", delta.Currency, ErrInvalidRequest)
-		}
-		if next < 0 {
-			return nil, 0, 0, fmt.Errorf(
-				"economy: spending %d %s (balance %d): %w",
-				-next, delta.Currency, current, roledata.ErrInsufficientCurrency,
-			)
-		}
-		pending[delta.Currency] = next
-	}
-
-	for _, delta := range m.deltas {
-		if delta.Currency != wallet.AccountCurrency || delta.Amount == 0 {
-			continue
-		}
-		result, err := s.applyAccountCurrency(ctx, accountID, userID, delta.Amount)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		yuanbao = result.Balance
-	}
-
-	balances := make(map[string]int64, len(m.deltas))
-	var version, dataVer int64
-	err = s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		if err := checkGrant(role, m.grantAddType, m.grantSign); err != nil {
 			return err
 		}
+
+		hasYuanbao := false
+		yuanbaoDelta := int64(0)
+		pending := make(map[string]int64)
+		for _, delta := range m.deltas {
+			if delta.Currency == wallet.AccountCurrency {
+				hasYuanbao = true
+				next, overflow := addInt64(yuanbaoDelta, delta.Amount)
+				if overflow {
+					return fmt.Errorf("economy: %s amount overflow: %w", delta.Currency, ErrInvalidRequest)
+				}
+				yuanbaoDelta = next
+				continue
+			}
+			current, ok := pending[delta.Currency]
+			if !ok {
+				current = role.Currency(delta.Currency)
+			}
+			next, overflow := addInt64(current, delta.Amount)
+			if overflow {
+				return fmt.Errorf("economy: %s amount overflow: %w", delta.Currency, ErrInvalidRequest)
+			}
+			if next < 0 {
+				return fmt.Errorf(
+					"economy: spending %d %s (balance %d): %w",
+					-next, delta.Currency, current, roledata.ErrInsufficientCurrency,
+				)
+			}
+			pending[delta.Currency] = next
+		}
+
+		var yuanbao int64
+		if hasYuanbao {
+			yuanbao, err = s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), wallet.AccountCurrency)
+			if err != nil {
+				return fmt.Errorf("economy: reading yuanbao balance: %w", err)
+			}
+			if yuanbaoDelta != 0 {
+				next, overflow := addInt64(yuanbao, yuanbaoDelta)
+				if overflow {
+					return fmt.Errorf("economy: %s amount overflow: %w", wallet.AccountCurrency, ErrInvalidRequest)
+				}
+				if next < 0 {
+					return fmt.Errorf(
+						"economy: spending %d %s (balance %d): %w",
+						-next, wallet.AccountCurrency, yuanbao, wallet.ErrInsufficientFunds,
+					)
+				}
+				key, err := idempotencyKey()
+				if err != nil {
+					return err
+				}
+				entry := wallet.Entry{
+					IdempotencyKey: key,
+					AccountID:      accountID,
+					RoleID:         roleBucket(userID),
+					Currency:       wallet.AccountCurrency,
+					Amount:         absInt64(yuanbaoDelta),
+					Reference:      "economy",
+				}
+				var result wallet.Result
+				if yuanbaoDelta < 0 {
+					result, err = s.ledger.DebitInTx(ctx, tx.SQL, entry)
+					if err != nil {
+						return fmt.Errorf("economy: spending %d yuanbao: %w", -yuanbaoDelta, err)
+					}
+				} else {
+					result, err = s.ledger.CreditInTx(ctx, tx.SQL, entry)
+					if err != nil {
+						return fmt.Errorf("economy: granting %d yuanbao: %w", yuanbaoDelta, err)
+					}
+				}
+				yuanbao = result.Balance
+			}
+		}
+
+		balances = make(map[string]int64, len(m.deltas))
 		for _, delta := range m.deltas {
 			if delta.Currency == wallet.AccountCurrency {
 				role.SetInt(wallet.AccountCurrency, yuanbao)
@@ -576,12 +666,17 @@ func (s *Service) mutateCurrencies(ctx context.Context, accountID string, userID
 		}
 		markGrant(role, m.grantAddType, m.grantSign)
 		dataVer = roleDataVer(role)
-		return nil
+		return tx.Save(ctx, role)
 	})
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("economy: updating currencies for %q/%d: %w", accountID, userID, err)
 	}
 	return balances, version, dataVer, nil
+}
+
+// YuanbaoBalance 返回账号级元宝钱包余额（saves 下载/上传投影到角色档）。
+func (s *Service) YuanbaoBalance(ctx context.Context, accountID string, userID int64) (int64, error) {
+	return s.accountBalance(ctx, accountID, userID)
 }
 
 // accountBalance 返回账号级元宝余额。

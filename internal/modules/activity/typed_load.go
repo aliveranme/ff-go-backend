@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/platform/contentmeta"
@@ -231,7 +232,31 @@ func decodeSutra(raw []byte) (SutraContent, error) {
 	if err != nil {
 		return SutraContent{}, fmt.Errorf("activity: decoding embedded sutra.json: config shopSell: %w", err)
 	}
-	config := SutraConfig{FreeTimes: freeTimes, RefreshMoney: refreshMoney, BuyTimes: buyTimes, ShopSell: shopSell}
+	refreshType, err := numberInt64(typed.Config.RefreshType)
+	if err != nil {
+		return SutraContent{}, fmt.Errorf("activity: decoding embedded sutra.json: config refreshType: %w", err)
+	}
+	refreshDiscount, err := numberInt64(typed.Config.RefreshDiscount)
+	if err != nil {
+		return SutraContent{}, fmt.Errorf("activity: decoding embedded sutra.json: config refreshDiscount: %w", err)
+	}
+	discounts, err := numberInt64(typed.Config.Discounts)
+	if err != nil {
+		return SutraContent{}, fmt.Errorf("activity: decoding embedded sutra.json: config discounts: %w", err)
+	}
+	discountsNum := 0.0
+	if raw := strings.TrimSpace(typed.Config.DiscountsNum.String()); raw != "" {
+		parsed, parseErr := strconv.ParseFloat(raw, 64)
+		if parseErr != nil {
+			return SutraContent{}, fmt.Errorf("activity: decoding embedded sutra.json: config discountsNum: %w", parseErr)
+		}
+		discountsNum = parsed
+	}
+	config := SutraConfig{
+		FreeTimes: freeTimes, RefreshMoney: refreshMoney, RefreshType: refreshType,
+		RefreshDiscount: refreshDiscount, BuyTimes: buyTimes,
+		Discounts: discounts, DiscountsNum: discountsNum, ShopSell: shopSell,
+	}
 	gifts := make([]SutraGift, 0, len(typed.Gifts))
 	for _, row := range typed.Gifts {
 		giftID, err := numberInt64(row.GiftId)

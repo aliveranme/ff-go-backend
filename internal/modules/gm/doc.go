@@ -32,14 +32,14 @@
 //
 // TestController:
 //
-//	POST /api/v5/test_currency                        add/remove/set → wallet.Ledger
+//	POST /api/v5/test_currency                        add/remove/set → economy（元宝 wallet + 角色投影，其它角色档）
 //	POST /api/v5/test_currency_clear                  官方清测试日志; 本仓库无日志表, no-op 成功
 //	POST /api/v5/test_set_meridian_talent_page        m_meridianImprintings.mPageList
 //	GET  /api/v5/test_delete_all_ui_themes            uiThemes=[] / usedUiId=default
 //
 // ChallengeDungeonController:
 //
-//	POST /api/v5/test_add_martial_currency            武学四币各 +1000 (wallet)
+//	POST /api/v5/test_add_martial_currency            武学四币各 +1000 (economy/角色档, 与 shenbing/dailymisc 同源)
 //	GET  /api/v5/test_add_zhao_currency               24 种续卷各 +1000 (角色 items)
 //	GET  /api/v5/test_revert_anecdote                 轶闻值 = 90 (上限)
 //
@@ -52,13 +52,13 @@
 //
 // TaskSystemController / TaskController:
 //
-//	POST /api/v5/test_update_task                     tasks[task_id] 合并写入
-//	GET  /api/v5/test_reset_task/{type}               0..7 → teacherTask 计数
+//	POST /api/v5/test_update_task                     _tasksystem.weekly.task22
+//	GET  /api/v5/test_reset_task/{type}               0..7 → 各模块真实计数 (日账日期写 05:00 游戏日)
 //
 // HangUpTaskController:
 //
-//	POST /api/v5/test_get_hang_task                   _hangup 调试账
-//	POST /api/v5/test_update_hang_task                version/data 校验, reset 清账
+//	POST /api/v5/test_get_hang_task                   _hangup 真实 state (按 version 找任务)
+//	POST /api/v5/test_update_hang_task                _hangup 真实 state, 72h 钳制/返回生效 start_time, reset 清账归零
 //	POST /api/v5/test_update_yashi                    _shop.privilege.yashi_expired_time
 //
 // SectBuildController / UserController:
@@ -73,27 +73,27 @@
 // MessageController / ShopController / DreamController:
 //
 //	GET  /api/v5/test_chongzhi/{type}[/{key}]          1..4 元宝 / 5 月卡 / 礼包记录
-//	POST /api/v5/test_exchange_goods                   itemId, num → 角色 items
-//	POST /api/v5/test_other_skill                      梦境人物技能池
-//	GET  /api/v5/delete_fond_dream_role                清南柯梦境进度
+//	POST /api/v5/test_exchange_goods                   itemId, num → 角色 items; forge_all/refine_all/sectbuild_max 一键扩展
+//	POST /api/v5/test_other_skill                       _dreamworld.owned_skills + _mapshop.dream.skills
+//	GET  /api/v5/delete_fond_dream_role                删除昨天以来 status=4 的南柯对局
 //
 // AnniversaryController / DuanwuController:
 //
-//	GET  /api/v5/test_receive_anniversary_reward/{date}  记调试充值日期 (去重)
+//	GET  /api/v5/test_receive_anniversary_reward/{date}  本服无充值日期账本, 明确回 errcode 1
 //	GET  /api/v5/test_reset_my_reward                  重置 _festivalState.boat
 //
 // CommonController:
 //
 //	GET  /api/v5/test_spend_plan/{action}/{type}[/{val}] 累充 spent / newpay / reset
-//	GET  /api/v5/resetDailyRecord/{type}               type=1 每日孝敬
+//	GET  /api/v5/resetDailyRecord/{type}               type=1 → _dailyMiscState.respect
 //
 // WishController / ExamController / CrontabController:
 //
-//	GET  /api/v5/test_wish/{type}                      1..5 记清理标记; 6/7 重置累充
+//	GET  /api/v5/test_wish/{type}                      1..5 清 _social/_dailyMiscState/_mapshop; 6/7/档位走 _festivalState
 //	GET  /api/v5/delete_all_data / delete_user_point / delete_ciguan_redis
 //	GET  /api/v5/crontab_count_zhengji / crontab_gen_exam_reward/{type}
 //
-// # 扩展路径 (客户端已上线, 不在官方 PHP 路由表, 9 条)
+// # 扩展路径 (客户端已上线, 不在官方 PHP 路由表, 13 条)
 //
 //	POST /api/v5/test_unlock_all_selfskill_style       颜料/后缀/描述系列全解锁
 //	POST /api/v5/test_max_selfskill_zhaos              全部招式品质 4 + 满 6 词缀
@@ -103,6 +103,10 @@
 //	POST /api/v5/gm_fist_all                           拳脚一键全满
 //	GET  /api/v5/test_yueka                            月卡 +30 天 (_shop privilege)
 //	GET  /api/v5/delete_user_point_rank                清科举排名
+//	POST /api/v5/gm_xinshen_max                        心神上限逐级升到顶 (fist progression)
+//	POST /api/v5/gm_meridian_all                       隐脉全开 (meridian 域 ActivateAllHidden)
+//	POST /api/v5/gm_shenbing_limit                     神兵携带/拥有上限 1..500 (角色档上限键)
+//	POST /api/v5/gm_shenbing_weight                    批量/单把神兵重量 0..100000
 //
 // # 已由其它模块实现而跳过的路径 (7 条, 不重复注册)
 //
@@ -121,28 +125,38 @@
 //   - 拳脚: _fist (JSON 字符串, 与 fist 模块同键同形)。
 //   - 活动/累充: _festivalState (JSON 字符串, 与 festival 模块同键同形)。
 //   - 特权: _shop.privilege.*_expired_time (与 shop 模块同键)。
-//   - 科举/官职/雅士/梦境/挂机/任务: 本仓库尚无对应运行时, GM 写
-//     _gmExam / _gmOfficial / _gmDaily / _gmAnniversary / _gmWish /
-//     _dreamWorld / _hangup / tasks 等调试账, 重启/上传存档不丢, 但不会有
-//     其他系统消费, 列在下面的 gaps。
+//   - 挂机: _hangup (hanguptask 的 JSON 字符串 state, 同键同形) — get/update
+//     按 version 定位真实任务并做 72h 钳制; reset 清 tasks/click/last 并归零
+//     next_version。
+//   - 任务系统: _tasksystem (JSON 字符串, 同键同形) — test_update_task 写
+//     weekly.task22; test_reset_task 按类型清 zhipai/claimCount/menpai 等真实账。
+//   - 科举/官职: _mapshop.exam.records + _misc.official +
+//     officialType/officialAchievement 为真账; 清理不再写 _gmExam/_gmOfficial。
+//   - 周年: 本服十载共此约按登录天数发放, 没有充值日期账本,
+//     test_receive_anniversary_reward 明确回 errcode=1。
+//   - 祈福/应缘/元宝计划: _social.wishes / _dailyMiscState.roommate /
+//     _mapshop.seventh.open_mark / _festivalState.plan+ybconsume 为真账。
+//   - 梦境: _dreamworld (JSON 字符串) 的 owned_skills 与 _mapshop.dream.skills。
 //
 // # Gaps (相对官方/Python 的已知差异)
 //
-//  1. 挂机域 (HangUpTaskController) 未移植: test_get/update_hang_task 只写
-//     _hangup, 不会影响实际挂机收益。
-//  2. 任务系统未移植: test_update_task 写角色档 tasks[task_id] (调试账),
-//     未接入真实任务表; test_reset_task 的 6/7 只写 teacherTask 计数。
-//  3. 科举/官职未移植: delete_all_data/delete_user_point/delete_ciguan_redis
-//     清角色档 official* 与 _gmExam, 没有真实试卷/官职账。
-//  4. 周年充值日期、官方祈福、端午奖励: 写 _gmAnniversary/_gmWish 与
-//     _festivalState.boat, 不改变未移植的官方账本。
-//  5. social 的默认同门没有 optedOut 语义: test_remove_menpai_team 清空
+//  1. test_receive_anniversary_reward 的官方"充值特惠"日期账本在本服没有
+//     对应运行态, 端点明确返回未支持, 不写影子键/不伪造成功。
+//  2. test_reset_task 的 type 1/2 对应官方 Redis 每日祈福/祝福次数上限,
+//     本服 social 没有该上限, 等价于无需清理 (成功返回 no_daily_limit)。
+//  3. test_update_task 只实现官方 TaskFactory 里本服存在的 task22
+//     (DigongYiji); room/person/furniture 未移植, 明确回 errcode 1。
+//  4. test_sect_build_action type=6: 本服没有 Redis pointsort 缓存, 昌盛度
+//     直接读钱包 gbpoint; 返回当前真实余额并记日志, 不碰师门日常进度。
+//  5. 七夕祈福 1/2 的每日次数限制未建模; test_wish 1/2 等价于无限制成功。
+//  6. social 的默认同门没有 optedOut 语义: test_remove_menpai_team 清空
 //     _social.group 后, 下一次 get_user_group 会按门派重新播种 5 位同门。
-//  6. 南柯梦境/梦境人物未移植: test_other_skill/delete_fond_dream_role 只影响
-//     _dreamWorld 调试账。
 //  7. 自创武学的权威模块尚未移植: 招式按客户端表生成字段 (模板/颜色/词缀
 //     均为真实键), 但书籍列表只在 _selfskill; 客户端上传存档会整体替换。
 //  8. test_sect_build_action 的 type=14 (每日捐献) 无账可清, 与官方一致只回成功。
+//  9. GM 清理的 officialType/officialAchievement/_flags/_dayFlags/_timeLimitFlags
+//     属于客户端可上传字段; 若客户端不回调清本地, 旧存档上传仍可能覆盖。
+//     serverOwnedFields 合并策略待 saves 域评估 (见修复记录)。
 //  9. routes.php 测试块里其余端点 (test_add_zhaoTrait、add_prop、
 //     test_dream_treasurebox、test_shuji_points、test_response、
 //     reset_xianshilibao_points、init/clean_test_festival_data、
@@ -156,7 +170,17 @@
 //     test_warning_receipt、delete_day/bought_intelligence)
 //     不在这 51 条客户端 GM 按钮清单内, 未移植; 由 officialapi fallback 明确回
 //     "接口尚未实现" (errcode=1), 不会伪装成功。
-//  10. 幂等性: 官方 testCurrency add/remove、GM 加币/加物品都是累加语义,
-//     本实现不把重复点击合并; 只有明确 set 语义的操作 (test_set_*、
-//     test_receive_anniversary_reward 的日期集合) 是幂等的。
+//  10. 幂等性/审计: 官方 testCurrency add/remove、GM 加币/加物品都是累加语义,
+//     本实现不把重复点击合并; 明确 set 语义的操作 (test_set_*、set、
+//     test_receive_anniversary_reward 的日期集合、sectbuild_max) 幂等。
+//     每次成功/失败应答都会写一条结构化 "gm audit" 日志 (账号/角色/路径/errcode);
+//     权限门禁仍由 guard.go 统一执行，不因审计放宽。
+//  11. test_currency/test_add_martial_currency 走 economy.Service 的货币账本，
+//     与 shop/economy/homeland/dailymisc/shenbing 读取同一份余额 (元宝在
+//     wallet.Ledger 并投影角色档; 其它币种在角色档)，不再由 GM 另写一份
+//     wallet 角色桶。test_sect_build_action 的师门属性币种由 social 从
+//     wallet.Ledger 读取，保持原路径。
+//  12. sectbuild_max 按 social 内嵌官方 sect_buildings.json 的每个建筑最高档
+//     设置 lv/exp、清施工状态并补齐 sgbpoint/renown/gbpoint/reputation 门槛；
+//     不再固定 lv=10 / 1e6；diligent/featscount 没有权威上限快照，保持原值。
 package gm

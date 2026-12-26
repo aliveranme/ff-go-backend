@@ -96,8 +96,8 @@ func TestHelpDocument(t *testing.T) {
 		t.Fatalf("errcode = %v, want 0", payload["errcode"])
 	}
 	data, _ := payload["data"].(map[string]any)
-	if got, _ := data["url"].(string); got != "" {
-		t.Fatalf("url = %q, want empty", got)
+	if _, exists := data["url"]; exists {
+		t.Fatalf("url must be omitted when no help document is configured, got %#v", data["url"])
 	}
 }
 

@@ -303,3 +303,158 @@ func TestKeysParamRejectsNonArray(t *testing.T) {
 		t.Fatalf("keys = %v", keys)
 	}
 }
+
+// 继承人档补齐 inherit 模板、投影继承历史、清掉前世服务端状态（G6-42/G2-17/G6-49）。
+func TestHeirDocumentDefaultsHistoryAndSanitize(t *testing.T) {
+	env := newTestEnv(t)
+	created := mustData(t, env.call(t, "POST", pathCreateNextRole, map[string]any{"name": "叶小秋"}))
+	heirID := intAt(created, "userid")
+	roleData := map[string]any{
+		"userid":        heirID,
+		"name":          "叶小秋",
+		"lv":            1,
+		"_fist":         `{"unlocked":true,"feelPoint":999}`,
+		"_biwu":         `{"week_renqi":999999}`,
+		"_selfskill":    `{"books":[{"id":"1"}]}`,
+		"_challengemap": `{"finished":{"tzfb0101":99}}`,
+		"skills":        map[string]any{"cheatSkill": map[string]any{"exp": 9999999}},
+	}
+	mustData(t, env.call(t, "POST", pathFinishNextRole, map[string]any{
+		"roleData": roleData, "dataVer": 7, "currencyVersion": 2,
+	}))
+	heir := env.role(t, heirID)
+	for _, key := range []string{"_fist", "_biwu", "_selfskill", "_challengemap"} {
+		if _, exists := heir.Doc[key]; exists {
+			t.Fatalf("heir inherited server state key %q: %v", key, heir.Doc[key])
+		}
+	}
+	skills := objectOf(heir.Doc["skills"])
+	if _, exists := skills["cheatSkill"]; exists {
+		t.Fatalf("heir accepted client skills: %v", skills)
+	}
+	if base := objectOf(skills["jibenquanjiao"]); base == nil || intAt(base, "exp") != 1876 {
+		t.Fatalf("heir base skill = %v, want jibenquanjiao exp 1876", skills["jibenquanjiao"])
+	}
+
+	inherit := objectOf(heir.Doc["inherit"])
+	for key := range inheritTemplateDefaults {
+		if _, exists := inherit[key]; !exists {
+			t.Fatalf("heir inherit missing default field %q: %v", key, inherit)
+		}
+	}
+	if got := intAt(inherit, "userid"); got != heirID {
+		t.Fatalf("inherit.userid = %d, want %d", got, heirID)
+	}
+	history := listOf(t, heir.Doc["inheritHistory"])
+	if len(history) != 1 {
+		t.Fatalf("inheritHistory = %v, want one generation", history)
+	}
+	entry := history[0]
+	if entry["parentName"] != "叶知秋" || entry["inheritName"] != "叶小秋" {
+		t.Fatalf("history entry = %v", entry)
+	}
+	if got := intAt(entry, "zhengqi"); got != 12 {
+		t.Fatalf("history zhengqi = %d, want 12", got)
+	}
+	if got, _ := entry["userid"].(string); got != "42" {
+		t.Fatalf("history userid = %v, want \"42\"", entry["userid"])
+	}
+	parentSkills := listOf(t, entry["parentSkills"])
+	if len(parentSkills) != 1 || parentSkills[0]["id"] != "skillA" {
+		t.Fatalf("history parentSkills = %v, want skillA", parentSkills)
+	}
+}
+
+// 多世历史合并：保留客户端字段、追加服务端新世、按 userid/名字后缀去重、截断 5 条。
+func TestProjectInheritHistoryMerge(t *testing.T) {
+	existing := []any{
+		map[string]any{
+			"parentName":   "王鸣凤1", // 客户端带世代后缀
+			"inheritName":  "小李",
+			"inheritTime":  int64(1000),
+			"retireMap":    int64(5),
+			"parentDsc":    "玩家自定义描述",
+			"parentSkills": []any{map[string]any{"id": "skillA", "exp": 10}},
+			"zhengqiState": int64(1),
+			"userid":       "100",
+			"zhengqi":      int64(3),
+		},
+		map[string]any{
+			"parentName":   "客户端额外前辈",
+			"inheritName":  "阿甲",
+			"inheritTime":  int64(500),
+			"retireMap":    int64(5),
+			"parentDsc":    "",
+			"parentSkills": []any{},
+			"zhengqiState": int64(1),
+			"userid":       "77",
+			"zhengqi":      int64(1),
+		},
+	}
+	history := []ChainStep{
+		{OldUserID: 100, OldName: "王鸣凤", NewName: "小李", FinishedAtMS: 1000_000, ParentSkills: []ParentSkill{{ID: "skillA", Exp: 10}}},
+		{OldUserID: 101, OldName: "新一世", NewName: "小王", FinishedAtMS: 2000_000, ParentSkills: []ParentSkill{{ID: "skillB", Exp: 20}}},
+	}
+	doc := map[string]any{"inheritHistory": existing}
+	projectInheritDocument(doc, history, 200)
+
+	merged := listOf(t, doc["inheritHistory"])
+	if len(merged) != 3 {
+		t.Fatalf("merged history = %d rows, want 3 (matched client + extra + new)", len(merged))
+	}
+	// 第一条命中客户端「王鸣凤1」，保留 parentDsc 与客户端名字后缀。
+	first := merged[0]
+	if first["parentName"] != "王鸣凤1" || first["parentDsc"] != "玩家自定义描述" {
+		t.Fatalf("matched entry overwritten: %v", first)
+	}
+	// 客户端额外条目保留在中间，服务端新世追加到最后。
+	if merged[1]["parentName"] != "客户端额外前辈" || merged[2]["parentName"] != "新一世" {
+		t.Fatalf("merged order = %v", merged)
+	}
+	if got := intAt(merged[2], "zhengqi"); got != 0 {
+		t.Fatalf("new entry zhengqi = %d, want 0", got)
+	}
+
+	// 超过 5 条时只保留最近 5 世。
+	doc2 := map[string]any{}
+	long := make([]ChainStep, 0, 6)
+	for i := 1; i <= 6; i++ {
+		long = append(long, ChainStep{
+			OldUserID: int64(i), OldName: "前辈" + formatNumber(int64(i)),
+			NewName: "继承" + formatNumber(int64(i)), FinishedAtMS: int64(i*1000) * 1000,
+		})
+	}
+	projectInheritDocument(doc2, long, 999)
+	truncated := listOf(t, doc2["inheritHistory"])
+	if len(truncated) != 5 || truncated[0]["parentName"] != "前辈2" || truncated[4]["parentName"] != "前辈6" {
+		t.Fatalf("truncated history = %v, want 前辈2..前辈6", truncated)
+	}
+	inherit := objectOf(doc2["inherit"])
+	if _, exists := inherit["name"]; !exists {
+		t.Fatalf("inherit defaults not applied: %v", inherit)
+	}
+}
+
+// 继承人名接官方屏蔽词表（G7-450）。
+func TestCreateNextRoleBlockedName(t *testing.T) {
+	env := newTestEnv(t)
+	response := env.call(t, "POST", pathCreateNextRole, map[string]any{"name": "小贩"})
+	mustErr(t, response, 540, "非法词汇")
+}
+
+// GM 直传缺省继承人名同样过屏蔽词表，且失败不留下 pending 记录。
+func TestImplicitHeirBlockedNameLeavesNoPending(t *testing.T) {
+	env := newTestEnv(t)
+	response := env.call(t, "POST", pathFinishNextRole, map[string]any{
+		"roleData": map[string]any{"userid": 0, "name": "小贩", "lv": 1},
+		"dataVer":  7, "currencyVersion": 2,
+	})
+	mustErr(t, response, 540, "非法词汇")
+	finished, err := env.store.finishedChain(t.Context(), testAccount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(finished) != 0 {
+		t.Fatalf("finished chain = %d, want 0", len(finished))
+	}
+}

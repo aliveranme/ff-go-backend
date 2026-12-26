@@ -2,6 +2,46 @@ package anniversary
 
 import "strconv"
 
+// goodsAliases 是官方 store/shoplist.lua 的商品键 → 真 itemId 映射
+// (与 shop/assets/shop_item_aliases.json 同源), 覆盖十载共此约全部奖励键。
+var goodsAliases = map[string]string{
+	"300002": "liuyunganlu",
+	"300003": "jiu106",
+	"300004": "qiannengdan",
+	"300005": "xinggongsan",
+	"300007": "juejinchan",
+	"300021": "jingmai102",
+	"300022": "jingxinwan",
+	"300058": "jingmai101",
+	"300142": "fenshenfu",
+	"300143": "dundifu",
+	"300144": "tianxiangyulu1",
+	"300230": "jingmai103",
+	"300581": "sancaidan",
+	"301280": "jingmai105",
+	"301281": "shenbingsuiji",
+	"400001": "duzhijiasu",
+	"400002": "ningshendan",
+	"400003": "accpoint",
+	"400005": "yinpiao",
+	"400008": "characterPoint",
+	"400034": "yuanbao",
+	"400037": "gold",
+	"400058": "jinchanzhu",
+}
+
+// roleCurrencies 是不走钱包账号账、直接写角色档顶层字段的货币 itemId。
+var roleCurrencies = map[string]struct{}{
+	"yinpiao": {}, "jinchanzhu": {}, "ningshendan": {}, "gold": {},
+}
+
+func resolveItemID(goodsKey string) string {
+	if itemID, ok := goodsAliases[goodsKey]; ok {
+		return itemID
+	}
+	return goodsKey
+}
+
 // rewardDef 是官方 anniversarylevelloginJL.json 的一行。
 type rewardDef struct {
 	goods string

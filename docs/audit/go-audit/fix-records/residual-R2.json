@@ -1,0 +1,250 @@
+[
+ {
+  "id": "G4-116",
+  "module": "日切/论剑",
+  "problem": "`day-boundary-biwu-week-wednesday`：论剑周榜/周奖励用 ISO `%Y%W`（周一 00:00），客户端按周三清周数据",
+  "rule": "`game_week_wednesday`（论剑周三 05:00）并与客户端一致",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:493, docs/100-interface-fixes-wave5-2026-11-25.md:11",
+  "note": ""
+ },
+ {
+  "id": "G4-118",
+  "module": "日切/论剑",
+  "problem": "`day-boundary-biwu-daily-2300`：客户端 23:00 封盘，服务端 00:00 翻日且 23:00-24:00 仍可上台",
+  "rule": "服务端按 05:00 日界且与客户端封盘时段一致",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:496",
+  "note": ""
+ },
+ {
+  "id": "G7-507",
+  "module": "日切/周期",
+  "problem": "论剑周切用 %Y%W 周一 0 点，客户端按周三清周人气/周数据并注明「和服务器同步」",
+  "rule": "以客户端周三为周界：周键按 `(now - 2*86400)` 再取 `%Y%W`（或直接计算「下一个周三 00:00」作为 rollover 时间），保证与 clearFightRenQiInWednesday 同步。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:287（day-boundary-biwu-week-wednesday）",
+  "note": ""
+ },
+ {
+  "id": "G7-509",
+  "module": "日切/周期",
+  "problem": "拳脚砺炼任务 Fixed 冷却（51/146 条，客户端显示「周X 0点刷新」）服务端完全未实现，任务可无限重复",
+  "rule": "按 cd[3]/cd[4] 的「周几/小时」语义在 `_task_state` 计算 Fixed 冷却结束时间（与 Interval 一样写 cdEnd 或在 state 判定时按周界比较）；先用官方抓包确认 cd[3] 是星期几（1=周一或周日）后再实现。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:289（day-boundary-fist-fixed-cd）",
+  "note": ""
+ },
+ {
+  "id": "G7-511",
+  "module": "日切/周期",
+  "problem": "论剑每日次数按 00:00 重置且 23:00-24:00 仍可上台，客户端 23 点封盘并期待 errcode=6 结算每日",
+  "rule": "join_fight2 在本地 23:00-24:00 返回客户端约定的 errcode=6（或按产品定义把日切改为 23:00），并与 get_fight_times2 的剩余次数口径一致。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:291（day-boundary-biwu-daily-2300）",
+  "note": ""
+ },
+ {
+  "id": "G0-112",
+  "module": "经济/钱包",
+  "problem": "GM 面板加钱写客户端存档不进钱包；`save_download --role ours` 主路径不调 `project_wallet`；钱包迁移源 `homeland_state.currency` 在设备上缺失→界面 999 万但扣费余额 0",
+  "rule": "存档与钱包「只增不减」对账；主下发路径补 `project_wallet`；GM 加钱即时 `test_currency set` 推钱包",
+  "source": "`docs/22-gm-money-wallet-reconcile-2026-10-24.md:9-51`",
+  "note": ""
+ },
+ {
+  "id": "G1-68",
+  "module": "家园/经济",
+  "problem": "家园大门/对联扣费逻辑错误：原逻辑扣光余额仍返回“成功”；改为按表价扣费",
+  "rule": "按表价扣费，余额不足明确拒绝",
+  "source": "docs/24-source-in-git-2026-10-25.md:140",
+  "note": ""
+ },
+ {
+  "id": "G1-87",
+  "module": "GM/经济",
+  "problem": "GM `test_currency` 不支持 `action=set`，加钱后未即时推钱包",
+  "rule": "GM 货币改动即时同步钱包",
+  "source": "docs/24-source-in-git-2026-10-25.md:130；docs/24-source-in-git-2026-10-25.md:161",
+  "note": ""
+ },
+ {
+  "id": "G1-41",
+  "module": "师门/GM",
+  "problem": "GM 一键师门满级 + 最高名位，档位错配",
+  "rule": "档位字段与服务端状态对齐",
+  "source": "docs/24-source-in-git-2026-10-25.md:150",
+  "note": ""
+ },
+ {
+  "id": "G1-66",
+  "module": "家园/家具",
+  "problem": "家具路径 `_map_rooms` 只追加扩建房不剔除已拆房 → 家具挂已拆房，`initFurniture→addRoomRole(fjId)` nil 索引（且先于 roomperson 执行）；改走 `patch_maproom(persist=False)`",
+  "rule": "家具/仆人共用同一房间集合规则；只读查询不写盘",
+  "source": "docs/31-homeland-enter-crash-2026-10-25.md:227-236",
+  "note": ""
+ },
+ {
+  "id": "G2-152",
+  "module": "家园/引导",
+  "problem": "家园引导任务完成不开放家园，GM「快速完成家园引导」也不开放：`sysIsOpen()` 双重判断（JIAYUAN_SYSTEM_IS_OPEN 与角色档“家园引导”>1）；GM 快捷只改本地标记不置全局开关；服务端 `get_home_switch` 不写角色档；登录读角色档 `_inherit_flags`，`jy_open_state` key 与 userid 不一致时重登仍“引导中”",
+  "rule": "引导成功同时写角色档标记 2、jy_open_state（userid/role:/account: 三键）、当前会话全局开关；GM 快捷同样置全局开关",
+  "source": "`docs/53-save-stale-lockout-2026-11-08.md:57`；`docs/56-home-guide-unlock-salary-2026-11-08.md:17`；`docs/56-home-guide-unlock-salary-2026-11-08.md:28`；`docs/57-uncertain-confirmation-2026-11-08.md:17`",
+  "note": ""
+ },
+ {
+  "id": "G2-155",
+  "module": "家园/通用",
+  "problem": "最新版玩到第三天家园进不去：`get_user_map` 生成失败/空 usermap → `UserMap:initUserMap` 返回 nil → `BaseItem.lua map._isComingIn` 抛错被 xpcall 吞 = UI 卡死（未复现，具体字段未确认）",
+  "rule": "未验证前不硬改“第三天逻辑”；先给 `build_user_map` 包 try/except 返回最小合法图并记 `boot_log.txt`",
+  "source": "`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:213`；`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:218`；`docs/63-round41-merchant-reconcile-roomtype-gm-2026-11-15.md:222`",
+  "note": ""
+ },
+ {
+  "id": "G3-28",
+  "module": "师门/GM",
+  "problem": "GM「重置贡献点/接取次数」只写角色档本地字段、`date` 用 00:00；服务端 `teacher_awards.today` 不归零，当天任务仍按旧额度封顶",
+  "rule": "重置服务端日账；`date` 用 05:00 游戏日",
+  "source": "`docs/70-school-task-audit-2026-11-16.md:27`",
+  "note": ""
+ },
+ {
+  "id": "G7-407",
+  "module": "家园/门客/家仆",
+  "problem": "map_persons 的“房间兜底闸门”条件写反：_rooms 取不到房间时反而把旧房型 fjId 全量下发，进家可能 nil 索引崩溃",
+  "rule": "把过滤改成 `if (not valid) or p['fjId'] not in valid: continue`（valid 为空时不下发任何 roomperson），并在 get_user_map 走最小兜底地图时清空 roomperson；_assign_rooms 在拿不到房间集合时清空 fjId。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:138（HOMELAND-ROOMPERSON-GATE-06）",
+  "note": ""
+ },
+ {
+  "id": "G7-440",
+  "module": "家园/房契/家具",
+  "problem": "upload_client_data/get_client_data 写读的是 homeland_home_state.storage，而现行悬兵洞/藏衣阁 UI 读的是 get_ckitems_list 的 items_state.ck",
+  "rule": "把 upload_client_data/get_client_data/get_ckitems_list_by_uid 统一代理到 items_state.ck（或让 get_ckitems_list 合并两处并迁移）；get_ckitems_list_by_uid 必须按 uid 解析目标角色再读。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:173（HLF-13）",
+  "note": ""
+ },
+ {
+  "id": "G0-127",
+  "module": "神兵/登录",
+  "problem": "神兵上限写出状态键写死 `warehouseLevel` 写坏仓库面板；登录从不下发 `arsenal_level`/`weaponhold_level`（语义不同：把数 vs 档位）",
+  "rule": "独立 state 键；登录分别下发把数与反查档位",
+  "source": "`docs/20-three-issues-2026-10-24.md:93-107`",
+  "note": ""
+ },
+ {
+  "id": "G2-72",
+  "module": "GM/拳脚",
+  "problem": "拳脚挂机修改无效：GM 页多个按钮只改客户端内存；`gm_reset_hangup` 是死代码",
+  "rule": "服务端提供 get_hangUp_task_info/test_reset_hang_task；客户端先调服务端再保存",
+  "source": "`docs/47-round27-bugfixes-2026-10-27.md:35`",
+  "note": ""
+ },
+ {
+  "id": "G2-74",
+  "module": "GM/自创",
+  "problem": "GM 添加神功道具不显示：`misc_daily._ep_add_prop` 写影子 `misc_daily_state.prop`，面板读 `inherit_skin_state.players[*].props`",
+  "rule": "统一 `inherit_skin.add_props` 真账本，校验 propId，负数扣减最低 0",
+  "source": "`docs/49-selfskill-gm-props-2026-10-28.md:44`；`docs/49-selfskill-gm-props-2026-10-28.md:47`",
+  "note": ""
+ },
+ {
+  "id": "G7-322",
+  "module": "论剑/挑战/梦境",
+  "problem": "梦内呓语只有『天随人愿』天赋加成、没有基础产出：未解锁该天赋的号每次结算得 0 呓语，摘梦阁无法消费",
+  "rule": "给每层/每次副本结算一个基础梦内呓语（按层数/难度），再叠加『天随人愿』加成；若基础值在官方服务端表里，补进 content 基线；至少保证首通/每局有可预期进项。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:52（dream-yiyu-zero-without-talent）",
+  "note": ""
+ },
+ {
+  "id": "G7-326",
+  "module": "拳脚",
+  "problem": "zhao_practice 回包的 curr_num/max_num 是精力而不是凝神丹，对练一次后凝神丹显示变成『精力/精力上限』",
+  "rule": "zhao_practice 与 get_zhao_practiceInfo 保持同口径：curr_num=_get_currency('ningshendan')、max_num=_currency_limit('ningshendan')；精力/精力上限另用字段返回。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:56（fist-04）",
+  "note": ""
+ },
+ {
+  "id": "G7-451",
+  "module": "论剑/挑战/梦境",
+  "problem": "梦境币无任何来源：upload_event_record 扣费永远失败、get_event_record.point 恒 0，天赋等同免费解锁",
+  "rule": "确定 dreamCoins 的产出口径（官方服务端表缺失就补内容基线或改由梦境结算/事件发放），余额不足时拒绝事件并回 errcode；同时修正面板显示与免费解锁。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:184（dream-coins-no-source）",
+  "note": ""
+ },
+ {
+  "id": "G7-452",
+  "module": "论剑/挑战/梦境",
+  "problem": "重复结算应答用 errcode=0 回放奖励，而客户端以 errcode==1 表示『角色信息重复上传』：重试会再弹一次结算/奖励",
+  "rule": "重复请求回 errcode=1（客户端已按幂等处理）或回空 data；带 roleAttr 的回放只针对同一签名并短 TTL；不要在 ra 为空时回放上一局。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:185（dream-duplicate-settle-code）",
+  "note": ""
+ },
+ {
+  "id": "G0-24",
+  "module": "协议/接口面",
+  "problem": "客户端 652 个接口中 67 个缺口（A 类 GM/运维 43 个，B 类业务 24 个）",
+  "rule": "逐接口按客户端调用点与下发字段补全，并带回执探针",
+  "source": "`docs/10-official-backend-takeover-plan.md:202-247`",
+  "note": "无法确认/记录: 仍缺客户端 652 接口清单逐项字段/行为探针对账（现有测试只验证 769 官方路由 pattern 注册），无法确认。"
+ },
+ {
+  "id": "G2-166",
+  "module": "启动/协议",
+  "problem": "启动偶发“初始化失败，请检查网络”：已知确定性根因是 32 位/ROM exec 限制（文档17）；升级后旧进程未释放 7901 时 `startEarlyGate()` 一次 bind 失败就永久放弃",
+  "rule": "后台每 250ms 重试，最多 20 次（5 秒）；根因仍待设备日志确认",
+  "source": "`docs/53-save-stale-lockout-2026-11-08.md:66`；`docs/53-save-stale-lockout-2026-11-08.md:68`",
+  "note": ""
+ },
+ {
+  "id": "G4-44",
+  "module": "GM/协议",
+  "problem": "`GM-04` / `F-10` 文档仅列编号（GM 写接口相关），未展开描述",
+  "rule": "补齐 GM 写接口审计与幂等/权限校验",
+  "source": "docs/95-game-interface-server-audit-2026-11-25.md:568",
+  "note": ""
+ },
+ {
+  "id": "G7-270",
+  "module": "历史/通用",
+  "problem": "第 31–41 轮反馈：自创神功可用性、GM 加元宝后同步/排行榜/导出失效、元宝后存档隔离/启动永久 409/家园不开放、地契搬家只在初始地块、家园引导/发薪名册、挂机碎银小数对账、师门任务无法提交、商家买卖 409、流水 ref、隐居地商人崩溃。",
+  "rule": "按各轮反馈修复（详见 docs 31–73）。",
+  "source": "CHANGELOG.md:900-940",
+  "note": "无法确认/记录: 多轮汇总中跨域子项（自创神功/排行榜/家园/地契/挂机对账等）未逐项复测，已确认项见对应模块条目。"
+ },
+ {
+  "id": "G7-465",
+  "module": "协议/路由",
+  "problem": "端点总表 server_only/client_only 判断失真：14 个 server_only 其实由 client_ink GM 面板调用，5 个 client_only 是旧 HttpManager 注释里的死方法",
+  "rule": "inventory 生成器同时扫 client_fz+client_ink+m3/hotupdate/rebase，并按 DOMAIN..\"...\" 的 URL 字面量建立 method→URL 映射、剔除注释块；给 server_only 增加 alias/internal/legacy 分类；get_land_info_by_dp 与 test_reset_hang_task 标为预留或删除。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:198（PROTO-04）",
+  "note": ""
+ },
+ {
+  "id": "G7-498",
+  "module": "幂等/事务",
+  "problem": "SELF-01 神兵淬炼上传无请求序号，RETRY 重发同一批 results 会重复累加，熔兵返料翻倍",
+  "rule": "上行带客户端 requestId 或单调 seq/sum 水位，服务端按 wid 记录已接受的最大 seq/sum；重复/倒退的水位只回成功不落账。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:278（IDEM-10）",
+  "note": ""
+ },
+ {
+  "id": "G7-501",
+  "module": "幂等/事务",
+  "problem": "HLF-10 家园写接口不校验客户端 ver、也没有幂等键：重试/重放会重复扣费、重复摆家具",
+  "rule": "真正实现 ver 乐观锁（上行 ver 与 homeland_home_state.ver 不符就拒绝并要求重新拉图）；同时给扣款类操作加 client_trans_id/aid 幂等键，重复请求回放上次结果；扣款失败时回滚已改状态。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:281（IDEM-14）",
+  "note": ""
+ },
+ {
+  "id": "G7-332",
+  "module": "GM/调试",
+  "problem": "GM 对角色档的清理/重置只写服务端，客户端本地旧值会在下一次存档上传时覆盖（师门任务计数、美容丸限制、官职/科举记录清不干净）",
+  "rule": "二选一：①客户端回调补本地清理（type=0/1 调 TeacherTask:setTeacherTaskAttr 清 isComplete/isAppoint/count；美容丸清 _flags 的四个键；delExamAllData/delUserPoint 清官方 officialType/officialAchievement 及乡试/省试 _timeLimitFlags）并 saveR…",
+  "source": "report/interface-audit-findings-2026-11-25.csv:62（GM-02）",
+  "note": ""
+ },
+ {
+  "id": "G7-334",
+  "module": "GM/调试",
+  "problem": "GM“一键增加武学突破货币”只加钱包，技能突破面板的余额接口仍读角色档，按钮后显示旧值（可重复点击叠加发放）（与 GM-04 同组归并）",
+  "rule": "让 get_martial_upgrade_currency 像 shenbing._currency_list 一样读钱包（与真实扣费同源）；或在 test_add_martial_currency 应答中返回四币余额并让客户端写入 role 属性/面板。",
+  "source": "report/interface-audit-findings-2026-11-25.csv:64（GM-04）",
+  "note": ""
+ }
+]

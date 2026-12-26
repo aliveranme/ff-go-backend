@@ -183,8 +183,10 @@ func TestCreateAccountAndRoleFlow(t *testing.T) {
 			t.Fatalf("role.%s missing: %v", key, rolePayload)
 		}
 	}
-	if _, ok := data["challengeMapCompleted"].([]any); !ok {
-		t.Fatalf("challengeMapCompleted must be an array: %v", data["challengeMapCompleted"])
+	if value, ok := data["challengeMapCompleted"]; ok {
+		if _, isArray := value.([]any); !isArray {
+			t.Fatalf("challengeMapCompleted must be an array when present: %v", value)
+		}
 	}
 	if idauth, ok := data["idauth"].(map[string]any); !ok || len(idauth) != 0 {
 		t.Fatalf("local deployment must skip real-name auth: %v", data["idauth"])

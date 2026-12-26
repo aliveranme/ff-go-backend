@@ -4,27 +4,48 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func TestGiftSendAndReceive(t *testing.T) {
 	env := newTestEnv(t, nil)
 	env.seedRole(t, friendRoleDoc(), 2)
+	// 送礼会扣减送礼人背包。
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.AddItem("smfriend01", 2)
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding gift item: %v", err)
+	}
+	service := env.module.Service()
+	wantIntimacy, wantPrestige := service.giftReward("smfriend01", "shaolin", testUserID, friendUserID, service.today())
 
+	// 上行伪造 addIntimacy/addPrestige 必须被服务端重算结果覆盖。
 	sent := mustData(t, env.call(t, "POST", "/api/v5/send_gift", map[string]any{
 		"to_uid":      strconv.FormatInt(friendUserID, 10),
 		"gift":        "smfriend01",
 		"num":         2,
-		"addIntimacy": 30,
-		"addPrestige": 5,
+		"addIntimacy": 9999,
+		"addPrestige": 9999,
 	}))
-	if got := dataInt(t, sent, "totalIntimacy"); got != 30 {
-		t.Fatalf("totalIntimacy = %d, want 30", got)
+	if got := dataInt(t, sent, "addIntimacy"); got != wantIntimacy {
+		t.Fatalf("addIntimacy = %d, want server-computed %d", got, wantIntimacy)
 	}
-	if got := dataInt(t, sent, "prestige"); got != 5 {
-		t.Fatalf("prestige = %d, want 5", got)
+	if got := dataInt(t, sent, "addPrestige"); got != wantPrestige {
+		t.Fatalf("addPrestige = %d, want server-computed %d", got, wantPrestige)
+	}
+	if got := dataInt(t, sent, "totalIntimacy"); got != wantIntimacy {
+		t.Fatalf("totalIntimacy = %d, want %d", got, wantIntimacy)
+	}
+	if got := dataInt(t, sent, "prestige"); got != wantPrestige {
+		t.Fatalf("prestige = %d, want %d", got, wantPrestige)
 	}
 	if _, ok := sent["dataVer"]; !ok {
 		t.Fatal("send_gift response carries no dataVer")
+	}
+	if left := env.role(t).ItemCount("smfriend01"); left != 0 {
+		t.Fatalf("sender smfriend01 left = %d, want 0 after sending 2", left)
 	}
 
 	// 每日一次: 同一对象再送一次回 errcode 2 (客户端弹"今日已送过")。
@@ -68,8 +89,8 @@ func TestGiftSendAndReceive(t *testing.T) {
 
 	// 双向亲密度: 收礼人侧记同一本账。
 	friendState := socialOf(env.friendRole(t))
-	if got := friendState.Intimacy[strconv.FormatInt(testUserID, 10)]; got != 30 {
-		t.Fatalf("reciprocal intimacy = %d, want 30", got)
+	if got := friendState.Intimacy[strconv.FormatInt(testUserID, 10)]; got != wantIntimacy {
+		t.Fatalf("reciprocal intimacy = %d, want %d", got, wantIntimacy)
 	}
 }
 
@@ -123,24 +144,28 @@ func TestIntimacyAndPrestige(t *testing.T) {
 		t.Fatal("upper = true before reaching the daily cap")
 	}
 
-	// 声望头衔要过 shengwang 门槛 (最低 12000) 才有内容。
+	// 每日上限 500 服务端截断: 超过部分不入账, 但回 upper=true 让客户端提示。
 	second := mustData(t, env.call(t, "POST", "/api/v5/add_user_prestige", map[string]any{
 		"addPrestige": 20000, "event": "task",
 	}))
-	if got := dataInt(t, second, "todayGet"); got != 20200 {
-		t.Fatalf("todayGet = %d, want 20200", got)
+	if got := dataInt(t, second, "num"); got != prestigeDailyCap-200 {
+		t.Fatalf("capped num = %d, want %d", got, prestigeDailyCap-200)
+	}
+	if got := dataInt(t, second, "todayGet"); got != prestigeDailyCap {
+		t.Fatalf("todayGet = %d, want %d", got, prestigeDailyCap)
 	}
 	if upper, _ := second["upper"].(bool); !upper {
 		t.Fatal("upper = false after passing the 500 daily cap")
 	}
+	// rank==0 头衔由客户端按声望自算, 服务端只回空数组。
 	titles := dataList(t, second, "title")
-	if len(titles) == 0 {
-		t.Fatalf("titles = %v, want at least one title above 12000 prestige", titles)
+	if len(titles) != 0 {
+		t.Fatalf("titles = %v, want empty array", titles)
 	}
 
 	read = mustData(t, env.call(t, "POST", "/api/v5/get_user_prestige", map[string]any{}))
-	if got := dataInt(t, read, "total"); got != 20200 {
-		t.Fatalf("read prestige = %d, want 20200", got)
+	if got := dataInt(t, read, "total"); got != prestigeDailyCap {
+		t.Fatalf("read prestige = %d, want %d", got, prestigeDailyCap)
 	}
 	if got := dataString(t, read, "menpai"); got != "shaolin" {
 		t.Fatalf("menpai = %q, want shaolin (role family)", got)
@@ -180,8 +205,8 @@ func TestGroupRankAndDefaultTeammates(t *testing.T) {
 	}
 
 	rank := mustList(t, env.call(t, "GET", "/api/v5/get_group_rank", nil))
-	if len(rank) != 1 {
-		t.Fatalf("group rank rows = %d, want 1", len(rank))
+	if len(rank) != 6 {
+		t.Fatalf("group rank rows = %d, want 6 (self + 5 teammates)", len(rank))
 	}
 	row := dataMap(t, rank[0])
 	if name := dataString(t, row, "name"); name != "测试侠客" {

@@ -154,6 +154,7 @@ func importResponse(result ImportResult) map[string]any {
 		"roles":           result.Roles,
 		"files":           result.Files,
 		"need_restart":    result.NeedRestart,
+		"importPending":   result.ImportPending,
 		"diagnostics":     result.Diagnostics,
 	}
 }

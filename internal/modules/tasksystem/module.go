@@ -26,10 +26,13 @@ import (
 const (
 	pathTaskList         = "POST /api/v5/get_task_list"
 	pathTaskListGet      = "GET /api/v5/get_task_list"
+	pathTrainingList     = "POST /api/v5/get_training_task_list"
 	pathTrainingPoint    = "POST /api/v5/add_training_task_point"
 	pathTrainingReward   = "POST /api/v5/get_training_task_reward"
 	pathTrainingRefresh  = "POST /api/v5/refresh_training_task_list"
 	pathSameMenpaiList   = "POST /api/v5/get_same_menpai_user_list"
+	pathAddZhipaiRecord  = "POST /api/v5/add_zhipai_task_record"
+	pathZhipaiRecords    = "GET /api/v5/get_zhipai_task_record"
 	pathZhipaiTaskReward = "POST /api/v5/get_zhipai_task_reward"
 )
 
@@ -106,13 +109,16 @@ func New(
 		proto:    proto,
 		versions: versions,
 		log:      log,
-		now:      time.Now,
+		now:      func() time.Time { return time.Now().In(cstZone) },
 	}
 	for _, opt := range opts {
 		opt(m)
 	}
 	return m, nil
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日期键。
+var cstZone = time.FixedZone("CST", 8*3600)
 
 // Name 实现 module.Module。
 func (m *Module) Name() string { return "tasksystem" }
@@ -127,10 +133,13 @@ func (m *Module) Register(mux *http.ServeMux) {
 	}
 	mux.HandleFunc(pathTaskList, m.endpoint(m.handleTaskList))
 	mux.HandleFunc(pathTaskListGet, m.endpoint(m.handleTaskList))
+	mux.HandleFunc(pathTrainingList, m.endpoint(m.handleTrainingList))
 	mux.HandleFunc(pathTrainingPoint, m.endpoint(m.handleTrainingPoint))
 	mux.HandleFunc(pathTrainingReward, m.endpoint(m.handleTrainingReward))
 	mux.HandleFunc(pathTrainingRefresh, m.endpoint(m.handleTrainingRefresh))
 	mux.HandleFunc(pathSameMenpaiList, m.endpoint(m.handleSameMenpaiList))
+	mux.HandleFunc(pathAddZhipaiRecord, m.endpoint(m.handleAddZhipaiRecord))
+	mux.HandleFunc(pathZhipaiRecords, m.endpointAny(m.handleGetZhipaiRecord))
 	mux.HandleFunc(pathZhipaiTaskReward, m.endpoint(m.handleZhipaiReward))
 }
 
@@ -139,10 +148,13 @@ func (m *Module) OfficialPatterns() []string {
 	return []string{
 		pathTaskList,
 		pathTaskListGet,
+		pathTrainingList,
 		pathTrainingPoint,
 		pathTrainingReward,
 		pathTrainingRefresh,
 		pathSameMenpaiList,
+		pathAddZhipaiRecord,
+		pathZhipaiRecords,
 		pathZhipaiTaskReward,
 	}
 }
@@ -170,6 +182,34 @@ func (m *Module) endpoint(fn func(*http.Request, map[string]any) (map[string]any
 			return
 		}
 		m.ok(w, r, data)
+	}
+}
+
+// endpointAny 与 endpoint 相同, 但允许 data 直接是数组 (get_zhipai_task_record)。
+func (m *Module) endpointAny(fn func(*http.Request, map[string]any) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		params, err := m.params(r)
+		if err != nil {
+			m.log.Warn("decoding tasksystem request", "path", r.URL.Path, "err", err)
+			m.fail(w, r, 1, "参数异常")
+			return
+		}
+		data, err := fn(r, params)
+		if err != nil {
+			var failure *failure
+			if errors.As(err, &failure) {
+				m.fail(w, r, failure.code, failure.msg)
+				return
+			}
+			m.log.Error("tasksystem endpoint failed", "path", r.URL.Path, "err", err)
+			m.fail(w, r, 1, "服务器错误")
+			return
+		}
+		payload := map[string]any{"errcode": 0}
+		if data != nil {
+			payload["data"] = data
+		}
+		m.resp.Business(w, r, payload)
 	}
 }
 

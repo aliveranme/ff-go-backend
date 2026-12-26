@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -81,7 +82,9 @@ func (r Responder) Error(w http.ResponseWriter, req *http.Request, code int, mes
 	})
 }
 
-// Decode 解密请求体；本地探针允许明文 JSON 作为回退。
+// Decode 解密请求体。明文 JSON 回退只在显式开发开关
+// （FF_DEV_PLAINTEXT_BODY=1 或 FZ_DEV_TOOLS=1）下开启；发布默认关闭，
+// 避免同机任意进程绕过加密直接调用业务写接口。
 func (r Responder) Decode(req *http.Request) ([]byte, error) {
 	raw, err := io.ReadAll(io.LimitReader(req.Body, maxRequestBody+1))
 	if err != nil {
@@ -93,15 +96,34 @@ func (r Responder) Decode(req *http.Request) ([]byte, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
+	if r.Proto == nil {
+		return nil, errors.New("protocol keys not configured")
+	}
 	plain, err := r.Proto.DecryptBusiness(raw)
 	if err == nil {
 		return plain, nil
 	}
-	var probe any
-	if json.Unmarshal(raw, &probe) == nil {
-		return raw, nil
+	if plaintextFallbackEnabled() {
+		var probe any
+		if json.Unmarshal(raw, &probe) == nil {
+			return raw, nil
+		}
 	}
 	return nil, fmt.Errorf("decrypting request body: %w", err)
+}
+
+func plaintextFallbackEnabled() bool {
+	for _, key := range []string{"FF_DEV_PLAINTEXT_BODY", "FZ_DEV_TOOLS"} {
+		value, ok := os.LookupEnv(key)
+		if !ok {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "1", "true", "yes", "on":
+			return true
+		}
+	}
+	return false
 }
 
 // DecodeJSON 解密并解析请求体。

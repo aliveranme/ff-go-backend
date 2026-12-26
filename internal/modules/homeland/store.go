@@ -312,7 +312,7 @@ func (s *Service) houseStorePayload(role *roledata.Role, st *state, npcID string
 // official refresh price in yuanbao and regenerates the offers; "N" (default)
 // returns the cached ones. The 房屋打折活动 table is not part of the shipped
 // content, so no discount field is ever returned.
-func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID int64, npcID, isRefresh string) (map[string]any, error) {
+func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID int64, npcID, isRefresh, ver string) (map[string]any, error) {
 	npcID = strings.TrimSpace(npcID)
 	refresh := strings.TrimSpace(isRefresh)
 	if npcID == "" {
@@ -332,11 +332,16 @@ func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID i
 			result = s.houseStorePayload(role, st, npcID, 0)
 			return nil
 		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
+		}
 		if st.surplusLocations(npcItype(npcID)) <= storeSurplusFloor {
 			return failf(1, "此地屋舍已尽数购空，侠士可至其他城镇进行购买")
 		}
 		cost := st.storeNextCost()
-		if err := s.walletDebitInTx(ctx, tx.SQL, accountID, userID, cost); err != nil {
+		if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, cost,
+			fmt.Sprintf("homeland:house-store-refresh:%s:%d:%s:%s:%d", accountID, userID, npcID, st.Store.Day, st.Store.Gen)); err != nil {
 			if errors.Is(err, wallet.ErrInsufficientFunds) {
 				return failf(1, "少侠，你的元宝不够，无法刷新")
 			}
@@ -360,7 +365,7 @@ func (s *Service) HouseStoreList(ctx context.Context, accountID string, userID i
 // initial furniture is regenerated, the player's furniture moves to the new
 // door and the servants are reassigned by job room type. Expansion affairs
 // (affair_id 1) are deleted on every successful purchase.
-func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int64, fqID, npcID string) (map[string]any, error) {
+func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int64, fqID, npcID, ver string) (map[string]any, error) {
 	fqID = strings.TrimSpace(fqID)
 	npcID = strings.TrimSpace(npcID)
 	if fqID == "" || npcID == "" {
@@ -373,9 +378,18 @@ func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int6
 	if deed.Cost < 0 {
 		deed.Cost = 0
 	}
-
+	now := s.nowUnix()
+	replay := requestReplayKey("buy_homeland", fqID, npcID, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
+		}
 		s.rollHouseStore(st)
 		list := s.ensureHouseList(role, st, npcID)
 		if fqID != defaultFqID && !containsString(list, fqID) {
@@ -458,11 +472,13 @@ func (s *Service) BuyHomeland(ctx context.Context, accountID string, userID int6
 			"mid":          mid,
 			"remove_point": deed.Cost,
 			"mark":         markNumbers(mark),
+			"ver":          st.Ver,
 		}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -490,6 +506,7 @@ func (s *Service) applyHomePurchase(home *homeState, st *state, layout HouseLayo
 		home.Rooms = map[string]*roomState{}
 		home.Special = []string{}
 		home.BuiltinRemoved = map[string]int64{}
+		home.BuiltinRemovedItems = map[string]int64{}
 		home.Affairs = dropAffairs(home.Affairs, 1)
 		s.assignEmployees(st, layout, door)
 	} else {
@@ -497,6 +514,7 @@ func (s *Service) applyHomePurchase(home *homeState, st *state, layout HouseLayo
 		home.Rooms = map[string]*roomState{}
 		home.Special = []string{}
 		home.BuiltinRemoved = map[string]int64{}
+		home.BuiltinRemovedItems = map[string]int64{}
 		home.Affairs = []*affair{}
 	}
 	s.seedBuiltinFurniture(home, layout)
@@ -655,7 +673,7 @@ func setHomeFields(role *roledata.Role, fields map[string]string) {
 // (isChangeName "N"); later renames charge the client-supplied `point` in
 // yuanbao (isChangeName "Y"). The official and Redis name uniqueness checks
 // are approximated by a per-role registry.
-func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64, newName, mid string, point int64) (map[string]any, error) {
+func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64, newName, mid string, point int64, ver string) (map[string]any, error) {
 	newName = strings.TrimSpace(newName)
 	mid = strings.TrimSpace(mid)
 	if newName == "" || mid == "" || point < 0 {
@@ -672,6 +690,10 @@ func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64
 		if !s.ownsHome(role, mid) {
 			return failf(1, "房屋异常，修改失败")
 		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
+		}
 		for _, used := range st.HomeNames {
 			if used == newName {
 				return failf(1, "%s名字已被使用", newName)
@@ -687,7 +709,7 @@ func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64
 			cost = point
 		}
 		if cost > 0 {
-			if err := s.walletDebitInTx(ctx, tx.SQL, accountID, userID, cost); err != nil {
+			if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, cost, fmt.Sprintf("homeland:rename:%s:%d:%s:%s:%d", accountID, userID, mid, newName, cost)); err != nil {
 				if errors.Is(err, wallet.ErrInsufficientFunds) {
 					return failf(1, "少侠，请攒足元宝再来吧！")
 				}
@@ -702,10 +724,12 @@ func (s *Service) RenameHome(ctx context.Context, accountID string, userID int64
 		if cost > 0 {
 			result["remove_point"] = cost
 		}
+		st.bumpVer()
+		result["ver"] = st.Ver
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }

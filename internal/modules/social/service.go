@@ -114,11 +114,16 @@ func (s *Service) SetClock(now func() time.Time) {
 // dataVer 返回下一个 dataVer (官方 __saveAction 语义)。
 func (s *Service) dataVer() int64 { return s.counter.Next() }
 
-// today 返回当天的 yyyymmdd。
-func (s *Service) today() string { return s.now().Format("20060102") }
+// gameClock 返回游戏日 05:00 切换后的时间 (官方 refresh_clock 04:59:59)。
+func (s *Service) gameClock() time.Time {
+	return s.now().In(time.Local).Add(-5 * time.Hour)
+}
 
-// day 返回当天的 yyyy-mm-dd (师门日常的按天计数口径)。
-func (s *Service) day() string { return s.now().Format("2006-01-02") }
+// today 返回游戏日 yyyymmdd (05:00 日切)。
+func (s *Service) today() string { return s.gameClock().Format("20060102") }
+
+// day 返回游戏日 yyyy-mm-dd (师门日常/声望/亲密的按天计数口径, 05:00 日切)。
+func (s *Service) day() string { return s.gameClock().Format("2006-01-02") }
 
 // mutateSocial 在 roledata.Update 内读写社交账。
 func (s *Service) mutateSocial(ctx context.Context, accountID string, userID int64, fn func(*roledata.Role, *socialState) error) error {
@@ -299,6 +304,7 @@ func (s *Service) ensureGroup(role *roledata.Role, st *socialState) {
 		family = "1"
 	}
 	if st.GroupFamily == family && len(st.Group) > 0 {
+		seedGroupIntimacy(st)
 		return
 	}
 	seed := fmt.Sprintf("%x", md5.Sum([]byte("tongmen|"+family)))
@@ -331,6 +337,26 @@ func (s *Service) ensureGroup(role *roledata.Role, st *socialState) {
 	}
 	st.Group = members
 	st.GroupFamily = family
+	seedGroupIntimacy(st)
+}
+
+// seedGroupIntimacy 把默认同门的 3000 亲密度写入唯一的 st.Intimacy 账;
+// 已存在记录不覆盖, 避免旧档已有亲密度被重置回默认值。
+func seedGroupIntimacy(st *socialState) {
+	if st.Intimacy == nil {
+		st.Intimacy = map[string]int64{}
+	}
+	for _, member := range st.Group {
+		key := strconv.FormatInt(member.UserID, 10)
+		if _, ok := st.Intimacy[key]; ok {
+			continue
+		}
+		value := member.Intimacy
+		if value <= 0 {
+			value = groupIntimacy
+		}
+		st.Intimacy[key] = value
+	}
 }
 
 // groupIntimacy 是默认同门的初始亲密度 (莫逆之交, 多数任务倾向的契合门槛内)。

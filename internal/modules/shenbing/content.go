@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"strconv"
 	"strings"
+	"sync"
 
 	modules "aliveranme.io/ff-go-backend/internal/modules"
 )
@@ -349,6 +350,43 @@ func (c *Content) descOf(key string, value any, weaponType string) string {
 		}
 	}
 	return ""
+}
+
+var (
+	maskWordsOnce sync.Once
+	maskWords     []string
+	maskWordsErr  error
+)
+
+// BlockedWordIn 供其它域（自创书名/招式名、继承人名）复用官方屏蔽词表。
+// 只做包含匹配，等价于官方 `Name::isForbid`；返回命中的第一个屏蔽词。
+func BlockedWordIn(text string) (string, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", false
+	}
+	maskWordsOnce.Do(func() {
+		raw, err := readAsset("assets/mask_words.json")
+		if err != nil {
+			maskWordsErr = err
+			return
+		}
+		words, err := decodeMaskWords(raw)
+		if err != nil {
+			maskWordsErr = err
+			return
+		}
+		maskWords = words
+	})
+	if maskWordsErr != nil {
+		return "", false
+	}
+	for _, word := range maskWords {
+		if word != "" && strings.Contains(text, word) {
+			return word, true
+		}
+	}
+	return "", false
 }
 
 // blockedWord 等价于官方 `Name::isForbid`：串里含任一屏蔽词即命中。

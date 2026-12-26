@@ -69,4 +69,14 @@
 //  6. 官方删除是 isdeleted 软删除, 本实现直接从 _selfskill.books 移除。
 //  7. 组合根注册（internal/app/app.go 的 modules 列表）不在本模块内; 本模块已提供
 //     New / Register / OfficialPatterns, 13 条路由与 gm 的 test_* 端点不重叠。
+//
+// # 审计修复补充 (G2-105 / G2-112 / G7-450)
+//
+//   - create_zhao 已有 creating 时按本次 methods 对应的官方模板回填失效的
+//     templateId；normalize 的 nextId 同时纳入 books 与 creating 的 id，避免
+//     下一本书复用未完成 id。
+//   - complete_book 书名与 set_zhao_attr 招式名接入官方屏蔽词表（与神兵
+//     contains_blocked_word 同一份数据），命中回「<名>是非法词汇，请更换后再试」。
+//   - 全局技能名去重仍需官方全量技能名表（仓库未携带），未伪造；本包保留本角色
+//     重名校验。
 package selfskill

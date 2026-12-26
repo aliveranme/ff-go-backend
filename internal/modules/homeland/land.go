@@ -3,11 +3,14 @@ package homeland
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 var cityOfResidence = map[string]string{"fb301": "fb10", "fb302": "fb15", "fb303": "fb20", "fb304": "fb25"}
@@ -115,7 +118,12 @@ func (m *landMarket) storeRow(land Land) map[string]any {
 		row["high_price"] = defaultInt64(auction.highBid.HighPrice, land.StartPrice)
 		row["surplusTime"] = int64(0)
 	} else if auction.reserves(m.now) {
-		row["state"] = int64(2)
+		if m.now >= auction.highBid.Deadline {
+			// 官方 getLandInfoByList: surplusTime < now 时强制 state=3 (竞拍截止)。
+			row["state"] = int64(3)
+		} else {
+			row["state"] = int64(2)
+		}
 		row["high_price"] = auction.highBid.HighPrice
 		row["high_name"] = auction.highBid.HighName
 		row["surplusTime"] = auction.highBid.Deadline
@@ -282,7 +290,10 @@ func (s *Service) QueryBiddingInfo(ctx context.Context, accountID string, userID
 // GetBiddingLand implements get_bidding_land.
 func (s *Service) GetBiddingLand(ctx context.Context, accountID string, userID int64, dpID string) (map[string]any, error) {
 	var result map[string]any
-	err := s.withLand(ctx, accountID, userID, func(_ *roledata.Role, st *state, market *landMarket, who landRole) error {
+	err := s.withLand(ctx, accountID, userID, func(role *roledata.Role, st *state, market *landMarket, who landRole) error {
+		if roleFQID(role) == "" || roleHomelandString(role, "fq", "mid") == "" {
+			return failf(1, "您还未买房，请先购买房产")
+		}
 		key := bidKey(who.userID, dpID)
 		entry := market.bidResult(who, st.Bids[key])
 		if entry != nil && entry.Claimed {
@@ -335,7 +346,7 @@ func (s *Service) GetBiddingReturnPoint(ctx context.Context, accountID string, u
 }
 
 // MoveHomeLand implements move_home_land.
-func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int64, dpID, mid string) (map[string]any, error) {
+func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int64, dpID, mid, ver string) (map[string]any, error) {
 	land, ok := s.content.LandByID(dpID)
 	if !ok {
 		return nil, failf(1, "没有这块地皮的信息：%s", defaultString(dpID, "?"))
@@ -345,6 +356,10 @@ func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int
 		resolvedMid := resolveMid(role, mid)
 		if !s.ownsHome(role, resolvedMid) {
 			return failf(1, "少侠，此副本异常")
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		owner, owned := market.owners[dpID]
 		if owned && owner.role != who {
@@ -387,15 +402,19 @@ func (s *Service) MoveHomeLand(ctx context.Context, accountID string, userID int
 		s.assignRooms(role, st, resolvedMid)
 		st.bumpVer()
 		if removeYuanbao > 0 {
-			if err := s.debitYuanbaoInTx(ctx, tx.SQL, accountID, userID, removeYuanbao); err != nil {
+			if err := s.walletDebitInTxKey(ctx, tx.SQL, accountID, userID, removeYuanbao,
+				fmt.Sprintf("homeland:move:%s:%d:%s", accountID, userID, dpID)); err != nil {
+				if errors.Is(err, wallet.ErrInsufficientFunds) {
+					return failf(1, "元宝不足")
+				}
 				return err
 			}
 		}
-		result = map[string]any{"add_yinpiao": addYinpiao, "remove_yuanbao": removeYuanbao}
+		result = map[string]any{"add_yinpiao": addYinpiao, "remove_yuanbao": removeYuanbao, "ver": st.Ver}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }
@@ -537,7 +556,14 @@ func (s *Service) ShenshiReward(ctx context.Context, accountID string, userID in
 	}
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
-		employee := st.findEmployeeIn(mid, objID)
+		resolvedMid := s.curMid(role, mid)
+		employee := st.findEmployeeIn(resolvedMid, objID)
+		if employee == nil {
+			// 单人兜底: 请求未带 objId 或旧档 objId 漂移时, 若该宅只有唯一仆人则按单人处理。
+			if candidates := st.employeesForMid(resolvedMid); len(candidates) == 1 {
+				employee = candidates[0]
+			}
+		}
 		if employee == nil {
 			return failf(1, "仆人信息不存在")
 		}

@@ -315,10 +315,10 @@ func (m *Module) handleJhmsReward(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, err)
 		return
 	}
-	m.ok(w, r, map[string]any{
-		"trans_id": stringParam(body, "trans_id", "order_id"),
-		"days":     days,
-	})
+	// 单机没有逐日领奖行，无法计算官方「应补领天数」；面板 not_received_days
+	// 固定为 0 入口隐藏。这里明确拒绝而不是返回假成功（G2-51）。
+	_, _ = days, body
+	m.resp.Error(w, r, 1, "当前没有福利可以补领")
 }
 
 // handleReward2 处理名士每日福利 (get_reward_2/<event_type>)。
@@ -807,6 +807,9 @@ func (s *Service) claimPrivilegeReward(
 		RequestKey:    key,
 		Gains:         gains,
 		CreditYuanbao: yuanbao,
+		// 官方 title_extra_rights「每日可领取一把掘金铲」+ itemId:{juejinchan:1}；
+		// 客户端只本地 TransCheck 入包，服务端真实记一份物品（G3-61）。
+		Grants: []grant{{ItemID: "juejinchan", Count: 1}},
 		Prepare: func(st *roleState) error {
 			if st.privilegeUntil("yueka") <= s.now().Unix() {
 				return fmt.Errorf("shop: yueka not active: %w", ErrNotUnlocked)

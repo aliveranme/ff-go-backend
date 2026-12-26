@@ -27,6 +27,9 @@ type state struct {
 	Mingbi     mingbiState      `json:"mingbi"`
 	Martial    martialState     `json:"martial"`
 	Coupons    map[string]int64 `json:"coupons"`
+	// 活动商店兑换幂等回执与限购计数（G4-81/G7-489）。
+	ExchangeClaims map[string]map[string]any `json:"exchangeClaims,omitempty"`
+	ExchangeSpent  map[string]int64          `json:"exchangeSpent,omitempty"`
 }
 
 type maskState struct {
@@ -111,6 +114,12 @@ func (st *state) ensure() {
 	}
 	if st.Coupons == nil {
 		st.Coupons = map[string]int64{}
+	}
+	if st.ExchangeClaims == nil {
+		st.ExchangeClaims = map[string]map[string]any{}
+	}
+	if st.ExchangeSpent == nil {
+		st.ExchangeSpent = map[string]int64{}
 	}
 }
 

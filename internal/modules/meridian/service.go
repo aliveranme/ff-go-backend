@@ -14,14 +14,24 @@ import (
 	"aliveranme.io/ff-go-backend/internal/platform/dataver"
 )
 
+// PracticeLedger 是拳脚模块提供的练功资源账（心神/笃志）最小接口。
+// 状态仍由 fist 模块独占读写，经脉域只做调用，不直接改 _fist。
+type PracticeLedger interface {
+	UsePracticeXinShen(ctx context.Context, accountID string, userID, amount int64) error
+	AddPracticeXinShen(ctx context.Context, accountID string, userID, amount int64) (int64, int64, error)
+	UsePracticeTili(ctx context.Context, accountID string, userID, amount int64) error
+	AddPracticeTili(ctx context.Context, accountID string, userID, amount int64) (int64, int64, error)
+}
+
 // Service is the hidden-meridian / practice / insight domain service.
 type Service struct {
-	roles   *roledata.Service
-	economy *economy.Service
-	content *Content
-	counter *dataver.Counter
-	log     *slog.Logger
-	now     func() time.Time
+	roles    *roledata.Service
+	economy  *economy.Service
+	content  *Content
+	counter  *dataver.Counter
+	log      *slog.Logger
+	now      func() time.Time
+	practice PracticeLedger
 }
 
 // NewService wires the domain. content and roles are required; counter may be
@@ -53,8 +63,17 @@ func (s *Service) nowUnix() int64 { return s.now().Unix() }
 
 // updateHidden runs fn inside one role update and persists the state.
 func (s *Service) updateHidden(ctx context.Context, accountID string, userID int64, fn func(*roledata.Role, *hiddenState) error) error {
+	return s.updateHiddenWith(ctx, accountID, userID, true, fn)
+}
+
+// updateHiddenWith 是 updateHidden 的内部实现；autoImprint 为 true 时先按镜像
+// 修复被客户端上传抹掉的 m_meridianImprintings（SyncImprintings 需要单独控制）。
+func (s *Service) updateHiddenWith(ctx context.Context, accountID string, userID int64, autoImprint bool, fn func(*roledata.Role, *hiddenState) error) error {
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		state := loadHidden(s.content, role, s.now())
+		if autoImprint {
+			reconcileImprintings(role, state, false)
+		}
 		if err := fn(role, state); err != nil {
 			return err
 		}
@@ -66,13 +85,34 @@ func (s *Service) updateHidden(ctx context.Context, accountID string, userID int
 	return nil
 }
 
-// readHidden loads a role and its hidden-meridian state without writing.
+// readHidden loads a role and its hidden-meridian state. If the client upload
+// erased/rolled back m_meridianImprintings, it is repaired from the server-side
+// mirror (stored inside _meridian) and persisted before returning.
 func (s *Service) readHidden(ctx context.Context, accountID string, userID int64) (*roledata.Role, *hiddenState, error) {
 	role, err := s.roles.Load(ctx, accountID, userID)
 	if err != nil {
 		return nil, nil, s.wrapRoleError("loading role", err)
 	}
-	return role, loadHidden(s.content, role, s.now()), nil
+	state := loadHidden(s.content, role, s.now())
+	result := reconcileImprintings(role, state, false)
+	if result.Status == "restored" || result.Status == "updated" {
+		var repaired *roledata.Role
+		err := s.roles.Update(ctx, accountID, userID, func(current *roledata.Role) error {
+			repairedState := loadHidden(s.content, current, s.now())
+			reconcileImprintings(current, repairedState, false)
+			if err := saveHidden(current, repairedState); err != nil {
+				return err
+			}
+			repaired = current
+			return nil
+		})
+		if err != nil {
+			return nil, nil, s.wrapRoleError("repairing imprintings", err)
+		}
+		role = repaired
+		state = loadHidden(s.content, role, s.now())
+	}
+	return role, state, nil
 }
 
 func (s *Service) wrapRoleError(action string, err error) error {
@@ -203,6 +243,10 @@ func (s *Service) nextDataVer() int64 {
 // HiddenInfo implements GET get_hidden_meridian_info: the client reads
 // data.ygpill as a number.
 func (s *Service) HiddenInfo(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
+	// 读一次隐藏脉状态：若客户端上传冲掉了天赋印记，这里会从 _meridian 镜像修复。
+	if _, _, err := s.readHidden(ctx, accountID, userID); err != nil {
+		return nil, err
+	}
 	count, err := s.balance(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
@@ -349,6 +393,9 @@ func (s *Service) FinishVessel(ctx context.Context, accountID string, userID int
 		}
 		if target == "" || target != current.Acupoint.ID {
 			return fail("冲穴目标不匹配")
+		}
+		if s.nowUnix()+2 < current.Acupoint.FinishTime {
+			return fail("冲穴尚未完成")
 		}
 		chartID, ok := s.content.ChartOf(target)
 		if !ok {
@@ -534,6 +581,13 @@ func (s *Service) StartBreakThrough(ctx context.Context, accountID string, userI
 			"currencyVersion": currencyVersion(role),
 		}, nil
 	}
+	// 破境前置：当前玄脉图所有窍关必须已激活，且不能是最高层玄脉图。
+	if !s.allActivated(state, state.ChartID) {
+		return nil, fail("当前玄脉图窍关尚未全部激活，无法破境")
+	}
+	if _, hasNext := s.content.ChartByClass(chart.Class + 1); !hasNext {
+		return nil, fail("当前玄脉图已是最高境界，无法继续破境")
+	}
 	seconds := chart.Time
 	if seconds <= 0 {
 		return nil, fail("玄脉图配置缺少破境时长")
@@ -591,9 +645,15 @@ func (s *Service) FinishBreakThrough(ctx context.Context, accountID string, user
 		if target != current.BreakThrough.ID {
 			return fail("破境目标不匹配")
 		}
+		if s.nowUnix()+2 < current.BreakThrough.FinishTime {
+			return fail("破境尚未完成")
+		}
 		chart, ok := s.content.Chart(target)
 		if !ok {
 			return fail("玄脉图不存在")
+		}
+		if !s.allActivated(current, target) {
+			return fail("当前玄脉图窍关尚未全部激活，无法破境")
 		}
 		current.BreakThrough = newSlot()
 		current.YuQi = true

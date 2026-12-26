@@ -200,6 +200,16 @@ func (st *state) trimRecords() {
 // roll 跨天/跨周结算, 对应官方 Sword::updateFightPoint 与客户端
 // clearFightRenQiInWednesday 的服务端部分。
 func (st *state) roll(now time.Time) {
+	st.rollAt(now, 0)
+}
+
+// rollAt 与 roll 相同，但周切换时使用调用方算出的“最终榜单名次”
+// finalRank（0 表示未知，例如只读本地参与者时的临时滚动）。
+//
+// 周奖励用的 last_week_sort 必须按上一周最终榜单固化：不能用平时缓存的
+// last_sort，更不能在缺失时默认 1（否则未开榜/没算过榜的高人气角色会
+// 按第 1 名领奖，审计 G7-319）。
+func (st *state) rollAt(now time.Time, finalRank int64) {
 	day := gameDay(now)
 	if st.Day != day {
 		st.Day = day
@@ -222,11 +232,20 @@ func (st *state) roll(now time.Time) {
 	}
 	week := gameWeek(now)
 	if st.Week != week {
+		// 兼容旧版周三 00:00 周键：部署前在周三 00:00-04:59 已按旧口径滚到
+		// 本周的存档 (st.Week == legacyGameWeek(now)) 保留其上周快照，不二次
+		// 滚动；到 05:00 新周键追上 st.Week 后自然一致。
+		if legacy := legacyGameWeek(now); legacy != week && st.Week == legacy {
+			return
+		}
 		if st.Week != "" {
 			st.LastWeekRenqi = st.WeekRenqi
-			st.LastWeekSort = st.LastSort
-			if st.LastWeekSort <= 0 {
-				st.LastWeekSort = 1
+			if finalRank > 0 {
+				st.LastWeekSort = finalRank
+			} else if st.LastSort > 0 {
+				st.LastWeekSort = st.LastSort
+			} else {
+				st.LastWeekSort = 0
 			}
 		}
 		st.Week = week
@@ -241,10 +260,20 @@ func gameDay(now time.Time) string {
 	return now.Add(-5 * time.Hour).Format("20060102")
 }
 
-// gameWeek 返回以周三 00:00 为一周起点 (官方周三清周人气) 的周键。
+// legacyGameWeek 是修复前（周三 00:00 起周）的周键，仅用于兼容旧存档。
+func legacyGameWeek(now time.Time) string {
+	local := now.In(time.Local)
+	offset := (int(local.Weekday()) - int(time.Wednesday) + 7) % 7
+	return local.AddDate(0, 0, -offset).Format("20060102")
+}
+
+// gameWeek 返回以周三 05:00 (统一 05:00 游戏日 + 官方周三清周人气)
+// 为一周起点的周键。客户端 clearFightRenQiInWednesday 在周三清周数据，
+// 与服务端日界 05:00 对齐后，周三 00:00-04:59 仍属于上一周。
 func gameWeek(now time.Time) string {
-	offset := (int(now.Weekday()) - int(time.Wednesday) + 7) % 7
-	start := now.AddDate(0, 0, -offset)
+	shifted := now.In(time.Local).Add(-5 * time.Hour)
+	offset := (int(shifted.Weekday()) - int(time.Wednesday) + 7) % 7
+	start := shifted.AddDate(0, 0, -offset)
 	return start.Format("20060102")
 }
 

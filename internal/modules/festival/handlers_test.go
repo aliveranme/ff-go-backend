@@ -185,19 +185,21 @@ func TestAnniversaryQixiAndBoat(t *testing.T) {
 	if got := dataInt(t, info, "day_limit"); got != 3 {
 		t.Fatalf("qixi day_limit = %d, want 3", got)
 	}
+	// 官方状态机: 一次只能进行一个任务, 完成后才能接下一个; 每日 3 次。
 	for take := 1; take <= 3; take++ {
 		mustData(t, env.call(t, "POST", "/api/v5/take_qixi_task", nil))
+		mustFail(t, env.call(t, "POST", "/api/v5/take_qixi_task", nil))
+		finish := mustData(t, env.call(t, "POST", "/api/v5/finish_qixi_task",
+			map[string]any{"times": 90}))
+		if got := dataInt(t, finish, "times"); got != 90 {
+			t.Fatalf("qixi times = %d, want 90", got)
+		}
+		if currency, ok := finish["currency"].(map[string]any); !ok || currency["pot"] == nil {
+			t.Fatalf("qixi currency = %v, want map with pot", finish["currency"])
+		}
 	}
 	mustFail(t, env.call(t, "POST", "/api/v5/take_qixi_task", nil))
-
-	finish := mustData(t, env.call(t, "POST", "/api/v5/finish_qixi_task",
-		map[string]any{"times": 90}))
-	if got := dataInt(t, finish, "times"); got != 90 {
-		t.Fatalf("qixi times = %d, want 90", got)
-	}
-	if currency, ok := finish["currency"].(map[string]any); !ok || currency["pot"] == nil {
-		t.Fatalf("qixi currency = %v, want map with pot", finish["currency"])
-	}
+	mustFail(t, env.call(t, "POST", "/api/v5/finish_qixi_task", map[string]any{"times": 90}))
 
 	board := env.call(t, "GET", "/api/v5/get_qixi_board", nil)
 	if code := errcode(board); code != 0 {
@@ -214,6 +216,8 @@ func TestAnniversaryQixiAndBoat(t *testing.T) {
 	if body["is_get"] != "Y" {
 		t.Fatalf("qixi is_get = %v, want Y", body["is_get"])
 	}
+	mustFail(t, env.call(t, "POST", "/api/v5/get_qixi_reward",
+		map[string]any{"type": 1, "trans_id": "t-1"}))
 
 	boat := mustData(t, env.call(t, "GET", "/api/v5/get_boat_board/1", nil))
 	boatBody := dataMap(t, boat["body"])
@@ -258,6 +262,8 @@ func TestUserInfoProjectsWallet(t *testing.T) {
 }
 
 func TestPlainJSONProbeRoundTrip(t *testing.T) {
+	// 明文请求体回退现在受 dev 开关约束 (G2-167); 探针测试显式开启。
+	t.Setenv("FF_DEV_PLAINTEXT_BODY", "1")
 	env := newTestEnv(t, nil)
 
 	// 探针/本地联调允许明文 JSON 请求体; 应答仍是 FZJH03 加密。
@@ -372,5 +378,50 @@ func TestSkippedEndpointsAreNotServed(t *testing.T) {
 	}()
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestPaidProductUnlocksMingshiPage(t *testing.T) {
+	env := newTestEnv(t, nil)
+	// product109 对应 paylogincj2026 的第 1 页 (poollock [2, product109])。
+	unlocked, err := env.module.Service().UnlockPaidProduct(t.Context(), testAccount, testUserID, "com.mkjump.fzjha.product109")
+	if err != nil {
+		t.Fatalf("UnlockPaidProduct() error = %v", err)
+	}
+	pages, _ := unlocked["unlocked_pages"].([]map[string]any)
+	if len(pages) == 0 {
+		t.Fatalf("unlocked_pages = %#v, want non-empty", unlocked["unlocked_pages"])
+	}
+	panel := mustData(t, env.call(t, "GET", "/api/v5/get_login_reward_list/paylogincj2026", nil))
+	rows := dataList(t, panel, "list")
+	if len(rows) < 2 {
+		t.Fatalf("pages = %d, want 2", len(rows))
+	}
+	first := dataMap(t, rows[0])
+	if got := dataInt(t, first, "state"); got != 1 {
+		t.Fatalf("product109 page state = %d, want 1 after unlock", got)
+	}
+	if got, _ := first["product_key"].(string); got != "com.mkjump.fzjha.product109" {
+		t.Fatalf("product_key = %q", got)
+	}
+	second := dataMap(t, rows[1])
+	if got := dataInt(t, second, "state"); got != 0 {
+		t.Fatalf("product123 page state = %d, want 0", got)
+	}
+	if st := env.state(t); !st.Login.PaidPages.has("paylogincj2026:5") {
+		t.Fatalf("PaidPages = %#v, want paylogincj2026:5", st.Login.PaidPages)
+	}
+	// 醒梦付费奖池 product125 同样解锁，pay_state=1。
+	unlocked, err = env.module.Service().UnlockPaidProduct(t.Context(), testAccount, testUserID, "com.mkjump.fzjha.product125")
+	if err != nil {
+		t.Fatalf("UnlockPaidProduct(waking) error = %v", err)
+	}
+	if got, _ := unlocked["waking_unlocked"].(bool); !got {
+		t.Fatalf("waking_unlocked = %#v, want true", unlocked["waking_unlocked"])
+	}
+	waking := mustData(t, env.call(t, "GET", "/api/v5/get_waking_dream_info", nil))
+	goods := dataMap(t, waking["goods"])
+	if got := dataInt(t, goods, "pay_state"); got != 1 {
+		t.Fatalf("waking pay_state = %d, want 1", got)
 	}
 }

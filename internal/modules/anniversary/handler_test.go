@@ -105,8 +105,8 @@ func TestAnniversaryInfoAndClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := role.ItemCount("300004"); got != 1 {
-		t.Fatalf("item count = %d, want 1", got)
+	if got := role.ItemCount("qiannengdan"); got != 1 {
+		t.Fatalf("qiannengdan item count = %d, want 1", got)
 	}
 	info = call("/api/v5/get_new_login_reward_Info", map[string]any{})
 	cumulative := info["data"].(map[string]any)["cumulative_pools"].([]any)

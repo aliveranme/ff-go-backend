@@ -2,7 +2,9 @@ package homeland
 
 import (
 	"context"
+	"crypto/md5"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -24,11 +26,12 @@ const (
 	// bidWindow is the auction window in seconds (single-player server: short).
 	bidWindow = 86400
 	// claimWindow determines how long the winner can claim a deed before the plot opens again.
-	claimWindow = 86400 * 7
+	claimWindow = 86400 * 3
 	// askWindow is the buy-request settlement delay.
 	askWindow = 60
-	// askMinMultiple is the owner's minimum price multiple of startprice.
-	askMinMultiple = 2
+	// askMaxMultiple is Affair::$HomeMult: 求购价必须在起价 (含) 到
+	// 起价*2 (含) 之间, 超出上下界官方都拒绝。
+	askMaxMultiple = 2
 	// doorRoomType is HomelandRoomUtil:getDaMenRoomId's room.
 	doorRoomType = "tsfangjian004"
 )
@@ -198,6 +201,11 @@ func (s *Service) yuanbaoBalance(ctx context.Context, accountID string, userID i
 // walletDebitInTx performs a raw in-transaction yuanbao debit so callers can
 // map insufficient funds to their own official message.
 func (s *Service) walletDebitInTx(ctx context.Context, tx *sql.Tx, accountID string, userID int64, amount int64) error {
+	return s.walletDebitInTxKey(ctx, tx, accountID, userID, amount, s.idempotencyKey(accountID, userID, "debit"))
+}
+
+// walletDebitInTxKey 用调用方给出的确定性幂等键扣元宝。
+func (s *Service) walletDebitInTxKey(ctx context.Context, tx *sql.Tx, accountID string, userID int64, amount int64, key string) error {
 	if amount <= 0 {
 		return nil
 	}
@@ -205,7 +213,7 @@ func (s *Service) walletDebitInTx(ctx context.Context, tx *sql.Tx, accountID str
 		return wallet.ErrInsufficientFunds
 	}
 	_, err := s.ledger.DebitInTx(ctx, tx, wallet.Entry{
-		IdempotencyKey: s.idempotencyKey(accountID, userID, "debit"),
+		IdempotencyKey: key,
 		AccountID:      accountID,
 		RoleID:         roleBucket(userID),
 		Currency:       "yuanbao",
@@ -496,4 +504,16 @@ func dateDaysBetween(from, now int64) int64 {
 		return 0
 	}
 	return days
+}
+
+// requestReplayKey 把动作与请求参数归约成确定性幂等键。
+func requestReplayKey(action string, parts ...any) string {
+	payload, _ := json.Marshal(parts)
+	sum := md5.Sum([]byte(action + "|" + string(payload)))
+	return fmt.Sprintf("%s:%x", action, sum)
+}
+
+// checkVersionParam 在请求带 ver 时校验乐观锁; 空串视为旧客户端不传。
+func checkVersionParam(ver string, st *state) bool {
+	return strings.TrimSpace(ver) == "" || checkVersion(ver, st)
 }

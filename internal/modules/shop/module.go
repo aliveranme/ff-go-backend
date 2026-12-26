@@ -333,6 +333,8 @@ func (m *Module) fail(w http.ResponseWriter, r *http.Request, err error) {
 		m.resp.Error(w, r, 1, "商品不存在")
 	case errors.Is(err, ErrAlreadyOwned):
 		m.resp.Error(w, r, 1, "已经拥有该物品")
+	case errors.Is(err, ErrWeaponBuried):
+		m.resp.Error(w, r, 1, "当前土堆已埋藏过武器")
 	case errors.Is(err, roledata.ErrNotFound):
 		m.resp.Error(w, r, 1, "角色存档不存在")
 	case errors.Is(err, roledata.ErrInsufficientCurrency), errors.Is(err, roledata.ErrInsufficientItem):

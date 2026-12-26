@@ -11,10 +11,25 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
-// guanzhiReward 是官方 exam_conf.guanzhi.guanzhi_reward 的等价物；配置缺失时
-// officialChenHao.lua 的称号档位 number 就是客户端要展示的每日美誉。
+// guanzhiMeiyu 是官方 Exam\GuanYuan::addFenlu 的每日美誉档位：
+// exam_conf.guanzhi.guanzhi_reward 的默认值 hanli=5 / shujishi=4 / zhixian=3
+// （见官方源码注释与 getGuanzhiName 的 1→hanli、2→shujishi、其余→zhixian）。
+// 官方 exam_conf 未归档，不能用 officialChenHao 的称号档位 number(1..4) 冒充美誉；
+// 超出 1..3 的未知官职回 0，如实展示而不猜。
 // yinpiao 由家园开关决定（homeland switchs==1 时 120/90/70），本包读不到家园
 // 开关，统一回 0（doc.go 已列为差异）。
+func guanzhiMeiyu(guanzhi int64) int64 {
+	switch guanzhi {
+	case 1:
+		return 5
+	case 2:
+		return 4
+	case 3:
+		return 3
+	default:
+		return 0
+	}
+}
 
 // UserGuanzhi 实现 get_user_guanzhi。
 func (s *Service) UserGuanzhi(ctx context.Context, accountID string, userID int64) (map[string]any, error) {
@@ -116,10 +131,7 @@ func (s *Service) GuanzhiFenlu(ctx context.Context, accountID string, userID int
 			"yinpiao":   0,
 		}, nil
 	}
-	meiyu := int64(0)
-	if title, ok := s.content.Title(guanzhi, zhengji); ok {
-		meiyu = title.Number
-	}
+	meiyu := guanzhiMeiyu(guanzhi)
 	if meiyu > 0 {
 		if _, err := s.addCurrencies(ctx, accountID, userID,
 			[]economy.CurrencyDelta{{Currency: "meiyu", Amount: meiyu}}); err != nil {
@@ -167,8 +179,10 @@ func (s *Service) AddAnniversaryPoints(ctx context.Context, accountID string, us
 		}
 		st.Jifen.DayTotal += granted
 		st.Jifen.Totals[addType] += granted
-		total = role.Currency("zhounianjf") + granted
-		role.SetInt("zhounianjf", total)
+		// 官方活动商店/add_currency 读的角色档键是 zhounianqin_jf (钱包注册
+		// 币种); 旧实现写 zhounianjf 导致奖励与消费两本账互不可见。
+		total = role.Currency("zhounianqin_jf") + granted
+		role.SetInt("zhounianqin_jf", total)
 		return nil
 	})
 	if err != nil {
@@ -348,11 +362,16 @@ func (s *Service) requireYouxia(body map[string]any) error {
 // ConfigTimes 实现 get_config_times：只报次数与本次元宝价，不扣钱。
 func (s *Service) ConfigTimes(ctx context.Context, accountID string, userID int64, body map[string]any) (map[string]any, error) {
 	action := stringParam(body, "com_config", "action")
-	_, st, err := s.loadRoleState(ctx, accountID, userID)
+	role, st, err := s.loadRoleState(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
 	}
-	used := st.ConfigTime[action]
+	// 真实已用次数在 mapshop 的 _mapshop.config.counts（remove_config_point
+	// 与扣款同账写入）；旧档 _misc.configTimes 只作兜底，避免界面永远显示首次免费。
+	used := mapshopConfigTimes(role, action, s.nowTime().Format("2006-01-02"))
+	if used <= 0 {
+		used = st.ConfigTime[action]
+	}
 	cost := configTimesCost(action, used)
 	yuanbao, err := s.walletBalance(ctx, accountID, userID, "yuanbao")
 	if err != nil {
@@ -529,7 +548,7 @@ func (s *Service) ShopExchangeGoods(ctx context.Context, accountID string, userI
 	default:
 		return nil, failMessage(1, "商店不存在")
 	}
-	good, ok := s.content.ShopGood(itemID)
+	good, ok := s.shopExchangeGood(itemID)
 	if !ok {
 		return nil, failMessage(1, "商品不存在")
 	}
@@ -537,33 +556,82 @@ func (s *Service) ShopExchangeGoods(ctx context.Context, accountID string, userI
 		return nil, failMessage(1, "兑换商品已达上限")
 	}
 	cost := good.Price * number
-	if cost > 0 {
-		if _, err := s.spendCurrencies(ctx, accountID, userID,
-			[]economy.CurrencyDelta{{Currency: currency, Amount: cost}}); err != nil {
-			return nil, failMessage(1, "积分不足，需要 "+strconv.FormatInt(cost, 10))
+	var response map[string]any
+	err = s.updateState(ctx, accountID, userID, func(st *state, role *roledata.Role) error {
+		// 同一 client_trans_id 回放上次结果，不重复扣券/发货（G7-489）。
+		if cached, ok := st.ExchangeClaims[transID]; ok && cached != nil {
+			response = cached
+			return nil
 		}
-	}
-	// 充值积分商店由客户端本地发货；礼券商店服务端补发（官方 GoodsPretreatment）。
-	if shopID != "zhounianqin_cz" {
-		if _, err := s.economy.AddItem(ctx, accountID, userID, good.ItemID, number); err != nil {
-			s.log.Warn("granting shop exchange goods", "item", good.ItemID, "err", err)
+		spentKey := shopID + "|" + good.ItemID
+		if st.ExchangeSpent[spentKey]+number > 99 {
+			return failMessage(1, "兑换商品已达上限")
 		}
-	}
-	balance, err := s.currency(ctx, accountID, userID, currency)
+		if cost > 0 && role.Currency(currency) < cost {
+			return failMessage(1, "积分不足，需要 "+strconv.FormatInt(cost, 10))
+		}
+		if cost > 0 {
+			if _, err := role.AddCurrency(currency, -cost, 0); err != nil {
+				return failMessage(1, "积分不足，需要 "+strconv.FormatInt(cost, 10))
+			}
+			// 与 economy 扣款一致：货币变更递增角色 currencyVersion。
+			role.SetInt("currencyVersion", currencyVersion(role)+1)
+		}
+		// 充值积分商店由客户端本地发货；礼券商店服务端补发（官方 GoodsPretreatment）。
+		// 扣款、发货、回执与限购计数在同一次 roledata.Update 中提交，失败整体回滚。
+		if shopID != "zhounianqin_cz" {
+			before := role.ItemCount(good.ItemID)
+			role.AddItem(good.ItemID, number)
+			if got := role.ItemCount(good.ItemID); got < before+number {
+				return failMessage(1, "物品发放失败")
+			}
+		}
+		st.ExchangeSpent[spentKey] += number
+		balance := role.Currency(currency)
+		itype := good.IType
+		if itype != 1 && itype != 2 {
+			itype = 3
+		}
+		response = map[string]any{
+			"romove_point": cost,
+			"total_points": balance,
+			"reward": map[string]any{
+				"itemId": good.ItemID,
+				"name":   good.Name,
+				"number": number,
+				"itype":  itype,
+			},
+			"msg": "",
+		}
+		if len(st.ExchangeClaims) >= 200 {
+			for key := range st.ExchangeClaims {
+				delete(st.ExchangeClaims, key)
+				if len(st.ExchangeClaims) < 200 {
+					break
+				}
+			}
+		}
+		st.ExchangeClaims[transID] = response
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
-		"romove_point": cost,
-		"total_points": balance,
-		"reward": map[string]any{
-			"itemId": good.ItemID,
-			"name":   good.Name,
-			"number": number,
-			"itype":  good.IType,
-		},
-		"msg": "",
-	}, nil
+	return response, nil
+}
+
+// shopExchangeGood 按 itemId 查活动商店商品；客户端偶尔上送商品表键（id），
+// 同样反查到对应 itemId（LiQuan 类商品必须按 itemId 发货，G7-291）。
+func (s *Service) shopExchangeGood(itemID string) (ShopGood, bool) {
+	if good, ok := s.content.ShopGood(itemID); ok {
+		return good, true
+	}
+	for _, good := range s.content.ShopGoods {
+		if good.ID == itemID {
+			return good, true
+		}
+	}
+	return ShopGood{}, false
 }
 
 // RandomUserData 实现 get_random_userdata：优先从真实角色档取一个玩家，
@@ -621,4 +689,39 @@ func roleIdentity(document []byte, fallbackID int64) (string, string, string, bo
 		id = strconv.FormatInt(number, 10)
 	}
 	return name, sex, id, true
+}
+
+// mapshopConfigTimes 读取 mapshop 模块 remove_config_point 记录的当日/累计
+// 次数（只读他人状态）。与 mapshop.state.config 的日切白名单保持一致：
+// FishingGame/RiverLamp/LadderLantern 与 2020weekhztc1..4 按自然日清零，
+// JingMaiChongZhu/YinYangHuHuang 为累计计数。
+func mapshopConfigTimes(role *roledata.Role, action, today string) int64 {
+	if role == nil || action == "" {
+		return 0
+	}
+	raw, ok := role.Doc["_mapshop"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	config, ok := raw["config"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	counts, ok := config["counts"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	used := intOfPair(counts[action])
+	if used <= 0 {
+		return 0
+	}
+	day, _ := config["day"].(string)
+	if day != today {
+		switch action {
+		case "FishingGame", "RiverLamp", "LadderLantern",
+			"2020weekhztc1", "2020weekhztc2", "2020weekhztc3", "2020weekhztc4":
+			return 0
+		}
+	}
+	return used
 }

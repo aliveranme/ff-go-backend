@@ -2,17 +2,28 @@ package social
 
 import (
 	"context"
+	"crypto/md5"
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
-// 每日师门声望上限: 她表里没有数值, Python 用常量 500 (只影响 upper 提示)。
-const prestigeDailyCap int64 = 500
+const (
+	// 每日师门声望上限: 官方 conf_swgoos_limit.upper 未随仓库分发, 沿用既有
+	// 常量 500 (与 Python PRESTIGE_DAILY_CAP 一致) 作为服务端截断上限。
+	prestigeDailyCap int64 = 500
+	// 官方 MemberIntimacy: 每日亲密度上限 120, 亲密度总上限 20000。
+	intimacyDailyCap int64 = 120
+	intimacyTotalCap int64 = 20000
+	// maxGiftNum 是对客户端 num 上行的私服加固上限 (官方客户端只发 1)。
+	maxGiftNum int64 = 99
+)
 
 var (
 	phonePattern  = regexp.MustCompile(`^\d{11}$`)
@@ -113,7 +124,13 @@ func (s *Service) grantItem(ctx context.Context, accountID string, userID int64,
 	return nil
 }
 
-// SendGift 实现 send_gift: 每日每个对象一次, 礼物进对方待收槽, 亲密度/声望按上行记账。
+// SendGift 实现 send_gift: 每日每个对象一次, 礼物进对方待收槽。
+//
+// 私服加固 (官方 PHP 采信客户端 addIntimacy/addPrestige):
+//   - 亲密度/声望由服务端按 fgTemplate 门派礼物表与种子重算, 不再采信上行;
+//   - 每日亲密度 120 / 总亲密度 20000 / 每日声望 500 截断;
+//   - 扣减送礼人背包并拒绝自送、拒绝超过上限的 num;
+//   - 送礼人角色档、收礼人角色档与钱包声望在同一 SQLite 事务提交。
 func (s *Service) SendGift(ctx context.Context, accountID string, userID int64, req giftRequest) (map[string]any, error) {
 	to := strings.TrimSpace(req.ToUID)
 	gift := strings.TrimSpace(req.Gift)
@@ -126,66 +143,246 @@ func (s *Service) SendGift(ctx context.Context, accountID string, userID int64, 
 	if !s.content.giftKnown(gift) {
 		return nil, fail("没有这件礼物")
 	}
+	toID, err := strconv.ParseInt(to, 10, 64)
+	if err != nil || toID <= 0 {
+		return nil, fail("收礼人不存在")
+	}
+	if toID == userID {
+		return nil, fail("不能给自己送礼")
+	}
 	num := req.Num
 	if num < 1 {
 		num = 1
+	}
+	if num > maxGiftNum {
+		return nil, fail("礼物数量异常")
 	}
 	recipientAccount, recipientID, ok := s.recipient(ctx, accountID, to)
 	if !ok {
 		return nil, fail("对方不在本服")
 	}
-	if _, err := s.roles.Load(ctx, recipientAccount, recipientID); err != nil {
+	recipientExists := false
+	if _, loadErr := s.roles.Load(ctx, recipientAccount, recipientID); loadErr == nil {
+		recipientExists = true
+	} else if recipientAccount != accountID {
+		// 显式解析到别的账号但角色不存在。
 		return nil, fail("对方不在本服")
 	}
+	senderID := roledata.Identity{AccountID: accountID, UserID: userID}
+	writers := []roledata.Identity{senderID}
+	var recipientIdentity roledata.Identity
+	if recipientExists {
+		recipientIdentity = roledata.Identity{AccountID: recipientAccount, UserID: recipientID}
+		if recipientIdentity != senderID {
+			writers = append(writers, recipientIdentity)
+		}
+	}
 
-	today := s.today()
+	day := s.today()
 	uid := strconv.FormatInt(userID, 10)
-	var total int64
-	err := s.mutateSocial(ctx, accountID, userID, func(_ *roledata.Role, st *socialState) error {
-		if st.SentGiftDay[to] == today {
+	now := s.now().Unix()
+	var payload map[string]any
+	err = s.roles.InTransaction(ctx, writers, func(tx *roledata.Transaction) error {
+		sender, err := tx.Load(ctx, senderID)
+		if err != nil {
+			return err
+		}
+		st := socialOf(sender)
+		s.ensureGroup(sender, st)
+		if st.SentGiftDay[to] == day {
 			return failCode(2, "您今日已对TA送过一次礼物了。")
 		}
-		st.SentGiftDay[to] = today
-		if req.AddIntimacy != 0 {
-			total = st.Intimacy[to] + req.AddIntimacy
-			if total < 0 {
-				total = 0
+		if recipientExists {
+			recipient, err := tx.Load(ctx, recipientIdentity)
+			if err != nil {
+				return fail("对方不在本服")
 			}
-			st.Intimacy[to] = total
-		} else {
-			total = st.Intimacy[to]
+			recipientState := socialOf(recipient)
+			rFamily := firstNonEmpty(familyName(recipient), familyName(sender))
+			return s.applyGiftTx(ctx, tx, accountID, senderID, sender, st, recipient, recipientState, to, uid, gift, num, rFamily, day, now, &payload)
 		}
-		return nil
+		// 默认同门的 NPC 舍友没有独立角色档: 只需校验其确实在本人同门名单里。
+		isNPC := false
+		for _, member := range st.Group {
+			if member.UserID == recipientID {
+				isNPC = true
+				break
+			}
+		}
+		if !isNPC {
+			return fail("对方不在本服")
+		}
+		return s.applyGiftTx(ctx, tx, accountID, senderID, sender, st, nil, nil, to, uid, gift, num, familyName(sender), day, now, &payload)
 	})
 	if err != nil {
 		return nil, err
 	}
+	return payload, nil
+}
 
-	// 对方的待收槽 + 双向亲密度 (同一本账)。
-	if err := s.mutateSocial(ctx, recipientAccount, recipientID, func(_ *roledata.Role, st *socialState) error {
-		st.GiftsIn[uid] = append(st.GiftsIn[uid], giftItem{
-			Gift: gift, Num: num, From: uid, TS: s.now().Unix(),
+// applyGiftTx 在事务内完成送礼结算。recipient/recipientState 可为 nil (NPC 舍友)。
+func (s *Service) applyGiftTx(
+	ctx context.Context, tx *roledata.Transaction,
+	accountID string, senderID roledata.Identity,
+	sender *roledata.Role, st *socialState,
+	recipient *roledata.Role, recipientState *socialState,
+	to, uid, gift string, num int64, family, day string, now int64,
+	payload *map[string]any,
+) error {
+	if sender.ItemCount(gift) < num {
+		return fail("你没有该物品")
+	}
+	addIntimacy, addPrestige := s.giftReward(gift, family, senderID.UserID, parseUID(to), day)
+
+	if st.IntimacyDay != day {
+		st.IntimacyDay = day
+		st.IntimacyGot = map[string]int64{}
+	}
+	current := st.Intimacy[to]
+	if _, recorded := st.Intimacy[to]; !recorded {
+		current = baseIntimacy(st, to)
+	}
+	got := st.IntimacyGot[to]
+	allowedIntimacy := addIntimacy
+	if rem := intimacyDailyCap - got; allowedIntimacy > rem {
+		allowedIntimacy = rem
+	}
+	if rem := intimacyTotalCap - current; allowedIntimacy > rem {
+		allowedIntimacy = rem
+	}
+	if allowedIntimacy < 0 {
+		allowedIntimacy = 0
+	}
+	totalIntimacy := current + allowedIntimacy
+	if allowedIntimacy > 0 {
+		st.IntimacyGot[to] = got + allowedIntimacy
+	}
+	st.Intimacy[to] = totalIntimacy
+
+	if st.PrestigeDay != day {
+		st.PrestigeDay = day
+		st.PrestigeGot = 0
+	}
+	allowedPrestige := addPrestige
+	if rem := prestigeDailyCap - st.PrestigeGot; allowedPrestige > rem {
+		allowedPrestige = rem
+	}
+	if allowedPrestige < 0 {
+		allowedPrestige = 0
+	}
+	st.PrestigeGot += allowedPrestige
+
+	if _, err := sender.SpendItem(gift, num); err != nil {
+		return fail("你没有该物品")
+	}
+	st.SentGiftDay[to] = day
+
+	if recipientState != nil {
+		recipientState.Intimacy[uid] = totalIntimacy
+		recipientState.GiftsIn[uid] = append(recipientState.GiftsIn[uid], giftItem{
+			Gift: gift, Num: num, From: uid, TS: now,
 		})
-		if req.AddIntimacy != 0 {
-			st.Intimacy[uid] = total
-		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 
-	// 声望: 客户端算好 addPrestige 上行 (期望礼物 +20 / 非期望 +5), 服务端只落账。
-	balance, err := s.applyPrestige(ctx, accountID, userID, req.AddPrestige, "gift-"+to+"-"+today)
+	balance, err := s.balanceInTx(ctx, tx, accountID, senderID.UserID, "prestige")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return map[string]any{
-		"addIntimacy":   req.AddIntimacy,
-		"addPrestige":   req.AddPrestige,
-		"totalIntimacy": total,
-		"intimacy":      total,
+	if allowedPrestige > 0 {
+		result, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
+			IdempotencyKey: idKey("prestige", "gift", day, to),
+			AccountID:      accountID,
+			RoleID:         roleBucket(senderID.UserID),
+			Currency:       "prestige",
+			Amount:         allowedPrestige,
+			Reference:      "social",
+		})
+		if err != nil {
+			return fmt.Errorf("social: crediting prestige: %w", err)
+		}
+		balance = result.Balance
+	}
+
+	if err := storeState(sender, socialKey, st); err != nil {
+		return err
+	}
+	if err := tx.Save(ctx, sender); err != nil {
+		return err
+	}
+	if recipient != nil && recipientState != nil {
+		if err := storeState(recipient, socialKey, recipientState); err != nil {
+			return err
+		}
+		if err := tx.Save(ctx, recipient); err != nil {
+			return err
+		}
+	}
+	*payload = map[string]any{
+		"addIntimacy":   allowedIntimacy,
+		"addPrestige":   allowedPrestige,
+		"totalIntimacy": totalIntimacy,
+		"intimacy":      totalIntimacy,
 		"prestige":      balance,
-	}, nil
+		"totalPrestige": balance,
+	}
+	return nil
+}
+
+// giftReward 按官方 fgTemplate 门派礼物表重算送礼收益:
+// 期望礼物 +20 声望与 random(30,70) 亲密度, 其它礼物 +5 声望。
+// 客户端本地随机挑选期望礼物; 服务端按 (sender,to,day,family) 做确定性挑选,
+// 响应里的 addIntimacy/addPrestige 才是最终生效值。
+func (s *Service) giftReward(gift, family string, senderID, recipientID int64, day string) (int64, int64) {
+	list := s.content.familyGiftList(family)
+	if len(list) == 0 {
+		return 0, 5
+	}
+	sum := md5.Sum([]byte(fmt.Sprintf("gift|%d|%d|%s|%s", senderID, recipientID, day, family)))
+	best := list[int(sum[0])%len(list)]
+	if gift != best {
+		return 0, 5
+	}
+	return int64(30 + int(sum[1])%41), 20
+}
+
+func parseUID(text string) int64 {
+	n, _ := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
+	return n
+}
+
+// baseIntimacy 返回未写入 Intimacy 账时的基线 (默认同门 3000, 其余 0)。
+func baseIntimacy(st *socialState, to string) int64 {
+	if st == nil {
+		return 0
+	}
+	target := parseUID(to)
+	for _, member := range st.Group {
+		if member.UserID == target {
+			if member.Intimacy > 0 {
+				return member.Intimacy
+			}
+			return groupIntimacy
+		}
+	}
+	return 0
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// balanceInTx 在调用方事务内读钱包余额。
+func (s *Service) balanceInTx(ctx context.Context, tx *roledata.Transaction, accountID string, userID int64, currency string) (int64, error) {
+	value, err := s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), currency)
+	if err != nil {
+		return 0, fmt.Errorf("social: reading %s balance: %w", currency, err)
+	}
+	return value, nil
 }
 
 // applyPrestige 增减师门声望 (唯一账本是钱包), 返回落账后的余额。
@@ -218,43 +415,125 @@ func (s *Service) UserIntimacy(ctx context.Context, accountID string, userID int
 		return nil, fmt.Errorf("social: loading role: %w", err)
 	}
 	st := socialOf(role)
-	value := st.Intimacy[to]
+	value, recorded := st.Intimacy[to]
+	if !recorded {
+		value = baseIntimacy(st, to)
+	}
 	return map[string]any{"userid": to, "intimacy": value, "total": value}, nil
 }
 
-// UpdateIntimacy 实现 update_user_intimacy: 双向累加 (对方不可解析时只记本角色)。
+// UpdateIntimacy 实现 update_user_intimacy: 双向累加并受每日/总上限约束。
+//
+// 官方 MemberIntimacy::updateUserIntimate 规则:
+//   - 每日已达上限返回 errcode 2, 总上限返回 errcode 3;
+//   - 正向增量截断到剩余每日/总上限; 负向增量不低于 0。
+//
+// 本人与对方角色档在同一 SQLite 事务中更新, 任一失败一起回滚。
 func (s *Service) UpdateIntimacy(ctx context.Context, accountID string, userID int64, to string, delta int64, event string) (map[string]any, error) {
 	to = strings.TrimSpace(to)
 	if to == "" {
 		return nil, fail("目标不存在")
 	}
-	uid := strconv.FormatInt(userID, 10)
-	var total int64
-	if err := s.mutateSocial(ctx, accountID, userID, func(_ *roledata.Role, st *socialState) error {
-		total = st.Intimacy[to] + delta
-		if total < 0 {
-			total = 0
+	toID, err := strconv.ParseInt(to, 10, 64)
+	if err != nil || toID <= 0 {
+		return nil, fail("目标不存在")
+	}
+	if toID == userID {
+		return nil, fail("不能与自己增加亲密度")
+	}
+	senderID := roledata.Identity{AccountID: accountID, UserID: userID}
+	writers := []roledata.Identity{senderID}
+	var recipientIdentity roledata.Identity
+	recipientExists := false
+	if recipientAccount, recipientID, ok := s.recipient(ctx, accountID, to); ok {
+		if _, loadErr := s.roles.Load(ctx, recipientAccount, recipientID); loadErr == nil {
+			recipientExists = true
+			recipientIdentity = roledata.Identity{AccountID: recipientAccount, UserID: recipientID}
+			if recipientIdentity != senderID {
+				writers = append(writers, recipientIdentity)
+			}
 		}
+	}
+	uid := strconv.FormatInt(userID, 10)
+	day := s.day()
+	var payload map[string]any
+	err = s.roles.InTransaction(ctx, writers, func(tx *roledata.Transaction) error {
+		sender, err := tx.Load(ctx, senderID)
+		if err != nil {
+			return err
+		}
+		st := socialOf(sender)
+		s.ensureGroup(sender, st)
+		if st.IntimacyDay != day {
+			st.IntimacyDay = day
+			st.IntimacyGot = map[string]int64{}
+		}
+		current, recorded := st.Intimacy[to]
+		if !recorded {
+			current = baseIntimacy(st, to)
+		}
+		got := st.IntimacyGot[to]
+		allowed := delta
+		if delta > 0 {
+			if got >= intimacyDailyCap {
+				return failCode(2, "亲密度达到每日上限！")
+			}
+			if current >= intimacyTotalCap {
+				return failCode(3, "亲密度达到总上限！")
+			}
+			if rem := intimacyDailyCap - got; allowed > rem {
+				allowed = rem
+			}
+			if rem := intimacyTotalCap - current; allowed > rem {
+				allowed = rem
+			}
+		} else if delta < 0 {
+			if allowed < -current {
+				allowed = -current
+			}
+		}
+		total := current + allowed
 		st.Intimacy[to] = total
+		if allowed > 0 {
+			st.IntimacyGot[to] = got + allowed
+		}
+		if err := storeState(sender, socialKey, st); err != nil {
+			return err
+		}
+		if err := tx.Save(ctx, sender); err != nil {
+			return err
+		}
+		if recipientExists {
+			recipient, err := tx.Load(ctx, recipientIdentity)
+			if err != nil {
+				return err
+			}
+			recipientState := socialOf(recipient)
+			recipientState.Intimacy[uid] = total
+			if err := storeState(recipient, socialKey, recipientState); err != nil {
+				return err
+			}
+			if err := tx.Save(ctx, recipient); err != nil {
+				return err
+			}
+		}
+		payload = map[string]any{
+			"userid": to, "intimacy": total, "total": total,
+			"add": allowed, "event": event, "clientIntimacy": total,
+		}
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
-	if recipientAccount, recipientID, ok := s.recipient(ctx, accountID, to); ok {
-		if err := s.mutateSocial(ctx, recipientAccount, recipientID, func(_ *roledata.Role, st *socialState) error {
-			st.Intimacy[uid] = total
-			return nil
-		}); err != nil {
-			s.log.Warn("social: reciprocal intimacy write failed", "to", to, "err", err)
-		}
-	}
-	return map[string]any{
-		"userid": to, "intimacy": total, "total": total,
-		"add": delta, "event": event, "clientIntimacy": total,
-	}, nil
+	return payload, nil
 }
 
 // Prestige 实现 get_user_prestige (FamilyPrestige / TeacherLayer:refreshPrestige 读 total/title)。
+//
+// 头衔: 客户端 __updateNoramlTitle 自己按 rank==0 的 shengwangtouxian 计算普通头衔,
+// __updateOnlyTitle 只接受 rank!=0 的服务器唯一头衔。服务端当前没有 rank!=0 头衔持有账,
+// 因此明确返回空数组, 不再下发 rank==0 列表 (避免客户端把服务器头衔过滤掉)。
 func (s *Service) Prestige(ctx context.Context, accountID string, userID int64, menpai string) (map[string]any, error) {
 	total, err := s.balance(ctx, accountID, userID, "prestige")
 	if err != nil {
@@ -263,68 +542,128 @@ func (s *Service) Prestige(ctx context.Context, accountID string, userID int64, 
 	if menpai == "" {
 		menpai = s.roleFamily(ctx, accountID, userID)
 	}
-	titles := s.content.titlesFor(total, menpai)
 	return map[string]any{
 		"total": total, "prestige": total, "num": 0,
-		"title": titles, "menpai": menpai, "rank": 1,
+		"title": []any{}, "menpai": menpai, "rank": 1,
 		"weiwang": 0, "list": []any{},
 	}, nil
 }
 
-// AddPrestige 实现 add_user_prestige: 每日上限只影响 upper 提示 (官方行为)。
+// AddPrestige 实现 add_user_prestige: 每日声望上限服务端截断入账, 状态与钱包同事务。
 func (s *Service) AddPrestige(ctx context.Context, accountID string, userID int64, add int64, event, menpai string) (map[string]any, error) {
-	today := s.today()
-	var got int64
-	var upper bool
-	if err := s.mutateSocial(ctx, accountID, userID, func(_ *roledata.Role, st *socialState) error {
-		if st.PrestigeDay != today {
-			st.PrestigeDay = today
+	if add < 0 {
+		return nil, fail("参数有误！")
+	}
+	day := s.today()
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	var payload map[string]any
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
+		if err != nil {
+			return err
+		}
+		st := socialOf(role)
+		if st.PrestigeDay != day {
+			st.PrestigeDay = day
 			st.PrestigeGot = 0
 		}
-		if add > 0 {
-			st.PrestigeGot += add
+		previous := st.PrestigeGot
+		allowed := add
+		if rem := prestigeDailyCap - previous; allowed > rem {
+			allowed = rem
 		}
-		got = st.PrestigeGot
-		upper = got >= prestigeDailyCap
+		if allowed < 0 {
+			allowed = 0
+		}
+		st.PrestigeGot += allowed
+		balance, err := s.balanceInTx(ctx, tx, accountID, userID, "prestige")
+		if err != nil {
+			return err
+		}
+		if allowed > 0 {
+			result, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
+				IdempotencyKey: idKey("prestige", "add", day, previous, event, allowed),
+				AccountID:      accountID,
+				RoleID:         roleBucket(userID),
+				Currency:       "prestige",
+				Amount:         allowed,
+				Reference:      "social",
+			})
+			if err != nil {
+				return fmt.Errorf("social: crediting prestige: %w", err)
+			}
+			balance = result.Balance
+		}
+		if err := storeState(role, socialKey, st); err != nil {
+			return err
+		}
+		if err := tx.Save(ctx, role); err != nil {
+			return err
+		}
+		resolvedMenpai := menpai
+		if resolvedMenpai == "" {
+			resolvedMenpai = familyName(role)
+		}
+		payload = map[string]any{
+			"num": allowed, "total": balance, "title": []any{},
+			"upper": st.PrestigeGot >= prestigeDailyCap, "event": event,
+			"todayGet": st.PrestigeGot, "menpai": resolvedMenpai,
+		}
 		return nil
-	}); err != nil {
-		return nil, err
-	}
-	previous := got
-	if add > 0 {
-		previous = got - add
-	}
-	balance, err := s.applyPrestige(ctx, accountID, userID, add, idKey("add", today, previous))
+	})
 	if err != nil {
 		return nil, err
 	}
-	if menpai == "" {
-		menpai = s.roleFamily(ctx, accountID, userID)
-	}
-	return map[string]any{
-		"num": add, "total": balance, "title": s.content.titlesFor(balance, menpai),
-		"upper": upper, "event": event, "todayGet": got,
-	}, nil
+	return payload, nil
 }
 
-// GroupRank 实现 get_group_rank: 同门名单缺失时只回自己一条 (data 必须是数组)。
+// GroupRank 实现 get_group_rank: 返回本人与默认同门成员, 按声望降序、uid 升序。
+// 单机没有真实同门排行服务, 默认同门 (NPC) 声望按 0 处理, 仅提供完整成员列表。
 func (s *Service) GroupRank(ctx context.Context, accountID string, userID int64) ([]any, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("social: loading role: %w", err)
-	}
 	total, err := s.balance(ctx, accountID, userID, "prestige")
 	if err != nil {
 		return nil, err
 	}
-	return []any{map[string]any{
-		"userid":   strconv.FormatInt(userID, 10),
-		"name":     roleName(role, userID),
-		"kongfu":   0,
-		"prestige": strconv.FormatInt(total, 10),
-		"total":    total,
-		"rank":     1,
-	}}, nil
+	type rankRow struct {
+		userID   string
+		name     string
+		prestige int64
+	}
+	rows := make([]rankRow, 0, 6)
+	if err := s.mutateSocial(ctx, accountID, userID, func(role *roledata.Role, st *socialState) error {
+		s.ensureGroup(role, st)
+		rows = append(rows, rankRow{userID: strconv.FormatInt(userID, 10), name: roleName(role, userID), prestige: total})
+		for _, member := range st.Group {
+			if member.UserID == userID {
+				continue
+			}
+			rows = append(rows, rankRow{
+				userID: strconv.FormatInt(member.UserID, 10),
+				name:   member.Name,
+			})
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].prestige != rows[j].prestige {
+			return rows[i].prestige > rows[j].prestige
+		}
+		return rows[i].userID < rows[j].userID
+	})
+	out := make([]any, 0, len(rows))
+	for index, row := range rows {
+		out = append(out, map[string]any{
+			"userid":   row.userID,
+			"name":     row.name,
+			"kongfu":   0,
+			"prestige": strconv.FormatInt(row.prestige, 10),
+			"total":    row.prestige,
+			"rank":     index + 1,
+		})
+	}
+	return out, nil
 }
 
 // UserGroup 实现 get_user_group: 裸数组, 元素 {userid,name,sex,lv}。
@@ -454,10 +793,10 @@ func (s *Service) UploadWish(ctx context.Context, accountID string, userID int64
 			TotalWish:   total,
 			UserID:      uid,
 			Name:        roleName(role, userID),
-			RealMenpai:  req.Menpai,
-			Lv:          req.Lv,
-			Sex:         defaultSex(req.Sex),
-			Looks:       req.Looks,
+			RealMenpai:  familyName(role),
+			Lv:          role.Int("lv"),
+			Sex:         defaultSex(role.String("sex")),
+			Looks:       role.Int("looks"),
 			Portrait:    req.Portrait,
 			Yueka:       req.Yueka,
 		})
@@ -520,8 +859,11 @@ func (s *Service) AddQixiRecord(ctx context.Context, accountID string, userID in
 	if err != nil || day <= 0 {
 		day = 1
 	}
-	if ratio <= 0 {
-		ratio = 1
+	if ratio < 0 {
+		ratio = 0
+	}
+	if day > 7 {
+		day = 7
 	}
 	row := qixiRecord{Day: day, Info: strings.Join(parts[:5], ";"), Ratio: ratio}
 	var total int64

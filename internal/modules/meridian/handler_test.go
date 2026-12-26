@@ -2,8 +2,11 @@ package meridian
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func TestHiddenInfoReadsPillBalance(t *testing.T) {
@@ -71,6 +74,9 @@ func TestVesselStartFinishCancel(t *testing.T) {
 		t.Fatal("hiddenMeridianData mirror was not written")
 	}
 
+	// 提前完成必须被拒绝；到点后才能结算。
+	mustFail(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
+	env.advance(60 * time.Second)
 	finish := mustData(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{
 		"id": "101", "version": 1,
 	}))
@@ -124,6 +130,7 @@ func TestVesselRejectsOutOfOrderAcupoint(t *testing.T) {
 func TestAccelerateVessel(t *testing.T) {
 	env := newTestEnv(t, nil)
 	mustData(t, env.call(t, http.MethodPost, pathStartVessel, map[string]any{"id": "101"}))
+	env.advance(60 * time.Second)
 	mustData(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
 	mustData(t, env.call(t, http.MethodPost, pathStartVessel, map[string]any{"id": "102"}))
 
@@ -159,6 +166,7 @@ func TestAccelerateVessel(t *testing.T) {
 
 func TestBreakThroughFlow(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.activateChart(t, "minditem1")
 	start := mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{
 		"id": "minditem1", "version": 0, "currencyVersion": 2,
 	}))
@@ -176,6 +184,8 @@ func TestBreakThroughFlow(t *testing.T) {
 		t.Fatalf("remaining = %d, want 50280s", remaining)
 	}
 
+	mustFail(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem1"}))
+	env.advance(50280 * time.Second)
 	mustData(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem1"}))
 	state = env.hidden(t)
 	if state.BreakThrough.Active {
@@ -206,6 +216,7 @@ func TestBreakThroughFlow(t *testing.T) {
 	mustFail(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 
 	// Cancel requires a running breakthrough.
+	env.activateChart(t, "minditem2")
 	mustFail(t, env.call(t, http.MethodPost, pathCancelBreak, map[string]any{"id": "minditem2"}))
 	mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem2"}))
 	mustData(t, env.call(t, http.MethodPost, pathCancelBreak, map[string]any{"id": "minditem2"}))
@@ -216,6 +227,7 @@ func TestBreakThroughFlow(t *testing.T) {
 
 func TestAccelerateBreakThrough(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.activateChart(t, "minditem1")
 	mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 	data := mustData(t, env.call(t, http.MethodPost, pathAccelerateBreak, map[string]any{
 		"id": "minditem1", "cost": 2,
@@ -265,8 +277,11 @@ func TestAccelerateBreakThrough(t *testing.T) {
 func TestVesselRetryScopedToCurrentChart(t *testing.T) {
 	env := newTestEnv(t, nil)
 	mustData(t, env.call(t, http.MethodPost, pathStartVessel, map[string]any{"id": "101"}))
+	env.advance(60 * time.Second)
 	mustData(t, env.call(t, http.MethodPost, pathFinishVessel, map[string]any{"id": "101"}))
+	env.activateChart(t, "minditem1")
 	mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
+	env.advance(50280 * time.Second)
 	mustData(t, env.call(t, http.MethodPost, pathFinishBreak, map[string]any{"id": "minditem1"}))
 	if got := env.hidden(t).ChartID; got != "minditem2" {
 		t.Fatalf("chartId = %q, want minditem2", got)
@@ -276,6 +291,7 @@ func TestVesselRetryScopedToCurrentChart(t *testing.T) {
 
 func TestBreakThroughStartIsIdempotent(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.activateChart(t, "minditem1")
 	first := mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 	second := mustData(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 	if got := dataInt(t, second, "version"); got != dataInt(t, first, "version") {
@@ -325,6 +341,7 @@ func TestInsufficientResourcesAreRejected(t *testing.T) {
 	doc["amartial"] = 0
 	doc["bmartial"] = 0
 	env := newTestEnv(t, doc)
+	env.activateChart(t, "minditem1")
 
 	mustFail(t, env.call(t, http.MethodPost, pathStartBreak, map[string]any{"id": "minditem1"}))
 	if state := env.hidden(t); state.BreakThrough.Active || state.Version != 0 {
@@ -403,5 +420,83 @@ func TestWeekKeyShiftsAtMondayFive(t *testing.T) {
 	}
 	if weekKey(after) != weekKey(time.Date(2026, 12, 27, 12, 0, 0, 0, time.Local)) {
 		t.Fatal("weekKey changed within the same game week")
+	}
+}
+
+// 客户端上传抹掉 m_meridianImprintings 与顶层旧镜像键后，服务端仍能从
+// _meridian 内的镜像恢复（G2-148）。
+func TestImprintMirrorSurvivesSaveUpload(t *testing.T) {
+	doc := defaultRoleDoc()
+	doc[imprintKey] = map[string]any{
+		"mPageList":      map[string]any{"1": []any{"imp-a", "imp-b"}},
+		"mImprintingMap": map[string]any{"imp-a": map[string]any{}, "imp-b": map[string]any{}},
+		"_rev":           2,
+	}
+	env := newTestEnv(t, doc)
+	if _, err := env.service.SyncImprintings(t.Context(), testAccount, testUserID, true); err != nil {
+		t.Fatalf("SyncImprintings() error = %v", err)
+	}
+	stored := env.role(t).String(hiddenKey)
+	if !strings.Contains(stored, "imprintMirror") {
+		t.Fatalf("_meridian missing imprintMirror: %s", stored)
+	}
+
+	// 模拟一次客户端上传：mPageList 被清空，且旧的顶层镜像键丢失；_meridian 由
+	// serverOwnedFields 保留。
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.Doc[imprintKey] = map[string]any{
+			"mPageList":      map[string]any{"1": []any{}},
+			"mImprintingMap": map[string]any{},
+			"_rev":           2,
+		}
+		delete(role.Doc, imprintMirrorKey)
+		return nil
+	}); err != nil {
+		t.Fatalf("simulating upload: %v", err)
+	}
+	mustData(t, env.call(t, http.MethodGet, pathHiddenInfo, nil))
+	restored, ok := env.role(t).Doc[imprintKey].(map[string]any)
+	if !ok {
+		t.Fatalf("m_meridianImprintings = %T, want object", env.role(t).Doc[imprintKey])
+	}
+	if score := ImprintingsScore(restored); score != 4 {
+		t.Fatalf("restored imprint score = %d, want 4 (2 pages + 2 map keys)", score)
+	}
+}
+
+func TestAdvanceConditionSkillClassification(t *testing.T) {
+	env := newTestEnv(t, nil)
+	role := &roledata.Role{Doc: map[string]any{
+		"skills": map[string]any{
+			// 快意剑法 wxclassify="jian,qinggong"; 一刀流 "jian,dao".
+			"kuaihuojianfa": map[string]any{"exp": 500000},
+			"yidaoliu":      map[string]any{"exp": 500000},
+			// 基本功与自创不计入总数；知识/门派不计入指定武学分组。
+			"jibenquanjiao":         map[string]any{"exp": 500000},
+			"42_selfCreatedSkill_7": map[string]any{"exp": 500000},
+			"baiyunxinfa":           map[string]any{"exp": 500000},
+			"dushushizi":            map[string]any{"exp": 500000},
+		},
+	}}
+	// 兵器 firstType=2, 300 级, 需要 1 门；第二条件组按第二类型 202(剑法)。
+	level := Level{Level: 1, NeedTotal: 4, NeedSkills: [][4]int{{1, 2, 300, 1}, {2, 202, 300, 1}}}
+	if missing := env.service.advanceMissing(role, level); missing != "" {
+		t.Fatalf("advanceMissing() = %q, want satisfied (jian,dao split tokens)", missing)
+	}
+	// 总数 4 = 2 门有效 + 门派 + 知识；基本功/自创被排除。
+	tooMany := Level{Level: 1, NeedTotal: 5, NeedSkills: nil}
+	if missing := env.service.advanceMissing(role, tooMany); !strings.Contains(missing, "还需收集 1 门武学") {
+		t.Fatalf("total exclusion message = %q, want 还需收集 1 门武学", missing)
+	}
+	// 只有自创/基本功时总数不足。
+	onlyBase := &roledata.Role{Doc: map[string]any{"skills": map[string]any{
+		"jibenquanjiao":         map[string]any{"exp": 500000},
+		"42_selfCreatedSkill_1": map[string]any{"exp": 500000},
+	}}}
+	if missing := env.service.advanceMissing(onlyBase, Level{NeedTotal: 1}); !strings.Contains(missing, "还需收集 1 门武学") {
+		t.Fatalf("base/selfcreate counted in total: %q", missing)
+	}
+	if tokens := skillClassTokens("jian#dao,qinggong"); len(tokens) != 3 || tokens[1] != "dao" {
+		t.Fatalf("skillClassTokens = %v, want [jian dao qinggong]", tokens)
 	}
 }

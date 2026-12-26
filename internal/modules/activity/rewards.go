@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
@@ -222,4 +223,68 @@ func rewardGoods(gid string, num int64) map[string]any {
 		num = 1
 	}
 	return map[string]any{"id": gid, "num": num}
+}
+
+// emailParam 读取官方 is_email/isEmail 参数 (数字 0/1 或布尔)。
+func emailParam(params map[string]any) bool {
+	for _, key := range []string{"is_email", "isEmail"} {
+		value, ok := params[key]
+		if !ok {
+			continue
+		}
+		switch typed := value.(type) {
+		case bool:
+			return typed
+		case float64:
+			return typed != 0
+		case int:
+			return typed != 0
+		case int64:
+			return typed != 0
+		case json.Number:
+			if parsed, err := typed.Int64(); err == nil {
+				return parsed != 0
+			}
+		case string:
+			return strings.TrimSpace(typed) == "1" || strings.EqualFold(strings.TrimSpace(typed), "true")
+		}
+	}
+	return false
+}
+
+// grantGoodWithEmail 按 is_email 走官方发货通道: 货币/属性/月卡类仍直接入账,
+// 普通物品在 is_email=true 时经江湖游驿邮件发放。
+func (s *Service) grantGoodWithEmail(ctx context.Context, role *roledata.Role, accountID string, userID int64, gid string, num int64, key, reference string, isEmail bool) (bool, error) {
+	if !isEmail || s.mail == nil {
+		return false, s.grantGood(ctx, role, accountID, userID, gid, num, key, reference)
+	}
+	switch gid {
+	case "400017", "400003", "400008":
+		return false, s.grantGood(ctx, role, accountID, userID, gid, num, key, reference)
+	}
+	good, ok := s.content.storeGood(gid)
+	if !ok {
+		for id, candidate := range s.content.Store {
+			if candidate.ItemID == gid {
+				gid, good, ok = id, candidate, true
+				break
+			}
+		}
+	}
+	if !ok {
+		return false, failf(codeBusiness, ErrUnknownGoods, "奖励商品不存在（%s）", gid)
+	}
+	if _, currency := currencyItems[good.ItemID]; currency || good.IType == 8 {
+		return false, s.grantGood(ctx, role, accountID, userID, gid, num, key, reference)
+	}
+	switch good.ItemID {
+	case "yxjianghuling1", "accpoint", "characterPoint":
+		return false, s.grantGood(ctx, role, accountID, userID, gid, num, key, reference)
+	}
+	if _, err := s.mail.Deliver(ctx, accountID, userID, "活动奖励",
+		"物品已达上限，已发放至邮箱，请及时领取。",
+		[]mailbox.SystemItem{{ID: good.ItemID, Num: num}}); err != nil {
+		return false, fmt.Errorf("activity: mailing %q: %w", good.ItemID, err)
+	}
+	return true, nil
 }

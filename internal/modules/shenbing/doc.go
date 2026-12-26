@@ -38,13 +38,13 @@
 //	GET /get_random_weapon_desc/{type} | WeaponController::getWeaponDesc | type 必须 1..4，返回 weapon_out/weapon_in；其余 errcode1 | TestRandomWeaponDesc | 措辞取新表 weaponTakeOffDesc，而非旧 Weapon.class 数组
 //	GET /get_user_shenbings | WeaponController::getUserShenBingItems | 返回角色档 shenBingItems；缺 typeDesc 按 bType 补；无档/空档返回 [] | TestMakeWeaponRecordsOwnedWeapon, TestWeaponOwnershipAcrossRoles | 不读官方归档库/Redis 备份，只认本服角色档
 //	POST /get_weapon_cuilian_num | WeaponController::getWeaponCuilianNum | wid 必填；按 account+user+wid 回 {材料:成功次数}；带 itemId 只回该材料；无 dataVer | TestCuilianLedgerReplayAndCap | 官方按 userid 单键，本服额外带 account
-//	POST /incr_weapon_cuilian_num | WeaponController::incrWeaponCuilianNum | wid/results/sum 校验；已记总数>sum 时不累加；同请求 10s 回放；材料白名单校验；忽略失败次数对 sum 的影响 | TestCuilianLedgerReplayAndCap | 未给铁匠铺活动加积分（festival 模块未暴露接口）
-//	POST /make_weapon | 无（Python 补充） | 仅 1..4；名字非空/屏蔽词/长度；按镔铁基础值落角色档；10s 幂等；返回 desc/out/weapon_in/id | TestMakeWeaponRecordsOwnedWeapon, TestConcurrentMakeWeapons | 官方客户端已把调用注释掉，无官方存档表可比
+//	POST /incr_weapon_cuilian_num | WeaponController::incrWeaponCuilianNum | wid/results/sum 校验；每个材料都必须在 cuilian 白名单；已记总数>sum 时不累加；含成功次数的同请求 10s 回放（纯失败批次逐批累加）；忽略失败次数对 sum 的影响 | TestCuilianLedgerReplayAndCap | 未给铁匠铺活动加积分（festival 模块未暴露接口）
+//	POST /make_weapon | 无（Python 补充） | 仅 1..4；名字非空/屏蔽词/长度；按镔铁基础值落角色档，并在背包物品数组写一条 {itemId:id,count:1}（客户端据此修复 status 2→3 与展示）；10s 幂等；返回 desc/out/weapon_in/id | TestMakeWeaponRecordsOwnedWeapon, TestConcurrentMakeWeapons | 官方客户端已把调用注释掉，无官方存档表可比
 //	POST /martial_upgrade | ChallengeDungeonController::martialUpgrade | 配置 100001..100011；resource 货币全查全扣；不足 errcode1；返回 reitem_list/resource_list/currency_list(四键)/currencyVersion/dataVer；10s 幂等 | TestMartialUpgradeCostsAndInsufficient | 配置取自客户端 skillBreakThrough.lua，不是后台 Options；reitem 不扣服务端背包（官方也不扣）
-//	GET /remove_yuanbao/{num}/{trans_id} | 无（客户端 GET，Python 补充） | num>0、trans_id 必填；走 economy 钱包扣元宝；trans_id 永久幂等；data 非空 | TestRemoveYuanbaoIdempotent | 官方同类扣费只写 add_game_log，本服落 SQLite 流水
+//	GET /remove_yuanbao/{num}/{trans_id} | 无（客户端 GET，Python 补充） | num>0、trans_id 必填；金额按客户端业务价 SHENBING_JIAGONG_PAYYUANBAO=30 在服务端重算（不采信 URL num）；走 economy 钱包扣元宝；trans_id 永久幂等；成功与失败应答 data 都非空（失败带余额壳） | TestRemoveYuanbaoIdempotent, TestRemoveYuanbaoRecomputesBusinessPrice | 官方同类扣费只写 add_game_log，本服落 SQLite 流水；test_wish/{type} 的路径值是 GM 清理类型而非金额
 //	POST /update_data_state | ClientDataController::updateDataState | id/state 必填；按 account+user+id upsert；返回 id/state | TestUpdateDataState | 官方成功只回 errcode；本服多回 data（客户端不读）
 //	POST /upgrade_weapon | WeaponController::upgradeWeapon | weapon_type/name + gold/neili level 必填；按去颜色前缀名字+类型匹配自己的神兵并更新等级/累计值；重算 desc；dataVer | TestUpgradeWeapon | 官方无条件插入 tbl_weapon；本服要求武器已属于该角色（防凭空造武器）
-//	POST /zhao_upgrade | ChallengeDungeonController::skillUpgrade | 配置 100001..170010；activeSkillType=0 拒绝；招式类型须匹配；reitem 全查全扣；不足 errcode1；10s 幂等 | TestZhaoUpgradeItems | 续卷商店/其他续卷来源不在此模块
+//	POST /zhao_upgrade | ChallengeDungeonController::skillUpgrade | 配置 100001..170010；activeSkillType=0 拒绝；招式类型须匹配；reitem 的续卷是服务器货币，走 economy.UpdateCurrencies 全查全扣；不足 errcode1；10s 幂等 | TestZhaoUpgradeItems | 续卷商店/其他续卷来源不在此模块
 //
 // # 状态
 //
@@ -60,8 +60,9 @@
 //
 // 元宝是账号级价值，统一走 `economy.Service.UpdateCurrencies`（钱包账本 +
 // 角色档投影）；武学突破的 amartial/bmartial/cmartial/dmartial 也走同一入口，
-// 保证余额不足时不会先扣一半。招式突破的续卷走 `roledata.Role.SpendItem`，
-// 在同一个 Update 回调里先全查后全扣。
+// 保证余额不足时不会先扣一半。招式突破的续卷 (skillUpItem01..08) 在官方
+// monetarymanagement.lua 里是服务器货币 (currencytype=2)，同样走
+// `economy.Service.UpdateCurrencies`，不按背包物品扣减。
 //
 // # errcode
 //
@@ -76,14 +77,17 @@
 // 故意的：`get_weapon_cuilian_num` 的 data 本身就是"材料→次数"字典，客户端
 // 会把每个值求和，带 dataVer 会被算成次数，因此严格按官方不带；只读列表
 // （get_user_shenbings）也不带。currencyVersion 优先取 economy 写货币时
-// 推进的角色档版本，没有货币消耗时读当前值；zhao_upgrade 无货币消耗，
-// 用 dataver 序列返回正数。
+// 推进的角色档版本，没有货币消耗时读当前值；zhao_upgrade 扣除续卷货币后
+// 同样返回 economy 推进的版本，无消耗时读当前角色档值。
 //
 // # 幂等
 //
-// 客户端 HTTP 层丢响应会重发原 body。淬炼上传按 Python 的 10 秒窗口回放；
+// 客户端 HTTP 层丢响应会重发原 body。淬炼上传的含成功批次按 Python 的
+// 10 秒窗口回放（纯失败批次不改变 sum，按官方逐批累加 number2）；
 // 打造/武学/招式突破同样用 10 秒限时回执（同一 body 不重复落库/扣费）；
-// remove_yuanbao 按 trans_id 永久幂等。回执只存成功结果，失败不缓存。
+// remove_yuanbao 按 trans_id 永久幂等，扣款金额固定按业务价 30 重算
+// （客户端 `Definition.lua:170` SHENBING_JIAGONG_PAYYUANBAO）；回执只存成功结果，
+// 失败不缓存。
 //
 // # 与官方/Python 的已知差异（诚实清单）
 //
@@ -114,4 +118,12 @@
 // 覆盖：屏蔽词、随机描述、打造与跨角色隔离、升级、淬炼记账/重放/单调上限、
 // 武学突破扣费与不足、招式突破扣道具/类型不匹配/不足、元宝扣费幂等与不足、
 // 数据状态落库、并发打造唯一 id；`-race` 下全部通过。
+//
+// # 审计修复补充 (G7-373)
+//
+//   - get_weapon_cuilian_num 在 SQL 账本之外合并角色档旧神兵
+//     shenBingItems[].cuilianitems（逐材料取较大值），老武器熔兵返料能读到
+//     旧成功次数；SQL 账本仍是增量权威，旧 cuilianCount 总数在无逐材料明细时
+//     无法拆分，未猜测分配。
+//   - 新增导出的 BlockedWordIn(text) 供自创/传承域复用同一份官方屏蔽词表。
 package shenbing

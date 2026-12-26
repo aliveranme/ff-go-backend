@@ -33,6 +33,8 @@ var (
 	ErrNoFeelPoint      = errors.New("fist: insufficient insight point")
 	ErrNoCharacterPoint = errors.New("fist: insufficient character point")
 	ErrNoJing           = errors.New("fist: insufficient energy")
+	ErrNoXinShen        = errors.New("fist: insufficient xinshen")
+	ErrNoTili           = errors.New("fist: insufficient tili")
 	ErrNoYuanbao        = errors.New("fist: insufficient yuanbao")
 	ErrUnknownTechnique = errors.New("fist: unknown technique")
 	ErrTechniqueMax     = errors.New("fist: technique at max level")

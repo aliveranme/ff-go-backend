@@ -74,6 +74,20 @@ func validateProgress(snapshot accountSnapshot) error {
 	if progress.SlotsBought < 1 || progress.SlotsBought > maxRoles {
 		return fmt.Errorf("%w: invalid slot entitlement", ErrManifest)
 	}
+	highestSlot := 0
+	for _, role := range snapshot.Roles {
+		if role.SlotIndex > highestSlot {
+			highestSlot = role.SlotIndex
+		}
+	}
+	for _, slot := range snapshot.EmptySlots {
+		if slot > highestSlot {
+			highestSlot = slot
+		}
+	}
+	if progress.SlotsBought < highestSlot {
+		return fmt.Errorf("%w: slot entitlement %d covers only up to slot %d", ErrManifest, progress.SlotsBought, highestSlot)
+	}
 	missingEconomy := progress.Wallets == nil || progress.Mailboxes == nil
 	if missingEconomy || progress.Profiles == nil || progress.Notices == nil {
 		return fmt.Errorf("%w: missing portable progress collections", ErrManifest)

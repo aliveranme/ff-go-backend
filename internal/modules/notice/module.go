@@ -68,10 +68,11 @@ func (m *Module) handleHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleHelp(w http.ResponseWriter, r *http.Request) {
-	// 客户端在 url 为空时正常提示“没有攻略”。
+	// 客户端只判 `data.url ~= nil`：返回 url:"" 会打开空白网页；无帮助文档时
+	// 省略 url 键，员工会走“没有攻略”的正常提示分支（G7-459）。
 	m.resp.Business(w, r, map[string]any{
 		"errcode": 0,
-		"data":    map[string]any{"url": ""},
+		"data":    map[string]any{},
 		"rand_t":  officialapi.RandT(),
 	})
 }

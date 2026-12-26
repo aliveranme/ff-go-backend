@@ -28,6 +28,8 @@ func zhaoRoleDoc() map[string]any {
 	doc := defaultRoleDoc()
 	doc["ningshendan"] = 100
 	doc["currencyVersion"] = 2
+	doc["jing"] = 260
+	doc["jingMax"] = 500
 	st := doc["_homeland"].(map[string]any)
 	employees, _ := st["employees"].([]any)
 	st["employees"] = append(employees,
@@ -76,6 +78,12 @@ func TestZhaoPracticePages(t *testing.T) {
 	if got := dataInt(t, info, "max_num"); got != 9999 {
 		t.Fatalf("max_num = %d, want 9999", got)
 	}
+	if got := dataInt(t, info, "jing"); got != 260 {
+		t.Fatalf("jing = %d, want 260", got)
+	}
+	if got := dataInt(t, info, "jing_max"); got != 500 {
+		t.Fatalf("jing_max = %d, want 500", got)
+	}
 
 	// Gift appends the zhao and raises zhaoLearnNum.
 	mustData(t, env.call(t, http.MethodPost, "/api/v5/gift_zhao_page", map[string]any{
@@ -116,6 +124,20 @@ func TestZhaoPracticePages(t *testing.T) {
 	}))
 	if got := dataInt(t, first, "practice_day_num"); got != 1 {
 		t.Fatalf("practice_day_num = %d, want 1", got)
+	}
+	// G7-326: zhao_practice 的 curr_num/max_num 与 get_zhao_practiceInfo 同口径
+	// (凝神丹/上限), 精力另用 jing/jing_max 返回。
+	if got := dataInt(t, first, "curr_num"); got != 100 {
+		t.Fatalf("practice curr_num = %d, want 100 (ningshendan)", got)
+	}
+	if got := dataInt(t, first, "max_num"); got != 9999 {
+		t.Fatalf("practice max_num = %d, want 9999", got)
+	}
+	if got := dataInt(t, first, "jing"); got != 260 {
+		t.Fatalf("practice jing = %d, want 260", got)
+	}
+	if got := dataInt(t, first, "jing_max"); got != 500 {
+		t.Fatalf("practice jing_max = %d, want 500", got)
 	}
 	second := mustData(t, env.call(t, http.MethodPost, "/api/v5/zhao_practice", map[string]any{
 		"npcId": "peilian001", "zhaoId": "zhaoa", "mid": testMid,

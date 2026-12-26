@@ -2,6 +2,7 @@ package dailymisc
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -40,13 +41,66 @@ func dailyRewardByTier(tier int64) *dailyRewardDef {
 }
 
 // dailyPoint 返回每日活动积分。官方记在 Redis 排行 (update_daily_point 维护),
-// 单机版优先取角色档 daily_point, 其次本模块状态里的累计点。
-func dailyPoint(role *roledata.Role, st *state) int64 {
+// 单机版合并读同一份账：角色档 daily_point、本模块状态、活动模块
+// `_activity.daily.point` 与 mapshop `_mapshop.daily`（update_daily_point 的
+// 写入方）。以前只读前两处，update_daily_point 的加分进不了任何榜单（G7-419）。
+func (m *Module) dailyPoint(role *roledata.Role, st *state) int64 {
 	point := role.Int("daily_point")
 	if st.Daily.Point > point {
 		point = st.Daily.Point
 	}
+	if value := moduleDailyPoint(role, "_activity", m.today()); value > point {
+		point = value
+	}
+	if value := mapshopDailyPoint(role, m.day()); value > point {
+		point = value
+	}
 	return point
+}
+
+// moduleDailyPoint 读取活动模块 `_activity.daily.{day,point}`（只读）。
+func moduleDailyPoint(role *roledata.Role, key, today string) int64 {
+	raw := strings.TrimSpace(role.String(key))
+	if raw == "" {
+		return 0
+	}
+	var doc struct {
+		Daily struct {
+			Day   string `json:"day"`
+			Point int64  `json:"point"`
+		} `json:"daily"`
+	}
+	if json.Unmarshal([]byte(raw), &doc) != nil {
+		return 0
+	}
+	if doc.Daily.Day != "" && doc.Daily.Day != today {
+		return 0
+	}
+	return max(0, doc.Daily.Point)
+}
+
+// mapshopDailyPoint 合并 mapshop `_mapshop.daily`：fz_max(夫子最高分) 与
+// question_point(答题累加)；跨日 (day 不匹配) 视为 0。
+func mapshopDailyPoint(role *roledata.Role, today string) int64 {
+	raw := strings.TrimSpace(role.String("_mapshop"))
+	if raw == "" {
+		return 0
+	}
+	var doc struct {
+		Daily struct {
+			Day           string `json:"day"`
+			FzMax         int64  `json:"fz_max"`
+			QuestionPoint int64  `json:"question_point"`
+		} `json:"daily"`
+	}
+	if json.Unmarshal([]byte(raw), &doc) != nil {
+		return 0
+	}
+	if doc.Daily.Day != "" && doc.Daily.Day != today {
+		return 0
+	}
+	total := max(0, doc.Daily.FzMax) + max(0, doc.Daily.QuestionPoint)
+	return total
 }
 
 // claimedTier 报告某档是否已领取。

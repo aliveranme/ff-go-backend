@@ -14,6 +14,16 @@ type PropEntry struct {
 	Count  int64
 }
 
+// HasProp reports whether propID exists in the official selfCreatedSkill
+// propMap snapshot (used by dailymisc add_prop to validate GM grants).
+func (s *Service) HasProp(propID string) bool {
+	if s == nil || s.content == nil {
+		return false
+	}
+	_, ok := s.content.Prop(strings.TrimSpace(propID))
+	return ok
+}
+
 // PropList 实现 get_propList/<propType>:
 // 1 = 创作道具, 2 = 改良道具 (官方 SelfcreatedController::getSelfPropLists)。
 //

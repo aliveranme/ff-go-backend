@@ -2,10 +2,12 @@ package miscextra
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
+	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
 
 // ExchangeYashi 实现 POST /api/v5/exchange_yashi_welfare_reward
@@ -58,7 +60,13 @@ func (s *Service) ExchangeYashi(ctx context.Context, accountID string, userID in
 	var version int64
 	err := s.mutate(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		version = currencyVersion(role)
-		expired = st.Yashi.ExpiredTime
+		// 雅士兑换必须先过唯一特权账本的到期闸门：额度是种子值，没有雅士身份
+		// 的账号不能直接消费（G2-43）。到期时间以 _shop.privilege 为准并回写镜像。
+		expired = privilegeExpiry(role, "yashi_expired_time")
+		st.Yashi.ExpiredTime = expired
+		if expired <= s.now().Unix() {
+			return fail(codeBusiness, "尚未拥有江湖雅士，请先申请或续费。")
+		}
 		if replayKey != "" {
 			if cached, ok := st.Yashi.Claims[replayKey]; ok {
 				replayed = decodeStored(cached.Payload)
@@ -268,6 +276,10 @@ func (s *Service) SectSupportShop(ctx context.Context, accountID string, userID 
 
 // BuySectSupportGoods 实现 POST /api/v5/buy_sect_supportGoods
 // (SectBuildController::buySectSupportGoods → SectBuilding::buySectSupportGoods)。
+//
+// 成本逐币种钱包扣款、收益入账与角色档次数状态在同一个 SQLite 事务里提交
+// (roledata.InTransaction + wallet.*InTx), 任一币种失败整单回滚, 不会出现
+// 部分扣料或扣了料却没记次数。
 func (s *Service) BuySectSupportGoods(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	familyID := sectFamilyID(params)
 	goodsID := number(params["id"])
@@ -278,97 +290,130 @@ func (s *Service) BuySectSupportGoods(ctx context.Context, accountID string, use
 		return nil, fail(codeBusiness, "参数异常")
 	}
 
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("miscextra: loading role for sect shop: %w", err)
-	}
-	st, err := loadState(role)
-	if err != nil {
-		return nil, err
-	}
-	current := familyOf(role, st)
-	if current == "" || current != familyID {
-		return nil, fail(codeBusiness, "需要加入门派才能进入")
-	}
-	entries, board, err := s.sectEntries(role)
-	if err != nil {
-		return nil, err
-	}
-	var entry *sectEntry
-	for index := range entries {
-		if entries[index].ID == goodsID {
-			entry = &entries[index]
-			break
-		}
-	}
-	if entry == nil {
-		return nil, fail(codeBusiness, "兑换项不存在")
-	}
-	if !entry.Unlocked {
-		return nil, fail(codeBusiness, "该兑换项尚未解锁")
-	}
-	today := gameDay(s.now())
-	times := st.Sect.ExchangeTimesToday
-	if st.Sect.ExchangeDay != today {
-		times = 0
-	}
-	if times >= board.PurchaseCount {
-		return nil, fail(codeBusiness, "本日兑换次数已达上限")
-	}
-
-	// 先校验全部材料余额, 不够一点不扣 (官方 isEnough 逐条预检)。
-	for _, cost := range entry.Cost {
-		if len(cost) < 2 {
-			continue
-		}
-		currency := text(cost[0])
-		need := number(cost[1])
-		have, err := s.balance(ctx, accountID, userID, currency)
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	var payload map[string]any
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
 		if err != nil {
-			return nil, err
+			return fmt.Errorf("miscextra: loading role for sect shop: %w", err)
 		}
-		if have < need {
-			return nil, fail(codeBusiness, currencyLabel(currency)+"不足")
-		}
-	}
-
-	sequence := times + 1
-	costList := make([]any, 0, len(entry.Cost))
-	for _, cost := range entry.Cost {
-		if len(cost) < 2 {
-			continue
-		}
-		currency := text(cost[0])
-		need := number(cost[1])
-		key := fmt.Sprintf("miscextra:sect:%s:%d:%s:%d:%d", accountID, userID, familyID, goodsID, sequence)
-		key += ":" + currency
-		if _, err := s.debit(ctx, key, accountID, userID, currency, need, "sect support goods"); err != nil {
-			return nil, err
-		}
-		costList = append(costList, map[string]any{"id": currency, "number": need})
-	}
-
-	gainList := make([]any, 0, len(entry.Gain))
-	currencies := make([]any, 0, len(entry.Gain))
-	for _, gain := range entry.Gain {
-		if len(gain) < 2 {
-			continue
-		}
-		currency := text(gain[0])
-		if currency != "renown" && currency != "donate" {
-			continue
-		}
-		amount := number(gain[1])
-		key := fmt.Sprintf("miscextra:sect-gain:%s:%d:%s:%d:%d:%s", accountID, userID, familyID, goodsID, sequence, currency)
-		balance, err := s.credit(ctx, key, accountID, userID, currency, amount, "sect support goods")
+		st, err := loadState(role)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		gainList = append(gainList, map[string]any{"id": currency, "number": amount})
-		currencies = append(currencies, map[string]any{"id": currency, "number": balance})
-	}
+		current := familyOf(role, st)
+		if current == "" || current != familyID {
+			return fail(codeBusiness, "需要加入门派才能进入")
+		}
+		entries, board, err := s.sectEntries(role)
+		if err != nil {
+			return err
+		}
+		var entry *sectEntry
+		for index := range entries {
+			if entries[index].ID == goodsID {
+				entry = &entries[index]
+				break
+			}
+		}
+		if entry == nil {
+			return fail(codeBusiness, "兑换项不存在")
+		}
+		if !entry.Unlocked {
+			return fail(codeBusiness, "该兑换项尚未解锁")
+		}
+		today := gameDay(s.now())
+		times := st.Sect.ExchangeTimesToday
+		if st.Sect.ExchangeDay != today {
+			times = 0
+		}
+		if times >= board.PurchaseCount {
+			return fail(codeBusiness, "本日兑换次数已达上限")
+		}
 
-	err = s.mutate(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
+		// 先校验全部材料余额, 不够一点不扣 (官方 isEnough 逐条预检)。
+		for _, cost := range entry.Cost {
+			if len(cost) < 2 {
+				continue
+			}
+			currency := text(cost[0])
+			need := number(cost[1])
+			if need <= 0 {
+				continue
+			}
+			have, err := s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), currency)
+			if err != nil {
+				return err
+			}
+			if have < need {
+				return fail(codeBusiness, currencyLabel(currency)+"不足")
+			}
+		}
+
+		sequence := times + 1
+		costList := make([]any, 0, len(entry.Cost))
+		for _, cost := range entry.Cost {
+			if len(cost) < 2 {
+				continue
+			}
+			currency := text(cost[0])
+			need := number(cost[1])
+			if need > 0 {
+				key := fmt.Sprintf("miscextra:sect:%s:%d:%s:%d:%d", accountID, userID, familyID, goodsID, sequence)
+				key += ":" + currency
+				if _, err := s.ledger.DebitInTx(ctx, tx.SQL, wallet.Entry{
+					IdempotencyKey: key,
+					AccountID:      accountID,
+					RoleID:         roleBucket(userID),
+					Currency:       currency,
+					Amount:         need,
+					Reference:      "sect support goods",
+				}); err != nil {
+					if errors.Is(err, wallet.ErrInsufficientFunds) {
+						return fail(codeBusiness, currencyLabel(currency)+"不足")
+					}
+					return fmt.Errorf("miscextra: debiting %s: %w", currency, err)
+				}
+			}
+			costList = append(costList, map[string]any{"id": currency, "number": need})
+		}
+
+		gainList := make([]any, 0, len(entry.Gain))
+		currencies := make([]any, 0, len(entry.Gain))
+		for _, gain := range entry.Gain {
+			if len(gain) < 2 {
+				continue
+			}
+			currency := text(gain[0])
+			if currency != "renown" && currency != "donate" {
+				continue
+			}
+			amount := number(gain[1])
+			var balance int64
+			if amount > 0 {
+				key := fmt.Sprintf("miscextra:sect-gain:%s:%d:%s:%d:%d:%s", accountID, userID, familyID, goodsID, sequence, currency)
+				result, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
+					IdempotencyKey: key,
+					AccountID:      accountID,
+					RoleID:         roleBucket(userID),
+					Currency:       currency,
+					Amount:         amount,
+					Reference:      "sect support goods",
+				})
+				if err != nil {
+					return fmt.Errorf("miscextra: crediting %s: %w", currency, err)
+				}
+				balance = result.Balance
+			} else {
+				balance, err = s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), currency)
+				if err != nil {
+					return err
+				}
+			}
+			gainList = append(gainList, map[string]any{"id": currency, "number": amount})
+			currencies = append(currencies, map[string]any{"id": currency, "number": balance})
+		}
+
 		if st.Sect.ExchangeDay != today {
 			st.Sect.ExchangeDay = today
 			st.Sect.ExchangeTimesToday = 0
@@ -377,17 +422,24 @@ func (s *Service) BuySectSupportGoods(ctx context.Context, accountID string, use
 		st.Sect.Limit = board.PurchaseCount
 		st.Sect.ExchangeTimesToday++
 		st.Sect.ExchangeTimes++
+		if err := saveState(role, st); err != nil {
+			return err
+		}
+		if err := tx.Save(ctx, role); err != nil {
+			return err
+		}
+		payload = map[string]any{
+			"gainList":   gainList,
+			"costList":   costList,
+			"currencies": currencies,
+			"msg":        "已兑换「" + entry.TitleText + "」",
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
-		"gainList":   gainList,
-		"costList":   costList,
-		"currencies": currencies,
-		"msg":        "已兑换「" + entry.TitleText + "」",
-	}, nil
+	return payload, nil
 }
 
 // sectFamilyID 从官方参数名 familyId (兼容 family_id) 取门派 id。
@@ -397,4 +449,22 @@ func sectFamilyID(params map[string]any) string {
 		familyID = strings.TrimSpace(text(params["family_id"]))
 	}
 	return familyID
+}
+
+// privilegeExpiry 读取商店模块特权账本 (_shop.privilege.<key>) 的到期时间。
+// 只读，不写他人状态。
+func privilegeExpiry(role *roledata.Role, key string) int64 {
+	shop, ok := role.Doc["_shop"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	privilege, ok := shop["privilege"].(map[string]any)
+	if !ok {
+		return 0
+	}
+	value := number(privilege[key])
+	if value < 0 {
+		return 0
+	}
+	return value
 }

@@ -34,12 +34,18 @@ const (
 	upgradeReplayWindow = 10 * time.Second
 	// maxCuilianNameLength 仅用于拒绝明显异常的武器标识/名字（客户端上限之内）。
 	maxWeaponNameLength = 64
+	// removeYuanbaoPrice 是客户端唯一调用点 `XiuLi.lua:326` 使用的业务价：
+	// `Definition.lua:170` SHENBING_JIAGONG_PAYYUANBAO = 30（神兵修理/加工）。
+	// 服务端不采信 URL 路径上的 num，按该业务价重算扣款。
+	removeYuanbaoPrice int64 = 30
 )
 
 var upgradeCurrencies = []string{"amartial", "bmartial", "cmartial", "dmartial"}
 
-// colorTag 是客户端名字的颜色前缀（`DaZao.lua:46-63,563`）。
-var colorTag = regexp.MustCompile(`^(?:(?:HI[A-Z])|NOR|YEL|RED|CYN|BLU|GRE|GRN|PUR|WHT|MAG)+`)
+// colorTag 是客户端名字的全部颜色码（`ShenBingDuanZao.lua:609-760` 的
+// commands 表）。客户端用 string.gsub 在整串里删除所有颜色码，因此这里
+// 也按出现位置全局删除，且长码在前（YELL 在 YEL 之前）。
+var colorTag = regexp.MustCompile(`(?:YELL|ORN|RED|GRN|YEL|BLU|MAG|CYN|WHT|PNK|HIR|HIG|HIY|HIB|HIM|HIC|HIW|RAN|NOR|LUC|DWT|GLD|ORA|DEO|CLO)`)
 
 // Service 是神兵域的领域入口。
 type Service struct {
@@ -145,6 +151,17 @@ func (s *Service) CuilianNums(ctx context.Context, accountID string, userID int6
 	if err != nil {
 		return nil, err
 	}
+	// 合并角色档旧账 shenBingItems[].cuilianitems（早期存档/旧版本只把
+	// 成功次数写这里）。两边取较大值，SQL 账本仍为增量权威（G7-373）。
+	if role, roleErr := s.roles.Load(ctx, accountID, userID); roleErr == nil {
+		for id, legacy := range legacyWeaponCuilian(role, weaponID) {
+			if legacy > counts[id] {
+				counts[id] = legacy
+			}
+		}
+	} else if !errors.Is(roleErr, roledata.ErrNotFound) {
+		return nil, describeError(roleErr)
+	}
 	if strings.TrimSpace(itemID) != "" {
 		itemID = strings.TrimSpace(itemID)
 		return map[string]int64{itemID: counts[itemID]}, nil
@@ -169,15 +186,8 @@ func (s *Service) IncrCuilian(ctx context.Context, accountID string, userID int6
 	if weaponID == "" || len(upload.Results) == 0 || upload.Sum < 0 {
 		return nil, failf(1, "")
 	}
-	if len(upload.Results) > 0 {
-		known := false
-		for itemID := range upload.Results {
-			if _, ok := s.content.CuilianItems[itemID]; ok {
-				known = true
-				break
-			}
-		}
-		if !known {
+	for itemID := range upload.Results {
+		if _, ok := s.content.CuilianItems[itemID]; !ok {
 			return nil, failf(1, "非法的淬炼材料")
 		}
 	}
@@ -190,16 +200,6 @@ func (s *Service) IncrCuilian(ctx context.Context, accountID string, userID int6
 		return nil, err
 	}
 	now := s.now()
-	if payload, ok, err := s.store.replay(ctx, accountID, userID, "cuilian", key, cuilianReplayWindow, now); err != nil {
-		return nil, err
-	} else if ok {
-		return payload, nil
-	}
-
-	total, err := s.store.cuilianTotal(ctx, accountID, userID, weaponID)
-	if err != nil {
-		return nil, err
-	}
 	var addSuccess, addFailure int64
 	rows := make([]cuilianRow, 0, len(upload.Results))
 	for itemID, counts := range upload.Results {
@@ -211,10 +211,26 @@ func (s *Service) IncrCuilian(ctx context.Context, accountID string, userID int6
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ItemID < rows[j].ItemID })
 
+	// 纯失败批次不改变成功总数 sum，官方每批都会累加 number2；若套用
+	// 10 秒回执会把连续两次失败合并成一次。因此只有含成功次数的批次
+	// 才走限时回放（它们本身也受 total>sum 的单调保护）。
+	if addSuccess > 0 {
+		if payload, ok, err := s.store.replay(ctx, accountID, userID, "cuilian", key, cuilianReplayWindow, now); err != nil {
+			return nil, err
+		} else if ok {
+			return payload, nil
+		}
+	}
+
+	total, err := s.store.cuilianTotal(ctx, accountID, userID, weaponID)
+	if err != nil {
+		return nil, err
+	}
+
 	payload := map[string]any{
 		"wid": weaponID, "sucNum": addSuccess, "defNum": addFailure,
 	}
-	if total > upload.Sum {
+	if addSuccess > 0 && total > upload.Sum {
 		// 客户端上报的 cuilianCount 是"本批之前"的成功总数（它随后才 +1）。
 		// 服务端已记更多时说明这是旧请求/回档重放，保持服务端更大的账，不再累加。
 		payload["cuilianCount"] = total
@@ -227,8 +243,10 @@ func (s *Service) IncrCuilian(ctx context.Context, accountID string, userID int6
 		return nil, err
 	}
 	payload["cuilianCount"] = total + addSuccess
-	if err := s.store.remember(ctx, accountID, userID, "cuilian", key, payload, now); err != nil {
-		return nil, err
+	if addSuccess > 0 {
+		if err := s.store.remember(ctx, accountID, userID, "cuilian", key, payload, now); err != nil {
+			return nil, err
+		}
 	}
 	return payload, nil
 }
@@ -315,6 +333,10 @@ func (s *Service) MakeWeapon(ctx context.Context, accountID string, userID int64
 		weapon["id"] = assignedID
 		items = append(items, weapon)
 		setRoleWeapons(role, items)
+		// 客户端锻造完成会把神兵 id 也加进背包物品数组 (Role_Item:addItemCount
+		// 经 getOneItemByKey 找到 shenBingItems 里的武器)，否则重登后
+		// NetRoleDataProxy / status 2→3 修复看不到这把神兵。
+		role.AddItem(assignedID, 1)
 		return nil
 	})
 	if err != nil {
@@ -358,30 +380,25 @@ func (s *Service) UpgradeWeapon(ctx context.Context, accountID string, userID in
 	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
 		items := roleWeapons(role)
 		index := findWeapon(items, name, weaponTypeName)
-		if index < 0 {
+		top := topLevelWeapon(role)
+		topMatches := top != nil && findWeapon([]map[string]any{top}, name, weaponTypeName) == 0
+		if index < 0 && !topMatches {
 			return failf(1, "武器不存在")
 		}
-		weapon = items[index]
-		weapon["gold_level"] = goldLevel
-		weapon["neili_level"] = neiliLevel
-		weapon["neilicast"] = neiliCast
-		weapon["goldcast"] = goldCast
-		if color <= 0 {
-			color = 1
+		if index >= 0 {
+			weapon = items[index]
+			desc = s.upgradeWeaponState(weapon, weaponTypeName, color, goldLevel, neiliLevel, neiliCast, goldCast)
+			setRoleWeapons(role, items)
 		}
-		if _, ok := weapon["colorid"]; !ok {
-			weapon["colorid"] = color
+		// 旧版 ShenBingLayer 升级的是顶层 role.shenBingweapon；两处都同步，
+		// 避免上传存档时 shenBingItems 被旧对象覆盖。
+		if topMatches {
+			topDesc := s.upgradeWeaponState(top, weaponTypeName, color, goldLevel, neiliLevel, neiliCast, goldCast)
+			if weapon == nil {
+				weapon = top
+				desc = topDesc
+			}
 		}
-		weapon["type"] = weaponTypeName
-		desc = s.content.describe(weapon)
-		if desc == "" {
-			desc = stringValue(weapon["typeDesc"])
-		}
-		if desc == "" {
-			desc = "这是一把" + weaponTypeName
-		}
-		weapon["desc"] = desc
-		setRoleWeapons(role, items)
 		return nil
 	})
 	if err != nil {
@@ -407,6 +424,9 @@ func (s *Service) RemoveYuanbao(ctx context.Context, accountID string, userID in
 	if transID == "" {
 		return nil, failf(1, "缺少交易流水号")
 	}
+	// 业务价由服务端固定（SHENBING_JIAGONG_PAYYUANBAO=30），路径上的 num
+	// 只做形状校验，不参与扣款；客户端篡改 num 不能少扣。
+	cost := removeYuanbaoPrice
 
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -421,20 +441,29 @@ func (s *Service) RemoveYuanbao(ctx context.Context, accountID string, userID in
 	}
 
 	update, err := s.economy.UpdateCurrencies(ctx, accountID, userID, "remove",
-		[]economy.CurrencyDelta{{Currency: wallet.AccountCurrency, Amount: num}}, "shenbing:yuanbao")
+		[]economy.CurrencyDelta{{Currency: wallet.AccountCurrency, Amount: cost}}, "shenbing:yuanbao")
 	if err != nil {
 		if errors.Is(err, wallet.ErrInsufficientFunds) || errors.Is(err, roledata.ErrInsufficientCurrency) {
-			return nil, failf(1, "元宝不足")
+			// 客户端 XiuLi.lua 先判 data 非空再判 errcode；失败也必须带余额壳，
+			// 否则显示“网络异常”且不把流水标为 FAILED。
+			balance := int64(0)
+			if view, viewErr := s.economy.CurrencyView(ctx, accountID, userID, wallet.AccountCurrency); viewErr == nil {
+				balance = view.Number
+			}
+			return nil, failDataf(1, "元宝不足", map[string]any{
+				"yuanbao": balance, "num": int64(0), "trans_id": transID,
+				"cost": cost, "type": "yuanbao",
+			})
 		}
 		return nil, describeError(err)
 	}
 	balance := update.Balances[wallet.AccountCurrency]
-	if err := s.store.putYuanbaoTransaction(ctx, accountID, userID, transID, num, balance, s.now().Unix()); err != nil {
+	if err := s.store.putYuanbaoTransaction(ctx, accountID, userID, transID, cost, balance, s.now().Unix()); err != nil {
 		return nil, err
 	}
 	return map[string]any{
-		"yuanbao": balance, "num": num, "trans_id": transID,
-		"cost": num, "type": "yuanbao", "dataVer": s.versions.Next(),
+		"yuanbao": balance, "num": cost, "trans_id": transID,
+		"cost": cost, "type": "yuanbao", "dataVer": s.versions.Next(),
 	}, nil
 }
 
@@ -549,31 +578,34 @@ func (s *Service) ZhaoUpgrade(ctx context.Context, accountID string, userID int6
 		return payload, nil
 	}
 
+	// 续卷在官方货币表 monetarymanagement.lua 中是服务器货币
+	// (currencytype=2, skillUpItem01..08)，官方 skillUpgrade 通过
+	// CurrencyFactory 扣除；本服货币落在角色档顶层字段，因此必须走
+	// economy.UpdateCurrencies，不能按背包物品处理。
+	var version int64
 	if len(row.Reitem) > 0 {
-		var insufficient bool
-		err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-			for _, cost := range row.Reitem {
-				if role.ItemCount(cost.ID) < cost.Num {
-					insufficient = true
-					return nil
-				}
-			}
-			for _, cost := range row.Reitem {
-				if _, err := role.SpendItem(cost.ID, cost.Num); err != nil {
-					return fmt.Errorf("shenbing: spending %s: %w", cost.ID, err)
-				}
-			}
-			return nil
-		})
+		deltas := make([]economy.CurrencyDelta, 0, len(row.Reitem))
+		for _, cost := range row.Reitem {
+			deltas = append(deltas, economy.CurrencyDelta{Currency: cost.ID, Amount: cost.Num})
+		}
+		update, err := s.economy.UpdateCurrencies(ctx, accountID, userID, "remove", deltas, "shenbing:zhao")
 		if err != nil {
+			if errors.Is(err, wallet.ErrInsufficientFunds) || errors.Is(err, roledata.ErrInsufficientCurrency) {
+				return nil, failf(1, "突破资源不足，突破失败")
+			}
 			if errors.Is(err, roledata.ErrNotFound) {
 				return nil, failf(1, "角色存档不存在")
 			}
 			return nil, describeError(err)
 		}
-		if insufficient {
-			return nil, failf(1, "突破资源不足，突破失败")
+		version = update.CurrencyVersion
+	}
+	if version <= 0 {
+		role, err := s.roles.Load(ctx, accountID, userID)
+		if err != nil {
+			return nil, describeError(err)
 		}
+		version = roleCurrencyVersion(role)
 	}
 
 	balances, err := s.currencyList(ctx, accountID, userID)
@@ -583,7 +615,7 @@ func (s *Service) ZhaoUpgrade(ctx context.Context, accountID string, userID int6
 	payload := map[string]any{
 		"reitem_list":     costList(row.Reitem),
 		"currency_list":   balances,
-		"currencyVersion": s.versions.Next(),
+		"currencyVersion": version,
 		"dataVer":         s.versions.Next(),
 		"zhao_id":         zhaoID,
 	}
@@ -620,6 +652,47 @@ func costList(costs []Cost) []map[string]any {
 }
 
 // roleWeapons 读取角色存档里的神兵列表，兼容数组与旧映射两种形状。
+// legacyWeaponCuilian 从角色档旧神兵记录里读取 cuilianitems 基线。
+// 兼容 {itemid: count} 对象与 [{id/ itemId, num/count}] 数组两种形状。
+func legacyWeaponCuilian(role *roledata.Role, weaponID string) map[string]int64 {
+	out := map[string]int64{}
+	if role == nil {
+		return out
+	}
+	for _, weapon := range roleWeapons(role) {
+		if stringValue(weapon["id"]) != weaponID {
+			continue
+		}
+		switch items := weapon["cuilianitems"].(type) {
+		case map[string]any:
+			for id, value := range items {
+				if count, ok := asInt64(value); ok && count > 0 && strings.TrimSpace(id) != "" {
+					out[strings.TrimSpace(id)] = count
+				}
+			}
+		case []any:
+			for _, entry := range items {
+				object, ok := entry.(map[string]any)
+				if !ok {
+					continue
+				}
+				id := stringValue(object["id"])
+				if id == "" {
+					id = stringValue(object["itemId"])
+				}
+				count, ok := asInt64(object["num"])
+				if !ok {
+					count, ok = asInt64(object["count"])
+				}
+				if id != "" && ok && count > 0 {
+					out[id] = count
+				}
+			}
+		}
+	}
+	return out
+}
+
 func roleWeapons(role *roledata.Role) []map[string]any {
 	raw, ok := role.Doc[shenBingItemsKey]
 	if !ok || raw == nil {
@@ -691,6 +764,37 @@ func findWeapon(items []map[string]any, name, weaponType string) int {
 
 func plainName(name string) string {
 	return strings.TrimSpace(colorTag.ReplaceAllString(strings.TrimSpace(name), ""))
+}
+
+// upgradeWeaponState 在 weapon 上写入内力/黄金升级累计值并重算描述。
+func (s *Service) upgradeWeaponState(weapon map[string]any, weaponTypeName string, color, goldLevel, neiliLevel, neiliCast, goldCast int64) string {
+	weapon["gold_level"] = goldLevel
+	weapon["neili_level"] = neiliLevel
+	weapon["neilicast"] = neiliCast
+	weapon["goldcast"] = goldCast
+	if color <= 0 {
+		color = 1
+	}
+	if _, ok := weapon["colorid"]; !ok {
+		weapon["colorid"] = color
+	}
+	weapon["type"] = weaponTypeName
+	desc := s.content.describe(weapon)
+	if desc == "" {
+		desc = stringValue(weapon["typeDesc"])
+	}
+	if desc == "" {
+		desc = "这是一把" + weaponTypeName
+	}
+	weapon["desc"] = desc
+	return desc
+}
+
+// topLevelWeapon 返回旧版单神兵字段 role.shenBingweapon（ShenBingLayer 升级
+// 界面读写的对象）。新存档可能只在 shenBingItems 中持有武器。
+func topLevelWeapon(role *roledata.Role) map[string]any {
+	weapon, _ := role.Doc["shenBingweapon"].(map[string]any)
+	return weapon
 }
 
 // nextWeaponID 生成角色内唯一的神兵 id，沿用 Python 的可读前缀。

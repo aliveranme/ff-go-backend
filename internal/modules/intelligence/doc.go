@@ -45,4 +45,15 @@
 //     保证响应丢失后的重试不会重复扣款。
 //   - 官方把已购买行写入独立表; 本服放在角色档里, delete_bought_intelligence
 //     同样是不可恢复删除, 但不会影响其它模块。
+//
+// # 审计修复补充 (G7-350 / MAP-09)
+//
+//   - 上传的 currency_type/price 不再直接采信：按官方客户端 qingbaomoban.lua
+//     的 4 行模板表（1000..1003）校验并回填 daily.template_id/currency_type/price；
+//     0 元、类型 0、未知类型、模板不匹配一律回「参数错误」。
+//   - 当前官方模板只有碎银(type=1, 13500/46000)与银票(type=2, 20/22)；
+//     购买时分别在角色档扣 money / yinpiao，元宝分支保留但无模板可达。
+//     应答新增 data.balance（扣款后该币种余额）。
+//   - 模板 4 行目前内嵌为常量（intelligence/assets 尚无 contentgen recipe）；
+//     数值来自官方客户端表，待后续迁入 assets 并登记 manifest。
 package intelligence

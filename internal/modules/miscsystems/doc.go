@@ -103,6 +103,11 @@
 //     upload_zhengji 不校验授官资格（科举/殿试模块未移植）。
 //   - zhounianjf_config 缺失：每日总上限固定 100，按类型不设上限；
 //     martial_level_task_config 缺失：固定发 skillUpItem01×1 且只发一次。
+//     add_zhounian_jifen 写角色档 zhounianqin_jf (与活动商店/add_currency 同键),
+//     不再写旧键 zhounianjf。
+//   - receive_payMask_gift 在标记领取的同一 Update 内服务端真实发放奖励:
+//     shoplist 键经 content.Good 解析成 itemId, 货币写角色档货币字段, 其它
+//     物品进背包 (客户端对 itype 6/10 不处理, 不再丢奖励)。
 //   - addmingbiupper 活动加成未实现；get_config_times 只读
 //     _misc.configTimes（官方分散在 Options/Redis）；经脉/副本等消费模块尚未
 //     回写这个键，因此次数通常为 0，价格公式仍与官方一致。

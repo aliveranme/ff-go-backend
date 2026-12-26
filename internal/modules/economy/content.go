@@ -238,7 +238,8 @@ func readUpgradeAsset(name string) (map[int64]upgradeRow, error) {
 	return out, nil
 }
 
-// upgradeKindFor 返回 type 对应的扩容档位; 未知 type 回落仓库, 与 Python 一致。
+// upgradeKindFor 返回 type 对应的扩容档位 (1/2/3/5; type 4 悬兵洞由
+// upgradeXuanBingDong 单独处理, 非法 type 在入口处已拒绝)。
 func upgradeKindFor(c *content, kind int64) *upgradeKind {
 	if row, ok := c.kinds[kind]; ok {
 		return row

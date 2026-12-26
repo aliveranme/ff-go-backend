@@ -150,7 +150,7 @@ func (m *Module) wrap(fn func(*request) (any, error)) http.HandlerFunc {
 			if code == 3 {
 				m.log.Error("shenbing request failed", "path", r.URL.Path, "err", err)
 			}
-			m.fail(w, r, code, message)
+			m.failWithData(w, r, code, message, faultData(err))
 			return
 		}
 		m.ok(w, r, data)
@@ -186,9 +186,16 @@ func (m *Module) ok(w http.ResponseWriter, r *http.Request, data any) {
 }
 
 func (m *Module) fail(w http.ResponseWriter, r *http.Request, code int, message string) {
+	m.failWithData(w, r, code, message, nil)
+}
+
+func (m *Module) failWithData(w http.ResponseWriter, r *http.Request, code int, message string, data map[string]any) {
 	payload := map[string]any{"errcode": code, "rand_t": officialapi.RandT()}
 	if message != "" {
 		payload["errmsg"] = message
+	}
+	if len(data) > 0 {
+		payload["data"] = data
 	}
 	m.resp.Business(w, r, payload)
 }
@@ -320,12 +327,16 @@ func (m *Module) handleMartial(req *request) (any, error) {
 
 func (m *Module) handleRemoveYuanbao(req *request) (any, error) {
 	num, err := parsePathInt(req.http.PathValue("num"))
-	if err != nil || num <= 0 {
-		return nil, failf(1, "消耗数量不正确")
-	}
 	transID := req.http.PathValue("trans_id")
+	if err != nil || num <= 0 {
+		return nil, failDataf(1, "消耗数量不正确", map[string]any{
+			"num": num, "trans_id": transID, "yuanbao": int64(0),
+		})
+	}
 	if transID == "" {
-		return nil, failf(1, "缺少交易流水号")
+		return nil, failDataf(1, "缺少交易流水号", map[string]any{
+			"num": num, "trans_id": transID, "yuanbao": int64(0),
+		})
 	}
 	return m.service.RemoveYuanbao(req.http.Context(), req.account, req.userID, num, transID)
 }

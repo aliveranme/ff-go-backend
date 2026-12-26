@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
@@ -24,6 +25,7 @@ type Service struct {
 	content   *content
 	now       func() time.Time
 	randFloat func() float64
+	mailer    Mailer
 }
 
 // NewService 构造领域服务; roles/content 必须非空, ledger 为空时元宝消费会失败。
@@ -38,6 +40,16 @@ func NewService(roles *roledata.Service, ledger *wallet.Ledger, content *content
 		content:   content,
 		now:       o.now,
 		randFloat: o.randFloat,
+		mailer:    o.mailer,
+	}
+}
+
+// WithServiceMailer 供 NewService 直接注入邮箱（模块 New 通过 WithMailer 透传）。
+func WithServiceMailer(mailer Mailer) Option {
+	return func(o *options) {
+		if mailer != nil {
+			o.mailer = mailer
+		}
 	}
 }
 
@@ -286,7 +298,11 @@ func (s *Service) taskList(st *state, now int64) []any {
 		if state, _ := item["state"].(int64); state == 2 {
 			record := st.Tasks[task.ID]
 			left := int64(0)
-			if record != nil {
+			if cfg, ok := fixedCDFor(task); ok {
+				if _, end := fixedPeriod(cfg, time.Unix(now, 0)); end > now {
+					left = end - now
+				}
+			} else if record != nil {
 				left = record.CDEnd - now
 			}
 			if left < 0 {
@@ -307,8 +323,19 @@ func (s *Service) taskState(st *state, task taskConfig, now int64) int64 {
 	if task.ConBranch != "" && s.content.branchLevel(task.ConBranch, st.branchExp(task.ConBranch)) < task.ConLevel {
 		return 0
 	}
-	if task.CDType == 2 {
+	switch task.CDType {
+	case 2:
 		if record := st.Tasks[task.ID]; record != nil && record.CDEnd > now {
+			return 2
+		}
+	case 3:
+		cfg, ok := fixedCDFor(task)
+		if !ok {
+			return 1
+		}
+		record := st.Tasks[task.ID]
+		start, end := fixedPeriod(cfg, time.Unix(now, 0))
+		if fixedFinishedInPeriod(record, start, end) >= cfg.Count {
 			return 2
 		}
 	}
@@ -392,9 +419,20 @@ func (s *Service) FinishTask(ctx context.Context, accountID string, userID int64
 		if now < st.Guaji.StartTime || now < doneAt {
 			return failf(codeBusiness, ErrTaskNotFinished, "修行还未完成")
 		}
+		// 背包满时官方仍允许完成：type=3 道具改为系统邮件投递（"修行任务"），
+		// 回包 reward 照常带道具行（客户端 bagEnough!=1 时跳过本地 addItemCount）。
+		mailItems := make([]mailbox.SystemItem, 0)
 		for _, award := range task.Awards {
-			if award.Type == 3 && bagEnough != 1 {
-				return failf(codeBusiness, ErrBagFull, "背包空间不足，请整理后领取")
+			if award.Type == 3 && bagEnough != 1 && award.Item != "" && award.Amount > 0 {
+				mailItems = append(mailItems, mailbox.SystemItem{ID: award.Item, Num: award.Amount})
+			}
+		}
+		if len(mailItems) > 0 {
+			if s.mailer == nil {
+				return failf(codeBusiness, ErrBagFull, "邮件服务未配置，暂时无法领取")
+			}
+			if _, mailErr := s.mailer.Deliver(ctx, accountID, userID, "修行任务", "", mailItems); mailErr != nil {
+				return failf(codeBusiness, ErrBagFull, "邮件发送失败，请稍后重试")
 			}
 		}
 
@@ -408,7 +446,9 @@ func (s *Service) FinishTask(ctx context.Context, accountID string, userID int64
 				st.ReflectExp += award.Amount
 				reward = append(reward, []any{int64(2), award.Amount})
 			case 3:
-				role.AddItem(award.Item, award.Amount)
+				if bagEnough == 1 {
+					role.AddItem(award.Item, award.Amount)
+				}
 				reward = append(reward, []any{int64(3), award.Item, award.Amount})
 			case 4:
 				switch award.Key {
@@ -429,8 +469,19 @@ func (s *Service) FinishTask(ctx context.Context, accountID string, userID int64
 		record.Finish = now
 		record.Count++
 		record.CDEnd = 0
-		if task.CDType == 2 && task.CDSeconds > 0 {
-			record.CDEnd = now + task.CDSeconds
+		record.Finishes = trimFinishes(append(record.Finishes, now))
+		switch task.CDType {
+		case 2:
+			if task.CDSeconds > 0 {
+				record.CDEnd = now + task.CDSeconds
+			}
+		case 3:
+			if cfg, ok := fixedCDFor(task); ok {
+				start, end := fixedPeriod(cfg, time.Unix(now, 0))
+				if fixedFinishedInPeriod(record, start, end) >= cfg.Count {
+					record.CDEnd = end
+				}
+			}
 		}
 		st.Guaji = nil
 		data = map[string]any{
@@ -1257,6 +1308,102 @@ func (s *Service) AddUnusedFeature(ctx context.Context, accountID string, userID
 		return nil, err
 	}
 	return data, nil
+}
+
+// ---------------------------------------------------------------------------
+// 供经脉域 (修炼/练功) 调用的心神/笃志收付接口。
+//
+// 两个模块共用同一份角色档 _fist 账，但状态只由本模块读写；经脉域通过
+// 这些方法扣/返，避免跨域直接改 _fist。
+// ---------------------------------------------------------------------------
+
+// UsePracticeXinShen 扣练功/修炼需要的心神；不足时返回业务错误"您的心神不足"。
+func (s *Service) UsePracticeXinShen(ctx context.Context, accountID string, userID, amount int64) error {
+	if amount < 0 {
+		return failf(codeBusiness, ErrInvalidRequest, "参数异常")
+	}
+	if amount == 0 {
+		return nil
+	}
+	return s.mutate(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
+		curr, maximum := s.syncXinShen(st)
+		if curr < amount {
+			return failf(codeBusiness, ErrNoXinShen, "您的心神不足")
+		}
+		wasFull := curr >= maximum
+		next := curr - amount
+		st.XsCurr = next
+		if next < maximum && (wasFull || st.XsRecoverStart == 0) {
+			st.XsRecoverStart = s.nowUnix()
+			st.XsLast = s.nowUnix()
+		}
+		return nil
+	})
+}
+
+// AddPracticeXinShen 返还练功/修炼结束后的心神（封顶 max）。
+func (s *Service) AddPracticeXinShen(ctx context.Context, accountID string, userID, amount int64) (int64, int64, error) {
+	if amount < 0 {
+		amount = 0
+	}
+	var curr, maximum int64
+	err := s.mutate(ctx, accountID, userID, func(_ *roledata.Role, st *state) error {
+		c, m := s.syncXinShen(st)
+		next := clamp(c+amount, 0, m)
+		st.XsCurr = next
+		if next >= m {
+			st.XsRecoverStart = 0
+		} else if st.XsRecoverStart == 0 {
+			st.XsRecoverStart = s.nowUnix()
+			st.XsLast = s.nowUnix()
+		}
+		curr, maximum = next, m
+		return nil
+	})
+	return curr, maximum, err
+}
+
+// UsePracticeTili 扣练功笃志；不足时返回业务错误。
+func (s *Service) UsePracticeTili(ctx context.Context, accountID string, userID, amount int64) error {
+	if amount < 0 {
+		return failf(codeBusiness, ErrInvalidRequest, "参数异常")
+	}
+	if amount == 0 {
+		return nil
+	}
+	return s.mutate(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+		s.ensureTili(role, st)
+		st.Tili = clamp(st.Tili, 0, st.TiliMax)
+		if st.Tili < amount {
+			return failf(codeBusiness, ErrNoTili, "您的笃志不足")
+		}
+		st.Tili -= amount
+		return nil
+	})
+}
+
+// AddPracticeTili 返还练功笃志（封顶 max），返回当前值与上限。
+func (s *Service) AddPracticeTili(ctx context.Context, accountID string, userID, amount int64) (int64, int64, error) {
+	if amount < 0 {
+		amount = 0
+	}
+	var curr, maximum int64
+	err := s.mutate(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
+		s.ensureTili(role, st)
+		st.Tili = clamp(st.Tili+amount, 0, st.TiliMax)
+		curr, maximum = st.Tili, st.TiliMax
+		return nil
+	})
+	return curr, maximum, err
+}
+
+// BusinessMessage 返回 fist 业务错误的对外文案（供经脉域映射 errcode）。
+func BusinessMessage(err error) (string, bool) {
+	var f *fault
+	if errors.As(err, &f) {
+		return f.message, true
+	}
+	return "", false
 }
 
 func roleBucket(userID int64) string { return strconv.FormatInt(userID, 10) }

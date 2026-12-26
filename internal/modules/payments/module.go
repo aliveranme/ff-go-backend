@@ -29,6 +29,10 @@ const (
 	pathUploadPayLog   = "POST /api/service_ios/upload_pay_log"
 	pathWarningReceipt = "POST /api/v5/test_warning_receipt"
 	pathIOSOrderID     = "POST /api/service_ios/get_order_id"
+	// 官方 fzjh.pay 独立支付服务的两个入口。本仓库不接真实支付通道,
+	// 这里显式返回官方失败信封 (不再 404)。
+	pathV1CreateOrder = "POST /v1/createOrder"
+	pathV1QueryOrder  = "POST /v1/queryOrder"
 
 	maxBody = 1 << 20
 	maxRows = 5000
@@ -106,6 +110,28 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathWxNotify, m.handleWxNotify)
 	mux.HandleFunc(pathZfbOrder, m.handleZfbOrderInfo)
 	mux.HandleFunc(pathZfbNotify, m.handleZfbNotify)
+	mux.HandleFunc(pathV1CreateOrder, m.handleV1CreateOrder)
+	mux.HandleFunc(pathV1QueryOrder, m.handleV1QueryOrder)
+}
+
+// handleV1CreateOrder 对应 fzjh.pay OrderController::createOrder。
+// 没有外部验单/支付通道时回官方失败信封, 不伪造订单。
+func (m *Module) handleV1CreateOrder(w http.ResponseWriter, r *http.Request) {
+	if _, err := decodeBody(r); err != nil {
+		writeJSON(w, map[string]any{"errcode": 1, "errmsg": "参数错误"})
+		return
+	}
+	writeJSON(w, map[string]any{"errcode": 1, "errmsg": "支付服务未配置"})
+}
+
+// handleV1QueryOrder 对应 fzjh.pay OrderController::queryOrder。
+// 本服没有支付订单表, 统一回官方「订单不存在」。
+func (m *Module) handleV1QueryOrder(w http.ResponseWriter, r *http.Request) {
+	if _, err := decodeBody(r); err != nil {
+		writeJSON(w, map[string]any{"errcode": 1, "errmsg": "参数错误"})
+		return
+	}
+	writeJSON(w, map[string]any{"errcode": 1, "errmsg": "订单不存在"})
 }
 
 // OfficialPatterns 实现 module.Module。

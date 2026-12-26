@@ -365,7 +365,7 @@ func (m *Module) handleUploadFurnitureExtra(w http.ResponseWriter, r *http.Reque
 	if attrs == nil {
 		attrs = []map[string]any{body}
 	}
-	data, err := m.service.UploadFurnitureExtra(r.Context(), account, user, stringParam(body, "mid"), attrs)
+	data, err := m.service.UploadFurnitureExtra(r.Context(), account, user, stringParam(body, "mid"), attrs, stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -381,7 +381,8 @@ func (m *Module) handleRevampRoomAttr(w http.ResponseWriter, r *http.Request) {
 		attr = map[string]any{"desc": stringParam(body, "desc")}
 	}
 	data, err := m.service.RevampRoomAttr(r.Context(), account, user,
-		stringParam(body, "mid"), stringParam(body, "fjId", "roomId", "id"), attr)
+		stringParam(body, "mid"), stringParam(body, "fjId", "roomId", "id"), attr,
+		stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -394,7 +395,7 @@ func (m *Module) handleTransformRoom(w http.ResponseWriter, r *http.Request) {
 	point, _, _ := intParam(body, "point")
 	account, user := m.account(r)
 	data, err := m.service.TransformRoom(r.Context(), account, user,
-		stringParam(body, "mid"), stringParam(body, "fjId", "roomId"), objectParam(body, "attr"), point)
+		stringParam(body, "mid"), stringParam(body, "fjId", "roomId"), objectParam(body, "attr"), point, stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -406,7 +407,7 @@ func (m *Module) handleExtensionRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	account, user := m.account(r)
 	data, err := m.service.ExtensionRoom(r.Context(), account, user,
-		stringParam(body, "mid"), objectListParam(body, "attr"), stringMatrixParam(body, "upload"))
+		stringParam(body, "mid"), objectListParam(body, "attr"), stringMatrixParam(body, "upload"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -419,7 +420,7 @@ func (m *Module) handleUpdateHomeAttr(w http.ResponseWriter, r *http.Request) {
 	account, user := m.account(r)
 	data, err := m.service.UpdateHomeAttr(r.Context(), account, user, stringParam(body, "mid"),
 		objectParam(body, "fj_update"), objectParam(body, "pr_update"),
-		objectParam(body, "jj_update"), objectParam(body, "cost"))
+		objectParam(body, "jj_update"), objectParam(body, "cost"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -494,7 +495,7 @@ func (m *Module) handleRestoreUserMap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, user := m.account(r)
-	data, err := m.service.RestoreUserMap(r.Context(), account, user, stringParam(body, "mid"))
+	data, err := m.service.RestoreUserMap(r.Context(), account, user, stringParam(body, "mid"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -506,7 +507,7 @@ func (m *Module) handleUploadMapExtra(w http.ResponseWriter, r *http.Request) {
 	}
 	point, _, _ := intParam(body, "point")
 	account, user := m.account(r)
-	data, err := m.service.UploadMapExtra(r.Context(), account, user, stringParam(body, "mid"), objectParam(body, "attr"), point)
+	data, err := m.service.UploadMapExtra(r.Context(), account, user, stringParam(body, "mid"), objectParam(body, "attr"), point, stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -556,7 +557,7 @@ func (m *Module) handleHouseStoreList(w http.ResponseWriter, r *http.Request) {
 	}
 	account, user := m.account(r)
 	data, err := m.service.HouseStoreList(r.Context(), account, user,
-		stringParam(body, "npcId"), stringParam(body, "is_refresh"))
+		stringParam(body, "npcId"), stringParam(body, "is_refresh"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -568,7 +569,7 @@ func (m *Module) handleBuyHomeland(w http.ResponseWriter, r *http.Request) {
 	}
 	account, user := m.account(r)
 	data, err := m.service.BuyHomeland(r.Context(), account, user,
-		stringParam(body, "fqId"), stringParam(body, "npcId"))
+		stringParam(body, "fqId"), stringParam(body, "npcId"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -585,7 +586,7 @@ func (m *Module) handleRenameHome(w http.ResponseWriter, r *http.Request) {
 	}
 	account, user := m.account(r)
 	data, err := m.service.RenameHome(r.Context(), account, user,
-		stringParam(body, "new_name"), stringParam(body, "mid"), point)
+		stringParam(body, "new_name"), stringParam(body, "mid"), point, stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -652,7 +653,7 @@ func (m *Module) handleMoveHomeLand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, user := m.account(r)
-	data, err := m.service.MoveHomeLand(r.Context(), account, user, stringParam(body, "dpId"), stringParam(body, "mid"))
+	data, err := m.service.MoveHomeLand(r.Context(), account, user, stringParam(body, "dpId"), stringParam(body, "mid"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -805,7 +806,7 @@ func (m *Module) handleAddEmployee(w http.ResponseWriter, r *http.Request) {
 	account, user := m.account(r)
 	data, err := m.service.AddEmployee(r.Context(), account, user,
 		stringParam(body, "hid"), stringParam(body, "objId"), stringParam(body, "mid"),
-		stringParam(body, "npcId"), objectParam(body, "push_data"))
+		stringParam(body, "npcId"), objectParam(body, "push_data"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 
@@ -829,7 +830,7 @@ func (m *Module) handleSaveEmployeeList(w http.ResponseWriter, r *http.Request) 
 	typ, _, _ := intParam(body, "type")
 	account, user := m.account(r)
 	data, err := m.service.SaveEmployeeList(r.Context(), account, user,
-		stringParam(body, "npcId"), stringParam(body, "mid"), typ, objectListParam(body, "list"))
+		stringParam(body, "npcId"), stringParam(body, "mid"), typ, objectListParam(body, "list"), stringParam(body, "ver"))
 	m.respond(w, r, data, err)
 }
 

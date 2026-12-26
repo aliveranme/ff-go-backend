@@ -142,10 +142,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	walletMod := wallet.New(db)
 	savesMod := saves.New(db, proto, log)
 	roleData := roledata.New(savesMod.Store())
+	savesMod.SetRoleLocker(roleData.Lock)
 	dataVer := dataver.New(1)
 	economyMod := economy.New(roleData, walletMod.Ledger(), proto, log)
+	savesMod.SetYuanbaoProjector(economyMod.Service())
 	const localInfoPath = "/local/info"
-	accountOpts := []account.Option{account.WithServices(roleData, economyMod.Service(), dataVer)}
+	accountOpts := []account.Option{
+		account.WithServices(roleData, economyMod.Service(), dataVer),
+		account.WithProduction(cfg.IsProduction()),
+	}
 	var archiveOpts []archive.Option
 	var noticeOpts []notice.Option
 	shopOpts := []shop.Option{shop.WithProduction(cfg.IsProduction())}
@@ -161,11 +166,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	}
 	accountMod := account.New(db, savesMod.Store(), walletMod.Ledger(), proto, log, accountOpts...)
 	shopMod := shop.New(db, roleData, economyMod.Service(), walletMod.Ledger(), proto, log, shopOpts...)
-	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log, fist.WithDataVer(dataVer))
+	// 邮箱服务提前构造：fist / challengemap 的「背包满转邮件」需要构造注入。
+	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
+	fistMod, err := fist.New(roleData, walletMod.Ledger(), proto, log,
+		fist.WithDataVer(dataVer), fist.WithMailer(mailboxMod.Service()))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing fist: %w", err)
 	}
-	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log)
+	meridianMod := meridian.New(roleData, economyMod.Service(), dataVer, proto, log,
+		meridian.WithPractice(fistMod.Service()))
 	festivalMod := festival.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log)
 	recycleMod := recycle.New(roleData, proto, dataVer, log)
 	biwuMod, err := biwu.New(roleData, walletMod.Ledger(), dataVer, proto, log)
@@ -176,7 +185,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing dreamworld: %w", err)
 	}
-	challengeMapMod, err := challengemap.New(roleData, economyMod.Service(), dataVer, proto, log)
+	challengeMapMod, err := challengemap.New(roleData, economyMod.Service(), dataVer, proto, log,
+		challengemap.WithMailer(mailboxMod.Service()))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing challengemap: %w", err)
 	}
@@ -192,7 +202,6 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing zhenpinge: %w", err)
 	}
-	mailboxMod := mailbox.New(db, roleData, walletMod.Ledger(), proto, log)
 	taskSystemMod, err := tasksystem.New(roleData, economyMod.Service(), mailboxMod.Service(), proto, dataVer, log, tasksystem.WithPeerDirectory(tasksystem.NewRolePeerDirectory(db)))
 	if err != nil {
 		return nil, fmt.Errorf("app: initializing tasksystem: %w", err)
@@ -210,7 +219,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	socialMod := social.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, social.WithProduction(cfg.IsProduction()))
 	homelandMod := homeland.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
 		homeland.WithProduction(cfg.IsProduction()), homeland.WithLandDatabase(db))
-	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log, dailymisc.WithProduction(cfg.IsProduction()))
+	dailyMod := dailymisc.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
+		dailymisc.WithProduction(cfg.IsProduction()),
+		dailymisc.WithPropValidator(inheritskinMod.Service().HasProp))
 	gmMod := gm.New(roleData, economyMod.Service(), walletMod.Ledger(), dataVer, proto, log,
 		gm.WithProduction(cfg.IsProduction()),
 		gm.WithAllowAll(cfg.GM.Mode == "all"),
@@ -261,7 +272,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	if localPayment {
 		accountMod.SetLocalRecharge(miscExtraMod.Service())
 		festivalMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+		festivalMod.Service().SetRechargeDaily(miscExtraMod.Service().RechargeDaily)
 		activityMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+		contentfillMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+		commonMod.Service().SetRechargeTotal(miscExtraMod.Service().RechargeTotal)
+		miscExtraMod.Service().SetPaidPageUnlock(festivalMod.Service().UnlockPaidProduct)
 	}
 	saveTransferMod, err := savetransfer.New(db, cfg.DataDir, dataVer, proto, log)
 	if err != nil {

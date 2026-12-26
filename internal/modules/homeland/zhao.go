@@ -193,12 +193,33 @@ func (s *Service) GetZhaoPracticeInfo(ctx context.Context, accountID string, use
 	if !ok {
 		return nil, failf(1, "配置异常")
 	}
+	jing, jingMax := zhaoJing(role)
 	return map[string]any{
 		"practice_day_num": s.practiceTimes(st, employeeKey(employee, npcID)),
 		"practice_max_num": config.MaxTimes,
 		"curr_num":         role.Currency("ningshendan"),
-		"max_num":          int64(9999),
+		"max_num":          zhaoCurrencyMax,
+		"jing":             jing,
+		"jing_max":         jingMax,
 	}, nil
+}
+
+// zhaoCurrencyMax 是 get_zhao_practiceInfo / zhao_practice 的凝神丹上限
+// (官方 GetZhaoPracticeInfo 固定给 9999)。
+const zhaoCurrencyMax int64 = 9999
+
+// zhaoJing 返回角色当前精力与精力上限。zhao_practice 与 get_zhao_practiceInfo
+// 的 curr_num/max_num 必须是凝神丹 (G7-326), 精力另用字段返回。
+func zhaoJing(role *roledata.Role) (int64, int64) {
+	jing := int64(100)
+	if _, exists := role.Doc["jing"]; exists {
+		jing = role.Int("jing")
+	}
+	jingMax := int64(100)
+	if value := role.Int("jingMax"); value > 0 {
+		jingMax = value
+	}
+	return jing, jingMax
 }
 
 // ZhaoPractice implements zhao_practice. type 1 trains normally; type 2 is
@@ -231,7 +252,12 @@ func (s *Service) ZhaoPractice(ctx context.Context, accountID string, userID int
 			return failf(1, "今日就到此为止，让陪练歇息歇息吧！")
 		}
 		ning := role.Currency("ningshendan")
-		result = map[string]any{}
+		jing, jingMax := zhaoJing(role)
+		result = map[string]any{
+			"max_num":  zhaoCurrencyMax,
+			"jing":     jing,
+			"jing_max": jingMax,
+		}
 		if typ == 2 {
 			if config.Unlock == 0 {
 				return failf(1, "忠诚度等级不足，该陪练无法陪练加速")

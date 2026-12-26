@@ -52,6 +52,20 @@ const (
 	pathInsightAdv    = "/api/v5/advance_insight_realm"
 )
 
+// Option configures module dependencies beyond the base constructor.
+type Option func(*Service)
+
+// WithPractice injects the fist module's xinshen/tili ledger used by practice
+// sessions (修炼/练功). Without it, practice endpoints remain protocol-compatible
+// but do not deduct/refund.
+func WithPractice(ledger PracticeLedger) Option {
+	return func(s *Service) {
+		if ledger != nil {
+			s.practice = ledger
+		}
+	}
+}
+
 // Module implements the hidden-meridian and insight HTTP contracts.
 type Module struct {
 	service *Service
@@ -62,7 +76,7 @@ type Module struct {
 
 // New builds the module. State lives in the role document, so no SQL handle is
 // needed; proto nil keeps the service alive without registering routes.
-func New(roles *roledata.Service, economySvc *economy.Service, counter *dataver.Counter, proto *protocol.Store, log *slog.Logger) *Module {
+func New(roles *roledata.Service, economySvc *economy.Service, counter *dataver.Counter, proto *protocol.Store, log *slog.Logger, opts ...Option) *Module {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -75,6 +89,9 @@ func New(roles *roledata.Service, economySvc *economy.Service, counter *dataver.
 	service, err := NewService(roles, economySvc, content, counter, log)
 	if err != nil {
 		panic("meridian: constructing service: " + err.Error())
+	}
+	for _, opt := range opts {
+		opt(service)
 	}
 	return &Module{
 		service: service,

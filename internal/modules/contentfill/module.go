@@ -21,8 +21,6 @@ import (
 const (
 	pathTeacherShop          = "/api/v5/get_teacher_shop"
 	pathBuyTeacherGood       = "/api/v5/buy_teacher_good"
-	pathAddZhipaiRecord      = "/api/v5/add_zhipai_task_record"
-	pathZhipaiRecords        = "/api/v5/get_zhipai_task_record"
 	pathActivityList         = "/api/v5/get_activity_list"
 	pathFestivalMapInfo      = "/api/v5/get_festivalmap_info"
 	pathFirstGiftInfo        = "/api/v5/get_first_festival_gift"
@@ -103,8 +101,6 @@ func (m *Module) Register(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("POST "+pathTeacherShop, m.handleTeacherShop)
 	mux.HandleFunc("POST "+pathBuyTeacherGood, m.handleBuyTeacherGood)
-	mux.HandleFunc("POST "+pathAddZhipaiRecord, m.handleAddZhipaiRecord)
-	mux.HandleFunc("GET "+pathZhipaiRecords, m.handleZhipaiRecords)
 	mux.HandleFunc("POST "+pathActivityList, m.handleActivityList)
 	mux.HandleFunc("POST "+pathFestivalMapInfo, m.handleFestivalMapInfo)
 	mux.HandleFunc("GET "+pathFirstGiftInfo, m.handleFirstGiftInfo)
@@ -127,8 +123,6 @@ func (m *Module) OfficialPatterns() []string {
 	return []string{
 		"POST " + pathTeacherShop,
 		"POST " + pathBuyTeacherGood,
-		"POST " + pathAddZhipaiRecord,
-		"GET " + pathZhipaiRecords,
 		"POST " + pathActivityList,
 		"POST " + pathFestivalMapInfo,
 		"GET " + pathFirstGiftInfo,

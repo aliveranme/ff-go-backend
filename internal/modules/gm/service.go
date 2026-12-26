@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -16,36 +17,38 @@ import (
 )
 
 const (
-	// 角色档键。GM 没有独立账本: 能落到既有角色的字段就写既有字段,
-	// 其余模块尚未移植的域各用一个下划线前缀的调试字段, 详见 doc.go。
-	selfSkillKey     = "_selfskill"
-	teacherTaskKey   = "teacherTask"
-	teacherBuildKey  = "_teacherBuild"
-	meridianKey      = "_meridian"
-	fistKey          = "_fist"
-	shopKey          = "_shop"
-	socialKey        = "_social"
-	festivalKey      = "_festivalState"
-	hangupKey        = "_hangup"
-	tasksKey         = "tasks"
-	gmExamKey        = "_gmExam"
-	gmDailyKey       = "_gmDaily"
-	gmAnniversaryKey = "_gmAnniversary"
-	gmWishKey        = "_gmWish"
-	gmOfficialKey    = "_gmOfficial"
-	dreamWorldKey    = "_dreamWorld"
-	anecdoteKey      = "_anecdote"
-	gmPrivilegeKey   = "_gmPrivilege"
+	// 角色档键。GM 没有独立账本: 所有动作都落到对应模块的真实账本
+	// (角色子档 JSON/对象, 或 wallet.Ledger), 不再新造调试键。
+	selfSkillKey    = "_selfskill"
+	teacherBuildKey = "_teacherBuild"
+	meridianKey     = "_meridian"
+	fistKey         = "_fist"
+	shopKey         = "_shop"
+	socialKey       = "_social"
+	festivalKey     = "_festivalState"
+	hangupKey       = "_hangup"
+	tasksystemKey   = "_tasksystem"
+	dailyMiscKey    = "_dailyMiscState"
+	dreamWorldKey   = "_dreamworld"
+	mapshopKey      = "_mapshop"
+	contentFillKey  = "_contentFill"
+	miscKey         = "_misc"
+	anecdoteKey     = "_anecdote"
+
+	// 历史版本 GM 写过的影子键。只允许在清理端删除它们, 不再写入。
+	legacyGMExamKey     = "_gmExam"
+	legacyGMOfficialKey = "_gmOfficial"
+	legacyGMDailyKey    = "_gmDaily"
 )
 
 // Service 是 GM 调试动作的领域入口。所有角色档写入都走 roledata.Update,
 // 钱包写入走规范化后的 wallet.Ledger。
 type Service struct {
-	roles   *roledata.Service
-	economy *economy.Service
-	ledger  *wallet.Ledger
-	counter *dataver.Counter
-	log     *slog.Logger
+	roles      *roledata.Service
+	economy    *economy.Service
+	ledger     *wallet.Ledger
+	counter    *dataver.Counter
+	log        *slog.Logger
 	now        func() int64
 	seq        atomic.Uint64
 	themeReset func(context.Context, string) error
@@ -130,9 +133,10 @@ func (s *Service) balance(ctx context.Context, accountID string, userID int64, c
 	return s.ledger.Balance(ctx, accountID, roleBucket(userID), currency)
 }
 
-// changeCurrency 执行 add/remove/set 三种官方语义。
+// changeCurrency 执行 add/remove/set 三种官方语义 (钱包直写, 供师门属性等
+// 由 wallet 账本承载的币种使用)。
 func (s *Service) changeCurrency(ctx context.Context, accountID string, userID int64, currency string, action string, num int64) (int64, error) {
-	switch action {
+	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "", "add":
 		// Official Currency::test calls add(abs(num)); a negative add is still an addition.
 		return s.credit(ctx, accountID, userID, currency, abs(num), "gm")
@@ -157,6 +161,145 @@ func (s *Service) changeCurrency(ctx context.Context, accountID string, userID i
 	default:
 		return 0, fmt.Errorf("%w: unknown action %q", errBadRequest, action)
 	}
+}
+
+// economyCurrencyChange 通过 economy 的货币账本执行 add/remove/set。
+//
+// test_currency / test_add_martial_currency 改的是 shop、economy、homeland、
+// dailymisc 读取的货币；这些模块共用 economy 的货币口径 (元宝在 wallet 且
+// 投影角色档, 其它币种在角色档)，不再由 GM 另写一份 wallet 角色桶。
+func (s *Service) economyCurrencyChange(ctx context.Context, accountID string, userID int64, currency string, action string, num int64) (int64, int64, error) {
+	if s.economy == nil {
+		balance, err := s.changeCurrency(ctx, accountID, userID, currency, action, num)
+		return balance, 0, err
+	}
+	action = strings.ToLower(strings.TrimSpace(action))
+	mode := "add"
+	delta := int64(0)
+	switch action {
+	case "", "add":
+		delta = abs(num)
+	case "remove", "sub", "debit":
+		mode = "remove"
+		delta = abs(num)
+	case "set":
+		balance, err := s.setEconomyCurrencyAtomic(ctx, accountID, userID, currency, num)
+		if err != nil {
+			return 0, 0, err
+		}
+		return balance, 0, nil
+	default:
+		return 0, 0, fmt.Errorf("%w: unknown action %q", errBadRequest, action)
+	}
+	if delta == 0 {
+		view, err := s.economy.CurrencyView(ctx, accountID, userID, currency)
+		if err != nil {
+			if errors.Is(err, roledata.ErrNotFound) {
+				balance, fallbackErr := s.changeCurrency(ctx, accountID, userID, currency, action, num)
+				return balance, 0, fallbackErr
+			}
+			return 0, 0, err
+		}
+		return view.Number, view.CurrencyVersion, nil
+	}
+	update, err := s.economy.UpdateCurrencies(ctx, accountID, userID, mode,
+		[]economy.CurrencyDelta{{Currency: currency, Amount: delta}}, "")
+	if err != nil {
+		if errors.Is(err, roledata.ErrNotFound) {
+			balance, fallbackErr := s.changeCurrency(ctx, accountID, userID, currency, action, num)
+			return balance, 0, fallbackErr
+		}
+		return 0, 0, err
+	}
+	return update.Balances[currency], update.CurrencyVersion, nil
+}
+
+// setEconomyCurrencyAtomic 在一个 SQLite 事务内读取并设置目标余额，避免
+// 先读后写并发时把两次 set 叠加成错误值：元宝在 wallet 事务内调整并投影
+// 角色档，其余币种写角色档货币字段。角色档不存在时退回旧钱包行为。
+func (s *Service) setEconomyCurrencyAtomic(ctx context.Context, accountID string, userID int64, currency string, num int64) (int64, error) {
+	if num < 0 {
+		num = 0
+	}
+	currency = strings.TrimSpace(currency)
+	if !wallet.IsKnownCurrency(currency) {
+		return 0, fmt.Errorf("%w: unknown currency %q", errBadRequest, currency)
+	}
+	if s.roles == nil || s.ledger == nil {
+		return 0, fmt.Errorf("%w: gm service is not ready", errBadRequest)
+	}
+	id := roledata.Identity{AccountID: accountID, UserID: userID}
+	var balance int64
+	err := s.roles.InTransaction(ctx, []roledata.Identity{id}, func(tx *roledata.Transaction) error {
+		role, err := tx.Load(ctx, id)
+		if err != nil {
+			return err
+		}
+		if currency == wallet.AccountCurrency {
+			current, err := s.ledger.BalanceInTx(ctx, tx.SQL, accountID, roleBucket(userID), currency)
+			if err != nil {
+				return err
+			}
+			switch {
+			case num > current:
+				if _, err := s.ledger.CreditInTx(ctx, tx.SQL, wallet.Entry{
+					IdempotencyKey: s.idempotencyKey(accountID, userID, "gm-set"),
+					AccountID:      accountID,
+					RoleID:         roleBucket(userID),
+					Currency:       currency,
+					Amount:         num - current,
+					Reference:      "gm-set",
+				}); err != nil {
+					return err
+				}
+			case num < current:
+				if _, err := s.ledger.DebitInTx(ctx, tx.SQL, wallet.Entry{
+					IdempotencyKey: s.idempotencyKey(accountID, userID, "gm-set"),
+					AccountID:      accountID,
+					RoleID:         roleBucket(userID),
+					Currency:       currency,
+					Amount:         current - num,
+					Reference:      "gm-set",
+				}); err != nil {
+					return err
+				}
+			}
+			role.SetInt(currency, num)
+		} else {
+			role.SetInt(currency, num)
+		}
+		balance = num
+		return tx.Save(ctx, role)
+	})
+	if errors.Is(err, roledata.ErrNotFound) {
+		return s.changeCurrency(ctx, accountID, userID, currency, "set", num)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return balance, nil
+}
+
+// economyCurrencyBalance 读取 economy 口径的余额与货币版本。
+func (s *Service) economyCurrencyBalance(ctx context.Context, accountID string, userID int64, currency string) (int64, int64, error) {
+	if s.economy == nil {
+		balance, err := s.balance(ctx, accountID, userID, currency)
+		return balance, 0, err
+	}
+	view, err := s.economy.CurrencyView(ctx, accountID, userID, currency)
+	if err != nil {
+		if errors.Is(err, roledata.ErrNotFound) {
+			balance, fallbackErr := s.balance(ctx, accountID, userID, currency)
+			return balance, 0, fallbackErr
+		}
+		return 0, 0, err
+	}
+	return view.Number, view.CurrencyVersion, nil
+}
+
+func isInsufficientCurrency(err error) bool {
+	return errors.Is(err, wallet.ErrInsufficientFunds) ||
+		errors.Is(err, roledata.ErrInsufficientCurrency)
 }
 
 func abs(v int64) int64 {

@@ -78,11 +78,38 @@ func practiceKey(activity string, rid int) string {
 	return activity + ":" + strconv.Itoa(rid)
 }
 
-func practiceUnlocked(st *state, activity string) bool {
-	if value, ok := st.Practice.Unlocked[activity]; ok && value > 0 {
-		return true
+func practiceUnlockKey(activity, jackpot string) string {
+	return "unlock:" + activity + ":" + jackpot
+}
+
+// practiceFieldFor 查某活动/奖池对应的官方 practiceField 配置行。
+func (s *Service) practiceFieldFor(activity, jackpot string) (practiceField, bool) {
+	for _, field := range s.content.config.Practice.Fields {
+		if field.ActivityID == activity && field.JackpotID == jackpot {
+			return field, true
+		}
 	}
-	return st.Practice.Unlocked.get("unlocked") > 0
+	return practiceField{}, false
+}
+
+// practiceRewardUnlocked 按奖池配置判断该档奖励是否解锁:
+// payType 1 (免费) 恒解锁; payType 2 (需充值订单 productKey) 无订单时不解锁;
+// payType 3 (元宝解锁) 读已购状态; 无配置时回落旧 activity-wide 解锁账。
+func (s *Service) practiceRewardUnlocked(st *state, activity, jackpot string) bool {
+	if field, ok := s.practiceFieldFor(activity, jackpot); ok {
+		switch field.PayType {
+		case 1:
+			return true
+		case 3:
+			return st.Practice.Unlocked.has(practiceUnlockKey(activity, jackpot))
+		case 2:
+			return false
+		}
+	}
+	if strings.Contains(strings.ToLower(jackpot), "extra") {
+		return st.Practice.Unlocked.has(activity) || st.Practice.Unlocked.has("unlocked")
+	}
+	return true
 }
 
 func (s *Service) practiceActivity(c *call) string {
@@ -103,7 +130,7 @@ func (s *Service) practiceList(ctx context.Context, c *call) (any, error) {
 		return s.practiceFallbackList(ctx, c, &st)
 	}
 	levels := skillLevels(role)
-	unlocked := practiceUnlocked(&st, activity)
+	unlocked := st.Practice.Unlocked.has(activity) || st.Practice.Unlocked.has("unlocked")
 	list := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
 		needLevel := int64(0)
@@ -115,12 +142,11 @@ func (s *Service) practiceList(ctx context.Context, c *call) (any, error) {
 			skillID = stringValue(row.ConditionNumber[0])
 		}
 		haveLevel := levels[skillID]
-		extra := strings.Contains(strings.ToLower(row.JackpotID), "extra")
 		key := practiceKey(activity, row.ID)
 		status := int64(0)
 		if st.Practice.Got.has(key) || st.Practice.Got.has(strconv.Itoa(row.ID)) {
 			status = 2
-		} else if haveLevel >= needLevel && (!extra || unlocked) {
+		} else if haveLevel >= needLevel && s.practiceRewardUnlocked(&st, activity, row.JackpotID) {
 			status = 1
 		}
 		rewards, err := s.keyRows(row.Rewards)
@@ -158,7 +184,7 @@ func (s *Service) practiceList(ctx context.Context, c *call) (any, error) {
 
 func (s *Service) practiceFallbackList(ctx context.Context, c *call, st *state) (any, error) {
 	activity := s.practiceActivity(c)
-	unlocked := practiceUnlocked(st, activity)
+	unlocked := st.Practice.Unlocked.has(activity) || st.Practice.Unlocked.has("unlocked")
 	list := make([]map[string]any, 0, 8)
 	for i := 1; i <= 8; i++ {
 		entry := s.content.catalogGoods(130 + i)
@@ -240,7 +266,7 @@ func (s *Service) practiceClaim(ctx context.Context, c *call) (any, error) {
 	if levels := skillLevels(role); levels[skillID] < needLevel {
 		return nil, fail("武学等级不足，无法领取。")
 	}
-	if strings.Contains(strings.ToLower(row.JackpotID), "extra") && !practiceUnlocked(&st, activity) {
+	if !s.practiceRewardUnlocked(&st, activity, row.JackpotID) {
 		return nil, fail("该档位需先解锁")
 	}
 	grants, err := s.resolveKeys(row.Rewards)
@@ -272,7 +298,7 @@ func (s *Service) practiceFallbackClaim(ctx context.Context, c *call, st *state,
 	if st.Practice.Got.has(strconv.Itoa(rid)) {
 		return nil, fail("该奖励已领取")
 	}
-	if rid > 2 && !practiceUnlocked(st, activity) {
+	if rid > 2 && !(st.Practice.Unlocked.has(activity) || st.Practice.Unlocked.has("unlocked")) {
 		return nil, fail("该档位需先解锁")
 	}
 	entry := s.content.catalogGoods(130 + rid)
@@ -289,8 +315,19 @@ func (s *Service) practiceFallbackClaim(ctx context.Context, c *call, st *state,
 	}, nil
 }
 
+// practiceUnlock 复现官方 PracticeSkillReward::unlockTrainReward:
+// 只允许 payType=3 的奖池用元宝解锁 (扣 payNumber 元宝), 每活动每奖池一次;
+// payType=2 的充值商品 (如 product119) 必须在支付链路解锁, 这里直接回参数异常。
 func (s *Service) practiceUnlock(ctx context.Context, c *call) (any, error) {
 	activity := s.practiceActivity(c)
+	jackpot := c.text("jackpotId", "")
+	if activity == "" || jackpot == "" {
+		return nil, fail("参数异常")
+	}
+	field, ok := s.practiceFieldFor(activity, jackpot)
+	if !ok || field.Type != 2 || field.PayType != 3 {
+		return nil, fail("参数异常")
+	}
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
 
@@ -298,12 +335,15 @@ func (s *Service) practiceUnlock(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if practiceUnlocked(&st, activity) {
-		return nil, fail("已解锁，无需重复购买")
+	key := practiceUnlockKey(activity, jackpot)
+	if st.Practice.Unlocked.has(key) {
+		return nil, fail("已购买【精进不休】，不能重复购买")
 	}
-	key := "unlocked"
-	if activity != "" {
-		key = activity
+	if field.PayNumber <= 0 {
+		return nil, fail("配置异常")
+	}
+	if err := s.spendCurrency(ctx, c.account, c.userID, "yuanbao", field.PayNumber); err != nil {
+		return nil, fail("元宝不足，购买失败")
 	}
 	st.Practice.Unlocked.mark(key)
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
@@ -574,7 +614,18 @@ func (s *Service) smithyClaim(ctx context.Context, c *call) (any, error) {
 				"id": reward.ID, "name": reward.Name, "number": num, "num": num,
 				"type": 1, "itype": reward.IType,
 			})
-			grants = append(grants, grantRow{Kind: grantItem, ItemID: reward.ID, Num: num})
+			row := grantRow{Kind: grantItem, ItemID: reward.ID, Num: num}
+			switch {
+			case reward.IType == 3:
+				row.Kind = grantCurrency
+			case reward.IType == 4 || reward.ID == "yxjianghuling1":
+				row.Kind = grantCurrency
+				row.ItemID = "jianghuling"
+			case reward.ID == "400017":
+				row.Kind = grantCurrency
+				row.ItemID = "jianghuling"
+			}
+			grants = append(grants, row)
 		}
 	}
 	if len(grants) == 0 {

@@ -197,7 +197,7 @@ func (s *Service) importUploaded(ctx context.Context, accountID string, archive 
 }
 
 func (s *Service) applyImport(ctx context.Context, accountID string, parsed *parsedArchive, source importSource) (ImportResult, error) {
-	preimport, err := s.restoreAccount(ctx, accountID, parsed.Snapshot, source.upload)
+	preimport, receipt, err := s.restoreAccount(ctx, accountID, parsed.Snapshot, source.upload)
 	if err != nil {
 		if preimport.Name != "" {
 			s.log.Debug("preimport backup retained after rollback", "backup", preimport.Name)
@@ -210,13 +210,14 @@ func (s *Service) applyImport(ctx context.Context, accountID string, parsed *par
 		restored = append(restored, file.Path)
 	}
 	return ImportResult{
-		Restored:     restored,
-		AccountID:    accountID,
-		Roles:        len(parsed.Manifest.Roles),
-		Files:        len(parsed.Manifest.Files),
-		Preimport:    preimport.Name,
-		PreimportSHA: preimport.SHA256,
-		NeedRestart:  false,
+		Restored:      restored,
+		AccountID:     accountID,
+		Roles:         len(parsed.Manifest.Roles),
+		Files:         len(parsed.Manifest.Files),
+		Preimport:     preimport.Name,
+		PreimportSHA:  preimport.SHA256,
+		NeedRestart:   false,
+		ImportPending: receipt != "",
 		Diagnostics: map[string]any{
 			"archive":       source.name,
 			"archiveSha256": source.digest,
@@ -224,6 +225,7 @@ func (s *Service) applyImport(ctx context.Context, accountID string, parsed *par
 			"files":         len(parsed.Manifest.Files),
 			"roles":         len(parsed.Manifest.Roles),
 			"preimport":     preimport.Name,
+			"importPending": receipt != "",
 			"stages":        []string{"validate", "preimport", "transaction", "commit"},
 			"transaction":   "committed",
 			"elapsedMs":     time.Since(source.started).Milliseconds(),

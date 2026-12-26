@@ -2,14 +2,26 @@ package savetransfer
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
 	"slices"
 	"strconv"
+
+	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"uuid"
 )
+
+func newImportReceipt() (string, error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generating import receipt: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
 
 type restorePlan struct {
 	snapshot accountSnapshot
@@ -18,23 +30,23 @@ type restorePlan struct {
 	userIDs  map[int64]int64 // Source user ID to destination user ID.
 }
 
-func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot accountSnapshot, upload bool) (backupRecord, error) {
+func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot accountSnapshot, upload bool) (backupRecord, string, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return backupRecord{}, fmt.Errorf("%w: beginning restore: %w", ErrRestore, err)
+		return backupRecord{}, "", fmt.Errorf("%w: beginning restore: %w", ErrRestore, err)
 	}
 	defer tx.Rollback()
 	tables, err := findProgressTables(ctx, tx)
 	if err != nil {
-		return backupRecord{}, fmt.Errorf("%w: %w", ErrRestore, err)
+		return backupRecord{}, "", fmt.Errorf("%w: %w", ErrRestore, err)
 	}
 	current, err := s.snapshotInTx(ctx, tx, accountID, tables)
 	if err != nil {
-		return backupRecord{}, fmt.Errorf("%w: %w", ErrBackupFailed, err)
+		return backupRecord{}, "", fmt.Errorf("%w: %w", ErrBackupFailed, err)
 	}
 	plan, err := planRestore(ctx, tx, current, snapshot, tables, upload)
 	if err != nil {
-		return backupRecord{}, err
+		return backupRecord{}, "", err
 	}
 	plan.now = s.now().UnixMilli()
 
@@ -42,21 +54,28 @@ func (s *Service) restoreAccount(ctx context.Context, accountID string, snapshot
 	// writing the backup fails, the transaction has not written any data.
 	backup, err := s.writeBackup(ctx, accountID, current, preimportPrefix)
 	if err != nil {
-		return backupRecord{}, fmt.Errorf("%w: %w", ErrBackupFailed, err)
+		return backupRecord{}, "", fmt.Errorf("%w: %w", ErrBackupFailed, err)
 	}
 	if err := restoreProfiles(ctx, tx, current, plan); err != nil {
-		return backup, fmt.Errorf("%w: %w", ErrRestore, err)
+		return backup, "", fmt.Errorf("%w: %w", ErrRestore, err)
 	}
 	if err := writeRoleSaves(ctx, tx, plan); err != nil {
-		return backup, err
+		return backup, "", err
 	}
 	if err := restoreProgress(ctx, tx, current, plan); err != nil {
-		return backup, fmt.Errorf("%w: %w", ErrRestore, err)
+		return backup, "", fmt.Errorf("%w: %w", ErrRestore, err)
+	}
+	receipt, err := newImportReceipt()
+	if err != nil {
+		return backup, "", fmt.Errorf("%w: %w", ErrRestore, err)
+	}
+	if err := saves.NewStore(s.db).SetImportPendingTx(ctx, tx, accountID, receipt, plan.now); err != nil {
+		return backup, "", fmt.Errorf("%w: %w", ErrRestore, err)
 	}
 	if err := tx.Commit(); err != nil {
-		return backup, fmt.Errorf("%w: committing restore: %w", ErrRestore, err)
+		return backup, "", fmt.Errorf("%w: committing restore: %w", ErrRestore, err)
 	}
-	return backup, nil
+	return backup, receipt, nil
 }
 
 func planRestore(ctx context.Context, tx *sql.Tx, current, incoming accountSnapshot, tables progressTables, upload bool) (restorePlan, error) {
@@ -247,11 +266,30 @@ func restoreProfiles(ctx context.Context, tx *sql.Tx, current accountSnapshot, p
 			return err
 		}
 	}
-	for _, role := range current.Roles {
-		if _, ok := kept[role.UserID]; ok {
-			continue
+	// Remove every account_roles row that is not part of the restored snapshot,
+	// including orphan rows not referenced by any current slot.
+	rows, err := tx.QueryContext(ctx, `SELECT userid FROM account_roles WHERE account_id = ?`, accountID)
+	if err != nil {
+		return fmt.Errorf("listing replaced local role profiles: %w", err)
+	}
+	var stale []int64
+	for rows.Next() {
+		var userID int64
+		if err := rows.Scan(&userID); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("scanning replaced local role profile: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM account_roles WHERE account_id = ? AND userid = ?`, accountID, role.UserID); err != nil {
+		if _, ok := kept[userID]; !ok {
+			stale = append(stale, userID)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("iterating replaced local role profiles: %w", err)
+	}
+	_ = rows.Close()
+	for _, userID := range stale {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM account_roles WHERE account_id = ? AND userid = ?`, accountID, userID); err != nil {
 			return fmt.Errorf("removing replaced local role profile: %w", err)
 		}
 	}

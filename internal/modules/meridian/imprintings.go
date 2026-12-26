@@ -239,10 +239,13 @@ func ImprintingsRevision(raw any) int64 {
 // mirror. authoritative resets the mirror from the incoming document (import);
 // otherwise a save claiming an older revision is repaired from the mirror and
 // legacy shapes are normalized in place.
+//
+// 镜像保存在 server-owned 的 _meridian 里；这里不做自动修复前缀，保证
+// authoritative/回滚的 Status 统计准确。
 func (s *Service) SyncImprintings(ctx context.Context, accountID string, userID int64, authoritative bool) (ImprintResult, error) {
 	var result ImprintResult
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-		result = reconcileImprintings(role, authoritative)
+	err := s.updateHiddenWith(ctx, accountID, userID, false, func(role *roledata.Role, state *hiddenState) error {
+		result = reconcileImprintings(role, state, authoritative)
 		return nil
 	})
 	if err != nil {
@@ -251,17 +254,17 @@ func (s *Service) SyncImprintings(ctx context.Context, accountID string, userID 
 	return result, nil
 }
 
-func reconcileImprintings(role *roledata.Role, authoritative bool) ImprintResult {
+func reconcileImprintings(role *roledata.Role, state *hiddenState, authoritative bool) ImprintResult {
 	raw := role.Doc[imprintKey]
 	incoming, incomingValid := NormalizeImprintings(raw)
 	incomingRevision := ImprintingsRevision(incoming)
 	if !incomingValid {
 		incomingRevision = ImprintingsRevision(raw)
 	}
-	mirror, mirrorRevision := readImprintMirror(role)
+	mirror, mirrorRevision := readImprintMirror(role, state)
 
 	if authoritative {
-		storeImprintMirror(role, incoming, incomingRevision)
+		storeImprintMirror(role, state, incoming, incomingRevision)
 		if incomingValid {
 			role.Doc[imprintKey] = incoming
 		}
@@ -280,6 +283,9 @@ func reconcileImprintings(role *roledata.Role, authoritative bool) ImprintResult
 	restore := func(detail string) ImprintResult {
 		if mirror != nil {
 			role.Doc[imprintKey] = mirror
+			if state != nil && state.ImprintMirror == nil {
+				storeImprintMirror(role, state, mirror, currentRevision)
+			}
 		} else if currentRevision > 0 {
 			role.Doc[imprintKey] = map[string]any{
 				imprintConvertFlag: 1,
@@ -315,11 +321,17 @@ func reconcileImprintings(role *roledata.Role, authoritative bool) ImprintResult
 		changed = true
 	}
 	if incomingRevision > currentRevision {
-		storeImprintMirror(role, incoming, incomingRevision)
+		storeImprintMirror(role, state, incoming, incomingRevision)
 		if !haveIncoming {
 			return ImprintResult{Status: "cleared", Score: 0, Revision: incomingRevision,
 				Detail: fmt.Sprintf("rev %d -> %d", currentRevision, incomingRevision)}
 		}
+		changed = true
+	}
+	// 旧档只在上层键保存过镜像/首次写入时 rev 为 0：确保镜像进入 _meridian，
+	// 否则下一次客户端上传会把唯一的镜像一起抹掉。
+	if haveIncoming && state != nil && state.ImprintMirror == nil {
+		storeImprintMirror(role, state, incoming, incomingRevision)
 		changed = true
 	}
 	if changed || haveIncoming {
@@ -332,7 +344,15 @@ func reconcileImprintings(role *roledata.Role, authoritative bool) ImprintResult
 	return ImprintResult{Detail: "unchanged"}
 }
 
-func readImprintMirror(role *roledata.Role) (map[string]any, int64) {
+func readImprintMirror(role *roledata.Role, state *hiddenState) (map[string]any, int64) {
+	if state != nil && (state.ImprintMirror != nil || state.ImprintRev > 0) {
+		snapshot, valid := NormalizeImprintings(state.ImprintMirror)
+		if !valid {
+			return nil, maxInt64(0, state.ImprintRev)
+		}
+		revision := maxInt64(state.ImprintRev, ImprintingsRevision(snapshot))
+		return snapshot, revision
+	}
 	raw, ok := role.Doc[imprintMirrorKey].(map[string]any)
 	if !ok {
 		return nil, 0
@@ -345,7 +365,12 @@ func readImprintMirror(role *roledata.Role) (map[string]any, int64) {
 	return snapshot, revision
 }
 
-func storeImprintMirror(role *roledata.Role, snapshot map[string]any, revision int64) {
+func storeImprintMirror(role *roledata.Role, state *hiddenState, snapshot map[string]any, revision int64) {
+	if state != nil {
+		state.ImprintMirror = snapshot
+		state.ImprintRev = revision
+	}
+	// 兼容旧版本/测试：顶层键继续写入；真正的防丢档镜像在上面的 _meridian 里。
 	entry := map[string]any{"rev": revision}
 	if snapshot != nil {
 		entry["snapshot"] = snapshot

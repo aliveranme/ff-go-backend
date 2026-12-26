@@ -154,6 +154,7 @@ func TestMaskShelfAndPurchase(t *testing.T) {
 func TestWarehouseProjectionAndItemRecords(t *testing.T) {
 	env := newTestEnv(t)
 
+	// get_ckitems_list 读 economy 仓库 `_economy.warehouse` 同一份账。
 	data := mustData(t, env.call(t, "POST", pathCkitems, map[string]any{"ckname": "shenbing"}))
 	rows := itemsOf(t, data["list"])
 	if len(rows) != 1 || rows[0]["itemId"] != "sword1" {
@@ -161,6 +162,9 @@ func TestWarehouseProjectionAndItemRecords(t *testing.T) {
 	}
 	if got := intAt(rows[0], "total"); got != 2 {
 		t.Fatalf("ckitems total = %d, want 2", got)
+	}
+	if got := intAt(data, "ver"); got != 2 {
+		t.Fatalf("ckitems ver = %d, want 2", got)
 	}
 
 	weapon := mustData(t, env.call(t, "POST", "/api/v5/throw_weapon/1/3", map[string]any{
@@ -409,8 +413,8 @@ func TestAddDevotePointGreetingCreditsRoleSave(t *testing.T) {
 
 func TestAddDevotePointLegacyGreetingNoDoublePay(t *testing.T) {
 	cases := []struct {
-		name    string
-		balance int64
+		name     string
+		balance  int64
 		receipts map[string]any
 	}{
 		{name: "credit_survived", balance: 2500},
@@ -614,9 +618,14 @@ func TestMeritStoreBuyAndClaim(t *testing.T) {
 	number := intAt(goods, "number")
 
 	mustData(t, env.call(t, "POST", pathBuyMeritGoods, map[string]any{"id": target["id"]}))
-	mustData(t, env.call(t, "POST", pathMeritClaim, map[string]any{"id": target["id"]}))
-	if got := env.roleItems(t, itemID); got != number {
-		t.Fatalf("claimed %s = %d, want %d", itemID, got, number)
+	claimed := mustData(t, env.call(t, "POST", pathMeritClaim, map[string]any{"id": target["id"]}))
+	goodsOut, _ := claimed["goods"].(map[string]any)
+	if goodsOut["id"] != itemID || intAt(goodsOut, "number") != number {
+		t.Fatalf("claimed goods = %v, want %s x%d", claimed["goods"], itemID, number)
+	}
+	// G7-296: 客户端 doReward 本地入包, 服务端不重复 Grants 造成双发。
+	if got := env.roleItems(t, itemID); got != 0 {
+		t.Fatalf("server-side claimed %s = %d, want 0 (client applies locally)", itemID, got)
 	}
 	// 没有待领取记录时再领必须失败 (errcode 1), 不重复发货。
 	response := env.call(t, "POST", pathMeritClaim, map[string]any{"id": target["id"]})
@@ -692,6 +701,9 @@ func TestJhmsDescAndDailyReward(t *testing.T) {
 	}
 	if got := env.yuanbao(t); got != before+100 {
 		t.Fatalf("yuanbao after reward = %d, want %d", got, before+100)
+	}
+	if got := env.roleItems(t, "juejinchan"); got != 1 {
+		t.Fatalf("juejinchan after reward = %d, want 1 (daily extra right)", got)
 	}
 
 	again := env.call(t, "POST", "/api/v5/get_reward_2/1", map[string]any{"trans_id": "r-2"})
@@ -1019,5 +1031,63 @@ func TestAutoBuyDundifuResolvesShoplistNumericID(t *testing.T) {
 	}
 	if got := env.roleItems(t, "dundifu"); got != 1 {
 		t.Fatalf("dundifu item count = %d, want 1", got)
+	}
+}
+
+func TestThrowWeaponValidationAndBuriedLimit(t *testing.T) {
+	env := newTestEnv(t)
+
+	// type/index 必须同时落在 1..3；缺 index 的路由参数为 0。
+	for _, path := range []string{
+		"/api/v5/throw_weapon/4/1",
+		"/api/v5/throw_weapon/0/1",
+		"/api/v5/throw_weapon/1",
+		"/api/v5/throw_weapon/1/4",
+	} {
+		response := env.call(t, "POST", path, map[string]any{"data": map[string]any{"itemId": "sword1"}})
+		if code := intAt(response, "errcode"); code != 1 {
+			t.Fatalf("%s errcode = %d, want 1 (%v)", path, code, response)
+		}
+	}
+
+	first := env.call(t, "POST", "/api/v5/throw_weapon/1/2", map[string]any{
+		"data": map[string]any{"itemId": "sword1"},
+	})
+	if code := intAt(first, "errcode"); code != 0 {
+		t.Fatalf("first buried weapon errcode = %d (%v)", code, first)
+	}
+	duplicate := env.call(t, "POST", "/api/v5/throw_weapon/1/3", map[string]any{
+		"data": map[string]any{"itemId": "sword2"},
+	})
+	if code := intAt(duplicate, "errcode"); code != 1 || duplicate["errmsg"] != "当前土堆已埋藏过武器" {
+		t.Fatalf("duplicate buried = %v, want errcode 1 buried message", duplicate)
+	}
+	// type=2/3 不受土堆唯一限制。
+	for _, path := range []string{"/api/v5/throw_weapon/2/1", "/api/v5/throw_weapon/3/1"} {
+		if response := env.call(t, "POST", path, map[string]any{
+			"data": map[string]any{"itemId": "sword2"},
+		}); intAt(response, "errcode") != 0 {
+			t.Fatalf("%s errcode = %d (%v)", path, intAt(response, "errcode"), response)
+		}
+	}
+	history := env.call(t, "GET", pathHistoryWeap, nil)
+	list, _ := history["data"].([]any)
+	if len(list) != 3 {
+		t.Fatalf("history entries = %d, want 3 (%v)", len(list), history)
+	}
+}
+
+func TestJhmsMissedRewardFailsExplicitly(t *testing.T) {
+	env := newTestEnv(t)
+	until := env.service.now().Unix() + 30*86400
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		stateOf(role).setPrivilegeUntil("yueka", until)
+		return nil
+	}); err != nil {
+		t.Fatalf("granting privilege: %v", err)
+	}
+	response := env.call(t, "POST", "/api/v5/get_jhms_reward", map[string]any{"days": 3, "trans_id": "miss-1"})
+	if code := intAt(response, "errcode"); code != 1 {
+		t.Fatalf("get_jhms_reward errcode = %d, want 1 (%v)", code, response)
 	}
 }

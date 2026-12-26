@@ -53,7 +53,7 @@ func NewService(roles *roledata.Service, eco *economy.Service, versions *dataver
 		versions: versions,
 		content:  content,
 		log:      log,
-		now:      time.Now,
+		now:      func() time.Time { return time.Now().In(cstZone) },
 	}, nil
 }
 
@@ -298,8 +298,13 @@ func (s *Service) UploadDreamRole(ctx context.Context, accountID string, userID 
 		addPijuan := int64(0)
 		if !st.activeDream(now) {
 			st.Dream.Run++
-			st.Dream.FloorTimes = 0
-			st.Dream.MaxFloor = 0
+			// 官方 tbl_dream_role.floortimes 初始即授权第 1 层（角色从
+			// cFloor=1/eFloor=1 开始），之后每次 AddFloorTimes +1。
+			// 客户端进入第 2 层时才首次调用 dream_floor_complete，此时
+			// cFloor=2 被记录后 floortimes 需达到 2 才能通过 CheckFloorRole(2)。
+			st.Dream.FloorTimes = 1
+			st.Dream.MaxFloor = 1
+			st.Dream.LastAdvanceAt = 0
 			st.Dream.Records = map[string]int64{}
 			st.Dream.Replay = map[string]string{}
 			st.resetTalents()
@@ -340,8 +345,9 @@ func (s *Service) UploadFondDreamRole(ctx context.Context, accountID string, use
 		}
 		if !st.activeFond(now) {
 			st.Fond.Run++
-			st.Fond.FloorTimes = 0
-			st.Fond.MaxFloor = 0
+			st.Fond.FloorTimes = 1
+			st.Fond.MaxFloor = 1
+			st.Fond.LastAdvanceAt = 0
 			st.Fond.Records = map[string]int64{}
 			st.Fond.Replay = map[string]string{}
 			st.Fond.Status = 0
@@ -400,20 +406,48 @@ func (s *Service) UploadEvents(ctx context.Context, accountID string, userID int
 			data = map[string]any{}
 			return saveState(role, st)
 		}
-		point := role.Currency("dreamCoins") - st.pendingCost()
-		cost := eventCost(rows)
+		now := s.now()
+		// 官方 getEventInfo 只查当前 status=0 角色 (rid) 名下的事件；没有
+		// 进行中梦境时，事件不会被任何请求读到，也不占用梦境币余额。
+		active := st.activeDream(now)
+		point := role.Currency("dreamCoins")
+		if active {
+			point -= st.pendingCost()
+		}
+		// 按 (type,id,count) 对待结算事件去重：网络重试/重复上报不会重复占用
+		// 梦境币或重复解锁天赋（G7-502）。
+		pendingKey := func(row eventRow) string {
+			return fmt.Sprintf("%s|%d|%d", row.Type, row.ID, row.Count)
+		}
+		seen := make(map[string]struct{}, len(st.Pending))
+		if active {
+			for _, row := range st.Pending {
+				seen[pendingKey(row)] = struct{}{}
+			}
+		}
+		fresh := make([]eventRow, 0, len(rows))
+		for _, row := range rows {
+			key := pendingKey(row)
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			fresh = append(fresh, row)
+		}
+		cost := eventCost(fresh)
 		if cost == math.MaxInt64 || cost > point {
 			return fail(codeBusiness, "梦境币不足")
 		}
-		if len(st.Pending)+len(rows) > dreamPendingLimit {
+		if active && len(st.Pending)+len(fresh) > dreamPendingLimit {
 			return fail(codeBusiness, "参数错误")
 		}
-		now := s.now()
-		for index := range rows {
-			rows[index].At = now.Unix()
-			st.Pending = append(st.Pending, rows[index])
+		if active {
+			for index := range fresh {
+				fresh[index].At = now.Unix()
+				st.Pending = append(st.Pending, fresh[index])
+			}
+			st.recordTalents(fresh)
 		}
-		st.recordTalents(rows)
 		data = map[string]any{"params": eventParams(rows)}
 		return saveState(role, st)
 	})
@@ -421,6 +455,23 @@ func (s *Service) UploadEvents(ctx context.Context, accountID string, userID int
 		return nil, wrapf(fmt.Sprintf("dreamworld: uploading events for %q/%d", accountID, userID), err)
 	}
 	return data, nil
+}
+
+// floorAdvanceInterval 是相邻楼层推进的最短间隔（秒）。
+// 官方 PHP 只做 floortimes+1，没有楼层顺序/节流校验；这里在不改变官方
+// 结算语义的前提下阻止"一次上报 1..40 层"直接伪造结算授权。
+const floorAdvanceInterval int64 = 1
+
+// checkFloorAdvance 校验客户端上报的新楼层必须是下一层，且相邻推进至少间隔 1 秒。
+// floor <= maxFloor 的历史楼层由 Records 去重，这里放行以兼容重传。
+func checkFloorAdvance(floor, maxFloor, lastAdvanceAt, now int64) error {
+	if floor > maxFloor+1 {
+		return fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
+	}
+	if floor > maxFloor && lastAdvanceAt > 0 && now-lastAdvanceAt < floorAdvanceInterval {
+		return fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
+	}
+	return nil
 }
 
 // FloorComplete 实现 POST /api/v5/dream_floor_complete
@@ -444,16 +495,23 @@ func (s *Service) FloorComplete(ctx context.Context, accountID string, userID in
 		key := fmt.Sprintf("%d:%d", st.Dream.Run, floor)
 		if st.Dream.Records[key] > 0 {
 			// HTTP 重试/客户端重复上传: 原样回放, 不再 +floortimes、不再结算事件。
+			// 但官方 AddFloorTimes 每次都会把最新 roleAttr 写入存档，因此回放
+			// 路径也要保存本次上传的 roleAttr（同层补传属性不得丢失）。
+			st.Dream.Attr = roleAttr
+			st.Dream.UpdatedAt = now.Unix()
 			if cached := decodeStored(st.Dream.Replay[key]); cached != nil {
 				data = cached
-				return nil
+				return saveState(role, st)
 			}
 			data = map[string]any{
 				"roleAttr":   []any{},
 				"eventsInfo": eventParams(nil),
 				"addPijuan":  pijuanFor(floor),
 			}
-			return nil
+			return saveState(role, st)
+		}
+		if err := checkFloorAdvance(floor, st.Dream.MaxFloor, st.Dream.LastAdvanceAt, now.Unix()); err != nil {
+			return err
 		}
 		settled, err := st.settleEvents(role)
 		if err != nil {
@@ -463,6 +521,7 @@ func (s *Service) FloorComplete(ctx context.Context, accountID string, userID in
 		st.Dream.FloorTimes++
 		if floor > st.Dream.MaxFloor {
 			st.Dream.MaxFloor = floor
+			st.Dream.LastAdvanceAt = now.Unix()
 		}
 		st.Dream.Records[key] = 1
 		st.Dream.UpdatedAt = now.Unix()
@@ -500,17 +559,23 @@ func (s *Service) FondFloorComplete(ctx context.Context, accountID string, userI
 		floor := floorOf(roleAttr, s.content.MaxFloor(true, number(roleAttr["chessType"])))
 		key := fmt.Sprintf("%d:%d", st.Fond.Run, floor)
 		if st.Fond.Records[key] > 0 {
+			st.Fond.Attr = roleAttr
+			st.Fond.UpdatedAt = now.Unix()
 			if cached := decodeStored(st.Fond.Replay[key]); cached != nil {
 				data = cached
-				return nil
+				return saveState(role, st)
 			}
 			data = map[string]any{"roleAttr": []any{}}
-			return nil
+			return saveState(role, st)
+		}
+		if err := checkFloorAdvance(floor, st.Fond.MaxFloor, st.Fond.LastAdvanceAt, now.Unix()); err != nil {
+			return err
 		}
 		st.Fond.Attr = roleAttr
 		st.Fond.FloorTimes++
 		if floor > st.Fond.MaxFloor {
 			st.Fond.MaxFloor = floor
+			st.Fond.LastAdvanceAt = now.Unix()
 		}
 		st.Fond.Records[key] = 1
 		st.Fond.UpdatedAt = now.Unix()
@@ -537,7 +602,7 @@ func (s *Service) Settlement(ctx context.Context, accountID string, userID int64
 		return nil, fail(codeBusiness, "参数错误")
 	}
 	floor := settlementFloor(roleAttr)
-	if floor <= 0 || floor > dreamMaxFloor {
+	if floor <= 0 {
 		return nil, fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
 	}
 	sig := signature(roleAttr, rewardParams)
@@ -549,13 +614,21 @@ func (s *Service) Settlement(ctx context.Context, accountID string, userID int64
 		if err != nil {
 			return err
 		}
+		if floor > dreamMaxFloor {
+			// 官方 CheckFloorRole 先执行 UPDATE status=3 再回 -2，本次梦境被废弃。
+			st.expireDream()
+			cheat = true
+			return saveState(role, st)
+		}
 		// 回放键带上 run: 官方每个新梦境是一条新的 tbl_dream_role 记录,
 		// 上一局同层同签名的结算结果不能回放到本局, 否则本局既不校验楼层
 		// 也不会被清掉。
 		claimKey := fmt.Sprintf("dream:%d:%d:%s", st.Dream.Run, floor, sig)
-		if cached, ok := claimPayload(st.Settlements, claimKey); ok {
-			data = cached
-			return nil
+		if _, duplicate := st.Settlements[claimKey]; duplicate {
+			// 客户端以 errcode==1 表示"梦境角色信息重复上传"并按幂等处理；
+			// 不再回放 reward（否则会二次弹结算并把 loc_attrTab 经验重复加给
+			// 角色，G7-452）。同一签名且带 roleAttr 才走到这里。
+			return fail(codeBusiness, "梦境角色信息重复上传")
 		}
 		if st.Dream.FloorTimes < floor || st.Dream.MaxFloor < floor {
 			// 官方 CheckFloorRole: 标记作弊并废弃本次梦境; 状态先落盘再回 -2。
@@ -618,7 +691,7 @@ func (s *Service) FondSettlement(ctx context.Context, accountID string, userID i
 	chessType := normalizeChessType(number(roleAttr["chessType"]))
 	maxFloor := s.content.MaxFloor(true, chessType)
 	floor := settlementFloor(roleAttr)
-	if floor <= 0 || floor > maxFloor {
+	if floor <= 0 {
 		return nil, fail(codeCheat, "梦境角色数据异常，如有疑问，请联系客服。")
 	}
 	sig := signature(roleAttr, rewardParams)
@@ -630,10 +703,23 @@ func (s *Service) FondSettlement(ctx context.Context, accountID string, userID i
 		if err != nil {
 			return err
 		}
-		claimKey := fmt.Sprintf("fond:%d:%d:%s", st.Fond.Run, floor, sig)
-		if cached, ok := claimPayload(st.Settlements, claimKey); ok {
-			data = cached
+		if floor > maxFloor {
+			cheat = true
+			if st.Fond.Status == 0 && len(st.Fond.Attr) > 0 {
+				st.Fond.Attr = nil
+				st.Fond.FloorTimes = 0
+				st.Fond.MaxFloor = 0
+				st.Fond.Records = map[string]int64{}
+				st.Fond.Replay = map[string]string{}
+				st.Fond.Status = 3
+				return saveState(role, st)
+			}
 			return nil
+		}
+		claimKey := fmt.Sprintf("fond:%d:%d:%s", st.Fond.Run, floor, sig)
+		if _, duplicate := st.Settlements[claimKey]; duplicate {
+			// 同梦境界结算：重复请求回 errcode=1（客户端幂等分支），不回放 reward。
+			return fail(codeBusiness, "梦境角色信息重复上传")
 		}
 		if st.Fond.FloorTimes < floor || st.Fond.MaxFloor < floor {
 			// 官方 CheckFloorRole(type 2) 的 UPDATE 带 status=0 条件: 已通关的
@@ -696,7 +782,11 @@ func (s *Service) FondReward(ctx context.Context, accountID string, userID int64
 }
 
 func (s *Service) reward(ctx context.Context, accountID string, userID int64, params map[string]any, fond bool) (map[string]any, error) {
-	rewardType := number(params["rewardType"])
+	rawRewardType, hasRewardType := params["rewardType"]
+	rewardType := number(rawRewardType)
+	if !hasRewardType || rawRewardType == nil || (rewardType != 1 && rewardType != 2 && rewardType != 3 && rewardType != 4) {
+		return nil, fail(codeBusiness, "参数错误")
+	}
 	rewardID := text(params["rewardId"])
 	if strings.TrimSpace(rewardID) == "" {
 		rewardID = text(params["rewardIds"])
@@ -753,12 +843,17 @@ func (s *Service) reward(ctx context.Context, accountID string, userID int64, pa
 				"skillValue": 1,
 			})
 		case 2:
-			// rewardId 是楼层; 官方 dream_reward_floor 配置缺失, 用该层配表经验作为内容。
+			// rewardId 是楼层; 官方 getDreamAppoint 对超出配置层数的 rid 取最后
+			// 一层配置 (不返回空奖励)。
 			floor := number(rewardID)
 			if floor <= 0 {
 				return fail(codeBusiness, "参数错误")
 			}
 			chessType := normalizeChessType(number(roleAttr["chessType"]))
+			maxFloor := s.content.MaxFloor(fond, chessType)
+			if maxFloor > 0 && floor > maxFloor {
+				floor = maxFloor
+			}
 			if exp := s.content.FloorExp(fond, floor, chessType); exp > 0 {
 				payload.LocAttr["1"] = exp
 			}
@@ -820,6 +915,9 @@ func (s *Service) grantCurrency(role *roledata.Role, st *state, currency string,
 		s.log.Error("dreamworld: granting currency", "currency", currency, "amount", allowed, "err", err)
 		return 0
 	}
+	if enforceDaily {
+		st.recordDaily(currency, allowed)
+	}
 	return allowed
 }
 
@@ -861,3 +959,6 @@ func storeMap(target map[string]string, key string, payload map[string]any) {
 		}
 	}
 }
+
+// cstZone 统一使用官方 UTC+8 时区做日切（G7-512）。
+var cstZone = time.FixedZone("CST", 8*3600)

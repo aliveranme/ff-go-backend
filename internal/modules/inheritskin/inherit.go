@@ -15,6 +15,7 @@ import (
 	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
+	"aliveranme.io/ff-go-backend/internal/modules/shenbing"
 )
 
 // idempotentInheritWindowMS 是官方客户端 inherit 重试(RETRY)的幂等窗口。
@@ -182,6 +183,9 @@ func (s *Service) CreateNextRole(ctx context.Context, accountID string, userID i
 	if utf8.RuneCountInString(name) > s.content.Inheritance.MaxNameRunes {
 		return nil, failCode(545, "名字不合法，请重新取名")
 	}
+	if _, hit := shenbing.BlockedWordIn(name); hit {
+		return nil, failCode(540, name+"是非法词汇，请更换后再试")
+	}
 
 	unlock := s.locks.lock(accountID)
 	defer unlock()
@@ -317,6 +321,9 @@ func (s *Service) FinishNextRole(ctx context.Context, accountID string, userID i
 		if heirName == "" {
 			heirName = "继承者"
 		}
+		if _, hit := shenbing.BlockedWordIn(heirName); hit {
+			return FinishedInheritance{}, failCode(540, heirName+"是非法词汇，请更换后再试")
+		}
 		step, createErr := s.store.createPending(ctx, createPendingInput{
 			AccountID: accountID,
 			OldUserID: userID,
@@ -340,8 +347,31 @@ func (s *Service) FinishNextRole(ctx context.Context, accountID string, userID i
 		pending = step
 	}
 
+	if _, hit := shenbing.BlockedWordIn(pending.NewName); hit {
+		return FinishedInheritance{}, failCode(540, pending.NewName+"是非法词汇，请更换后再试")
+	}
+
 	newCount := count + 1
-	heirDoc, err := heirDocument(doc, tail, isArray, pending.NewUserID, pending.NewName, newCount)
+	snapshot, err := json.Marshal(role.Doc)
+	if err != nil {
+		return FinishedInheritance{}, fmt.Errorf("inheritskin: snapshotting retired role: %w", err)
+	}
+	parents := parentSkills(role)
+	history := make([]ChainStep, 0, len(finished)+1)
+	history = append(history, finished...)
+	history = append(history, ChainStep{
+		AccountID:    accountID,
+		OldUserID:    userID,
+		OldName:      role.String("name"),
+		NewUserID:    pending.NewUserID,
+		NewName:      pending.NewName,
+		Status:       chainFinished,
+		RoleAttr:     snapshot,
+		ParentSkills: parents,
+		RoleDigest:   digest,
+		FinishedAtMS: nowMS,
+	})
+	heirDoc, err := heirDocument(doc, tail, isArray, pending.NewUserID, pending.NewName, newCount, role, history)
 	if err != nil {
 		return FinishedInheritance{}, failCode(5, "传承数据异常,有问题请联系客服。")
 	}
@@ -349,15 +379,11 @@ func (s *Service) FinishNextRole(ctx context.Context, accountID string, userID i
 		return FinishedInheritance{}, err
 	}
 
-	snapshot, err := json.Marshal(role.Doc)
-	if err != nil {
-		return FinishedInheritance{}, fmt.Errorf("inheritskin: snapshotting retired role: %w", err)
-	}
 	if err := s.store.finishPending(ctx, finishInput{
 		AccountID:    accountID,
 		Seq:          pending.Seq,
 		RoleAttr:     snapshot,
-		ParentSkills: parentSkills(role),
+		ParentSkills: parents,
 		RoleDigest:   digest,
 		NowMS:        nowMS,
 	}); err != nil {
@@ -516,8 +542,11 @@ func decodeRoleData(raw any) (doc map[string]any, tail []any, isArray bool, norm
 	}
 }
 
-// heirDocument 生成继承人角色档, 写入新的 userid/名字/传承次数。
-func heirDocument(doc map[string]any, tail []any, isArray bool, heirUserID int64, name string, inheritCount int64) ([]byte, error) {
+// heirDocument 生成继承人角色档, 写入新的 userid/名字/传承次数，并按官方
+// 客户端白名单重建服务端状态、补齐 inherit 模板与合并后的 inheritHistory。
+func heirDocument(doc map[string]any, tail []any, isArray bool, heirUserID int64, name string, inheritCount int64, oldRole *roledata.Role, history []ChainStep) ([]byte, error) {
+	sanitizeHeirDocument(doc, oldRole)
+	projectInheritDocument(doc, history, heirUserID)
 	doc["userid"] = json.Number(strconv.FormatInt(heirUserID, 10))
 	doc["name"] = name
 	doc["inheritCount"] = json.Number(strconv.FormatInt(inheritCount, 10))

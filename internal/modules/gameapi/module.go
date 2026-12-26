@@ -376,12 +376,9 @@ func (m *Module) handleTime(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Module) handleToken(w http.ResponseWriter, r *http.Request) {
-	token, err := m.proto.RotateToken()
-	if err != nil {
-		m.log.Error("rotating token", "err", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
+	// 返回进程当前签名 token，不每次轮换：客户端启动时取一次并缓存，
+	// 多客户端并发调用 get_token 时不能互相覆盖全局响应签名 token。
+	token := m.proto.Token()
 	m.writeBusiness(w, r, map[string]any{
 		"errcode": 0,
 		"data":    map[string]any{"token": token},

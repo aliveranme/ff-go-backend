@@ -614,3 +614,186 @@ func TestFiveJoinsThenExhausted(t *testing.T) {
 		t.Fatalf("yuanbao after rejected join = %d, want 900", got)
 	}
 }
+
+// 周切换按上一周最终榜单固化名次，不再把缺失的 last_sort 默认为第 1。
+func TestWeeklyRollSettlesFinalRank(t *testing.T) {
+	env := newTestEnv(t)
+	oldWeek := gameWeek(env.clock.Now().AddDate(0, 0, -7))
+	var old state
+	old.Week = oldWeek
+	old.WeekRenqi = 1300
+	env.updateState(t, func(st *state) {
+		st.Week = oldWeek
+		st.WeekRenqi = 1300
+		st.HistoryRenqi = 1300
+		st.LastSort = 0
+		st.LastWeekRenqi = 0
+		st.LastWeekSort = 0
+		st.Reward = rewardState{Danyao: map[string]int64{}}
+	})
+	entries := env.module.service.ranking(&old, testUserID, 2, nil)
+	wantRank := rankOf(1300, entries)
+	if wantRank <= 1 {
+		t.Fatalf("test fixture expected rank > 1, got %d", wantRank)
+	}
+
+	data := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_reward_list", nil))
+	if got := intAt(data, "last_sort"); got != wantRank {
+		t.Fatalf("last_sort = %d, want final rank %d (not default 1)", got, wantRank)
+	}
+	if got := intAt(data, "last_renqi"); got != 1300 {
+		t.Fatalf("last_renqi = %d, want 1300", got)
+	}
+	st := env.state(t)
+	if st.LastWeekSort != wantRank {
+		t.Fatalf("persisted last_week_sort = %d, want %d", st.LastWeekSort, wantRank)
+	}
+}
+
+// 没有上一周记录的新号即使本周人气很高也不能按第 1 名领上周奖励。
+func TestNoLastWeekRewardRejected(t *testing.T) {
+	env := newTestEnv(t)
+	env.updateState(t, func(st *state) {
+		st.WeekRenqi = 20000
+		st.HistoryRenqi = 20000
+		st.LastWeekRenqi = 0
+		st.LastWeekSort = 0
+		st.LastSort = 1
+	})
+	mustErr(t, env.call(t, http.MethodGet, "/api/v5/get_fight_reward_list", nil), 1)
+	mustErr(t, env.call(t, http.MethodPost, "/api/v5/get_fight_reward", map[string]any{"trans_id": "t-x"}), 1)
+}
+
+// 已固化的上周记录缺少名次时按实际垫底处理，不能默认第 1。
+func TestMissingLastWeekSortUsesBottom(t *testing.T) {
+	env := newTestEnv(t)
+	env.updateState(t, func(st *state) {
+		st.WeekRenqi = 0
+		st.LastWeekRenqi = 1300
+		st.LastWeekSort = 0
+		st.LastSort = 0
+	})
+	local := []localParticipant{}
+	entries := env.module.service.ranking(newStateForTest(env, t), testUserID, 2, local)
+	bottom := int64(len(entries) + 1)
+	data := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_reward_list", nil))
+	if got := intAt(data, "last_sort"); got != bottom {
+		t.Fatalf("last_sort = %d, want bottom %d", got, bottom)
+	}
+	if bottom <= 1 {
+		t.Fatalf("bottom = %d, want > 1", bottom)
+	}
+}
+
+func newStateForTest(_ *testEnv, _ *testing.T) *state {
+	st := defaultState()
+	st.Week = gameWeek(time.Date(2026, 12, 23, 12, 0, 0, 0, time.Local))
+	return &st
+}
+
+func TestCanWatchClosedAt23(t *testing.T) {
+	env := newTestEnv(t)
+	env.clock.Advance(11 * time.Hour) // Wednesday 23:00
+	response := env.call(t, http.MethodGet, "/api/v5/can_watch_fight", nil)
+	message := mustErr(t, response, 6)
+	if !strings.Contains(message, "关闭") {
+		t.Fatalf("errmsg = %q, want closure message", message)
+	}
+}
+
+func TestGameWeekWednesdayFiveAMBoundary(t *testing.T) {
+	before := time.Date(2026, 12, 23, 4, 59, 0, 0, time.Local)
+	after := time.Date(2026, 12, 23, 5, 0, 0, 0, time.Local)
+	if gameWeek(before) == gameWeek(after) {
+		t.Fatalf("gameWeek %s and %s share key %q, want rollover at Wednesday 05:00",
+			before, after, gameWeek(after))
+	}
+	if gameWeek(time.Date(2026, 12, 23, 23, 30, 0, 0, time.Local)) != gameWeek(after) {
+		t.Fatal("gameWeek must not roll over on Wednesday afternoon")
+	}
+	if gameWeek(time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)) != gameWeek(before) {
+		t.Fatal("Tuesday must belong to the week that started the previous Wednesday")
+	}
+}
+
+func TestJoinClosedAt23AndDailyResetAt0500(t *testing.T) {
+	env := newTestEnv(t)
+	first := mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight2", nil))
+	fid := intAt(first, "fid")
+
+	// 周三 23:00: 次数仍是同一游戏日的 4 次, 但不能再上台/邀战/挑战/观战。
+	env.clock.Advance(11 * time.Hour)
+	times := mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_times2", nil))
+	if got := intAt(times, "fight_times"); got != 4 {
+		t.Fatalf("fight_times at 23:00 = %d, want 4 (same game day)", got)
+	}
+	before := env.yuanbao(t)
+	if message := mustErr(t, env.call(t, http.MethodPost, "/api/v5/join_fight2", nil), 6); !strings.Contains(message, "关闭") {
+		t.Fatalf("join at 23:00 errmsg = %q, want closure message", message)
+	}
+	if got := env.yuanbao(t); got != before {
+		t.Fatalf("yuanbao changed on closed join: %d -> %d", before, got)
+	}
+	if got := env.state(t).TimesUsed; got != 1 {
+		t.Fatalf("times_used after closed join = %d, want 1", got)
+	}
+	mustErr(t, env.call(t, http.MethodPost, "/api/v5/fight2/2", map[string]any{"fid": fid}), 6)
+	mustErr(t, env.call(t, http.MethodPost, "/api/v5/fight2/4", map[string]any{"fid": fid}), 6)
+	mustErr(t, env.call(t, http.MethodPost, "/api/v5/watch_fight", nil), 6)
+	mustErr(t, env.call(t, http.MethodGet, "/api/v5/can_watch_fight", nil), 6)
+	// 告辞不受 23 点封盘限制。
+	mustData(t, env.call(t, http.MethodPost, "/api/v5/fight2/3", map[string]any{"fid": fid}))
+
+	// 0 点重新开放但游戏日仍在 05:00 才换, 因此 00:00 上台仍记在旧游戏日。
+	env.clock.Advance(time.Hour)
+	mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight2", nil))
+	times = mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_times2", nil))
+	if got := intAt(times, "fight_times"); got != 3 {
+		t.Fatalf("fight_times at 00:00 = %d, want 3 (still same game day)", got)
+	}
+	env.clock.Advance(5 * time.Hour)
+	joined := mustData(t, env.call(t, http.MethodPost, "/api/v5/join_fight2", nil))
+	if got := intAt(joined, "current_cnt"); got != 1 {
+		t.Fatalf("current_cnt after 05:00 reset = %d, want 1", got)
+	}
+	if got := env.state(t).TimesUsed; got != 1 {
+		t.Fatalf("times_used after 05:00 reset = %d, want 1", got)
+	}
+	times = mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_times2", nil))
+	if got := intAt(times, "fight_times"); got != 4 {
+		t.Fatalf("fight_times after new join = %d, want 4", got)
+	}
+}
+
+func TestLegacyWednesdayMidnightWeekKeyDoesNotDoubleRoll(t *testing.T) {
+	env := newTestEnv(t)
+	// 模拟旧版在周三 01:00 已按 00:00 周界滚过一周的存档。
+	env.updateState(t, func(st *state) {
+		st.Week = "20261223"
+		st.WeekRenqi = 0
+		st.LastWeekRenqi = 1300
+		st.LastWeekSort = 7
+		st.Day = "20261223"
+		st.Reward = rewardState{Danyao: map[string]int64{}}
+	})
+	env.clock.mu.Lock()
+	env.clock.now = time.Date(2026, 12, 23, 1, 0, 0, 0, time.Local)
+	env.clock.mu.Unlock()
+
+	mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_times2", nil))
+	st := env.state(t)
+	if st.LastWeekRenqi != 1300 || st.LastWeekSort != 7 {
+		t.Fatalf("legacy rollover overwritten at 01:00: last=%d/%d", st.LastWeekRenqi, st.LastWeekSort)
+	}
+	if st.Week != "20261223" {
+		t.Fatalf("week key rewritten to %q, want legacy key kept until 05:00", st.Week)
+	}
+	env.clock.mu.Lock()
+	env.clock.now = time.Date(2026, 12, 23, 5, 0, 0, 0, time.Local)
+	env.clock.mu.Unlock()
+	mustData(t, env.call(t, http.MethodGet, "/api/v5/get_fight_times2", nil))
+	st = env.state(t)
+	if st.LastWeekRenqi != 1300 || st.LastWeekSort != 7 {
+		t.Fatalf("legacy rollover overwritten at 05:00: last=%d/%d", st.LastWeekRenqi, st.LastWeekSort)
+	}
+}

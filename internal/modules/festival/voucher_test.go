@@ -4,6 +4,10 @@ import "testing"
 
 func TestVoucherLegacySharesLedgerWithVoucher2(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.module.Service().SetVoucherCatalog(map[string]VoucherReward{
+		"SHARED-1": {Yuanbao: 88},
+		"SHARED-2": {Yuanbao: 88},
+	})
 
 	legacy := mustData(t, env.call(t, "GET", "/api/v5/get_voucher_prize?voucher=SHARED-1", nil))
 	if got := dataInt(t, legacy, "yuanbao"); got != 88 {
@@ -32,6 +36,9 @@ func TestVoucherLegacySharesLedgerWithVoucher2(t *testing.T) {
 
 func TestCleanVoucherRoutesResetLedger(t *testing.T) {
 	env := newTestEnv(t, nil)
+	env.module.Service().SetVoucherCatalog(map[string]VoucherReward{
+		"RESET-1": {Yuanbao: 88},
+	})
 
 	mustData(t, env.call(t, "POST", "/api/v5/get_voucher_prize_2",
 		map[string]any{"voucher": "RESET-1"}))

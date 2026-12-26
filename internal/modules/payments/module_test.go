@@ -321,3 +321,15 @@ func intOf(value any) int64 {
 	}
 	return 0
 }
+
+func TestV1OrderRoutesReturnExplicitFailure(t *testing.T) {
+	_, _, server := newTestModule(t)
+	create := post(t, server, "/v1/createOrder", `{"product_key":"k","game_id":"fzjh","pay_channel":"weixin"}`)
+	if intOf(create["errcode"]) != 1 || create["errmsg"] != "支付服务未配置" {
+		t.Fatalf("createOrder = %v", create)
+	}
+	query := post(t, server, "/v1/queryOrder", `{"order_id":"o1"}`)
+	if intOf(query["errcode"]) != 1 || query["errmsg"] != "订单不存在" {
+		t.Fatalf("queryOrder = %v", query)
+	}
+}

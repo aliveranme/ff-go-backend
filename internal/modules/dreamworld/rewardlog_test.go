@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -167,4 +168,45 @@ func TestTreasureBoxProductionGate(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want 200 for test account", status)
 	}
+}
+
+func TestDreamRewardYuekaPrivilegeAllowsThree(t *testing.T) {
+	t.Parallel()
+	env := newTestEnv(t)
+	env.update(func(role *roledata.Role) error {
+		role.Doc["_shop"] = map[string]any{
+			"privilege": map[string]any{"yueka_expired_time": env.now.Add(24 * time.Hour).Unix()},
+		}
+		return nil
+	})
+	for i := range 3 {
+		response := env.call("POST", "/api/v5/dream_world_reward", map[string]any{
+			"attrs": map[string]any{"dreamCoins": 1},
+		})
+		if code := codeOf(t, response); code != 0 {
+			t.Fatalf("attempt %d errcode = %d (%v)", i+1, code, response["errmsg"])
+		}
+	}
+	failOf(t, env.call("POST", "/api/v5/dream_world_reward", map[string]any{
+		"attrs": map[string]any{"dreamCoins": 1},
+	}), 1, "今日奖励次数已达到上限")
+
+	// 过期月卡不再享有 3 次。
+	expired := newTestEnv(t)
+	expired.update(func(role *roledata.Role) error {
+		role.Doc["_shop"] = map[string]any{
+			"privilege": map[string]any{"yueka_expired_time": expired.now.Add(-time.Hour).Unix()},
+		}
+		return nil
+	})
+	for range 2 {
+		if code := codeOf(t, expired.call("POST", "/api/v5/dream_world_reward", map[string]any{
+			"attrs": map[string]any{"dreamCoins": 1},
+		})); code != 0 {
+			t.Fatalf("normal attempt errcode = %d", code)
+		}
+	}
+	failOf(t, expired.call("POST", "/api/v5/dream_world_reward", map[string]any{
+		"attrs": map[string]any{"dreamCoins": 1},
+	}), 1, "今日奖励次数已达到上限")
 }

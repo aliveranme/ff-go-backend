@@ -120,6 +120,12 @@ func (s *state) normalize() {
 			maxID = id
 		}
 	}
+	// 正在创作的 book 也占用 nextId，否则成书前 newBookID 会复用尚未完成的 id。
+	if creating := s.creating(); creating != nil {
+		if id := s.bookID(creating); id > maxID {
+			maxID = id
+		}
+	}
 	if maxID >= next {
 		next = maxID + 1
 	}

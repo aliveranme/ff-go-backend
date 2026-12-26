@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"aliveranme.io/ff-go-backend/internal/modules/economy"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/officialapi"
 )
@@ -52,6 +53,11 @@ func (m *Module) handleNewMerchantStoreList(w http.ResponseWriter, r *http.Reque
 	}
 	for _, entry := range entries {
 		currencySet[entry.row.Currency] = true
+		// 官方 getMerchantStoreList: itype=10 且 itemId 是货币时, 也把该货币
+		// 加进 currencyList, 客户端才能在购买后显示货币余额。
+		if entry.goods.IType == 10 && economy.IsKnownCurrency(entry.goods.ItemID) {
+			currencySet[entry.goods.ItemID] = true
+		}
 		row := map[string]any{
 			"storeId":   entry.row.StoreID,
 			"goodsId":   entry.row.GoodsID,
@@ -207,7 +213,9 @@ func (m *Module) handleBuyMerchantGoods(w http.ResponseWriter, r *http.Request) 
 			if meta.ItemID == "" {
 				return fmt.Errorf("shop: goods %q has no itemId: %w", goodsID, ErrUnknownItem)
 			}
-			role.AddItem(meta.ItemID, count)
+			if err := m.service.grantGood(role, meta.ItemID, count); err != nil {
+				return err
+			}
 		}
 		ids := make([]string, 0, len(gains))
 		for id := range gains {
@@ -252,7 +260,7 @@ func (s *Service) merchantShelfEntries(role *roledata.Role, cfg MerchantConfig, 
 	}
 	// 学校商人每个只有一组官方货架；多组配置也只用第一组，不再从全物品池随机抽。
 	groupIDs := cfg.ShelfGroups[0]
-	var entries []merchantShelfEntry
+	var all []merchantShelfEntry
 	for _, groupID := range groupIDs {
 		for _, row := range s.content.MerchantShelf(groupID) {
 			goods, ok := s.content.MerchantGoods(row.GoodsID)
@@ -261,25 +269,79 @@ func (s *Service) merchantShelfEntries(role *roledata.Role, cfg MerchantConfig, 
 			}
 			used := int64Value(bought[row.StoreID])
 			stock := row.Stock - used
-			if stock <= 0 {
-				continue
-			}
 			limitBought := int64(0)
 			if row.LimitType >= 2 && row.LimitType <= 4 && row.LimitCount > 0 {
 				limitBought = int64Value(limits[merchantLimitKey(row, now)])
 			}
-			entries = append(entries, merchantShelfEntry{row: row, goods: goods, stock: stock, limitBought: limitBought})
+			all = append(all, merchantShelfEntry{row: row, goods: goods, stock: stock, limitBought: limitBought})
 		}
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		a, _ := strconv.Atoi(entries[i].row.StoreID)
-		b, _ := strconv.Atoi(entries[j].row.StoreID)
+	sort.SliceStable(all, func(i, j int) bool {
+		a, _ := strconv.Atoi(all[i].row.StoreID)
+		b, _ := strconv.Atoi(all[j].row.StoreID)
 		if a == b {
-			return entries[i].row.StoreID < entries[j].row.StoreID
+			return all[i].row.StoreID < all[j].row.StoreID
 		}
 		return a < b
 	})
+	// 官方 shownums>0 时按 weight 加权无放回抽展示子集。挑选集合基于完整
+	// 货架 (同一重置周期的 seed 固定), 售罄只是隐藏而不改变本期上架集合。
+	if cfg.Shownums > 0 && int64(len(all)) > cfg.Shownums {
+		all = pickMerchantEntries(cfg.ID+"|"+merchantResetKey(cfg, now), all, int(cfg.Shownums))
+		sort.SliceStable(all, func(i, j int) bool {
+			a, _ := strconv.Atoi(all[i].row.StoreID)
+			b, _ := strconv.Atoi(all[j].row.StoreID)
+			if a == b {
+				return all[i].row.StoreID < all[j].row.StoreID
+			}
+			return a < b
+		})
+	}
+	entries := make([]merchantShelfEntry, 0, len(all))
+	for _, entry := range all {
+		if entry.stock <= 0 {
+			continue
+		}
+		entries = append(entries, entry)
+	}
 	return entries
+}
+
+// pickMerchantEntries 按货架行 weight 做确定性加权无放回抽取。
+func pickMerchantEntries(seed string, entries []merchantShelfEntry, n int) []merchantShelfEntry {
+	if n <= 0 {
+		return nil
+	}
+	pool := append([]merchantShelfEntry(nil), entries...)
+	out := make([]merchantShelfEntry, 0, n)
+	for round := 0; len(out) < n && len(pool) > 0; round++ {
+		total := int64(0)
+		weights := make([]int64, len(pool))
+		for i, entry := range pool {
+			w := entry.row.Weight
+			if w <= 0 {
+				w = 1
+			}
+			weights[i] = w
+			total += w
+		}
+		if total <= 0 {
+			break
+		}
+		roll := hash64(fmt.Sprintf("%s|%d|%s", seed, round, pool[0].row.StoreID)) % uint64(total)
+		pick := len(pool) - 1
+		acc := int64(0)
+		for i, w := range weights {
+			acc += w
+			if int64(roll) < acc {
+				pick = i
+				break
+			}
+		}
+		out = append(out, pool[pick])
+		pool = append(pool[:pick], pool[pick+1:]...)
+	}
+	return out
 }
 
 func merchantStateNode(st *roleState, merchantID string) map[string]any {

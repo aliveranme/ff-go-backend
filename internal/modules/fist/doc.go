@@ -120,4 +120,18 @@
 //     统一成 2 更符合官方语义。
 //   - create_fist_info 允许重复调用并重发面板（Python 行为）; 官方控制器在
 //     第二次调用时回「拳脚系统已解锁」。私有服重放/重连更常见, 保留 Python 口径。
+//
+// # 审计修复补充 (G3-45/G7-221/G7-261 / G7-327 / G7-329 / G2-97)
+//
+//   - 旧档首次领悟只写 charUnused 的特性在一次性 slotMigrated 迁移里搬入
+//     charInUse；迁移标记落盘后 GM 写入的未装备槽不再被搬运。
+//   - Fixed CD (cdType=3) 51 条任务的 count/weekday/hour/minute/second 逐条
+//     取自官方 tasks.lua（taskcd.go）；taskState/FinishTask 按官方周期公式
+//     计数并写 CDEnd，达到周期上限后进入冷却，不再无限重复领奖。
+//   - finish_fist_task 背包满(bagEnough!=1)不再拒绝：type=3 道具通过注入的
+//     邮箱投递「修行任务」系统邮件，reward 照常回显；mailer 由 app 组合根注入。
+//   - 新增 UsePracticeXinShen/AddPracticeXinShen/UsePracticeTili/AddPracticeTili
+//     供经脉练习域收付心神/笃志，仍由本包独占 _fist 读写。
+//   - jingSpent 对账仍只以角色档 jing 值变化为清零信号；GM/存档把 jing 写回
+//     同值时无法从 roledata.Role 观察（无修改序号/mtime，待 roledata 域支持）。
 package fist

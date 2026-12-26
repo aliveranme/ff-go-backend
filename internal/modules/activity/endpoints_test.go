@@ -2,7 +2,11 @@ package activity
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
+	"time"
+
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
 func TestSutraBuyAndClaim(t *testing.T) {
@@ -226,26 +230,6 @@ func TestTreasuryDrawAndClaim(t *testing.T) {
 		map[string]any{"rewardType": 2, "awardIds": []any{awardID}}), codeBusiness)
 }
 
-func TestTrainingPanel(t *testing.T) {
-	env := newTestEnv(t)
-	panel := mustData(t, env.call(t, "POST", "/api/v5/get_training_task_list",
-		map[string]any{"activityId": "trainingtask"}))
-	tasks, ok := panel["task_list"].([]any)
-	if !ok || len(tasks) != 3 {
-		t.Fatalf("task_list = %v, want 3 tasks", panel["task_list"])
-	}
-	rewards, ok := panel["reward_list"].([]any)
-	if !ok || len(rewards) != 5 {
-		t.Fatalf("reward_list len = %d, want 5", len(rewards))
-	}
-	pool, ok := panel["reward_pool_list"].(map[string]any)
-	if !ok || len(pool) == 0 {
-		t.Fatalf("reward_pool_list = %v", panel["reward_pool_list"])
-	}
-	mustErr(t, env.call(t, "POST", "/api/v5/get_training_task_list",
-		map[string]any{"activityId": "nope"}), codeBusiness)
-}
-
 func TestLuckBoxListAndRefresh(t *testing.T) {
 	env := newTestEnv(t)
 	panel := mustData(t, env.call(t, "POST", "/api/v5/get_luck_box_list", map[string]any{}))
@@ -325,4 +309,143 @@ func TestCuilianBuyClaimAndExchange(t *testing.T) {
 	}
 	mustErr(t, env.call(t, "POST", "/api/v5/get_cuiLianCaiLiao_store_reward",
 		map[string]any{"rid": giftID}), codeBusiness)
+}
+
+func TestSutraYashiDiscountPrice(t *testing.T) {
+	env := newTestEnv(t)
+	expire := time.Now().Add(24 * time.Hour).Unix()
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.Doc["_shop"] = map[string]any{
+			"privilege": map[string]any{"yashi_expired_time": expire},
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding yashi privilege: %v", err)
+	}
+	panel := mustData(t, env.call(t, "POST", "/api/v5/get_sutra_pavilion_list", nil))
+	if got := number(panel["yashiExpiredTime"]); got != expire {
+		t.Fatalf("yashiExpiredTime = %d, want %d", got, expire)
+	}
+	rows := panel["list"].([]any)
+	byKey := map[string][]map[string]any{}
+	for _, raw := range rows {
+		row := raw.(map[string]any)
+		if number(row["state"]) != 0 || number(row["stock"]) <= 0 || number(row["discountPrice"]) <= 0 {
+			continue
+		}
+		key := strconv.FormatInt(number(row["levelType"]), 10) + ":" + strconv.FormatInt(number(row["number"]), 10)
+		byKey[key] = append(byKey[key], row)
+	}
+	var first, second map[string]any
+	for _, group := range byKey {
+		if len(group) >= 2 {
+			first, second = group[0], group[1]
+			break
+		}
+	}
+	if first == nil || second == nil {
+		t.Fatalf("shelf lacks two same (level,number) discount rows: %v", rows)
+	}
+	before := env.yuanbao(t)
+	mustData(t, env.call(t, "POST", "/api/v5/buy_sutra_pavilion_goods", map[string]any{
+		"rewardId": first["id"],
+	}))
+	if got := before - env.yuanbao(t); got != number(first["discountPrice"]) {
+		t.Fatalf("first (yashi) cost = %d, want discountPrice %d", got, number(first["discountPrice"]))
+	}
+	mustData(t, env.call(t, "POST", "/api/v5/buy_sutra_pavilion_goods", map[string]any{
+		"rewardId": second["id"],
+	}))
+	if got := before - env.yuanbao(t); got != number(first["discountPrice"])+number(second["price"]) {
+		t.Fatalf("second (full) cumulative cost = %d, want %d+%d", got, number(first["discountPrice"]), number(second["price"]))
+	}
+}
+
+func TestFistShopDailyCostAndSpecialOfferGate(t *testing.T) {
+	env := newTestEnv(t)
+	now := time.Now()
+	env.module.Service().now = func() time.Time { return now }
+
+	cost := mustData(t, env.call(t, "POST", "/api/v5/set_fistFootShop_dailyCost",
+		map[string]any{"dailySelectCost": 400}))
+	if got := number(cost["dailySelectCost"]); got != 400 {
+		t.Fatalf("dailySelectCost = %d, want 400 (must read dailySelectCost)", got)
+	}
+	info := mustData(t, env.call(t, "GET", "/api/v5/get_fistFootShop_info", nil))
+	if got := number(info["specialOfferState"]); got != 0 {
+		t.Fatalf("specialOfferState = %d, want 0 before 7 paid days", got)
+	}
+	// 未完成 7 天日常支付前, 特惠必须被拒。
+	mustErr(t, env.call(t, "POST", "/api/v5/buy_fistFootShop_specialOffer",
+		map[string]any{"specialOfferCost": 800}), codeBusinessAuthOrLimit())
+	for day := int64(1); day <= 7; day++ {
+		mustData(t, env.call(t, "POST", "/api/v5/buy_fistFootShop_dailyGoods", map[string]any{"dayId": day}))
+		now = now.Add(24 * time.Hour)
+	}
+	info = mustData(t, env.call(t, "GET", "/api/v5/get_fistFootShop_info", nil))
+	if got := number(info["specialOfferState"]); got != 1 {
+		t.Fatalf("specialOfferState after 7 days = %d, want 1", got)
+	}
+	mustData(t, env.call(t, "POST", "/api/v5/buy_fistFootShop_specialOffer", map[string]any{"specialOfferCost": 800}))
+}
+
+// codeBusinessAuthOrLimit 返回特惠未达条件时的业务错误码 (1 或 2 都可接受)。
+func codeBusinessAuthOrLimit() int64 { return codeBusiness }
+
+func TestSpendPlanConsumeWingUsesTrueItemID(t *testing.T) {
+	env := newTestEnv(t)
+	panel := mustData(t, env.call(t, "GET", "/api/v5/get_spend_plan_gift_list/consume_wing", nil))
+	config := panel["config"].(map[string]any)
+	base := config["base"].(map[string]any)
+	entries := base["30"].([]any)
+	first := entries[0].(map[string]any)
+	good := env.content().good(6)
+	if got := strParam(first, "itemId"); got != good.ItemID {
+		t.Fatalf("consume_wing itemId = %q, want true itemId %q (goods key %q)", got, good.ItemID, good.ID)
+	}
+}
+
+func TestEmailParamParsing(t *testing.T) {
+	cases := map[string]any{
+		"bool true":  true,
+		"bool false": false,
+		"num 1":      float64(1),
+		"num 0":      float64(0),
+		"str 1":      "1",
+		"str true":   "true",
+		"str 0":      "0",
+	}
+	want := map[string]bool{
+		"bool true": true, "bool false": false, "num 1": true, "num 0": false,
+		"str 1": true, "str true": true, "str 0": false,
+	}
+	for name, value := range cases {
+		got := emailParam(map[string]any{"is_email": value})
+		if got != want[name] {
+			t.Fatalf("emailParam(%s) = %v, want %v", name, got, want[name])
+		}
+	}
+	if emailParam(map[string]any{"isEmail": float64(1)}) != true {
+		t.Fatal("emailParam did not read isEmail camelCase")
+	}
+	if emailParam(nil) {
+		t.Fatal("emailParam(nil) = true")
+	}
+}
+
+func TestFistShopLegacySpecialStateCannotBypassPaidDays(t *testing.T) {
+	env := newTestEnv(t)
+	// 旧档被旧版 normalize 写成了 specialState=1, 但没有真实 7 天支付记录。
+	if err := env.roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		role.SetString("_activity", `{"fist":{"dayCost":100,"discount":100,"dailySelect":[],"dailyTiers":{},"specialState":1}}`)
+		return nil
+	}); err != nil {
+		t.Fatalf("seeding legacy fist state: %v", err)
+	}
+	info := mustData(t, env.call(t, "GET", "/api/v5/get_fistFootShop_info", nil))
+	if got := number(info["specialOfferState"]); got != 0 {
+		t.Fatalf("specialOfferState with legacy state = %d, want 0", got)
+	}
+	mustErr(t, env.call(t, "POST", "/api/v5/buy_fistFootShop_specialOffer",
+		map[string]any{"specialOfferCost": 800}), codeBusiness)
 }

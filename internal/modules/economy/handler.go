@@ -1,9 +1,11 @@
 package economy
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
@@ -80,6 +82,12 @@ func (m *Module) handleAddItemCount(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, fmt.Errorf("%w: missing itemId", ErrInvalidRequest))
 		return
 	}
+	// 客户端 addItemCount 只允许服务端物品; 货币键必须走货币账/奖励接口,
+	// 不能借这里给角色铸币 (包括元宝)。
+	if IsKnownCurrency(itemID) {
+		m.resp.Error(w, r, 1, "参数错误")
+		return
+	}
 	count, present, err := intParam(body, "count")
 	if err != nil {
 		m.fail(w, r, err)
@@ -129,6 +137,50 @@ func (m *Module) handleViewCurrency(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// updateCurrencyWhitelist 是官方 CommonController::updateCurrencyByType
+// 允许客户端上报的币种白名单 (_all_currency)。zongheng 在官方实现里单独拒绝。
+var updateCurrencyWhitelist = map[string]bool{
+	"meiyu": true, "gongxiandian": true, "mingbi": true, "baoyu": true,
+	"zjjifen": true, "yinpiao": true, "spcl": true, "dreamCoins": true,
+	"zongheng": true,
+}
+
+// validateCurrencyUpdate 复刻官方 update_currency_by_type 的参数校验:
+// 币种必须在白名单内、zongheng 一律拒绝、银票入账受 addType 与数量上限约束。
+func validateCurrencyUpdate(action, addType string, changes []CurrencyDelta) error {
+	for _, change := range changes {
+		if !updateCurrencyWhitelist[change.Currency] || change.Currency == "zongheng" {
+			return fmt.Errorf("%w: wrong currency %q", ErrInvalidRequest, change.Currency)
+		}
+		if action == "add" && change.Currency == "yinpiao" {
+			amount := change.Amount
+			if amount < 0 {
+				amount = -amount
+			}
+			if addType == "actask01" {
+				switch amount {
+				case 50, 100, 150, 200, 300:
+					continue
+				default:
+					return fmt.Errorf("%w: invalid actask01 yinpiao amount %d", ErrInvalidRequest, amount)
+				}
+			}
+			if amount > 200 {
+				return fmt.Errorf("%w: yinpiao add %d exceeds cap", ErrInvalidRequest, amount)
+			}
+			switch addType {
+			case "task16", "task17", "task19", "task20", "task21",
+				"task16_y", "task17_y", "task19_y", "task20_y", "task21_y",
+				"HeroFeast":
+				continue
+			default:
+				return fmt.Errorf("%w: invalid yinpiao addType %q", ErrInvalidRequest, addType)
+			}
+		}
+	}
+	return nil
+}
+
 func (m *Module) handleUpdateCurrency(w http.ResponseWriter, r *http.Request) {
 	body, err := m.decodeBody(r)
 	if err != nil {
@@ -144,12 +196,18 @@ func (m *Module) handleUpdateCurrency(w http.ResponseWriter, r *http.Request) {
 		m.fail(w, r, fmt.Errorf("%w: 货币参数为空", ErrInvalidRequest))
 		return
 	}
+	action := stringParam(body, "action")
+	addType := strings.ToLower(strings.TrimSpace(stringParam(body, "addType")))
+	if err := validateCurrencyUpdate(strings.ToLower(strings.TrimSpace(action)), addType, changes); err != nil {
+		m.fail(w, r, err)
+		return
+	}
 
 	update, err := m.service.UpdateCurrencies(
 		r.Context(),
 		officialapi.AccountID(r),
 		officialapi.UserID(r),
-		stringParam(body, "action"),
+		action,
 		changes,
 		stringParam(body, "addType"),
 	)
@@ -225,7 +283,8 @@ func (m *Module) handleAddCurrencyNumber(w http.ResponseWriter, r *http.Request)
 	}
 
 	if addType == "guajiTask" {
-		payload, err := m.service.GrantGuajiRewards(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), changes)
+		recordID := guajiRecordID(body)
+		payload, err := m.service.GrantGuajiRewards(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), changes, recordID)
 		if err != nil {
 			m.fail(w, r, err)
 			return
@@ -289,4 +348,28 @@ func (m *Module) fail(w http.ResponseWriter, r *http.Request, err error) {
 		m.log.Error("economy request failed", "path", r.URL.Path, "err", err)
 		m.resp.Error(w, r, 3, "服务器内部错误")
 	}
+}
+
+// guajiRecordID 从 params (对象或 JSON 字符串) 取 record_id，供挂机奖励幂等。
+func guajiRecordID(body map[string]any) string {
+	params := body["params"]
+	if text, ok := params.(string); ok {
+		var decoded map[string]any
+		decoder := json.NewDecoder(strings.NewReader(text))
+		decoder.UseNumber()
+		if decoder.Decode(&decoded) != nil {
+			return ""
+		}
+		params = decoded
+	}
+	object, ok := params.(map[string]any)
+	if !ok {
+		return ""
+	}
+	value, ok := object["record_id"]
+	if !ok {
+		return ""
+	}
+	text, _ := value.(string)
+	return strings.TrimSpace(text)
 }

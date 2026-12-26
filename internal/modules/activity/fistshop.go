@@ -119,6 +119,25 @@ func (s *Service) shopDayList() []any {
 	return out
 }
 
+// fistSpecialEligible 复现官方 buyShopDailyGoods/getShopInfo:
+// 完成全部 7 天日常支付 (len(DailySelect) >= len(shopDayConfig)) 才有特惠资格。
+// 旧档可能把 SpecialState 缺省写成 1, 这里只信真实支付记录。
+func (s *Service) fistSpecialEligible(st *state) bool {
+	days := len(s.content.FistShop.Days)
+	return days > 0 && len(st.Fist.DailySelect) >= days
+}
+
+// fistSpecialState 计算对外展示/购买校验用的特惠状态 (0 不可买 / 1 可买 / 2 已买)。
+func (s *Service) fistSpecialState(st *state) int64 {
+	if st.Fist.SpecialState == 2 {
+		return 2
+	}
+	if s.fistSpecialEligible(st) {
+		return 1
+	}
+	return 0
+}
+
 // FistShopInfo 实现 GET /api/v5/get_fistFootShop_info。
 func (s *Service) FistShopInfo(ctx context.Context, accountID string, userID int64, _ map[string]any) (map[string]any, error) {
 	return s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (map[string]any, error) {
@@ -140,7 +159,7 @@ func (s *Service) FistShopInfo(ctx context.Context, accountID string, userID int
 				"累计支付天数越多，特惠基数越高。"},
 			"dailyDefaultCost":      s.content.FistShop.Cost.MinLimit,
 			"dailySelectCost":       st.Fist.DayCost,
-			"specialOfferState":     st.Fist.SpecialState,
+			"specialOfferState":     s.fistSpecialState(st),
 			"specialOfferStartDate": s.now().Unix() + 365*86400,
 			"specialOfferOrder": map[string]any{
 				"cost": maxCost, "useDiscountRate": st.Fist.Discount,
@@ -166,7 +185,7 @@ func (s *Service) FistShopSetCost(ctx context.Context, accountID string, userID 
 	lo := max(1, s.content.FistShop.Cost.MinLimit)
 	hi := max(lo, s.content.FistShop.Cost.MaxLimit)
 	return s.update(ctx, accountID, userID, func(_ *roledata.Role, st *state) (map[string]any, error) {
-		want := intParam(params, st.Fist.DayCost, "daySelectCost", "cost")
+		want := intParam(params, st.Fist.DayCost, "dailySelectCost", "daySelectCost", "cost")
 		if want > 0 {
 			st.Fist.DayCost = max(lo, min(hi, want))
 		} else {
@@ -260,8 +279,12 @@ func (s *Service) FistShopBuySpecial(ctx context.Context, accountID string, user
 	var charged int64
 	walletKey := ""
 	result, err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (map[string]any, error) {
-		if st.Fist.SpecialState == 2 {
-			return nil, failf(codeBusiness, ErrLimitReached, "已购买过特惠")
+		switch s.fistSpecialState(st) {
+		case 2:
+			return nil, failf(codeBusiness, ErrLimitReached, "已支付过特惠商品，不可重复支付！")
+		case 0:
+			// 官方 buyShopSpecialOffer: 需先完成 7 天日常支付才能购买特惠。
+			return nil, failf(codeBusiness, ErrNotClaimable, "未满足特惠购买条件，无法购买")
 		}
 		dayCost := st.Fist.DayCost
 		hi := dayCost * max(1, s.content.FistShop.Cost.Multiple)

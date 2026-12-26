@@ -3,6 +3,7 @@ package miscextra
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -192,9 +193,19 @@ func (s *Service) boardRow(entry boardRole) map[string]any {
 		"shenBingItemsNum": role.Int("shenBingItemsNum"),
 		"title_id":         int64(160),
 		"title_type":       int64(2),
-		"head":             "",
-		"portrait":         "",
+		"head":             role.Int("head"),
+		"portrait":         role.Int("portrait"),
+		"guanzhi":          boardGuanzhi(role),
+		"zhengji":          role.Int("officialAchievement"),
 	}
+}
+
+// boardGuanzhi 返回榜行称号列用的官职（officialType，缺省回退 map_shop 科举结果）。
+func boardGuanzhi(role *roledata.Role) int64 {
+	if value := role.Int("officialType"); value > 0 {
+		return value
+	}
+	return mapshopExamGuanzhi(role)
 }
 
 func (s *Service) loadBoardPool(ctx context.Context, accountID string, userID int64) (boardPool, error) {
@@ -433,6 +444,11 @@ func (s *Service) UserDesignation(ctx context.Context, accountID string, userID 
 	}
 	guanzhi := number(role.Doc["officialType"])
 	zhengji := number(role.Doc["officialAchievement"])
+	if guanzhi <= 0 {
+		// 兜底读 mapshop _mapshop.exam.records["2"].guanzhi（官方 get_user_designation
+		// 在角色档未同步时按科举结果作答，G2-175）。
+		guanzhi = mapshopExamGuanzhi(role)
+	}
 	if guanzhi < 0 {
 		guanzhi = 0
 	}
@@ -449,4 +465,26 @@ func (s *Service) UserDesignation(ctx context.Context, accountID string, userID 
 		"jiaren": map[string]any{"is_list": int64(1)},
 		"gongzi": map[string]any{"is_list": int64(0)},
 	}, nil
+}
+
+// mapshopExamGuanzhi 读取 mapshop 模块殿试记录的官职代码（只读）。
+func mapshopExamGuanzhi(role *roledata.Role) int64 {
+	raw := strings.TrimSpace(role.String("_mapshop"))
+	if raw == "" {
+		return 0
+	}
+	var doc struct {
+		Exam struct {
+			Records map[string]struct {
+				Guanzhi int64 `json:"guanzhi"`
+			} `json:"records"`
+		} `json:"exam"`
+	}
+	if json.Unmarshal([]byte(raw), &doc) != nil {
+		return 0
+	}
+	if record, ok := doc.Exam.Records["2"]; ok && record.Guanzhi > 0 {
+		return record.Guanzhi
+	}
+	return 0
 }

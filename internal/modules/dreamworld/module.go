@@ -105,7 +105,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	if m == nil || m.service == nil || m.resp.Proto == nil || mux == nil {
 		return
 	}
-	mux.HandleFunc(pathFondRole, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+	mux.HandleFunc(pathFondRole, m.endpointRole(func(r *http.Request, _ map[string]any) (map[string]any, error) {
 		return m.service.FondDreamRole(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}))
 	mux.HandleFunc(pathSettleOverdue, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
@@ -126,7 +126,7 @@ func (m *Module) Register(mux *http.ServeMux) {
 	mux.HandleFunc(pathDreamComplete, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
 		return m.service.Settlement(r.Context(), officialapi.AccountID(r), officialapi.UserID(r), params)
 	}))
-	mux.HandleFunc(pathDreamRole, m.endpoint(func(r *http.Request, _ map[string]any) (map[string]any, error) {
+	mux.HandleFunc(pathDreamRole, m.endpointRole(func(r *http.Request, _ map[string]any) (map[string]any, error) {
 		return m.service.DreamRole(r.Context(), officialapi.AccountID(r), officialapi.UserID(r))
 	}))
 	mux.HandleFunc(pathUploadRole, m.endpoint(func(r *http.Request, params map[string]any) (map[string]any, error) {
@@ -243,6 +243,34 @@ func (m *Module) endpoint(fn func(*http.Request, map[string]any) (map[string]any
 			return
 		}
 		m.ok(w, r, data)
+	}
+}
+
+// endpointRole 用于 get_dream_role / get_fond_dream_role: 官方 data 就是
+// 梦境人物整表, 客户端会把它原样保存并在下次上传/结算时回传; 若在这里
+// 注入 dataVer 会被当成梦境人物字段，并让每次取档后的结算签名都变化。
+// 这两个只读接口不注入 dataVer。
+func (m *Module) endpointRole(fn func(*http.Request, map[string]any) (map[string]any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := m.decodeBody(r)
+		if err != nil {
+			m.fail(w, r, err)
+			return
+		}
+		data, err := fn(r, m.params(r, body))
+		if err != nil {
+			m.fail(w, r, err)
+			return
+		}
+		if data == nil {
+			data = map[string]any{}
+		}
+		m.resp.Business(w, r, map[string]any{
+			"errcode": 0,
+			"errmsg":  "",
+			"data":    data,
+			"rand_t":  officialapi.RandT(),
+		})
 	}
 }
 

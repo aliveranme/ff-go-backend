@@ -55,6 +55,18 @@
 //     上限仍由拳脚模块读取时按 maxMindUpgrade 表夹紧。
 //   - 所有会改档的端点都在同一个 roledata.Update 里递增 dataVer;
 //     只有 check_goods_valid / get_server_resource_count 是只读的。
+//   - 元宝钱包流水与角色档在同一 SQLite 事务里提交
+//     (roledata.InTransaction + wallet.*InTx): update_currency_by_type /
+//     add_currency_number / add_currency_by_type / upgrade_user_bag /
+//     exchange_yinpiao 任一角色档保存失败时钱包变动随事务回滚。
+//   - addItemCount 传钱包已登记货币键 (skillUpItem/amartial/money 等) 时写
+//     角色档货币字段 (元宝走钱包), 不再塞进 items 物品堆叠。
+//   - update_currency_by_type 复刻官方 CommonController 的 _all_currency
+//     白名单 (拒绝 zongheng) 与银票 addType/200 上限; add_currency_number 的
+//     currency_info_config 事件表不在仓库, 仍按官方宽松口径接收 (缺口)。
+//   - upgrade_user_bag 强制逐档升级 (level 必须等于 current+1), 不能跳档少扣。
+//   - exchange_yinpiao 的 next_yuanbao 回下一次弹窗默认花费 (CurrencyCostYB),
+//     票据兑换回 0, 不再把元宝余额当"下次花费"。
 //
 // 端点对照 (official = 官方 routes.php/Controller; local = 客户端直连的
 // Python-only 扩展):
@@ -68,7 +80,7 @@
 //	POST get_server_resource_count     | CommonController:getServerResourceCount | 每条请求都回 {id,type,count}; type 5/10 读货币 (yuanbao 走钱包), 其余读物品 | TestServerResourceCountEncrypted          | 无
 //	POST special_item_exchange         | DailyNewActivityController:specialItemExchange | 只接受客户端 mapConditionAndResult 表里的确定性配方 (tianjiling001/002); 整单原子扣材料/发目标; 单条≤9999 | TestSpecialItemExchangeEncrypted | 配方表只含客户端表里出现的 4 条, 其余兑换按官方「非法」失败
 //	POST consume_special_props         | DailyNewActivityController:consumeSpecialProps | 礼盒→续卷确定性配方 (breakThroughItems); 扣 n 发 n; currencyVersion+1 | TestConsumeSpecialPropsEncrypted          | 只登记三个续卷礼盒
-//	POST upgrade_user_bag              | UserController:UpgradeUserBag      | type 1/2/3/5 各自档位表; 以存档格数反查当前档; 不高于当前只回信息; 碎银/元宝扣费 | TestUpgradeUserBagEncrypted               | 只写服务端档位, 不改客户端 weight 属性 (客户端升级后自行回写)
+//	POST upgrade_user_bag              | UserController:UpgradeUserBag      | type 1/2/3/5 各自档位表; type 4 悬兵洞按 xuanbingdongLimit 仅 1 档 (bagcount=1000, 不扣费); 其它 type 回参数错误; 以存档格数反查当前档; 不高于当前只回信息; 碎银/元宝扣费 | TestUpgradeUserBagEncrypted               | 只写服务端档位, 不改客户端 weight 属性 (客户端升级后自行回写); 悬兵洞容量未单独落档
 //	POST beput_ckitems                 | CkitemsController:beputCkitems     | 校验 ckname/ver/itemId/total; 仓库容量与藏衣阁单件限制; onlyid+nonce 幂等回放 | TestWarehouseFlowEncrypted, TestWarehouseCapacityEncrypted | 无商品键别名 (itemId 原样存取)
 //	POST outgoing_ckitems              | CkitemsController:outgoingCkitems   | 校验 ckname/ver; 校验仓库存量后回角色物品账; 旧 ver 重放失败                 | TestWarehouseFlowEncrypted                | 同上
 //	POST del_ckitems                   | CkitemsController:delCkitems        | 校验 ckname; 清空内容/详情/幂等凭据并推进 ver                                 | TestWarehouseFlowEncrypted                | 无

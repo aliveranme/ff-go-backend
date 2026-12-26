@@ -10,6 +10,7 @@ import (
 // Peer 是一名同门玩家。
 type Peer struct {
 	UserID      int64
+	AccountID   string
 	Name        string
 	FamilyLevel int64
 	Level       int64
@@ -54,7 +55,7 @@ func (p *rolePeers) SameMenpai(ctx context.Context, menpai string, excludeUserID
 		limit = 500
 	}
 	rows, err := p.db.QueryContext(ctx,
-		`SELECT userid, document FROM role_saves WHERE userid <> ?
+		`SELECT account_id, userid, document FROM role_saves WHERE userid <> ?
 		 ORDER BY updated_at_ms DESC LIMIT ?`, excludeUserID, limit,
 	)
 	if err != nil {
@@ -65,15 +66,17 @@ func (p *rolePeers) SameMenpai(ctx context.Context, menpai string, excludeUserID
 	out := make([]Peer, 0, limit)
 	seen := make(map[int64]struct{}, limit)
 	for rows.Next() {
+		var accountID string
 		var userID int64
 		var document []byte
-		if err := rows.Scan(&userID, &document); err != nil {
+		if err := rows.Scan(&accountID, &userID, &document); err != nil {
 			return nil, err
 		}
 		peer, ok := decodePeer(document, userID)
 		if !ok {
 			continue
 		}
+		peer.AccountID = accountID
 		if menpai != "" && peer.Menpai != menpai {
 			continue
 		}

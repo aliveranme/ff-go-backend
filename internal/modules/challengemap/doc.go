@@ -82,4 +82,17 @@
 //
 // 其余路由归属: challengemap_leave 在 dailymisc，get_festivalmap_info 在 content_fill，
 // get_challengemap_task_info/reward 在 miscextra。
+//
+// # 审计修复补充 (G4-120/G4-122/G4-123/G4-124 及重复项 G7-234/G7-278/G7-279)
+//
+//   - enter 预检轶闻余额（ExpendItem 含 challengelv* 札记时不扣点可入场）；
+//     confirm_consume 真扣、札记实际入场免扣、同图 attempt 幂等；finish_type=1
+//     返还本次真实扣过的 strain（上限 90）并清 attempt。
+//   - finish_type=2 匆匆了事：校验已通关/无进行中/非禁扫时段，回 cleanId；
+//     award 只发 rsesources 第一项基础奖励、不增加 finished/finish 次数；
+//     活动副本的当日/累计次数只有正常通关才累加。
+//   - award：先原子认领 pending（一次 finish 只结算一次），发奖/邮件失败按
+//     快照回滚状态；grant type=2 通过注入的 mailbox.Deliver 真实投递 type=1
+//     本地物品邮件（标题「挑战副本奖励」），失败回 errcode1 且不置已领。
+//   - 旧轶闻账 max_number<90 时迁移到 90 并补满余额（G4-124）。
 package challengemap

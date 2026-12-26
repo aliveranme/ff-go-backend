@@ -71,6 +71,7 @@ func (s *Service) dailyBody(st *state) map[string]any {
 
 // DailyClaim 实现 POST /api/v5/get_daily_task_reward。
 func (s *Service) DailyClaim(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
+	isEmail := emailParam(params)
 	return s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (map[string]any, error) {
 		st.Daily.rollover(s.now())
 		rid := intParam(params, 101, "rid", "id")
@@ -124,16 +125,25 @@ func (s *Service) DailyClaim(ctx context.Context, accountID string, userID int64
 		if len(pending) == 0 {
 			return nil, failf(codeBusiness, ErrConfig, "奖励数据缺失")
 		}
+		mailed := false
 		for i, row := range pending {
 			grantKey := "activity:daily:" + accountID + ":" + strconv.FormatInt(userID, 10) +
 				":" + strconv.FormatInt(rid, 10) + ":" + strconv.Itoa(i)
-			if err := s.grantGood(ctx, role, accountID, userID, row.id, row.num, grantKey, "activity:daily"); err != nil {
+			sent, err := s.grantGoodWithEmail(ctx, role, accountID, userID, row.id, row.num, grantKey, "activity:daily", isEmail)
+			if err != nil {
 				return nil, err
+			}
+			if sent {
+				mailed = true
 			}
 		}
 		st.Daily.Got[key] = 2
+		msg := "领取成功"
+		if mailed {
+			msg = "物品已达上限，已发放至邮箱，请及时领取。"
+		}
 		return map[string]any{
-			"reward": rows, "msg": "领取成功", "currencyVersion": 0,
+			"reward": rows, "msg": msg, "currencyVersion": 0,
 		}, nil
 	})
 }

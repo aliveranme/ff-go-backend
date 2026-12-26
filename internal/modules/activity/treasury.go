@@ -186,6 +186,7 @@ func (s *Service) TreasuryClaim(ctx context.Context, accountID string, userID in
 		seen[id] = struct{}{}
 	}
 	dataVer := intParam(params, 0, "dataVer")
+	isEmail := emailParam(params)
 	return s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) (map[string]any, error) {
 		configs := map[int64]TreasuryRandom{}
 		if typ == 1 {
@@ -223,6 +224,7 @@ func (s *Service) TreasuryClaim(ctx context.Context, accountID string, userID in
 			}
 		}
 		rewards := make([]any, 0, len(ids))
+		mailed := false
 		for _, id := range ids {
 			row := configs[id]
 			gid, num, ok := pair(row.Gift)
@@ -238,10 +240,14 @@ func (s *Service) TreasuryClaim(ctx context.Context, accountID string, userID in
 				return nil, failf(codeBusiness, ErrUnknownGoods, "奖励商品不存在（%s）", gid)
 			}
 			entry["goodsId"] = gid
-			if err := s.grantGood(ctx, role, accountID, userID, gid, num,
+			sent, err := s.grantGoodWithEmail(ctx, role, accountID, userID, gid, num,
 				fmt.Sprintf("activity:treasury:claim:%s:%d:%d:%d", accountID, userID, st.Treasury.Floor, id),
-				"activity:treasury:claim"); err != nil {
+				"activity:treasury:claim", isEmail)
+			if err != nil {
 				return nil, err
+			}
+			if sent {
+				mailed = true
 			}
 			rewards = append(rewards, entry)
 		}
@@ -252,8 +258,12 @@ func (s *Service) TreasuryClaim(ctx context.Context, accountID string, userID in
 				st.Treasury.Claimed[strconv.FormatInt(id, 10)] = 1
 			}
 		}
+		msg := ""
+		if mailed {
+			msg = "物品已达上限，已发放至邮箱，请及时领取。"
+		}
 		return map[string]any{
-			"awardIds": ids, "rewards": rewards, "msg": "",
+			"awardIds": ids, "rewards": rewards, "msg": msg,
 			"dataVer": dataVer, "currencyVersion": 0,
 		}, nil
 	})

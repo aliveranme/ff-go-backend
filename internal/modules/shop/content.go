@@ -147,8 +147,8 @@ type Content struct {
 	prestigeFamilies map[string]PrestigeFamily
 	prestigeByNPC    map[string]string
 	devoteItems      map[string]DevoteItem
-	itemAliases       map[string]string
-	salesNPCByFamily  map[string]string
+	itemAliases      map[string]string
+	salesNPCByFamily map[string]string
 }
 
 type storeClass struct {

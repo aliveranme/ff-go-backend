@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 	"aliveranme.io/ff-go-backend/internal/modules/saves"
 	"aliveranme.io/ff-go-backend/internal/modules/wallet"
 )
@@ -17,7 +18,8 @@ const defaultRoleDoc = `{
 	"dmartial": 0,
 	"currencyVersion": 5,
 	"dataVer": 1,
-	"items": [{"itemId":"skillUpItem01","count":5,"id":1}],
+	"skillUpItem01": 5,
+	"items": [],
 	"shenBingItems": []
 }`
 
@@ -88,6 +90,9 @@ func TestMakeWeaponRecordsOwnedWeapon(t *testing.T) {
 	if stringValue(weapon["id"]) != id || stringValue(weapon["name"]) != "青龙剑" ||
 		stringValue(weapon["type"]) != "剑" || stringValue(weapon["typeDesc"]) == "" {
 		t.Fatalf("stored weapon = %v", weapon)
+	}
+	if got := (&roledata.Role{Doc: doc}).ItemCount(id); got != 1 {
+		t.Fatalf("backpack item count for %s = %d, want 1", id, got)
 	}
 
 	list := dataOf(t, env.call("GET", "/api/v5/get_user_shenbings", nil))
@@ -313,13 +318,13 @@ func TestZhaoUpgradeItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := role.ItemCount("skillUpItem01"); got != 3 {
+	if got := role.Currency("skillUpItem01"); got != 3 {
 		t.Fatalf("skillUpItem01 = %d, want 3", got)
 	}
-	// 重发不重复扣道具。
+	// 重发不重复扣续卷。
 	dataOf(t, env.call("POST", "/api/v5/zhao_upgrade", body))
 	role, _ = env.roles.Load(t.Context(), testAccount, testUserID)
-	if got := role.ItemCount("skillUpItem01"); got != 3 {
+	if got := role.Currency("skillUpItem01"); got != 3 {
 		t.Fatalf("skillUpItem01 after replay = %d, want 3", got)
 	}
 	if intOf(t, data, "currencyVersion") <= 0 {
@@ -373,11 +378,37 @@ func TestRemoveYuanbaoIdempotent(t *testing.T) {
 	if intOf(t, replay, "yuanbao") != 10 {
 		t.Fatalf("replay data = %v", replay)
 	}
-	if code := errcode(env.call("GET", "/api/v5/remove_yuanbao/100/tx-b", nil)); code != 1 {
+	insufficient := env.call("GET", "/api/v5/remove_yuanbao/100/tx-b", nil)
+	if code := errcode(insufficient); code != 1 {
 		t.Fatalf("insufficient errcode = %d, want 1", code)
+	}
+	if data, ok := insufficient["data"].(map[string]any); !ok || intOf(t, data, "yuanbao") != 10 || stringValue(data["trans_id"]) != "tx-b" {
+		t.Fatalf("insufficient data = %v, want non-empty balance shell", insufficient["data"])
 	}
 	if code := errcode(env.call("GET", "/api/v5/remove_yuanbao/0/tx-c", nil)); code != 1 {
 		t.Fatalf("zero num errcode = %d, want 1", code)
+	}
+	if data, ok := env.call("GET", "/api/v5/remove_yuanbao/0/tx-c", nil)["data"].(map[string]any); !ok || stringValue(data["trans_id"]) != "tx-c" {
+		t.Fatalf("zero num data = %v, want non-empty shell", data)
+	}
+}
+
+func TestRemoveYuanbaoRecomputesBusinessPrice(t *testing.T) {
+	env := newTestEnv(t, defaultRoleDoc)
+	if _, err := env.ledger.Credit(t.Context(), wallet.Entry{
+		IdempotencyKey: "test:credit:yuanbao:price", AccountID: testAccount, RoleID: "7",
+		Currency: wallet.AccountCurrency, Amount: 100, Reference: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// 客户端篡改 URL 路径上的 num=1：服务端按 SHENBING_JIAGONG_PAYYUANBAO=30
+	// 业务价重算，实际扣 30。
+	data := dataOf(t, env.call("GET", "/api/v5/remove_yuanbao/1/tx-low", nil))
+	if intOf(t, data, "cost") != 30 || intOf(t, data, "num") != 30 || intOf(t, data, "yuanbao") != 70 {
+		t.Fatalf("tampered num data = %v, want cost=30 num=30 yuanbao=70", data)
+	}
+	if got, err := env.ledger.Balance(t.Context(), testAccount, "7", wallet.AccountCurrency); err != nil || got != 70 {
+		t.Fatalf("wallet balance = %d (err=%v), want 70", got, err)
 	}
 }
 
@@ -456,5 +487,120 @@ func TestUserShenbingsFillsTypeDesc(t *testing.T) {
 	weapon := items[0].(map[string]any)
 	if stringValue(weapon["id"]) != "legacy_1" || stringValue(weapon["typeDesc"]) != "这是一把镔铁打造的长剑" {
 		t.Fatalf("legacy weapon = %v", weapon)
+	}
+}
+
+func TestUpgradeWeaponLegacyTopLevelAndAllColorCodes(t *testing.T) {
+	doc := `{
+		"userid": 7,
+		"amartial": 100,
+		"currencyVersion": 5,
+		"dataVer": 1,
+		"shenBingItems": [],
+		"shenBingweapon": {"id":"w-legacy","name":"青龙剑","type":"剑","colorid":14,"nameColor":"DWT","typeDesc":"一柄长剑"}
+	}`
+	env := newTestEnv(t, doc)
+	data := dataOf(t, env.call("POST", "/api/v5/upgrade_weapon", map[string]any{
+		"weapon_type": 1, "weapon_name": "DWT青龙剑", "weapon_color": 14,
+		"weapon_gold_level": 3, "weapon_neili_level": 1,
+		"weapon_neilicast": 40, "weapon_goldcast": 20,
+	}))
+	if stringValue(data["id"]) != "w-legacy" || stringValue(data["desc"]) == "" {
+		t.Fatalf("legacy upgrade data = %v", data)
+	}
+	role := env.roleDoc(t)
+	legacy, _ := role["shenBingweapon"].(map[string]any)
+	if intOf(t, legacy, "goldcast") != 20 || intOf(t, legacy, "neilicast") != 40 {
+		t.Fatalf("legacy weapon = %v", legacy)
+	}
+
+	// 颜色码出现在名字中间也要剥离（客户端全串 gsub）。
+	doc2 := `{"userid":7,"currencyVersion":5,"shenBingItems":[{"id":"w2","name":"我的剑","type":"剑"}]}`
+	env2 := newTestEnv(t, doc2)
+	data2 := dataOf(t, env2.call("POST", "/api/v5/upgrade_weapon", map[string]any{
+		"weapon_type": 1, "weapon_name": "CYN我的RED剑NOR", "weapon_color": 1,
+		"weapon_gold_level": 1, "weapon_neili_level": 0,
+	}))
+	if stringValue(data2["id"]) != "w2" {
+		t.Fatalf("embedded color code upgrade = %v", data2)
+	}
+}
+
+func TestCuilianFailureBatchesAccumulate(t *testing.T) {
+	env := newTestEnv(t, defaultRoleDoc)
+	made := dataOf(t, env.call("POST", "/api/v5/make_weapon", map[string]any{
+		"weapon_type": 1, "weapon_name": "试炼剑", "weapon_color": 1,
+	}))
+	wid := stringValue(made["id"])
+	body := map[string]any{
+		"wid": wid,
+		"results": map[string]any{
+			"cuiliancailiao1": map[string]any{"sucNum": 0, "defNum": 1},
+		},
+		"sum": 0,
+	}
+	for range 2 {
+		if code := errcode(env.call("POST", "/api/v5/incr_weapon_cuilian_num", body)); code != 0 {
+			t.Fatalf("failure upload errcode = %d", code)
+		}
+	}
+	var failure int64
+	if err := env.db.QueryRowContext(t.Context(),
+		`SELECT failure FROM shenbing_cuilian WHERE weapon_id = ? AND item_id = ?`, wid, "cuiliancailiao1",
+	).Scan(&failure); err != nil {
+		t.Fatal(err)
+	}
+	if failure != 2 {
+		t.Fatalf("failure count = %d, want 2", failure)
+	}
+	// 成功批次仍按 10 秒回执去重。
+	success := map[string]any{
+		"wid": wid,
+		"results": map[string]any{
+			"cuiliancailiao1": map[string]any{"sucNum": 1, "defNum": 0},
+		},
+		"sum": 0,
+	}
+	for range 2 {
+		if code := errcode(env.call("POST", "/api/v5/incr_weapon_cuilian_num", success)); code != 0 {
+			t.Fatalf("success upload errcode = %d", code)
+		}
+	}
+	counts := dataOf(t, env.call("POST", "/api/v5/get_weapon_cuilian_num", map[string]any{"wid": wid}))
+	if intOf(t, counts, "cuiliancailiao1") != 1 {
+		t.Fatalf("success count after replay = %v, want 1", counts)
+	}
+}
+
+// get_weapon_cuilian_num 合并角色档旧 cuilianitems 基线（G7-373）。
+func TestCuilianNumsMergesLegacyRoleBaseline(t *testing.T) {
+	env := newTestEnv(t, defaultRoleDoc)
+	env.seedWeapon(t, map[string]any{
+		"id":           "w-legacy",
+		"name":         "旧神兵",
+		"cuilianitems": map[string]any{"cuiliancailiao1": 7, "cuiliancailiao2": 2},
+	})
+	// SQL 账上已记录 3 次 cuiliancailiao2；最终应取较大值。
+	if code := errcode(env.call("POST", "/api/v5/incr_weapon_cuilian_num", map[string]any{
+		"wid":     "w-legacy",
+		"results": map[string]any{"cuiliancailiao2": map[string]any{"sucNum": 3, "defNum": 0}},
+		"sum":     0,
+	})); code != 0 {
+		t.Fatalf("incr errcode = %d, want 0", code)
+	}
+	nums := dataOf(t, env.call("POST", "/api/v5/get_weapon_cuilian_num", map[string]any{
+		"wid": "w-legacy",
+	}))
+	if got := intOf(t, nums, "cuiliancailiao1"); got != 7 {
+		t.Fatalf("cuiliancailiao1 = %d, want legacy 7", got)
+	}
+	if got := intOf(t, nums, "cuiliancailiao2"); got != 3 {
+		t.Fatalf("cuiliancailiao2 = %d, want max(3, 2) = 3", got)
+	}
+	single := dataOf(t, env.call("POST", "/api/v5/get_weapon_cuilian_num", map[string]any{
+		"wid": "w-legacy", "itemId": "cuiliancailiao2",
+	}))
+	if len(single) != 1 || intOf(t, single, "cuiliancailiao2") != 3 {
+		t.Fatalf("filtered cuilian = %v, want only cuiliancailiao2=3", single)
 	}
 }

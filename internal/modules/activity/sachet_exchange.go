@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"aliveranme.io/ff-go-backend/internal/modules/mailbox"
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
 
@@ -16,7 +17,7 @@ import (
 func (s *Service) SachetExchange(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	activityID, _ := params["activity_id"].(string)
 	rewardID := number(params["reward_id"])
-	_, emailOK := params["is_email"].(bool)
+	isEmail, emailOK := params["is_email"].(bool)
 	dataOK := number(params["dataVer"]) > 0
 	currencyOK := number(params["currencyVersion"]) > 0
 	if activityID == "" || rewardID <= 0 || !emailOK || !dataOK || !currencyOK {
@@ -53,6 +54,7 @@ func (s *Service) SachetExchange(ctx context.Context, accountID string, userID i
 			}
 		}
 		rows := make([]any, 0, len(gift.Rewards))
+		mailed := make([]mailbox.SystemItem, 0, len(gift.Rewards))
 		for i, raw := range gift.Rewards {
 			gid, num, ok := pair(raw)
 			if !ok {
@@ -62,6 +64,11 @@ func (s *Service) SachetExchange(ctx context.Context, accountID string, userID i
 			if entry == nil {
 				return nil, failf(codeBusiness, ErrUnknownGoods, "奖励商品不存在")
 			}
+			direct := s.sachetDirectGrant(gid)
+			if isEmail && s.mail != nil && !direct {
+				mailed = append(mailed, mailbox.SystemItem{ID: entry["itemId"].(string), Num: num})
+				continue
+			}
 			rows = append(rows, entry)
 			key := "activity:sachet:" + accountID + ":" + strconv.FormatInt(userID, 10) + ":" +
 				strconv.FormatInt(rewardID, 10) + ":" + strconv.Itoa(i)
@@ -69,12 +76,20 @@ func (s *Service) SachetExchange(ctx context.Context, accountID string, userID i
 				return nil, err
 			}
 		}
+		msg := "兑换成功"
+		if len(mailed) > 0 {
+			if _, err := s.mail.Deliver(ctx, accountID, userID, "香囊秘阁",
+				"物品已达上限，已发放至邮箱，请及时领取。", mailed); err != nil {
+				return nil, err
+			}
+			msg = "物品已达上限，已发放至邮箱，请及时领取。"
+		}
 		levelKey := strconv.FormatInt(gift.Level, 10)
 		st.Sachet.Got[levelKey] = 1
 		st.Sachet.Selected[levelKey] = rewardID
 		return map[string]any{
 			"reward":          rows,
-			"msg":             "兑换成功",
+			"msg":             msg,
 			"dataVer":         0,
 			"currencyVersion": 0,
 		}, nil
@@ -88,4 +103,24 @@ func (s *Service) sachetGift(id int64) (SachetGift, bool) {
 		}
 	}
 	return SachetGift{}, false
+}
+
+// sachetDirectGrant 判断商品是否必须直接入账 (货币/属性/月卡类不走邮件).
+func (s *Service) sachetDirectGrant(gid string) bool {
+	switch gid {
+	case "400017", "400003", "400008":
+		return true
+	}
+	good, ok := s.content.storeGood(gid)
+	if !ok {
+		return true
+	}
+	if _, currency := currencyItems[good.ItemID]; currency {
+		return true
+	}
+	switch good.ItemID {
+	case "yxjianghuling1", "accpoint", "characterPoint":
+		return true
+	}
+	return good.IType == 8
 }

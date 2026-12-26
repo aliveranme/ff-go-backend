@@ -173,7 +173,9 @@ func (s *Service) shopInfo(ctx context.Context, c *call) (any, error) {
 	classes := []string{"tuijian", "wupin", "attr"}
 	classNames := []string{"推荐", "物品", "属性"}
 	groups := make(map[string]any, len(classes))
-	types := make([]map[string]any, 0, len(classes))
+	// 官方 ShopBase::getShopInfo: typeName 是以分组键为键的对象
+	// {"tuijian":{"name":"推荐","index":1},...}, 客户端按 allGoods[key] 取值。
+	types := make(map[string]any, len(classes))
 	for index, key := range classes {
 		rows := make(map[string]any, 6)
 		for i := 1; i <= 6; i++ {
@@ -186,9 +188,7 @@ func (s *Service) shopInfo(ctx context.Context, c *call) (any, error) {
 			}
 		}
 		groups[key] = rows
-		types = append(types, map[string]any{
-			"id": index + 1, "index": index + 1, "name": classNames[index], "key": key,
-		})
+		types[key] = map[string]any{"name": classNames[index], "index": index + 1}
 	}
 	points := int64(0)
 	currency := "zhounianqin_jf"
@@ -209,6 +209,19 @@ func (s *Service) shopInfo(ctx context.Context, c *call) (any, error) {
 
 // ---------------------------------------------------------------- 答题
 
+// answerRollover 按 05:00 游戏日重置答题状态 (官方 daily_answer.time 比较日期)。
+func (s *Service) answerRollover(st *state) {
+	day := s.today()
+	if st.Answer.Day == day {
+		return
+	}
+	st.Answer.Day = day
+	st.Answer.RewardNum = 1
+	st.Answer.IsPass = 0
+	st.Answer.Pass = 0
+	st.Answer.Status = 0
+}
+
 func (s *Service) answerStatus(ctx context.Context, c *call) (any, error) {
 	unlock := s.lock(c.account, c.userID)
 	defer unlock()
@@ -217,7 +230,19 @@ func (s *Service) answerStatus(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"status": st.Answer.Status, "pass_num": st.Answer.Pass}, nil
+	s.answerRollover(&st)
+	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
+		return nil, err
+	}
+	// 官方 getAnswerStatus: is_pass=1 → 可领 (status=1); 未通过且还有次数 → 0;
+	// 今日奖励已领完 → errcode 1 + status=2 文案。
+	if st.Answer.IsPass == 1 {
+		return map[string]any{"status": int64(1), "pass_num": st.Answer.Pass}, nil
+	}
+	if st.Answer.RewardNum > 0 {
+		return map[string]any{"status": int64(0), "pass_num": st.Answer.Pass}, nil
+	}
+	return nil, fail("本日已参加过答题，请明天再次挑战")
 }
 
 func (s *Service) answerSet(ctx context.Context, c *call) (any, error) {
@@ -230,17 +255,23 @@ func (s *Service) answerSet(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.answerRollover(&st)
 	switch answerType {
 	case 1:
+		// 通过答题: 记录过关数并标记可领奖。
+		st.Answer.IsPass = 1
 		st.Answer.Status = 1
-		if passNum > st.Answer.Pass {
-			st.Answer.Pass = passNum
-		}
+		st.Answer.Pass = passNum
 	case 2:
+		// 领取奖励: 必须已通过且今日仍有奖励次数; 官方一次消耗 reward_num 并清 is_pass。
+		if st.Answer.RewardNum <= 0 || st.Answer.IsPass != 1 {
+			return nil, fail("本日奖励已领取，请明天再次参加")
+		}
+		st.Answer.RewardNum--
+		st.Answer.IsPass = 0
 		st.Answer.Status = 2
-		st.Answer.Pass = 0
 	default:
-		st.Answer.Status = 0
+		return nil, fail("参数错误")
 	}
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
@@ -272,8 +303,7 @@ func (s *Service) answerDeleteTest(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	st.Answer.Status = 0
-	st.Answer.Pass = 0
+	st.Answer = answerState{}
 	if err := s.storeState(ctx, c.account, c.userID, st); err != nil {
 		return nil, err
 	}

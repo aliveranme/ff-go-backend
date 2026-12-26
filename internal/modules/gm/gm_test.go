@@ -173,31 +173,96 @@ func TestAddZhaoCurrencyGrantsEveryRenewalItem(t *testing.T) {
 	}
 }
 
-func TestResetTaskResetsOfficialKeys(t *testing.T) {
+func TestResetTaskResetsRealLedgers(t *testing.T) {
 	env := newTestEnv(t, false)
 	for _, testCase := range []struct {
 		taskType string
-		key      string
+		keys     []string
 	}{
-		{"0", "isComplete"},
-		{"1", "count"},
-		{"2", "appointRefreshCount"},
-		{"3", "appointCount"},
-		{"4", "ContributionPoint"},
-		{"5", "dCount"},
+		{"0", []string{"_tasksystem.zhipai.records[].isGet"}},
+		{"1", []string{"_tasksystem.zhipai.claimCount"}},
+		{"2", []string{"_tasksystem.menpai.refreshCount"}},
+		{"3", []string{"_tasksystem.zhipai.publishCount", "_contentFill.zhipai.count"}},
+		{"4", []string{"_shop.devote.today"}},
+		{"5", []string{"_teacherBuild.taskNumDay"}},
+		{"6", []string{"_contentFill.teacherShop.refresh"}},
+		{"7", []string{"_contentFill.teacherShop.items"}},
 	} {
 		data := mustData(t, env.call(t, http.MethodGet, "/api/v5/test_reset_task/"+testCase.taskType, nil))
-		if _, ok := data["keys"]; !ok {
-			t.Fatalf("reset type %s: data.keys missing (%v)", testCase.taskType, data)
+		keys, ok := data["keys"].([]any)
+		if !ok || len(keys) != len(testCase.keys) {
+			t.Fatalf("reset type %s: data.keys = %v, want %v", testCase.taskType, data["keys"], testCase.keys)
 		}
 		role := env.role(t)
-		task, ok := role.Doc["teacherTask"].(map[string]any)
-		if !ok {
-			t.Fatalf("teacherTask is %T", role.Doc["teacherTask"])
+		switch testCase.taskType {
+		case "0":
+			state, err := stateDocument(role, tasksystemKey)
+			if err != nil {
+				t.Fatalf("reading tasksystem state: %v", err)
+			}
+			zhipai, _ := state["zhipai"].(map[string]any)
+			records, _ := zhipai["records"].(map[string]any)
+			record, _ := records["TX1"].(map[string]any)
+			if got, ok := record["isGet"].(bool); !ok || got {
+				t.Fatalf("zhipai TX1.isGet = %v, want false", record["isGet"])
+			}
+		case "1":
+			state, _ := stateDocument(role, tasksystemKey)
+			zhipai, _ := state["zhipai"].(map[string]any)
+			if got := intAt(zhipai, "claimCount"); got != 0 {
+				t.Fatalf("zhipai.claimCount = %d, want 0", got)
+			}
+		case "2":
+			state, _ := stateDocument(role, tasksystemKey)
+			menpai, _ := state["menpai"].(map[string]any)
+			if got := intAt(menpai, "refreshCount"); got != 0 {
+				t.Fatalf("menpai.refreshCount = %d, want 0", got)
+			}
+		case "3":
+			tasks, _ := stateDocument(role, tasksystemKey)
+			tz, _ := tasks["zhipai"].(map[string]any)
+			if got := intAt(tz, "publishCount"); got != 0 {
+				t.Fatalf("tasksystem.zhipai.publishCount = %d, want 0", got)
+			}
+			state, _ := objectDocument(role, contentFillKey)
+			zhipai, _ := state["zhipai"].(map[string]any)
+			if got := intAt(zhipai, "count"); got != 0 {
+				t.Fatalf("contentFill.zhipai.count = %d, want 0", got)
+			}
+		case "4":
+			shop, _ := objectDocument(role, shopKey)
+			devote, _ := shop["devote"].(map[string]any)
+			if got := intAt(devote, "today"); got != 0 {
+				t.Fatalf("shop.devote.today = %d, want 0", got)
+			}
+		case "5":
+			teacher, _ := objectDocument(role, teacherBuildKey)
+			if got := intAt(teacher, "taskNumDay"); got != 0 {
+				t.Fatalf("teacherBuild.taskNumDay = %d, want 0", got)
+			}
+		case "6":
+			state, _ := objectDocument(role, contentFillKey)
+			shop, _ := state["teacherShop"].(map[string]any)
+			if got := intAt(shop, "refresh"); got != 0 {
+				t.Fatalf("teacherShop.refresh = %d, want 0", got)
+			}
+		case "7":
+			state, _ := objectDocument(role, contentFillKey)
+			shop, _ := state["teacherShop"].(map[string]any)
+			if items, _ := shop["items"].([]any); len(items) != 0 {
+				t.Fatalf("teacherShop.items = %v, want empty", shop["items"])
+			}
+			if sold, _ := shop["sold"].(map[string]any); len(sold) != 0 {
+				t.Fatalf("teacherShop.sold = %v, want empty", shop["sold"])
+			}
 		}
-		if got := intAt(task, testCase.key); got != 0 {
-			t.Fatalf("teacherTask.%s = %d, want 0", testCase.key, got)
+		if _, exists := role.Doc["_gmExam"]; exists {
+			t.Fatal("shadow key _gmExam must not be written")
 		}
+	}
+	// teacherTask 是客户端字段, GM 不再把它当服务器账本写。
+	if got := intAt(env.role(t).Doc["teacherTask"].(map[string]any), "count"); got != 5 {
+		t.Fatalf("client teacherTask.count changed to %d, want untouched 5", got)
 	}
 	response := env.call(t, http.MethodGet, "/api/v5/test_reset_task/99", nil)
 	if code, _ := mustFail(t, response); code != 1 {
@@ -474,13 +539,15 @@ func TestSpendPlanWishAndBoatReset(t *testing.T) {
 		t.Fatalf("boat = %v, want empty", state["boat"])
 	}
 
-	mustData(t, env.call(t, http.MethodGet, "/api/v5/test_receive_anniversary_reward/2026-12-22", nil))
-	mustData(t, env.call(t, http.MethodGet, "/api/v5/test_receive_anniversary_reward/2026-12-22", nil))
-	role := env.role(t)
-	ann, _ := role.Doc[gmAnniversaryKey].(map[string]any)
-	dates, _ := ann["pay_dates"].([]any)
-	if len(dates) != 1 {
-		t.Fatalf("pay_dates = %v, want 1 deduped entry", dates)
+	response = env.call(t, http.MethodGet, "/api/v5/test_receive_anniversary_reward/2026-12-22", nil)
+	if code, message := mustFail(t, response); code != 1 || !containsAny(message, "充值日期") {
+		t.Fatalf("anniversary reward = (%d, %q), want explicit unsupported failure", code, message)
+	}
+	if _, exists := env.role(t).Doc["_gmAnniversary"]; exists {
+		t.Fatal("_gmAnniversary shadow key must not be written")
+	}
+	if _, exists := env.role(t).Doc["_anniversaryLogin"]; exists {
+		t.Fatal("unsupported anniversary endpoint must not invent state")
 	}
 }
 

@@ -52,9 +52,10 @@ func (s *Service) MakeRandomMask(ctx context.Context, accountID string, userID i
 	if err != nil || !grantPresent || (grantType != 1 && grantType != 2) {
 		return nil, failMessage(1, "参数异常")
 	}
-	// 官方客户端 cost = ceil(100 × (1 - NPC 减速)) ∈ [1,100]；服务端拒绝伪造区间。
+	// 官方客户端 cost = ceil(100 × (1 - NPC 减速)) ∈ [1,100]；服务端钳制到
+	// [1,100]（缺失/伪造值按上限 100 收费），不允许 0 材料免费产出。
 	if cost <= 0 || cost > 100 {
-		return nil, failMessage(1, "参数异常")
+		cost = 100
 	}
 	if grantType == 2 && s.mailer == nil {
 		return nil, failMessage(3, "邮箱服务未配置")
@@ -140,6 +141,21 @@ func (s *Service) MakePayMask(ctx context.Context, accountID string, userID int6
 
 	_ = role
 	conditions := s.content.PayConditions(id)
+	// 配置里的 type=7 饰品材料基价是收费上限；客户端 spCost 是 NPC 折扣后的值，
+	// 0/负数/超过基价一律回落到基价，避免 0 材料制作或反向加材料（G2-63/G7-366）。
+	spBase := int64(0)
+	for _, cond := range conditions {
+		if cond[0] == condSPCL && cond[1] > 0 {
+			spBase += cond[1]
+		}
+	}
+	if spBase > 0 {
+		if spCost <= 0 || spCost > spBase {
+			spCost = spBase
+		}
+	} else {
+		spCost = 0
+	}
 	costs := make([]economy.CurrencyDelta, 0, 4)
 	for _, cond := range conditions {
 		kind, amount := cond[0], cond[1]
@@ -299,27 +315,51 @@ func (s *Service) ReceivePayMaskGift(ctx context.Context, accountID string, user
 	if now.After(finish) {
 		return nil, failMessage(1, "赠礼发放时间已结束")
 	}
-	_, st, err := s.loadRoleState(ctx, accountID, userID)
-	if err != nil {
-		return nil, err
+	// 先把奖励的 shoplist 键解析成真 itemId/货币; 解析失败直接拒绝, 不标记领取。
+	kind := make([]string, len(gift.Rewards))
+	amount := make([]int64, len(gift.Rewards))
+	for i, pair := range gift.Rewards {
+		goodsKey := stringOfPair(pair[0])
+		good, ok := s.content.Good(goodsKey)
+		if !ok || good.ItemID == "" {
+			return nil, failMessage(1, "商品不存在")
+		}
+		kind[i] = good.ItemID
+		amount[i] = intOfPair(pair[1])
 	}
-	record, hasRecord := st.Mask.Gifts[gift.GoodsID]
-	if !hasRecord {
-		return nil, failMessage(1, "面具未制作，无法领取赠礼")
-	}
-	if record.ReceiveTime > finish.Unix() {
-		return nil, failMessage(1, "赠礼已经全部领取")
-	}
-	if now.Unix() < record.ReceiveTime {
-		return nil, failMessage(1, "未到领取时间")
-	}
-
 	rewards := make([]map[string]any, 0, len(gift.Rewards))
 	for _, pair := range gift.Rewards {
 		rewards = append(rewards, map[string]any{"id": stringOfPair(pair[0]), "num": intOfPair(pair[1])})
 	}
 	next := startOfDay(now).Add(time.Duration(gift.RewardsDays) * 24 * time.Hour).Unix()
-	if err := s.updateState(ctx, accountID, userID, func(st *state, _ *roledata.Role) error {
+	if err := s.updateState(ctx, accountID, userID, func(st *state, role *roledata.Role) error {
+		record, hasRecord := st.Mask.Gifts[gift.GoodsID]
+		if !hasRecord {
+			return failMessage(1, "面具未制作，无法领取赠礼")
+		}
+		if record.ReceiveTime > finish.Unix() {
+			return failMessage(1, "赠礼已经全部领取")
+		}
+		if now.Unix() < record.ReceiveTime {
+			return failMessage(1, "未到领取时间")
+		}
+		// 服务端真实发放 (客户端 GoodsHelper 对 itype 6/10 no-op):
+		// 货币写角色档货币字段, 物品进背包; 与领取标记同一 Update 原子提交。
+		for i, itemID := range kind {
+			if amount[i] <= 0 {
+				continue
+			}
+			if itemID == "yuanbao" {
+				return failMessage(1, "参数异常")
+			}
+			if economy.IsKnownCurrency(itemID) {
+				if _, err := role.AddCurrency(itemID, amount[i], 0); err != nil {
+					return err
+				}
+				continue
+			}
+			role.AddItem(itemID, amount[i])
+		}
 		record.ReceiveTime = next
 		record.Count++
 		st.Mask.Gifts[gift.GoodsID] = record
@@ -328,7 +368,7 @@ func (s *Service) ReceivePayMaskGift(ctx context.Context, accountID string, user
 		return nil, err
 	}
 	// 重新读取，保证 giftList 与落盘一致。
-	_, st, err = s.loadRoleState(ctx, accountID, userID)
+	_, st, err := s.loadRoleState(ctx, accountID, userID)
 	if err != nil {
 		return nil, err
 	}

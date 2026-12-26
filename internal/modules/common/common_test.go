@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -188,6 +189,72 @@ func TestLuckBoxMirrorsActivityShelf(t *testing.T) {
 	}
 	if got := number(list[0].(map[string]any)["state"]); got != 1 {
 		t.Fatalf("activity row state = %v, want 1", list[0])
+	}
+}
+
+func TestCommonShelfFollowsActivityRefresh(t *testing.T) {
+	env := newTestEnv(t)
+	content, err := loadContent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reward LuckReward
+	for _, row := range content.Luck.Rewards {
+		if row.RType == 3 {
+			reward = row
+			break
+		}
+	}
+	good, ok := content.good(reward.GoodsID)
+	if !ok {
+		t.Fatalf("missing good %s", reward.GoodsID)
+	}
+	oldRow := map[string]any{
+		"rid": 999999, "rtype": reward.RType, "gid": reward.GoodsID,
+		"id": "stale", "itemId": "stale", "name": "stale",
+		"itype": good.IType, "icon": good.Icon, "number": 1,
+		"buy_currency": reward.BuyCurrency, "buy_cost": reward.BuyCost,
+		"discount": 1, "dis_cost": reward.BuyCost, "state": 0,
+	}
+	freshRow := map[string]any{
+		"rid": reward.RID, "rtype": reward.RType, "gid": reward.GoodsID,
+		"id": good.ItemID, "itemId": good.ItemID, "name": reward.Name,
+		"itype": good.IType, "icon": good.Icon, "number": reward.Number,
+		"buy_currency": reward.BuyCurrency, "buy_cost": reward.BuyCost,
+		"discount": 1, "dis_cost": reward.BuyCost, "state": 0,
+	}
+	stale := map[string]any{
+		"version": 1,
+		"luckbox": map[string]any{
+			"activities": map[string]any{
+				"tianyuanqihe": map[string]any{
+					"menpai": "emei", "list": []any{oldRow}, "discount": 1,
+					"buy_times": 0, "refresh_times": 0, "day": "20260801",
+				},
+			},
+		},
+	}
+	env.update(func(role *roledata.Role) error {
+		raw, _ := json.Marshal(stale)
+		role.SetString("_common", string(raw))
+		fresh := map[string]any{
+			"version": 1,
+			"luckbox": map[string]any{
+				"activities": map[string]any{
+					"tianyuanqihe": map[string]any{
+						"menpai": "emei", "list": []any{freshRow}, "discount": 1,
+						"buy_times": 0, "refresh_times": 0, "day": "20260801",
+					},
+				},
+			},
+		}
+		rawActivity, _ := json.Marshal(fresh)
+		role.SetString("_activity", string(rawActivity))
+		return nil
+	})
+	rows := env.shelf("tianyuanqihe")
+	if len(rows) != 1 || rows[0].RID != reward.RID {
+		t.Fatalf("shelf = %#v, want refreshed activity row rid=%d", rows, reward.RID)
 	}
 }
 
@@ -436,5 +503,24 @@ func TestContentPresent(t *testing.T) {
 	}
 	if !content.spendAllowed("totalPay1") || content.spendAllowed("bogus") {
 		t.Fatal("spend whitelist mismatch")
+	}
+}
+
+func TestSpendInfoReadsInjectedRechargeLedger(t *testing.T) {
+	env := newTestEnv(t)
+	env.module.Service().SetRechargeTotal(func(context.Context, string, int64) (int64, error) {
+		return 60, nil
+	})
+	data := dataOf(t, env.call(http.MethodGet, "/api/v5/get_spend_info/totalPay1", nil))
+	if got := number(data["spend_yuanbao"]); got != 60 {
+		t.Fatalf("spend_yuanbao = %d, want 60", got)
+	}
+	for _, tier := range []string{"10", "30", "60"} {
+		if got := number(data[tier]); got != 1 {
+			t.Fatalf("tier %s = %d, want 1", tier, got)
+		}
+	}
+	if got := number(data["100"]); got != 0 {
+		t.Fatalf("tier 100 = %d, want 0", got)
 	}
 }

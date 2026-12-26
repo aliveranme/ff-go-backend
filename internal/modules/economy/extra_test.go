@@ -707,6 +707,26 @@ func TestUpgradeUserBagEncrypted(t *testing.T) {
 	if got := env.yuanbao(t); got != 20000-800-400 {
 		t.Fatalf("yuanbao after shenbing upgrades = %d, want %d", got, 20000-800-400)
 	}
+	// 悬兵洞 (type 4) 只有 1 档 (bagcount=1000, 不扣费)。
+	xbd := mustOK(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 4, "level": 1}))
+	if d := dataObject(t, xbd); numberAt(t, d, "bagcount") != 1000 ||
+		numberAt(t, d, "count") != 0 || numberAt(t, d, "currency") != 0 ||
+		numberAt(t, d, "type") != 4 || numberAt(t, d, "level") != 1 {
+		t.Fatalf("xuanbingdong upgrade = %v", xbd)
+	}
+	mustErr(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 4, "level": 2}), 1)
+	if got := objectInt(t, env.roleDoc(t), "money"); got != 2000 {
+		t.Fatalf("money after xuanbingdong = %d, want 2000", got)
+	}
+	if got := env.yuanbao(t); got != 20000-800-400 {
+		t.Fatalf("yuanbao after xuanbingdong = %d, want %d", got, 20000-800-400)
+	}
+	// 未登记的 type 官方直接回参数错误，不能回落成仓库升级。
+	mustErr(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 9, "level": 1001}), 1)
+	mustErr(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 0, "level": 1001}), 1)
+	if got := objectInt(t, env.roleDoc(t), "money"); got != 2000 {
+		t.Fatalf("money after invalid type = %d, want 2000", got)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -867,7 +887,7 @@ func TestExchangeYinpiaoEncrypted(t *testing.T) {
 
 	response := mustOK(t, env.post(t, pathExchangeYinpiao, map[string]any{"number": 5, "type": "yuanbao"}))
 	data := dataObject(t, response)
-	if numberAt(t, data, "get_yinpiao") != 50 || numberAt(t, data, "next_yuanbao") != 995 ||
+	if numberAt(t, data, "get_yinpiao") != 50 || numberAt(t, data, "next_yuanbao") != CurrencyCostYB ||
 		numberAt(t, data, "costYb") != 5 {
 		t.Fatalf("yuanbao exchange data = %v", data)
 	}
@@ -947,5 +967,227 @@ func TestGuajiRewardShimenBuffAndDailyCap(t *testing.T) {
 	devote := currency["gongxiandian"].(map[string]any)
 	if numberAt(t, devote, "value") != 10 || numberAt(t, data, "today_point") != 4000 {
 		t.Fatalf("gongxiandian cap not applied: entry=%v today=%v", devote, data["today_point"])
+	}
+}
+
+func TestGuajiRewardRecordIDIdempotent(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, extraDoc)
+	body := map[string]any{
+		"currency": map[string]any{"prestige": 10, "yinpiao": 100},
+		"addType":  "guajiTask",
+		"params":   map[string]any{"record_id": "guaji-r1"},
+	}
+	first := mustOK(t, env.post(t, pathAddCurrencyNumber, body))
+	firstData := dataObject(t, first)
+	if got := numberAt(t, objectIntObj(firstData, "currency", "prestige"), "value"); got != 10 {
+		t.Fatalf("first prestige = %v, want 10", got)
+	}
+	beforePrestige := objectInt(t, env.roleDoc(t), "prestige")
+	if beforePrestige != 10 {
+		t.Fatalf("prestige after first = %d, want 10", beforePrestige)
+	}
+	second := mustOK(t, env.post(t, pathAddCurrencyNumber, body))
+	secondData := dataObject(t, second)
+	if got := numberAt(t, objectIntObj(secondData, "currency", "prestige"), "value"); got != 10 {
+		t.Fatalf("replay prestige = %v, want 10", got)
+	}
+	if got := objectInt(t, env.roleDoc(t), "prestige"); got != beforePrestige {
+		t.Fatalf("prestige after replay = %d, want %d (no double grant)", got, beforePrestige)
+	}
+	// 新 record_id 正常累加。
+	next := map[string]any{
+		"currency": map[string]any{"prestige": 5},
+		"addType":  "guajiTask",
+		"params":   map[string]any{"record_id": "guaji-r2"},
+	}
+	mustOK(t, env.post(t, pathAddCurrencyNumber, next))
+	if got := objectInt(t, env.roleDoc(t), "prestige"); got != beforePrestige+5 {
+		t.Fatalf("prestige after new record = %d, want %d", got, beforePrestige+5)
+	}
+}
+
+func objectIntObj(value map[string]any, parent, child string) map[string]any {
+	container, _ := value[parent].(map[string]any)
+	item, _ := container[child].(map[string]any)
+	return item
+}
+
+// G0-110: 背包扩容必须逐档升级, 不能只付最高档费用跳到高格数。
+func TestBagUpgradeRejectsSkippingLevels(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, extraDoc)
+	env.credit(t, 20000)
+
+	mustErr(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 1, "level": 1094}), 1)
+	if got := objectInt(t, env.roleDoc(t), "money"); got != 20000 {
+		t.Fatalf("money after skipped upgrade = %d, want 20000", got)
+	}
+	if st := env.privateState(t); st["bagLevel"] != nil {
+		t.Fatalf("bagLevel after skipped upgrade = %v", st["bagLevel"])
+	}
+
+	next := mustOK(t, env.post(t, pathUpgradeUserBag, map[string]any{"type": 1, "level": 1001}))
+	if numberAt(t, dataObject(t, next), "level") != 1001 {
+		t.Fatalf("sequential upgrade = %v", next)
+	}
+	if got := objectInt(t, env.roleDoc(t), "money"); got != 8000 {
+		t.Fatalf("money after level 1001 = %d, want 8000", got)
+	}
+}
+
+// G4-94/G7-473: 服务层角色档写入失败时钱包扣款必须随事务回滚。
+func TestCurrencyMutationRollsBackWalletOnRoleFailure(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, `{"userid":42,"dataVer":7,"currencyVersion":3,"money":0,"mingbi":"not-a-number"}`)
+	env.credit(t, 1000)
+
+	svc := NewService(roledata.New(env.store), env.ledger)
+	_, err := svc.UpdateCurrencies(t.Context(), testAccount, testUserID, "add", []CurrencyDelta{
+		{Currency: "yuanbao", Amount: 10},
+		{Currency: "mingbi", Amount: 5},
+	}, "")
+	if err == nil {
+		t.Fatalf("corrupt mingbi update unexpectedly succeeded")
+	}
+	if got := env.yuanbao(t); got != 1000 {
+		t.Fatalf("yuanbao after rolled-back update = %d, want 1000", got)
+	}
+	if got := env.currency(t, "yuanbao"); got != 0 {
+		t.Fatalf("role yuanbao mirror after rollback = %d, want 0", got)
+	}
+	if got := env.roleDoc(t)["yuanbao"]; got != nil {
+		t.Fatalf("role yuanbao field after rollback = %v, want absent", got)
+	}
+}
+
+// G7-389: update_currency_by_type 复刻官方币种白名单与银票 addType/上限校验。
+func TestUpdateCurrencyWhitelist(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, extraDoc)
+
+	mustErr(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "currency": map[string]any{"zongheng": 1},
+	}), 1)
+	mustErr(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "currency": map[string]any{"prestige": 1},
+	}), 1)
+	// 银票入账必须有官方认可的 addType。
+	mustErr(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "currency": map[string]any{"yinpiao": 50},
+	}), 1)
+	mustErr(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "addType": "task16", "currency": map[string]any{"yinpiao": 201},
+	}), 1)
+	mustErr(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "addType": "actask01", "currency": map[string]any{"yinpiao": 51},
+	}), 1)
+	ok := mustOK(t, env.post(t, pathUpdateCurrency, map[string]any{
+		"action": "add", "addType": "task16", "currency": map[string]any{"yinpiao": 50},
+	}))
+	if got := numberAt(t, dataObject(t, ok)["currency"].(map[string]any), "yinpiao"); got != 50 {
+		t.Fatalf("yinpiao after allowed add = %d, want 50", got)
+	}
+}
+
+// G3-88: 客户端 addItemCount 传货币键必须被拒绝, 且不能改动钱包/角色档;
+// 服务端可信发奖仍可通过 economy.AddItem 写货币账。
+func TestAddItemCountRejectsCurrencyKeys(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, `{"userid":42,"dataVer":7,"currencyVersion":3,"money":0,"items":[]}`)
+	env.credit(t, 1000)
+
+	for _, itemID := range []string{"amartial", "yuanbao", "skillUpItem01"} {
+		response := env.post(t, pathAddItemCount, map[string]any{
+			"dataVer": 7, "codeVer": 1, "itemId": itemID, "count": 45,
+		})
+		if code := numberAt(t, response, "errcode"); code != 1 {
+			t.Fatalf("addItemCount %s errcode = %d, want 1 (%v)", itemID, code, response)
+		}
+	}
+	if got := env.yuanbao(t); got != 1000 {
+		t.Fatalf("yuanbao after rejected add = %d, want 1000", got)
+	}
+	if got := env.currency(t, "yuanbao"); got != 0 {
+		t.Fatalf("role yuanbao after rejected add = %d, want 0", got)
+	}
+	if got := env.currency(t, "amartial"); got != 0 {
+		t.Fatalf("amartial after rejected add = %d, want 0", got)
+	}
+	if got := env.itemCount(t, "amartial"); got != 0 {
+		t.Fatalf("amartial leaked into items = %d", got)
+	}
+
+	// 服务端可信入账路径仍把货币键写进角色档货币字段而非物品堆叠。
+	svc := NewService(roledata.New(env.store), env.ledger)
+	item, err := svc.AddItem(t.Context(), testAccount, testUserID, "amartial", 45)
+	if err != nil {
+		t.Fatalf("trusted AddItem amartial error = %v", err)
+	}
+	if item.Count != 45 || env.currency(t, "amartial") != 45 {
+		t.Fatalf("trusted AddItem = %+v, currency = %d", item, env.currency(t, "amartial"))
+	}
+	if got := env.itemCount(t, "amartial"); got != 0 {
+		t.Fatalf("trusted amartial leaked into items = %d", got)
+	}
+}
+
+// G7-392/交换幂等: 角色档凭据被裁剪或旧凭据 next=余额 时, 重放不能重复发银票,
+// next_yuanbao 也固定回下一次弹窗花费。
+func TestExchangeYinpiaoReplayIsDurable(t *testing.T) {
+	env := newExtraEnv(t)
+	env.seed(t, extraDoc)
+	env.credit(t, 1000)
+
+	body := map[string]any{"number": 5, "type": "yuanbao", "nonce": "dup-1"}
+	first := mustOK(t, env.post(t, pathExchangeYinpiao, body))
+	if got := numberAt(t, dataObject(t, first), "next_yuanbao"); got != CurrencyCostYB {
+		t.Fatalf("first next_yuanbao = %d, want %d", got, CurrencyCostYB)
+	}
+	if env.yuanbao(t) != 995 || env.currency(t, "yinpiao") != 50 {
+		t.Fatalf("after first exchange yuanbao=%d yinpiao=%d", env.yuanbao(t), env.currency(t, "yinpiao"))
+	}
+
+	roles := roledata.New(env.store)
+	if err := roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		ack := st.Exchanges["dup-1"]
+		ack.Next = 995 // 旧版本存的余额
+		st.Exchanges["dup-1"] = ack
+		return saveState(role, st)
+	}); err != nil {
+		t.Fatalf("rewriting ack: %v", err)
+	}
+	stale := mustOK(t, env.post(t, pathExchangeYinpiao, body))
+	if got := numberAt(t, dataObject(t, stale), "next_yuanbao"); got != CurrencyCostYB {
+		t.Fatalf("stale ack next_yuanbao = %d, want %d", got, CurrencyCostYB)
+	}
+	if env.yuanbao(t) != 995 || env.currency(t, "yinpiao") != 50 {
+		t.Fatalf("after stale replay yuanbao=%d yinpiao=%d", env.yuanbao(t), env.currency(t, "yinpiao"))
+	}
+
+	// 删除角色档 ack 后再用同一 nonce: 钱包幂等流水命中, 不能再次发银票。
+	if err := roles.Update(t.Context(), testAccount, testUserID, func(role *roledata.Role) error {
+		st, err := loadState(role)
+		if err != nil {
+			return err
+		}
+		delete(st.Exchanges, "dup-1")
+		return saveState(role, st)
+	}); err != nil {
+		t.Fatalf("deleting ack: %v", err)
+	}
+	pruned := mustOK(t, env.post(t, pathExchangeYinpiao, body))
+	if got := numberAt(t, dataObject(t, pruned), "next_yuanbao"); got != CurrencyCostYB {
+		t.Fatalf("pruned ack next_yuanbao = %d, want %d", got, CurrencyCostYB)
+	}
+	if env.yuanbao(t) != 995 {
+		t.Fatalf("yuanbao after pruned replay = %d, want 995", env.yuanbao(t))
+	}
+	if got := env.currency(t, "yinpiao"); got != 50 {
+		t.Fatalf("yinpiao after pruned replay = %d, want 50 (no double grant)", got)
 	}
 }

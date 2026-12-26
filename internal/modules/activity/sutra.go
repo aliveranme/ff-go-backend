@@ -11,6 +11,32 @@ import (
 
 const sutraLevels = 5
 
+// yashiExpired 读雅士特权到期时间 (与 shop/festival 同读 _shop.privilege)。
+// 过期或未开通返回 0。
+func (s *Service) yashiExpired(role *roledata.Role) int64 {
+	shop, _ := role.Doc["_shop"].(map[string]any)
+	privilege, _ := shop["privilege"].(map[string]any)
+	until := number(privilege["yashi_expired_time"])
+	if until > s.now().Unix() {
+		return until
+	}
+	return 0
+}
+
+// sutraRefreshCost: 雅士凭特权按 refreshDiscount 计费, 否则 refreshMoney。
+func (s *Service) sutraRefreshCost(role *roledata.Role) int64 {
+	cfg := s.content.Sutra.Config
+	if s.yashiExpired(role) > 0 && cfg.RefreshDiscount > 0 {
+		return cfg.RefreshDiscount
+	}
+	return cfg.RefreshMoney
+}
+
+// sutraDiscountKey 对应官方 discount_status 的 "{levelType}_{goodsNum}"。
+func sutraDiscountKey(row SutraGift) string {
+	return fmt.Sprintf("%d:%d", row.LevelType, max(1, row.Number))
+}
+
 // SutraList 实现 POST /api/v5/get_sutra_pavilion_list。
 func (s *Service) SutraList(ctx context.Context, accountID string, userID int64, params map[string]any) (map[string]any, error) {
 	var (
@@ -23,7 +49,7 @@ func (s *Service) SutraList(ctx context.Context, accountID string, userID int64,
 			used := st.Sutra.RefreshUsed
 			cost := int64(0)
 			if used >= s.content.Sutra.Config.FreeTimes {
-				cost = s.content.Sutra.Config.RefreshMoney
+				cost = s.sutraRefreshCost(role)
 			}
 			if cost > 0 {
 				key = fmt.Sprintf("activity:sutra:refresh:%s:%d:%d", accountID, userID, used)
@@ -60,7 +86,7 @@ func (s *Service) sutraListBody(role *roledata.Role, st *state, params map[strin
 	}
 	cost := int64(0)
 	if st.Sutra.RefreshUsed >= s.content.Sutra.Config.FreeTimes {
-		cost = s.content.Sutra.Config.RefreshMoney
+		cost = s.sutraRefreshCost(role)
 	}
 	return map[string]any{
 		"act_name":            "藏经阁",
@@ -70,10 +96,13 @@ func (s *Service) sutraListBody(role *roledata.Role, st *state, params map[strin
 		"refresh_currency":    "yuanbao",
 		"refresh_cost":        cost,
 		"yashiDiscountStatus": s.sutraYashiStatus(st),
-		"yashiExpiredTime":    0,
-		"yashiDiscountInfo":   map[string]any{"discount": 0.1, "count": 1},
-		"list":                rows,
-		"rewardPool":          pool,
+		"yashiExpiredTime":    s.yashiExpired(role),
+		"yashiDiscountInfo": map[string]any{
+			"discount": s.content.Sutra.Config.DiscountsNum,
+			"count":    s.content.Sutra.Config.Discounts,
+		},
+		"list":       rows,
+		"rewardPool": pool,
 	}
 }
 
@@ -255,12 +284,20 @@ func (s *Service) SutraBuy(ctx context.Context, accountID string, userID int64, 
 		if s.sutraStock(st, row) <= 0 {
 			return nil, failf(codeBusiness, ErrSoldOut, "该商品已售罄。")
 		}
+		discountKey := sutraDiscountKey(row)
+		useDiscount := s.yashiExpired(role) > 0 && st.Sutra.YashiUsed[discountKey] < s.content.Sutra.Config.Discounts
 		price := row.MoneyNumber
+		if useDiscount && row.DiscountPrice > 0 {
+			price = row.DiscountPrice
+		}
 		if price > 0 {
 			if _, err := s.spendCurrency(ctx, role, accountID, userID, "yuanbao", price, walletKey, "activity:sutra:buy"); err != nil {
 				return nil, err
 			}
 			charged = price
+		}
+		if useDiscount {
+			st.Sutra.YashiUsed[discountKey]++
 		}
 		st.Sutra.BuyTimes++
 		st.Sutra.Sold[key]++

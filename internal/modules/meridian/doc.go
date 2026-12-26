@@ -101,4 +101,23 @@
 //     that store state in the role document). Without them, hidden-meridian
 //     progress is re-seeded from the client's hiddenMeridianData mirror and
 //     insight realm/weekly counters restart from their defaults.
+//   - start_insight / cancel_insight replay the last successful response within
+//     60s for the same signature (zhaoId+costs, zhaoId), complete_insight keeps
+//     a 60s tombstone to replay addZhaoExp, execute_fuse replays the same
+//     fuseCost signature for 10s and advance_insight_realm replays for 10s;
+//     advance pre-checks every upgradeCost and UpdateCurrencies applies all
+//     deltas atomically (no partial multi-currency deduction).
+//
+// # 审计修复补充 (G2-148 / G7-328 / G7-359 / G7-445)
+//
+//   - 天赋印记镜像改存 server-owned 的 _meridian.imprintMirror（保留读取旧
+//     _meridianImprintMirror 兼容）；hidden 状态读取/写入与 get_hidden_meridian_info
+//     会自动按镜像修复被上传抹掉的 m_meridianImprintings 并落盘；SyncImprintings
+//     仍是显式 authoritative 入口。saves 上传/登录投影的接线仍待对应域。
+//   - 修炼/练功开始前校验心神/笃志并经注入的 fist.Service 扣减，结束按发起时
+//     消耗封顶返还；requestId 重放不重复返还；开始失败回滚已扣笃志。
+//   - 境界晋升指定武学匹配按逗号/#拆分 wxclassify token，总数排除基本功/自创，
+//     分组只统计普通武学（排除门派/知识类），修复快意剑法/一刀流等复合分类。
+//   - finish_thoroughfare_vessel / finish_break_through_realm 校验当前时间到达
+//     FinishTime（2 秒容差）；start/finish 破境要求当前玄脉图窍关全通且非最高层。
 package meridian

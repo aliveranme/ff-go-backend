@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"aliveranme.io/ff-go-backend/internal/modules/roledata"
 )
@@ -262,112 +263,6 @@ func (s *Service) BuyTeacherGood(ctx context.Context, accountID string, userID i
 	return payload, nil
 }
 
-// AddZhipaiRecord 实现 add_zhipai_task_record: 当日指派上限来自官方等级表,
-// 同一 record_id 重发按幂等处理 (身份冲突回 errcode 1)。
-func (s *Service) AddZhipaiRecord(ctx context.Context, accountID string, userID int64, req zhipaiRequest) (map[string]any, error) {
-	if req.HireUserID == "" {
-		return nil, fail("valid param")
-	}
-	recordID := req.RecordID
-	if recordID == "" || recordID == "0" {
-		if req.TaskID == "" {
-			return nil, fail("指派任务数据不完整")
-		}
-		recordID = req.HireUserID + "-" + req.TaskID
-	}
-	if len(recordID) > 160 {
-		return nil, fail("指派任务数据不完整")
-	}
-	day := s.gameDay()
-	err := s.roles.Update(ctx, accountID, userID, func(role *roledata.Role) error {
-		st := stateOf(role)
-		if st.Zhipai.Day != day {
-			st.Zhipai.Day = day
-			st.Zhipai.Count = 0
-			st.Zhipai.Records = nil
-		}
-		for _, existing := range st.Zhipai.Records {
-			if existing.RecordID != recordID {
-				continue
-			}
-			if existing.HireUserID != req.HireUserID || (req.TaskID != "" && existing.TaskID != req.TaskID) {
-				return fail("任务编号冲突")
-			}
-			return nil
-		}
-		level := req.MyLv
-		if level <= 0 {
-			level = role.Int("lv")
-		}
-		limit := publishTimes(level)
-		if st.Zhipai.Count >= limit {
-			return failCode(4, "已达今日指派上限")
-		}
-		now := s.now().Unix()
-		st.Zhipai.Records = append(st.Zhipai.Records, zhipaiRecord{
-			RecordID:   recordID,
-			HireUserID: req.HireUserID,
-			UserID:     req.HireUserID,
-			Username:   req.Username,
-			TaskName:   req.TaskName,
-			TaskID:     req.TaskID,
-			SpendTime:  req.SpendTime,
-			UpdateTime: s.now().Format("2006-01-02 15:04:05"),
-			CompleteAt: now + maxInt64(0, req.SpendTime)*60,
-			Day:        day,
-		})
-		st.Zhipai.Count++
-		return storeState(role, st)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"record_id": recordID, "dataVer": s.dataVer()}, nil
-}
-
-// ZhipaiRecords 实现 get_zhipai_task_record: 今日记录按更新时间倒序, 最多 15 条。
-func (s *Service) ZhipaiRecords(ctx context.Context, accountID string, userID int64) ([]any, error) {
-	role, err := s.roles.Load(ctx, accountID, userID)
-	if err != nil {
-		return nil, fmt.Errorf("contentfill: loading role: %w", err)
-	}
-	st := stateOf(role)
-	day := s.gameDay()
-	now := s.now().Unix()
-	rows := make([]zhipaiRecord, 0, len(st.Zhipai.Records))
-	for _, row := range st.Zhipai.Records {
-		if row.Day != day {
-			continue
-		}
-		rows = append(rows, row)
-	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].UpdateTime > rows[j].UpdateTime })
-	if len(rows) > taskRecordLimit {
-		rows = rows[:taskRecordLimit]
-	}
-	out := make([]any, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, map[string]any{
-			"record_id":     row.RecordID,
-			"reward_id":     row.RecordID,
-			"hire_userid":   row.HireUserID,
-			"userid":        row.UserID,
-			"username":      row.Username,
-			"task_name":     row.TaskName,
-			"task_id":       row.TaskID,
-			"from_userid":   "",
-			"from_username": "",
-			"reward":        []any{},
-			"is_get":        nil,
-			"update_time":   row.UpdateTime,
-			"complete_at":   row.CompleteAt,
-			"pending":       now < row.CompleteAt,
-			"day":           row.Day,
-		})
-	}
-	return out, nil
-}
-
 // FreshTaskByYuanbao 实现 fresh_task_by_yuanbao: 客户端只看 errcode, 服务端真扣元宝。
 func (s *Service) FreshTaskByYuanbao(ctx context.Context, accountID string, userID int64, req freshTaskRequest) (map[string]any, error) {
 	cost := req.Yuanbao
@@ -378,7 +273,9 @@ func (s *Service) FreshTaskByYuanbao(ctx context.Context, accountID string, user
 		cost = freshTaskMaxCost
 	}
 	if cost > 0 {
-		if _, err := s.debit(ctx, fmt.Sprintf("contentfill:freshtask:%s:%d:%d", accountID, userID, s.now().UnixNano()), accountID, userID, yuanbao, cost, "teacher task refresh"); err != nil {
+		// 同一秒内重复请求复用幂等键, 避免连点/断线重试重复扣元宝。
+		key := fmt.Sprintf("contentfill:freshtask:%s:%d:t%d:%d", accountID, userID, s.now().Unix(), cost)
+		if _, err := s.debit(ctx, key, accountID, userID, yuanbao, cost, "teacher task refresh"); err != nil {
 			return nil, err
 		}
 	}
@@ -409,7 +306,13 @@ func (s *Service) SpeedUpTeacherTask(ctx context.Context, accountID string, user
 		return nil, fail("加速时长已调整为%d小时", speedUpHours)
 	}
 	cost := int64(speedUpHours * speedUpPerHour)
-	if _, err := s.debit(ctx, fmt.Sprintf("contentfill:speedup:%s:%d:%d", accountID, userID, s.now().UnixNano()), accountID, userID, yuanbao, cost, "teacher task speed up"); err != nil {
+	// 幂等键: 优先客户端请求键; 否则按秒分桶, 同一秒内的连点/重试只扣一次。
+	keyPart := strings.TrimSpace(req.Key)
+	if keyPart == "" {
+		keyPart = fmt.Sprintf("t%d", s.now().Unix())
+	}
+	key := fmt.Sprintf("contentfill:speedup:%s:%d:%s:%d", accountID, userID, keyPart, hours)
+	if _, err := s.debit(ctx, key, accountID, userID, yuanbao, cost, "teacher task speed up"); err != nil {
 		return nil, err
 	}
 	balance, err := s.balance(ctx, accountID, userID, yuanbao)

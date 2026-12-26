@@ -19,16 +19,26 @@ var roomDirections = map[string]string{
 // ExtensionRoom persists rooms created by UserMap:submitEnlargeRoomInfo.
 // The client only sends assumed prices; the server charges rows*800 and
 // validates parent/child links atomically with the yinpiao debit.
-func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID int64, mid string, attr []map[string]any, upload [][]string) (map[string]any, error) {
+func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID int64, mid string, attr []map[string]any, upload [][]string, ver string) (map[string]any, error) {
 	mid = strings.TrimSpace(mid)
 	if mid == "" || len(upload) == 0 {
 		return nil, failf(1, "没有任何改动！")
 	}
+	now := s.nowUnix()
+	replay := requestReplayKey("extension_room", mid, attr, upload, strings.TrimSpace(ver))
 	var result map[string]any
 	err := s.update(ctx, accountID, userID, func(role *roledata.Role, st *state) error {
 		resolvedMid := resolveMid(role, mid)
 		if !s.ownsHome(role, resolvedMid) {
 			return failf(1, "副本异常")
+		}
+		if cached := st.lookupReplay(replay, now); cached != nil {
+			result = cached
+			return nil
+		}
+		if !checkVersionParam(ver, st) {
+			result = map[string]any{"ver": st.Ver}
+			return failf(-1, "版本不一致")
 		}
 		if len(attr) != len(upload) {
 			return failf(1, "扩建房间数据不完整。")
@@ -163,12 +173,15 @@ func (s *Service) ExtensionRoom(ctx context.Context, accountID string, userID in
 			}
 			parentRoom.Link[direction] = child
 		}
+		// 官方 Room::extensionRoom 成功后按新房间数重算管家忠诚上限。
+		st.GuanjiaLimit = int64(len(s.houseRooms(role, st, resolvedMid))) * 80
 		stateVer := st.bumpVer()
 		result = map[string]any{"remove_point": cost, "ver": stateVer}
+		st.rememberReplay(replay, now, result)
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return result, err
 	}
 	return result, nil
 }

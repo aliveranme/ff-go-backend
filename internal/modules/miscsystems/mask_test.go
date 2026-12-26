@@ -181,3 +181,30 @@ func payMaskState(t *testing.T, info map[string]any, id int64) int64 {
 	t.Fatalf("payMaskList has no id %d: %v", id, info["payMaskList"])
 	return 0
 }
+
+func TestMakeRandomMaskClampsClientCost(t *testing.T) {
+	for _, cost := range []int64{0, 9999} {
+		env := newTestEnv(t, nil)
+		data := mustData(t, env.call(t, "POST", "/api/v5/make_randomMask", map[string]any{
+			"cost": cost, "grantType": 1,
+		}))
+		if got := dataInt(t, data, "spNum"); got != 900 {
+			t.Fatalf("cost=%d spNum = %d, want 900 (server clamps to 100)", cost, got)
+		}
+	}
+}
+
+func TestMakePayMaskClampsZeroOrOverBaseSPCost(t *testing.T) {
+	for _, spCost := range []int64{0, 9999} {
+		env := newTestEnv(t, nil)
+		data := mustData(t, env.call(t, "POST", "/api/v5/make_payMask", map[string]any{
+			"id": 1, "spCost": spCost, "grantType": 1, "currencyVersion": 3,
+		}))
+		if got := dataInt(t, data, "spNum"); got != 865 {
+			t.Fatalf("spCost=%d spNum = %d, want 865 (config base 135)", spCost, got)
+		}
+		if got := dataInt(t, data, "payNum"); got != 79 {
+			t.Fatalf("spCost=%d payNum = %d, want 79", spCost, got)
+		}
+	}
+}

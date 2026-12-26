@@ -92,8 +92,17 @@
 //     Python 同样只处理 SECT_MONEY。
 //   - familyId 只是上行参数: 角色档按角色存一份师门档, 不像 Python 会按 familyId
 //     分档 (单角色单师门)。updata_teacherBuild_flag 仍拒绝 youxia / seclusion。
-//   - 七夕牵线上报只校验"天数;左;右;等级;文本键"这 5 段, 不做日期/等级合法性校验
-//     (Python 同); ratio 缺省 1。
-//   - 师门声望每日上限 500 只影响 add_user_prestige 的 upper 提示 (官方客户端行为),
-//     不拦截入账; 头衔每次读时按内嵌快照现算 (rank==0), 不再写回角色档。
+//   - 七夕牵线上报接受客户端 type 字段 (uploadStr 别名), 只校验
+//     "天数;左;右;等级;文本键" 5 段; day 夹取 1..7, ratio 缺省 0 (不伪造 1)。
+//   - 送礼/亲密度/声望全部服务端结算: 礼物收益按 fgTemplate 门派表+种子重算,
+//     不采信客户端 addIntimacy/addPrestige; 每日亲密度 120 / 总 20000 / 每日
+//     声望 500 服务端截断; 每日 05:00 日切; 扣减送礼人背包并拒绝自送/超量;
+//     送礼人/收礼人角色档与钱包声望同一 SQLite 事务。
+//   - 默认同门 3000 亲密度写入唯一 st.Intimacy 账; add_user_prestige 的 title
+//     回空数组 (rank==0 交客户端自算, 服务端无 rank!=0 持有账); get_group_rank
+//     纳入同门成员。
+//   - 师门日常全量下发 (不再截前 40), sign 不匹配直接剔除, unlockcondition 按
+//     钱包余额判 state; cd/camp/starttime/endtime 未随快照导出 (gap)。
+//   - 师门捐献设每日计数/上限 (基础 3, 快照无 daydonate 效果); 勤建之志日恢复
+//     规则缺官方配置, 仍只靠启动值+商店/活动产出。
 package social

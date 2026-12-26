@@ -19,8 +19,9 @@ const (
 	signSeasonBaseID  = int64(75)
 	signSeasonDays    = 49
 	signPreviousPrice = int64(20)
-	signYinpiaoBase   = int64(25)
-	signYinpiaoSpread = 30
+	// 官方 addYinpiao: 25 + rand(10,30) => 35..55。
+	signYinpiaoBase   = int64(35)
+	signYinpiaoSpread = 20
 )
 
 // signRewardItems 是官方 SignController::$reward 的 49 个日期奖励 item_id
@@ -278,7 +279,8 @@ func (m *Module) handleSignPrize(w http.ResponseWriter, r *http.Request) {
 				yuanbao = amount
 			}
 			yinpiao := int64(0)
-			if isHomeland == "1" {
+			// 官方: isopen_home=='1' && 玩家确有家园 && 签到日不早于家园/角色创建日。
+			if isHomeland == "1" && hasHomeland(role) && signDateAllowed(role, date) {
 				yinpiao = signYinpiaoBase + rand.Int64N(signYinpiaoSpread+1)
 				if _, err := role.AddCurrency("yinpiao", yinpiao, 0); err != nil {
 					return nil, err
@@ -372,4 +374,87 @@ func roleCreateDate(role *roledata.Role) string {
 		}
 	}
 	return "19700101"
+}
+
+// hasHomeland 判断角色是否真的拥有/入住家园 (官方 Map::getHomeTch 的离线等价物)。
+// 不信任客户端 is_homeland, 读取 homeland 模块写入的 _homeland 状态。
+func hasHomeland(role *roledata.Role) bool {
+	if role == nil {
+		return false
+	}
+	raw, ok := role.Doc["_homeland"].(map[string]any)
+	if !ok || raw == nil {
+		return false
+	}
+	if homes, ok := raw["homes"].(map[string]any); ok && len(homes) > 0 {
+		return true
+	}
+	if owned, ok := raw["owned"].([]any); ok && len(owned) > 0 {
+		return true
+	}
+	if owned, ok := raw["owned"].([]string); ok && len(owned) > 0 {
+		return true
+	}
+	if onLand, ok := raw["on_land"].(map[string]any); ok && len(onLand) > 0 {
+		return true
+	}
+	return false
+}
+
+// homelandCreatedDate 取家园开通/入住日期 (YYYYMMDD), 优先读 _homeland 的
+// create_time / options.create_time, 回落 on_land.moved_at。
+func homelandCreatedDate(role *roledata.Role) (string, bool) {
+	raw, _ := role.Doc["_homeland"].(map[string]any)
+	if raw == nil {
+		return "", false
+	}
+	candidates := []any{raw["create_time"], raw["createTime"]}
+	if options, ok := raw["options"].(map[string]any); ok {
+		candidates = append(candidates, options["create_time"])
+	}
+	for _, value := range candidates {
+		if date := homeDateValue(value); date != "" {
+			return date, true
+		}
+	}
+	if onLand, ok := raw["on_land"].(map[string]any); ok {
+		if date := homeDateValue(onLand["moved_at"]); date != "" {
+			return date, true
+		}
+	}
+	return "", false
+}
+
+func homeDateValue(value any) string {
+	switch typed := value.(type) {
+	case string:
+		text := strings.TrimSpace(typed)
+		if len(text) >= 8 {
+			digits := strings.NewReplacer("-", "", "/", "", ":", "", " ", "").Replace(text)
+			if len(digits) >= 8 && digits[:8] >= "19700101" && digits[:8] <= "29991231" {
+				return digits[:8]
+			}
+		}
+	case float64:
+		return time.Unix(int64(typed), 0).Format("20060102")
+	case int64:
+		return time.Unix(typed, 0).Format("20060102")
+	case int:
+		return time.Unix(int64(typed), 0).Format("20060102")
+	case interface{ Int64() (int64, error) }:
+		if n, err := typed.Int64(); err == nil {
+			return time.Unix(n, 0).Format("20060102")
+		}
+	}
+	return ""
+}
+
+// signDateAllowed: 签到日不得早于家园开通日期 (官方 Map::getHomeTch.create_time);
+// 旧档无家园日期时回落角色创建日。
+func signDateAllowed(role *roledata.Role, signDate string) bool {
+	if homeDate, ok := homelandCreatedDate(role); ok {
+		return signDate >= homeDate
+	}
+	created := roleCreateDate(role)
+	return created == "19700101" || signDate >= created
 }
